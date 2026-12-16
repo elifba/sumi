@@ -30,16 +30,16 @@ drawing-local `checks`, and a pure `render(params, { Handle })` function (the se
 Iris reads these schemas to build its controls.
 
 `matrix` owns `drawing(...)`, `param.*`, `Profile`, `<Handle />` with `solveHandle`, `matrix(...)`, `Axis`, `Rule`,
-`exclude`, and `Variant` (`moyo.variant/1` strict decoding via `core`'s shared `codec` plus single-pass replay). To
-avoid reverse coupling with `audit`, `matrix` also defines the minimal structural declaration types (`Check`, `Finding`,
-and the `Policy` interface shape) beside `drawing(...)` and `matrix(...)` so drawing-local `checks` callbacks receive
-inferred `{ params, scene, style }` types cleanly. `audit` imports those same types and owns built-in Policies
-(`builtin.print`, `builtin.plotter`, `builtin.laser`), `.extend(...)`, Check execution, whole-set `setFindings`, and
-suggestion validation. Authored assemblies import built-in Policies (such as `builtin.laser`) from `moyo/audit`, while
-`matrix` only retains the declaration, preserves whole-set evaluation after expansion, and enforces single-cell replay
-limits. Canonical dual hashes (`geometryHash`, `styleHash`) live in `scene` so static `<SVG />` drawings fingerprint
-without importing `matrix`. Each Check receives `{ params, scene, style }` and returns a Finding. The split between
-`Params` and `Style` follows the role of each value.
+`exclude`, and `Variant` (`moyo.variant/1` strict decoding via `core`'s shared `codec` plus single-pass replay).
+
+`matrix` defines the structural types for `Check`, `Finding`, and `Policy` and retains the declarations. The
+[Check scope](protocol.md#policy-check-and-finding) determines the callback input. Drawing-local Checks receive inferred
+`{ params, scene, style }` values for one render. A whole-set Check receives all cells in expansion order. Authored
+assemblies can import built-in Policies such as `builtin.laser` from `moyo/audit`. The `audit` module imports the
+declaration types from `matrix` and owns the built-in Policies, `.extend(...)`, execution, and suggestion validation.
+
+`scene` computes both hashes so static `<SVG />` drawings can obtain them without importing `matrix`. The role of each
+value determines whether it belongs in `Params` or `Style`.
 
 - **Coordinates use `Params` (`geometryHash`):** Values that enter coordinate math belong in `Params` (such as `cols`,
   `rows`, `unit`, `slant`, `material` kerf offsets, or `frameWidth` in `inset(grid.box, frameWidth / 2)`). When a
@@ -94,7 +94,9 @@ Use SHA-256 over compact UTF-8 JSON without a BOM or final newline. Preserve whi
 projection as `[1, kind, precision, payload]` with `kind` equal to `"geometry"` or `"style"`. Recursively sort object
 keys by UTF-16 code unit and emit key/value pairs in that order. Use ECMAScript `JSON.stringify` for individual strings
 and finite numbers. Keep array order. Apply the [SVG numeric rules](drawing.md#tsx-runtime-and-vnode-tree) before
-encoding. Store 64 lowercase hexadecimal characters. Display and Proof tags can use the first eight.
+encoding. Store 64 lowercase hexadecimal characters. Only on-screen summaries can abbreviate these digests to the first
+eight characters. [Proof registration](drawing.md#proof-registration) uses both full digests to compute a separate
+lookup key.
 
 - Geometry contains the Canvas unit, positioned boxes, viewBox, and ordered placement tree. Include element kind,
   geometry attributes, transforms, significant text, font metrics inputs, and resolved reference geometry. Keep hidden
@@ -135,8 +137,8 @@ and IDs containing whitespace, `#`, or `/`. Iris display order has no effect.
 ## Axes
 
 Each `Axis` represents one grouping or slice dimension of a `Matrix` (`nib`, `paper`, `profile`, `part`, `drawing`).
-Through `inspect matrix`, `moyo` exposes axis origin metadata so interactive clients and agents know how to handle each
-axis:
+Through `inspect INPUT matrix`, `moyo` exposes axis origin metadata so interactive clients and agents know how to handle
+each axis:
 
 - **`values` axis:** Backed by discrete enumerated choices (`nib: [3.0, 3.8, 4.5, 6.0]`, `paper: ["a4", "a5"]`).
   Optional unapplied candidates come from the underlying `Drawing` `Param` schema or explicit
@@ -148,7 +150,7 @@ axis:
 
 UI layout concepts such as table row, column, or slice hints stay outside `moyo` in companion tools (`iris`). Companion
 tools read default axis priority from declaration order in `axes`. A `Matrix` can also expose high-level `sharedSummary`
-constants (such as `"Joinery finger tab 12 mm"`) for catalog inspection.
+constants (such as `"Joinery finger tab 12 mm"`) for Matrix inspection.
 
 **Important distinction:** Not every `Param` becomes an `Axis`, and non-`Param` concepts like `Profile` or `part` can
 act as axes.
@@ -175,8 +177,9 @@ the callbacks from the Param builders and literal axis choices.
    `when` matches all rows. Expose matches as `targets: variantId[]` per Rule.
 5. Run matched `apply` callbacks in order against the current row. Later patches replace individual Params or the
    Profile name and merge Style by selector and property. Apply explicit cell overrides next and CLI overrides last.
-   Recompute derived fields after each change. Keep the original ID and matches. Reject a final row that violates an
-   exclusion. Replay uses the saved effective values in place of this step.
+   Reserve `--profile` for the review appearance when [rendering a Proof](drawing.md#proof-registration). Recompute
+   derived fields after each change. Keep the original ID and matches. Reject a final row that violates an exclusion.
+   Replay uses the saved effective values in place of this step.
 6. Hydrate the render inputs, render each cell, and compute Provenance. Then `audit` evaluates local Checks, per-cell
    Policy, and whole-set Checks. A standalone replay cannot certify a whole-set Check without its peers.
 

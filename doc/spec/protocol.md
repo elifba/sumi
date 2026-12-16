@@ -104,8 +104,8 @@ metric incomplete. Print uses visible ink after clipping and styling.
 To respect agent context windows, `inspect` supports three token-budgeted tiers: concise `brief` (~300 tokens default),
 `anchors` (summarizing `<Repeat>` runs like `#slant-row-0..9`), and `nodes` (expanding only the queried subtree).
 `scene` exposes resolved `<Handle />` positions and guides for static and single-variant trees while solver callbacks
-stay in `matrix`. The CLI and root facade route `inspect matrix` directly to `matrix` so static SVG inspection stays
-independent of parametric execution.
+stay in `matrix`. The CLI and root facade route `inspect INPUT matrix` directly to `matrix` so static SVG inspection
+stays independent of parametric execution.
 
 ## Policy, Check, and Finding
 
@@ -117,11 +117,14 @@ validation:
 - **Reusable `Policy` profiles:** `builtin.print`, `builtin.plotter`, and `builtin.laser` expose composable builders
   (`minStroke`, `maxStroke`, `minMargin`, `withinCanvas`, `noFill`, `maxTravel`, `minContrast`, `noOverlap`,
   `duplicateSegments`, `hierarchy`, `check`) with `.extend({ override, add, disable })`.
-- **Drawing-local `checks`:** Parametric `Drawing` files declare geometric `Check[]` invariants alongside `params`, such
-  as minimum perpendicular slant clearance.
-- **Cross-variant `Matrix` checks (`setFindings`):** `Policy` runs across an entire `Matrix` to catch multi-part and
-  catalog defects (such as kerf mismatches, inconsistent weights across figures, off-brand swatches, and geometry drift
-  across profiles).
+- **Single-render Checks (`scope: "scene"`).** Each callback receives `{ params, scene, style }` for one render.
+  Drawing-local `checks`, such as minimum perpendicular slant clearance, accept only this scope. A Policy can run the
+  same Check on each cell independently.
+- **Whole-set Checks (`scope: "matrix"`).** After expansion and per-cell evaluation, `audit` calls each such Policy
+  Check once with a read-only list of `{ variantId, params, profile, scene, style }` records in expansion order. Each
+  record contains the effective inputs and measured Scene for that cell. For example, a Check can compare a slot on one
+  part with a tab on another. Report the returned Finding in `setFindings`. A single-cell replay lacks the other cells
+  and cannot certify a whole-set Check.
 
 Use Check IDs as Policy keys. Reject duplicate additions, unknown overrides or disables, and conflicting operations. The
 default print Policy requires ink within bleed. The plotter Policy adds `noFill` to containment. The laser Policy
@@ -149,11 +152,11 @@ Otherwise only clearing the Finding qualifies.
 
 A `Lock` protects confirmed work against unintended drift (reported as `lock-violation` in `SemanticDiff` and `verify`):
 
-The caller pairs a full-precision `SceneSnapshot` with `Provenance` as the baseline for `audit`, keeping `scene`
-independent of the `Matrix` schema. Use a snapshot containing ordered, full-precision document geometry, topology,
-placement keys, resolved Style, and Provenance, or immutable inputs that reproduce it. A target string alone cannot
-establish a baseline. For `verify --lock`, supply the reference with `--baseline`. For `diff`, side A supplies it.
-Require reproducible inputs or report `missing-baseline` for absent or insufficient evidence.
+The caller supplies `audit` with a `SceneSnapshot` and the corresponding `Provenance` as separate parts of the baseline.
+The snapshot contains ordered, full-precision document geometry, topology, placement keys, and resolved Style. The
+caller can also supply immutable inputs that reproduce both parts. A target string alone cannot establish a baseline.
+For `verify --lock`, supply the reference with `--baseline`. For `diff`, side A supplies it. Report `missing-baseline`
+if the available evidence cannot establish the requested Lock.
 
 - **Element.** A `stableKey` such as `#frame` protects the element and its descendants. Compare corresponding geometric
   points, including control points, in document millimeters before display rounding. Use the largest Euclidean
@@ -407,10 +410,12 @@ bridge hosting outside `moyo` in companion `iris`:
    component and append the format extension. Reject collisions under the destination filesystem rules, reserved names,
    and paths outside the chosen directory. Report each successful file and each failure in cell order. Keep successful
    files and return failure for a partial batch. Binary formats require `--output`.
-2. **`inspect INPUT [QUERY]`:** Run `inspectScene` and evaluate the 3-production query grammar (`section` [`brief`,
-   `anchors`, `nodes`, `meta`, `matrix`, `inventory`], `selector` [`#frame`, `#*_rib`, `#slant-row-*`, `.angle`, or
-   literal external IDs such as `#ZIGZ.DOWN`], or predicate `call` [`distance`, `contains`, `overlaps`, `aligned`,
-   `spacing`, `clearance`], plus Phase 2 `sensitivity()` and `sweep(...)`). Empty matches return an empty array in JSON.
+2. **`inspect INPUT [QUERY]`:** Route the `matrix` section directly to `matrix` for [axis metadata](matrix.md#axes)
+   without calling `inspectScene`. Use `inspectScene` for queries on a rendered tree. The grammar accepts a `section`
+   (`brief`, `anchors`, `nodes`, `meta`, `matrix`, `inventory`), a `selector` (`#frame`, `#*_rib`, `#slant-row-*`,
+   `.angle`, or literal external IDs such as `#ZIGZ.DOWN`), or a predicate `call` (`distance`, `contains`, `overlaps`,
+   `aligned`, `spacing`, `clearance`). Phase 2 adds `sensitivity()` and `sweep(...)`. Empty matches return an empty
+   array in JSON.
 3. **`verify INPUT`:** Check `Provenance` hashes, run `--policy print|plotter|laser|file.ts` (`analytic` plus
    `needs-dom`), enforce `--lock` regressions, and compute `--autofix` patches for `safe: true` suggestions. Basic
    `--matrix` verification ships in Phase 1 (axis-clustered summaries stay in Phase 2). `verify --autofix` computes safe
@@ -432,10 +437,14 @@ With `diff CURRENT --baseline REF`, REF is A and CURRENT is B. With two inputs, 
 Variant files to compare individual cells. `diff MATRIX --sequence` emits adjacent pairs in expansion order.
 
 Allow `--set k=v` and `--profile` on render, inspect, and verify. Decode according to the Param schema, including JSON
-for custom paper objects. Reject duplicate keys. A CLI override wins over saved or generated values. Reserve `--policy`
-and `--autofix` for verify. A repeated `--lock` consumes one target each time on verify or diff. Reject irrelevant flags
-and conflicting output formats. With `--output`, write the artifact, generated source, patched Variant, or otherwise the
-JSON report. Refuse a single patched Variant output for a multi-cell repair. Never overwrite source inputs.
+for custom paper objects. Reject duplicate keys. A CLI override wins over saved or generated values. With
+`render --proof`, apply `--profile` only to the review appearance and return the
+[Proof registration record](drawing.md#proof-registration) for each sheet, including when writing an artifact.
+
+Reserve `--policy` and `--autofix` for verify. A repeated `--lock` consumes one target each time on verify or diff.
+Reject irrelevant flags and conflicting output formats. With `--output`, write the artifact, generated source, patched
+Variant, or otherwise the JSON report. Refuse a single patched Variant output for a multi-cell repair. Never overwrite
+source inputs.
 
 For selectors, treat a dot after `#` literally. A leading dot selects a class. An asterisk matches zero or more
 characters within one ID. Accept exact occurrence paths, including `/svg/path[0]`. Predicate arguments are

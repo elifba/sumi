@@ -336,14 +336,21 @@ Moyo handles production outputs outside the pure core:
   (`TrimBox`), and `inner` (`ArtBox`), plus root-only XMP metadata without invented dates. It also supports placeholder
   stamping, A5-to-A4 imposition, and 1 to 2 embedded WOFF2 or TTF label fonts. Prepared editable PDF production (such as
   `toji imprint`) stays outside Moyo core in consumer projects or dedicated adapters.
-- **Proof output.** `render --proof` adds registration marks after the clean render without pulling `Profile` selection
-  or `Matrix` replay into `export`. The caller renders the clean and review appearances, confirms unchanged clean
-  geometry, obtains printed ink bounds from `scene`, and passes the resolved tree, `Canvas`, measured ink bounds, and
-  formatted tag text to `export`. `export` checks space and ink clearances, stamps marks, validates the final document
-  through `PreRender`, and returns marker centers and placement transforms so the caller attaches them with the clean
-  `Provenance`, review `Profile`, and printed `Style` digest on the full render record.
+- **Proof output.** The caller selects the review Profile and prepares the [registration data](#proof-registration). It
+  passes the resolved review tree, Canvas, measured ink bounds, and formatted tag to `export`. The module checks
+  clearances, adds the marks, validates the final document through `PreRender`, and returns the marker centers and
+  placement transforms.
 
 ### Proof registration
+
+For `render --proof`, first resolve the clean render with its own Profile and any `--set` overrides. A supplied
+`--profile` selects only the review appearance. Otherwise use the clean Profile, including `null` when none applies.
+Keep the clean Profile and Provenance unchanged. For example, printing an `outlined` Variant with
+`--proof --profile filled` keeps its `outlined` Style digest in Provenance.
+
+Reject a review appearance that changes the clean geometry. Before adding marks, use `scene` to measure the review ink
+bounds at full precision. Compute `printedStyleHash` from the review Style at the clean render's serialization
+precision. Exclude registration marks from all hashes.
 
 For each logical sheet, return the four marker centers in trim-relative millimeters in clockwise order from top left.
 Use 3 mm black squares. Only the top-left marker has a central 1 mm white square. Place centers 4 mm inward from each
@@ -352,15 +359,19 @@ trim positions conflict with ink, use the same layout relative to the outer blee
 outside trim. Reject overlaps, unknown clearances, and insufficient printable space. Never move or scale artwork to make
 room.
 
-Print ASCII `M1 <key>` in the strip using 8 pt text, where `<key>` is a fixed-length 16-hex-digit lookup prefix of the
-SHA-256 digest over the canonical JSON tuple
-`[source, moyoVersion, geometryHash, styleHash, profile, printedStyleHash]`. Keep the full identities, digests, tag
-text, marker centers, and placement transforms in the render record. Measure the actual glyphs before accepting a
-placement, and require the full ink box to fit the strip (`12 mm` plus tag width wide, and height above `12 mm`). Use
-`<key>` only to find candidates, preserving [Iris registration rules](../../../iris/doc/spec/devices.md) for full
-identity checks, explicit selection on ambiguous, missing, unreadable, or stale matches, and calibration on failed
-registration. For imposition, return each logical sheet's placement transform, preserve physical scale, map each sheet
-through its own recorded placement exactly once, and reject a layout that cannot fit at that scale.
+Print ASCII `M1 <key>` in the strip using 8 pt text. Compute SHA-256 over the tuple
+`[source, moyoVersion, geometryHash, styleHash, profile, printedStyleHash]` using the
+[canonical JSON encoding](matrix.md#canonical-hashes). Encode the tuple directly. Take `source` (`{ drawing }` or
+`{ matrix, variantId }`), the version, and both full digests from the clean Provenance. Use the review Profile name or
+`null` for `profile`. The first 16 lowercase hexadecimal digits of the resulting digest form `<key>`.
+
+Return the clean Provenance, review Profile, full printed Style digest, tag text, marker centers, and placement
+transforms in the render record for each sheet. Measure the actual glyphs before accepting a placement. Require the full
+ink box to fit the strip. The sheet must be at least 12 mm wider than the tag and more than 12 mm high. Use `<key>` only
+to find candidates, preserving [Iris registration rules](../../../iris/doc/spec/devices.md) for full identity checks,
+explicit selection on ambiguous, missing, unreadable, or stale matches, and calibration on failed registration. For
+imposition, return each logical sheet's placement transform, preserve physical scale, map each sheet through its own
+recorded placement exactly once, and reject a layout that cannot fit at that scale.
 
 **Deferred PDF container option.** Optional `--embed-variant` (Variant JSON plus `Provenance`) and `--embed-source`
 (`.tsx` or `.svg` via PDF `/EmbeddedFile` with `/FlateDecode`) stay deferred and off by default for commercial PDFs.

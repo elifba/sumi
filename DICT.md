@@ -11,8 +11,8 @@ protocol. Use each term with one meaning across code, CLI flags, schemas, and co
 **Canvas** An immutable 2D sheet definition that combines `Paper`, `Margin`, `bleed`, `origin`, and `unit`. It exposes
 positioned `inner`, `trim`, and `bleed` boxes.
 
-**Check** One constraint inside a `Policy` or `Drawing` that evaluates geometry, style, or layout and emits a `Finding`.
-_Avoid_: Validation rule, lint rule
+**Check** A constraint on geometry, style, or layout that emits a `Finding` for one Scene or an entire Matrix. _Avoid_:
+Validation rule, lint rule
 
 **Component** A pure TSX function that converts typed inputs into a `VNode` subtree, such as `SVG`, `Layer`, `Repeat`,
 `Tile`, `Hatch`, or `Path`. _Avoid_: Mixture, widget
@@ -70,8 +70,8 @@ identifies a Drawing or a Matrix cell. A compact Proof tag carries lookup hints.
 
 **Scene** The inspection model for one render. It tracks occurrences, measurements, and unresolved bounds.
 
-**SceneSnapshot** The serializable state of a Scene, with optional DOM measurements. It can serve as a comparison
-baseline for the recorded revision.
+**SceneSnapshot** The serializable state of a Scene, with optional DOM measurements. A full-precision SceneSnapshot and
+the corresponding Provenance together form a Lock baseline.
 
 **SemanticDiff** A structured comparison between two rendered outputs keyed by `stableKey` and dual hashes
 (`geometryHash`, `styleHash`). It emits a top-level `verdict` and element delta groups.
