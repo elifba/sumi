@@ -182,11 +182,14 @@ controls unless all relevant leaves support them. Never close a path or clear it
 hint.
 
 **Geometric widths.** A computed number carries no dependency information. Authors bind a geometry-dependent width with
-`stroke-width={geometric(frameWidth)}`. The `geometric` helper marks the value for the resolution pass. Emit only the
-numeric width in SVG. Ordinary numeric presentation attributes remain editable. Propagate the restriction to affected
-descendants and placements. Reject any Style, Profile, or Rule override that changes a protected width, including
-through a class or ancestor. Report `strokeWidthLocked` for those targets. A Param change can update both inset and
-width. Preserve imported presentation attributes as data without inferring a Param dependency.
+`stroke-width={geometric(frameWidth)}` or explicitly name the backing parameter with
+`stroke-width={geometric(frameWidth, "frameWidth")}`. The `geometric` helper marks the value for the resolution pass and
+records `strokeWidthParam` in `NodeMeta` only when the author passes that optional parameter name. Never infer a Param
+binding from numeric equality alone. Emit only the numeric width in SVG. Ordinary numeric presentation attributes remain
+editable. Propagate the restriction to affected descendants and placements. Reject any Style, Profile, or Rule override
+that changes a protected width, including through a class or ancestor. Report `strokeWidthLocked` for those targets. A
+Param change can update both inset and width. Preserve imported presentation attributes as data without inferring a
+Param dependency.
 
 **Hoisting order:** After ID scope resolution completes, `moyo` collects `<Style>` and `def(...)` entries in pre-order
 traversal. For authored roots, emit `<title>`, `<desc>`, RDF metadata, root definitions, the hoisted stylesheet, and
@@ -318,7 +321,7 @@ same `VNode` representation without `eval`. It exports callable lowercase functi
 - **Extraction.** `--target '#id'` selects a reusable fragment by literal ID. Carry its local transform, namespace
   bindings, inherited paint, and transitive references. Omit editor-only ancestor hiding. Keep the target's own
   visibility. Reject missing targets, unresolved dependencies, and conflicting IDs across includes. For Kata `#ZIGZ`,
-  retain both placements of `#ENTR` through `#ZIGS` and only one definition of `#ENTR`.
+  retain 1 `#ENTR` definition, 2 direct `<use>` references inside `#ZIGS`, and 4 rendered occurrences under `#ZIGZ`.
 
 By default, `Decompile` removes auto-generated Inkscape IDs matching
 `^(path|rect|circle|ellipse|line|polygon|polyline|g|use|text|tspan)\d+$` when reachability is certain and no reference

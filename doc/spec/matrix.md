@@ -83,10 +83,11 @@ only. It cannot archive source, dependencies, or Paper methods.
 
 **Replay** resolves the default entry and locates a cell by its original ID after exclusion. Decode the saved effective
 inputs against the current schema and render once. Skip Rule application. Recompute derived values from the effective
-inputs for inspection. Compare both digests at the saved precision before applying new overrides. Report unsupported
-versions, missing cells, invalid values, and digest mismatches separately. A changed source with identical projections
-requires a separate source fingerprint to detect. A deliberate edit produces new Provenance. Never compare the edited
-output against the old digests as a replay test.
+inputs for inspection. Compare both canonical digests and available input or source fingerprints (`sourceSha256`,
+`inputsSha256`, `renderOrderIndex`) at the saved precision before applying new overrides. Report unsupported versions,
+missing cells, invalid values, order shifts, and digest or fingerprint mismatches separately. A changed source with
+identical projections requires a separate source fingerprint to detect. A deliberate edit produces new Provenance. Never
+compare the edited output against the old digests as a replay test.
 
 ### Canonical hashes
 
@@ -101,12 +102,15 @@ lookup key.
 - Geometry contains the Canvas unit, positioned boxes, viewBox, and ordered placement tree. Include element kind,
   geometry attributes, transforms, significant text, font metrics inputs, and resolved reference geometry. Keep hidden
   placements in this projection. Exclude identifiers, class names, and appearance. Resolve supported CSS geometry first.
-  If either projection remains unresolved, report incomplete evidence and withhold the hashes.
+  If either projection remains unresolved because of `needs-dom` or incomplete evidence, report incomplete evidence and
+  withhold certification hashes.
 - Style contains the ordered resolved appearance records for those occurrences, including visibility, inherited paint,
   and referenced paint servers. A class change matters only through its effects. A geometry edit can also change Style.
   Compare matching occurrences independently of the document digests.
-- Both projections omit source locations, Handles, Overlays, Proof marks, comments, and descriptive RDF. A pure ID
-  rename can change anchors without changing either digest. Preserve the anchor delta in the diff.
+- Both projections omit source locations, Handles, Overlays, Proof marks, comments, and descriptive RDF. Track
+  normalized source inputs (`sourceSha256`, effective `inputsSha256`) and cell `renderOrderIndex` alongside output
+  hashes in `Provenance` so equal projections never mask source drift or reordered cells. A pure ID rename can change
+  anchors without changing either digest. Preserve the anchor delta in the diff.
 
 Compare artifact bytes separately. Pin sources, dependencies, resources, precision, engine, and extensions for exact SVG
 replay. Host PNG and PDF tests compare dimensions, content, and rendered pixels with fixture-specific tolerances.
@@ -224,7 +228,7 @@ export default drawing({
           class="frame"
           {...inset(canvas.inner, frameWidth / 2)}
           stroke="blue"
-          stroke-width={geometric(frameWidth)}
+          stroke-width={geometric(frameWidth, "frameWidth")}
           fill="none"
         />
       </SVG>
