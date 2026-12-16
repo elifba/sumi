@@ -1,0 +1,109 @@
+# Moyo specification
+
+Moyo is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. It owns the
+`lib/`, `cli/`, and `doc/` surfaces with zero UI, zero HTTP server, and zero embedded LLM logic.
+
+Read this overview for module boundaries and canonical vocabulary. Then read the specification owner for each subsystem.
+
+| Document                          | Owns                                                                                                                                                |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Dictionary](../DICT.md)          | Canonical terms and avoided synonyms across `moyo`                                                                                                  |
+| [Drawing](spec/drawing.md)        | TSX runtime, `VNode` tree, structural IDs, W3C standard, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` |
+| [Matrix](spec/matrix.md)          | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant` portability, `Matrix` expansion models, `Axis`, and `Rule`                          |
+| [Protocol](spec/protocol.md)      | `Scene` and `SceneSnapshot`, `Policy` and `Finding`, `Lock`, `SemanticDiff`, `Handle`, `FeedbackPacket`, CLI, and MCP                               |
+| [Implementation Plan](../PLAN.md) | Current state, phased milestones, validation benchmarks, and open tasks                                                                             |
+
+## Core design boundaries
+
+1. **Zero-React 1:1 W3C SVG:** A custom `jsx-runtime` compiles TSX tags directly to plain `VNode` structures without
+   React DOM or Fiber. SVG attributes keep exact W3C SVG spelling (`stroke-width`, `viewBox`, `inkscape:label`).
+2. **Zero pollution:** `exportSVG(vnode)` writes pure W3C SVG with zero synthetic node IDs and zero `data-moyo-*`
+   markers. Browser inspectors map DOM elements to per-occurrence `NodeMeta` in memory through
+   `WeakMap<SVGElement, NodeMeta>`.
+3. **Honest geometry and style split:** Any value that affects point or coordinate computation belongs in `Params` and
+   can alter `geometryHash`. Appearance values outside coordinate math belong in `Style` or `Profile` and alter only
+   `styleHash`.
+4. **Pure engine versus companion workbench:** Moyo runs identically in Node CLI and browser hosts without UI
+   dependencies. Interactive editors, `Draft` or `Review` layers, agent bridge hosting, and hardware `Device` adapters
+   live in the companion `iris` workbench.
+5. **Trusted code versus untrusted SVG data:** TSX `Drawing` modules, imported TypeScript modules, Git baselines, and
+   file `Policy` modules are trusted executable code. The host authorizes those inputs. External SVG files ingested
+   through `Derender` stay strictly on the untrusted data path.
+
+## Library layout (`lib/`)
+
+`lib/` mirrors `cli/` (`lib/src/` with `lib/test/`, alongside `cli/src/` with `cli/test/`). The `lib/src/` root holds
+only `index.ts` and the 12 concern-separated module directories below. The automatic JSX runtime modules live at
+`lib/src/core/jsx/runtime.ts` and `lib/src/core/jsx/dev.ts`, and `package.json` `exports` maps `./jsx-runtime` and
+`./jsx-dev-runtime` to them.
+
+| Layer | Module      | Concern                                       | Responsibilities                                                                                                                                                                                                                                                                                                                                                                                                                                           | Dependency boundary                                                                  |
+| ----- | ----------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 0     | `core`      | SVG document engine and strict codec          | Separate internal units for `VNode`, `NodeMeta`, `core/jsx/{runtime,dev}.ts`, W3C SVG tables and `JSX.IntrinsicElements`, `<Comment>`, `<CDATA>`, `<XMLDecl>`, scope and repeat boundaries, path `d` syntax parsing and rounding, typed `<Style />`, `geometric`, `def`, `normalize`, `PreRender` (`Validate` and `Lint`), `exportSVG`, stateless `Extension` and `Dialect` contract and hook runner, and isolated internal JSON `codec` (`core/codec.ts`) | Zero external dependencies and zero internal dependencies                            |
+| 0     | `geometry`  | 2D computational math                         | `sumi-geometry` algebraic primitives, Bézier curves, `Sweep`, numeric segment evaluation (curves, extrema, lengths, bounds without duplicating path parsing), anchors, `inset`, `place`                                                                                                                                                                                                                                                                    | Zero external dependencies and zero internal dependencies (`Phase 2`: Wasm booleans) |
+| 1     | `canvas`    | Physical sheet and coordinate space           | Pure, JSX-free `Paper`, `Margin`, `Canvas` (`inner`, `trim`, `bleed`, `origin`, `unit`, `Canvas.fit` over a measured `Rect`), `Ruler`, `Grid`                                                                                                                                                                                                                                                                                                              | `geometry` only (zero JSX, zero `core`, zero `scene`)                                |
+| 1     | `derender`  | Untrusted external SVG ingestion              | Exported functions `sanitize`, `evaluate` (`Evaluate`), `include` (`Include`), `extract`, and `decompile` (`Decompile`) over `saxes` in Node and `DOMParser` in browser                                                                                                                                                                                                                                                                                    | `core` (plus `saxes` in Node)                                                        |
+| 1     | `extension` | Built-in SVG dialects and document passes     | Built-in `Dialect` implementations (`inkscape`, `rdf`) and optional pure SVG `Extension` passes built strictly on `core`'s public contract                                                                                                                                                                                                                                                                                                                 | `core` only (proves zero private backdoors into `core`)                              |
+| 2     | `component` | Built-in TSX drawing components               | Pure TSX drawing builders: `<SVG>`, `<Layer>`, `<Repeat>` (public tag and child expansion), `<Tile>`, `<Hatch>`, `<Path>`                                                                                                                                                                                                                                                                                                                                  | `core`, `geometry`, and `canvas`                                                     |
+| 2     | `scene`     | Browserless physical measurement              | `Scene`, `SceneSnapshot` and schema decoder (`moyo.scene/1`), bridges parsed path segments to `geometry` evaluation, geometry and ink bounds (feeding `Canvas.fit`), resolved `<Handle />` positions and guides, 6 spatial predicates, `inventory`, static `inspect` queries (`brief`, `anchors`, `nodes`), canonical SHA-256 `hash` (`geometryHash`, `styleHash`)                                                                                         | `core`, `geometry`, and `canvas` (independent of `matrix`)                           |
+| 3     | `matrix`    | Parametric authoring, handles, and variations | `drawing(...)`, `param.*`, `Profile`, minimum structural `Check`/`Finding`/`Policy` declaration types, `<Handle />` and `solveHandle`, `matrix(...)`, `Axis`, `Rule`, `exclude`, `Variant` (`moyo.variant/1`) and replay, `Provenance`, `inspect matrix` data                                                                                                                                                                                              | `core`, `geometry`, `canvas`, and `scene` (zero reverse import from `audit`)         |
+| 3     | `dom`       | Browser SVG mount and DOM measurement         | `mountVNode` (`WeakMap<SVGElement, NodeMeta>`), `enrichWithDOM` (`getBBox()` to document millimeters)                                                                                                                                                                                                                                                                                                                                                      | `core`, `scene`, and browser DOM (`tsconfig.dom.json`)                               |
+| 3     | `export`    | Production artifact delivery                  | Caller-prepared `--proof` fiducials and fixed-length `M1` lookup tag, host PNG (`rsvg-convert` or `<canvas>`), lazy Rust/Wasm static vector PDF (`usvg`/`svg2pdf`/`lopdf`), A5-to-A4 imposition, XMP                                                                                                                                                                                                                                                       | `core`, `canvas`, and optional host or Wasm encoders                                 |
+| 4     | `audit`     | Verification, guards, and semantic comparison | Built-in `Policy` presets, `.extend(...)`, `Check` execution, whole-set `setFindings`, safe-patch validation, `Lock` (on caller-paired `SceneSnapshot` and `Provenance`), `SemanticDiff` (`moyo.diff/1`)                                                                                                                                                                                                                                                   | `core`, `scene`, and `matrix`                                                        |
+| 5     | `wire`      | Client-agent interaction wire payloads        | `FeedbackPacket` (`moyo.feedback/1`), `OverlayPacket` (`moyo.overlay/1`), `LiveAttention` (`moyo.attention/1`), importing and re-exporting lightweight schema decoders from `matrix`, `scene`, and `audit` without initializing renderers, solvers, or encoders                                                                                                                                                                                            | `core`, `matrix`, `scene`, and `audit` (zero internal engine module imports `wire`)  |
+
+### Public package subpaths
+
+CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) share one public package export map:
+
+- `moyo`: Validated top-level authoring and render facade combining `core`, `geometry`, `canvas`, `component`, `scene`,
+  and `matrix`. It re-exports parametric `drawing(...)` and `matrix(...)`, validated `exportSVG` and `createElement`,
+  and composes `scene` measurement with `Canvas.fit` when fitting a `VNode` tree in one call. Both `moyo/dom` and
+  `moyo/export` run the same resolution and `PreRender` validation pass before consuming a tree.
+- `moyo/jsx-runtime` and `moyo/jsx-dev-runtime`: Automatic JSX runtimes (`lib/src/core/jsx/runtime.ts` and
+  `lib/src/core/jsx/dev.ts`), `Fragment`, and the `JSX` namespace.
+- `moyo/core`, `moyo/geometry`, `moyo/canvas`, `moyo/derender`, `moyo/extension`, `moyo/component`, `moyo/scene`,
+  `moyo/matrix`, `moyo/export`, `moyo/audit`, and `moyo/wire`: Direct headless subpaths with zero DOM types in their
+  `.d.ts` declarations (`moyo/derender` and `moyo/export` route `"browser"` and `"default"` runtimes through conditional
+  `exports`, while `moyo/wire` re-exports lightweight schema decoders without initializing rendering, solving, or export
+  engines).
+- `moyo/dom`: Browser-only `mountVNode` and `enrichWithDOM` entry keeping DOM types out of headless builds.
+
+## Naming conventions
+
+1. **Canonical vocabulary:** Use canonical domain terms from [Dictionary](../DICT.md) across code, module names, CLI
+   flags, schemas, and docs. Reject avoided synonyms listed in `DICT.md`.
+2. **Single-word files and directories (no hyphens or underscores):** Name all Moyo-owned directories and source, test,
+   and documentation files with lowercase ASCII words (`[a-z0-9]+`, plus standard dot-separated suffixes such as `.ts`,
+   `.test.ts`, `.d.ts`, `.md`). Never use hyphens (`-`) or underscores (`_`) in file or directory names. When a role
+   splits by host or sub-concern, use nested single-word directories instead of compound filenames (for example,
+   `core/jsx/runtime.ts`, `core/jsx/dev.ts`, `cli/src/loader/node.ts`, `cli/src/loader/bun.ts`, `export/png/node.ts`,
+   `export/png/browser.ts`, `matrix/solver.ts`). Exceptions are external tool-mandated root files (`package-lock.json`,
+   `.node-version`), standard uppercase repository root files (`README.md`, `LICENSE`, `DICT.md`, `PLAN.md`,
+   `AGENTS.md`), and automatic JSX protocol keys in `package.json` `exports` (`./jsx-runtime`, `./jsx-dev-runtime`).
+   Specification examples such as `parallel-pen.matrix.ts` and `laser-box.matrix.tsx` represent authored consumer paths
+   outside Moyo's own source tree.
+3. **Singular concern-based modules:** Name each library module with one short, singular word describing a single
+   cohesive concern (`core`, `geometry`, `canvas`, `derender`, `extension`, `component`, `scene`, `matrix`, `dom`,
+   `export`, `audit`, `wire`). Avoid generic catch-all names (`util`, `helpers`, `common`, `more`, `misc`) and avoid
+   project-wide context (`svg`, `draw`, `vector`).
+4. **W3C DOM acronym casing:** Keep true acronyms all-uppercase in PascalCase and non-leading camelCase identifiers
+   (`<SVG>`, `<XMLDecl>`, `<CDATA>`, `exportSVG`, `enrichWithDOM`, `exportPNG`, `exportPDF`), and all-lowercase when
+   standalone (`dom/`, `rdf()`, `xmp()`, `svg`). Keep `Id` casing for `"identifier"` suffixes matching W3C DOM
+   `getElementById` (`variantId`, `overlayId`, `questionId`).
+5. **File names versus SVG IDs:** File naming rules govern repository paths only. Authored SVG structural `id` values
+   inside drawings keep the separate [Drawing ID rules](spec/drawing.md#structural-ids-scope-and-stablekey) (`-` inside
+   local IDs and `_` for scope boundaries).
+
+## Design decisions
+
+These decisions guide Phase 1. The [plan](../PLAN.md#validation-ladder-and-benchmarks) lists the evidence still needed.
+
+| Topic                                                                 | Owner document                                        | Status                        |
+| --------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
+| Deterministic root hoisting order for `<Style>` and `def`             | [Drawing](spec/drawing.md#typed-style-and-hoisting)   | Settled                       |
+| `Canvas`, `Paper`, and `Margin` contract (`scale` deferred)           | [Drawing](spec/drawing.md#canvas-paper-and-margin)    | Settled (`Phase 2: scale`)    |
+| Numeric rounding policy and SVG precision scope                       | [Drawing](spec/drawing.md#tsx-runtime-and-vnode-tree) | Settled                       |
+| Initial 2D geometry MVP types and Wasm boolean deferral               | [Drawing](spec/drawing.md#two-dimensional-geometry)   | Settled (`Phase 2: booleans`) |
+| TypeScript authoring API for `drawing(...)` and `matrix(...)`         | [Matrix](spec/matrix.md#authoring-api)                | Settled                       |
+| Hybrid CLI runtime (`Node 26+` dev/npm plus `bun --compile` releases) | [Protocol](spec/protocol.md#cli-and-mcp-surface)      | Settled                       |

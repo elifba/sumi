@@ -1,0 +1,290 @@
+# Matrix specification
+
+This document specifies parameterized `Drawing` authoring, `Params` versus `Style` hashes, portable `Variant` files,
+`Matrix` expansion models, `Axis` semantics, and `Rule` definitions. Client protocols, inspection, and `SemanticDiff`
+live in the [Protocol specification](protocol.md).
+
+- [Ownership and boundaries](#ownership-and-boundaries)
+- [Parametric Drawing contract](#parametric-drawing-contract)
+- [Variant and Provenance](#variant-and-provenance)
+- [Canonical hashes](#canonical-hashes)
+- [Matrix expansion models](#matrix-expansion-models)
+- [Axes](#axes)
+- [Rules and exclusions](#rules-and-exclusions)
+- [Authoring API](#authoring-api)
+
+## Ownership and boundaries
+
+1. **One `Drawing` spectrum:** Static `<SVG />` files and parameterized `drawing(...)` modules share the same `Drawing`
+   concept. Adding one parameter to a static file requires zero vocabulary shift.
+2. **Domain logic stays outside the engine:** Publication structures like chapters, books, product codes, and
+   promotional wrappers belong in consumer projects like `kata`, never inside `moyo`.
+3. **One format for variation and replay:** Every cell inside a `Matrix` and every standalone exported configuration is
+   a `Variant`.
+
+## Parametric Drawing contract
+
+A loadable `Drawing` or `Matrix` file exports one default entry, while authors share ordinary named components and
+helpers. A parametric `Drawing` declares typed `params`, optional `style` defaults, named `profiles`, optional
+drawing-local `checks`, and a pure `render(params, { Handle })` function (the second argument is optional for authors).
+Iris reads these schemas to build its controls.
+
+`matrix` owns `drawing(...)`, `param.*`, `Profile`, `<Handle />` with `solveHandle`, `matrix(...)`, `Axis`, `Rule`,
+`exclude`, and `Variant` (`moyo.variant/1` strict decoding via `core`'s shared `codec` plus single-pass replay). To
+avoid reverse coupling with `audit`, `matrix` also defines the minimal structural declaration types (`Check`, `Finding`,
+and the `Policy` interface shape) beside `drawing(...)` and `matrix(...)` so drawing-local `checks` callbacks receive
+inferred `{ params, scene, style }` types cleanly. `audit` imports those same types and owns built-in Policies
+(`builtin.print`, `builtin.plotter`, `builtin.laser`), `.extend(...)`, Check execution, whole-set `setFindings`, and
+suggestion validation. Authored assemblies import built-in Policies (such as `builtin.laser`) from `moyo/audit`, while
+`matrix` only retains the declaration, preserves whole-set evaluation after expansion, and enforces single-cell replay
+limits. Canonical dual hashes (`geometryHash`, `styleHash`) live in `scene` so static `<SVG />` drawings fingerprint
+without importing `matrix`. Each Check receives `{ params, scene, style }` and returns a Finding. The split between
+`Params` and `Style` follows the role of each value.
+
+- **Coordinates use `Params` (`geometryHash`):** Values that enter coordinate math belong in `Params` (such as `cols`,
+  `rows`, `unit`, `slant`, `material` kerf offsets, or `frameWidth` in `inset(grid.box, frameWidth / 2)`). When a
+  `Param` controls geometric inset math, `Style` overrides cannot alter that element's stroke weight.
+- **Appearance uses `Style` or `Profile` (`styleHash`):** Values outside coordinate math belong in `Style` or `Profile`.
+  Examples include `stroke`, `fill`, `dash`, `opacity`, `visible`, and non-geometric stroke weights (`.angle`, `.minor`,
+  `.major`).
+
+Companion tools apply `Profile` switches (`outlined` versus `filled`) and local `Style` overrides with zero re-layout
+and zero change to `geometryHash`. Because a `Profile` can change visible ink bounds or hide guides, `scene` and `audit`
+reuse cached geometry and refresh affected print checks and inventory.
+
+## Variant and Provenance
+
+A Variant captures one render. Exactly one source shape occurs at the top level and repeats unchanged in `provenance`. A
+standalone source uses `{ drawing }`. A cell uses `{ matrix, variantId }`, including cells with anonymous render
+functions. Reject conflicting or mismatched identities. Store effective `params`, `style`, `profile` (a name or `null`),
+and serialization `precision`. The following shape uses illustrative digests. Only a renderer can supply the actual
+values.
+
+```json
+{
+  "schemaVersion": "moyo.variant/1",
+  "drawing": "copperplate.tsx",
+  "precision": 4,
+  "params": { "cols": 15, "rows": 10, "slant": 55, "step": 5, "unit": 6, "frameWidth": 0.6 },
+  "profile": "outlined",
+  "style": { ".minor": { "strokeWidth": 0.16, "opacity": 0.6 }, ".frame": { "stroke": "#1e40af" } },
+  "provenance": {
+    "drawing": "copperplate.tsx",
+    "geometryHash": "f5aa22ca91d0e841c3b7a4f2d1980c4e5b73a2f16c8d9401a3f28e7b11c059ab",
+    "styleHash": "ff79292f4a83b120e7c4d95210a63b8f24d1e7c9580ab31f7c2e41d90b3872cd",
+    "moyoVersion": "0.1.0"
+  }
+}
+```
+
+Static drawings use `params: {}` and `profile: null`. Resolve source paths relative to the Variant file. Browser hosts
+supply an equivalent base and resolver. Hosts authorize code and resources before loading them. A Variant carries data
+only. It cannot archive source, dependencies, or Paper methods.
+
+**Replay** resolves the default entry and locates a cell by its original ID after exclusion. Decode the saved effective
+inputs against the current schema and render once. Skip Rule application. Recompute derived values from the effective
+inputs for inspection. Compare both digests at the saved precision before applying new overrides. Report unsupported
+versions, missing cells, invalid values, and digest mismatches separately. A changed source with identical projections
+requires a separate source fingerprint to detect. A deliberate edit produces new Provenance. Never compare the edited
+output against the old digests as a replay test.
+
+### Canonical hashes
+
+Use SHA-256 over compact UTF-8 JSON without a BOM or final newline. Preserve whitespace inside strings. Encode each
+projection as `[1, kind, precision, payload]` with `kind` equal to `"geometry"` or `"style"`. Recursively sort object
+keys by UTF-16 code unit and emit key/value pairs in that order. Use ECMAScript `JSON.stringify` for individual strings
+and finite numbers. Keep array order. Apply the [SVG numeric rules](drawing.md#tsx-runtime-and-vnode-tree) before
+encoding. Store 64 lowercase hexadecimal characters. Display and Proof tags can use the first eight.
+
+- Geometry contains the Canvas unit, positioned boxes, viewBox, and ordered placement tree. Include element kind,
+  geometry attributes, transforms, significant text, font metrics inputs, and resolved reference geometry. Keep hidden
+  placements in this projection. Exclude identifiers, class names, and appearance. Resolve supported CSS geometry first.
+  If either projection remains unresolved, report incomplete evidence and withhold the hashes.
+- Style contains the ordered resolved appearance records for those occurrences, including visibility, inherited paint,
+  and referenced paint servers. A class change matters only through its effects. A geometry edit can also change Style.
+  Compare matching occurrences independently of the document digests.
+- Both projections omit source locations, Handles, Overlays, Proof marks, comments, and descriptive RDF. A pure ID
+  rename can change anchors without changing either digest. Preserve the anchor delta in the diff.
+
+Compare artifact bytes separately. Pin sources, dependencies, resources, precision, engine, and extensions for exact SVG
+replay. Host PNG and PDF tests compare dimensions, content, and rendered pixels with fixture-specific tolerances.
+
+A batch `Manifest` wrapper over multiple `Variant` records stays deferred until a concrete consumer needs matrix locks.
+Single-`Variant` behavior remains unchanged.
+
+## Matrix expansion models
+
+Probing multi-sheet workflows in `iris` yielded three canonical `Matrix` models, typed as a TypeScript union that
+rejects conflicting `drawing`, `drawings`, and `render` fields:
+
+| Kind         | Shape                                                            | Inference rule                                 | Concrete example                                                                                                    | Key requirement                                                                       |
+| ------------ | ---------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `cartesian`  | Multi-axis outer product (`A × B × C`)                           | `axes` with one `render` function or `Drawing` | Parallel Pen (`4 × 3 × 2`, two exclusions), Plotter Sweep (`petals × twist`)                                        | Shared `geometryHash` detection across `Profile` presets (`outlined` versus `filled`) |
+| `collection` | Named independent `drawings` with zero or optional shared `axes` | `drawings` map present without `kind`          | Book Figures (`4 diagrams × 3 profiles`), Brand & Labels (`favicon-16`, `badge-64`, `label-90x50`, `header-200x48`) | Shared profile tokens across figures and per-variant readability checks               |
+| `assembly`   | Physically coupled parts sharing `params`                        | Explicit `kind: "assembly"`                    | Laser Box (`front`, `back`, `left`, `right`, `bottom`, `lid`)                                                       | Cross-part geometry constraints (`material` kerf fit between `slot` and `tab`)        |
+
+A single `Matrix` engine normalizes inferred `kind` once and supports all three models without forcing assemblies or
+collections into artificial grids.
+
+**Cell identity.** A lone drawing or part key identifies a cell without selectable axes. Otherwise use
+`encodeURIComponent(JSON.stringify([key, ...pairs]))`, where `key` is the drawing or part key or `null`. Each pair
+contains the axis name and serialized value in declaration order. Canonicalize object keys as above. Compute this ID
+after exclusion and before Rules. A custom `variantId(ctx)` reads the same original row. Reject empty or duplicate IDs
+and IDs containing whitespace, `#`, or `/`. Iris display order has no effect.
+
+## Axes
+
+Each `Axis` represents one grouping or slice dimension of a `Matrix` (`nib`, `paper`, `profile`, `part`, `drawing`).
+Through `inspect matrix`, `moyo` exposes axis origin metadata so interactive clients and agents know how to handle each
+axis:
+
+- **`values` axis:** Backed by discrete enumerated choices (`nib: [3.0, 3.8, 4.5, 6.0]`, `paper: ["a4", "a5"]`).
+  Optional unapplied candidates come from the underlying `Drawing` `Param` schema or explicit
+  `axis(values, { candidates })` hints.
+- **`computed` axis:** Derived structurally from public `derive` expressions or `drawings` keys (`part` by default for
+  `assembly`, `drawing` by default for `collection`). Private `derive` intermediates (such as internal file paths or
+  lookup records) stay out of exported `computed` axes. Interactive tools filter by `computed` values instead of adding
+  or removing them.
+
+UI layout concepts such as table row, column, or slice hints stay outside `moyo` in companion tools (`iris`). Companion
+tools read default axis priority from declaration order in `axes`. A `Matrix` can also expose high-level `sharedSummary`
+constants (such as `"Joinery finger tab 12 mm"`) for catalog inspection.
+
+**Important distinction:** Not every `Param` becomes an `Axis`, and non-`Param` concepts like `Profile` or `part` can
+act as axes.
+
+## Rules and exclusions
+
+A `Matrix` supports two transformation hooks alongside pure expansion:
+
+- **`Rule`:** Authoring logic declared via `rule(id, { title?, intent, when?, apply })` that adapts `params`, `profile`,
+  or `style` for matching subsets. `apply` returns `{ params?, profile?, style? }`.
+- **`exclude`:** One predicate or an array of predicates that prune invalid combinations before rendering (inspired by
+  `kata` `Variants.exclude`).
+
+Expansion uses serialized values. The readonly row contains the selected drawing or part key, Param values, Profile
+name, and public computed axes. Reserve `profile`, `drawing`, and `part` for those roles. Reject ambiguous names. Type
+the callbacks from the Param builders and literal axis choices.
+
+1. Start from Drawing defaults and shared Matrix defaults. Expand drawing keys first, then selectable axes in
+   declaration order, last axis fastest. Preserve each list's order for `sequence`. Reject empty lists and products
+   above the host's reported cell limit before allocation. An absent axis list yields one row per drawing.
+2. Apply the axis values. One pure `derive(row)` returns public computed fields. Keep private intermediates local.
+3. Drop rows that match any `exclude` predicate. Reject total exclusion. Assign and validate the remaining IDs.
+4. Match every `when` against the original derived row. An object matches all its fields by serialized value. A missing
+   `when` matches all rows. Expose matches as `targets: variantId[]` per Rule.
+5. Run matched `apply` callbacks in order against the current row. Later patches replace individual Params or the
+   Profile name and merge Style by selector and property. Apply explicit cell overrides next and CLI overrides last.
+   Recompute derived fields after each change. Keep the original ID and matches. Reject a final row that violates an
+   exclusion. Replay uses the saved effective values in place of this step.
+6. Hydrate the render inputs, render each cell, and compute Provenance. Then `audit` evaluates local Checks, per-cell
+   Policy, and whole-set Checks. A standalone replay cannot certify a whole-set Check without its peers.
+
+All external inputs decode from `unknown` through one runtime schema that rejects unknown keys, non-finite numbers,
+invalid choices, and out-of-range authored or `Rule` results. Value clamping applies strictly to interactive
+`<Handle />` gestures. Cross-variant deduplication tracks `geometryHash` matches across generated `Variant` outputs to
+surface shared layouts automatically.
+
+## Authoring API
+
+Authors define parametric drawings with `drawing(...)` using canonical `param.*` builders (`param.mm`, `param.deg`,
+`param.int`, `param.num`, `param.enum`, `param.bool`, `param.paper`). In JSON (`Variant` files and CLI `--set`),
+`param.paper(defaultPaper, choices?)` serializes as a preset name string (such as `"a6"`) or a
+`{ width, height, unit, name }` object. Preset names match exactly. Compare custom papers by all four fields. A custom
+paper remains distinct from a preset with the same size. Hydrate Paper before calling `render`.
+
+These excerpts assume imports of the builders, Checks, and drawing Components. Example module paths such as
+`copperplate.tsx`, `parallel-pen.matrix.ts`, and `laser-box.matrix.tsx` represent consumer paths outside Moyo's own
+source tree. The Copperplate frame binds its width directly to a Param. The full benchmark also includes the grid and
+hatching.
+
+```tsx
+// copperplate.tsx (standalone parametric Drawing)
+export default drawing({
+  params: {
+    cols: param.int(15, [5, 30]),
+    rows: param.int(10, [5, 30]),
+    slant: param.deg(55, [45, 65]),
+    step: param.int(5, [2, 10]),
+    unit: param.mm(6, [3, 12]),
+    frameWidth: param.mm(0.6, [0.1, 1.2]),
+  },
+  style: { ".angle": { stroke: "green", strokeWidth: 0.12 } },
+  profiles: { outlined: {}, filled: { ".frame": { fill: "#dbeafe" } } },
+  checks: [slantClearance],
+  render({ cols, rows, slant, step, unit, frameWidth }) {
+    const canvas = Canvas({ width: cols * unit, height: rows * unit });
+    return (
+      <SVG canvas={canvas}>
+        <Guides cols={cols} rows={rows} slant={slant} step={step} unit={unit} />
+        <rect
+          class="frame"
+          {...inset(canvas.inner, frameWidth / 2)}
+          stroke="blue"
+          stroke-width={geometric(frameWidth)}
+          fill="none"
+        />
+      </SVG>
+    );
+  },
+});
+```
+
+The next modules show the three expansion models. Each has its own default export. The Parallel Pen Matrix produces 24
+candidates and excludes two. The remaining 22 cells include 12 thin-nib matches. The collection assumes both drawings
+declare `light` and `dark`. It produces four distinct IDs.
+
+```tsx
+// parallel-pen.tsx
+export default drawing({
+  params: {
+    nib: param.mm(4.5, [1.5, 6]),
+    paper: param.paper(Paper.a4, [Paper.a4, Paper.a5, Paper.a6]),
+    slant: param.deg(78, [65, 85]),
+    slantStep: param.mm(6, [2, 14]),
+  },
+  profiles: { outlined: {}, filled: { ".band": { fill: "#dbeafe" } } },
+  render(params) {
+    return <ParallelPenSheet {...params} />;
+  },
+});
+```
+
+```ts
+// parallel-pen.matrix.ts
+import ParallelPen from "./parallel-pen.js";
+export default matrix({
+  drawing: ParallelPen,
+  axes: { nib: [3.0, 3.8, 4.5, 6.0], paper: ["a4", "a5", "a6"], profile: ["outlined", "filled"] },
+  rules: [
+    rule("thin-nib-clearance", {
+      title: "Thin nibs",
+      intent: "Lift slant spacing to 2.2x nib at 80 deg for 3.8 mm and thinner nibs.",
+      when: ({ nib }) => nib <= 3.8,
+      apply: ({ nib }) => ({ params: { slantStep: nib * 2.2, slant: 80 } }),
+    }),
+  ],
+  exclude: ({ nib, paper }) => nib === 6.0 && paper === "a6",
+});
+```
+
+```ts
+// book-figures.matrix.ts (collection over independent drawings and profiles)
+export default matrix({
+  drawings: { fig1: FigureOne, fig2: FigureTwo },
+  axes: { profile: ["light", "dark"] },
+});
+```
+
+```tsx
+// laser-box.matrix.tsx (coupled assembly sharing params and cross-part policy)
+export default matrix({
+  kind: "assembly",
+  params: { width: param.mm(120, [60, 240]), kerf: param.mm(0.15, [0.05, 0.3]) },
+  drawings: {
+    front: (v) => <BoxPanel side="front" {...v} />,
+    left: (v) => <BoxPanel side="left" {...v} />,
+  },
+  policy: builtin.laser.extend({ add: [slotTabKerfCheck] }),
+});
+```

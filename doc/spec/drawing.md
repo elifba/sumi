@@ -1,0 +1,366 @@
+# Drawing specification
+
+This document specifies the `core`, `geometry`, `canvas`, `extension`, `component`, `derender`, and `export` boundaries
+for a pure 2D SVG `Drawing`. Parametric `Variant` definitions and multi-variant `Matrix` expansion live in the
+[Matrix specification](matrix.md).
+
+- [Ownership and boundaries](#ownership-and-boundaries)
+- [TSX runtime and VNode tree](#tsx-runtime-and-vnode-tree)
+- [Structural IDs, scope, and stableKey](#structural-ids-scope-and-stablekey)
+- [W3C SVG standard and PreRender](#w3c-svg-standard-and-prerender)
+- [Typed Style and hoisting](#typed-style-and-hoisting)
+- [Canvas, Paper, and Margin](#canvas-paper-and-margin)
+- [Two-dimensional geometry](#two-dimensional-geometry)
+- [Components and Extensions](#components-and-extensions)
+- [Derender](#derender)
+- [Export](#export)
+- [Proof registration](#proof-registration)
+
+## Ownership and boundaries
+
+1. **Pure 2D vector scope:** `moyo` targets print, pen plotters, laser or vinyl cutters, and 2D vector graphics. Solid
+   3D modeling is out of scope.
+2. **Side-effect-free drawing files:** A `Drawing` module exports one default static `<SVG />` tree or parameterized
+   `drawing(...)` definition with no disk writes.
+3. **Zero output pollution:** `exportSVG(vnode)` writes pure W3C SVG only. It never writes synthetic IDs or
+   `data-moyo-*` attributes.
+
+## TSX runtime and VNode tree
+
+When `tsconfig.json` sets `"jsx": "react-jsx"` and `"jsxImportSource": "moyo"`, TSX tags compile to a plain `VNode`
+runtime (`core/jsx/runtime.ts`) without React. Function components take typed props and return `VNode` subtrees without
+`instance_eval` or implicit `self`.
+
+The `jsx` and `jsxs` runtime functions evaluate function components eagerly. They normalize nested arrays, `<Fragment>`,
+omitted booleans or `null` or `undefined`, text, and numeric `0` (preserving `0`). An explicit `kind` field keeps
+meta-nodes and XML nodes separate from namespaced SVG elements, and solver callbacks stay out of serializable trees.
+
+```ts
+export type NodeMeta = {
+  readonly stableKey: string;
+  readonly fillable?: boolean | "mixed";
+  readonly strokeWidthLocked?: boolean;
+  readonly origin: "authored" | "derendered";
+  readonly source?: { readonly fileName: string; readonly lineNumber: number; readonly columnNumber: number };
+};
+
+export type VNode =
+  | {
+      readonly kind: "element";
+      readonly tag: string;
+      readonly attrs: Readonly<Record<string, unknown>>;
+      readonly children: readonly VNode[];
+    }
+  | { readonly kind: "text" | "comment" | "cdata" | "xml-decl"; readonly text: string }
+  | { readonly kind: "style" | "handle"; readonly attrs: Readonly<Record<string, unknown>> };
+```
+
+`VNode` records are immutable authoring values with no per-occurrence mutable `meta`. A document normalization pass
+resolves scopes, hoists styles and `def(...)` entries, and builds a separate occurrence `NodeMeta` table. Reusing one
+`<path id="./rib" />` under `left` and `right` yields two distinct occurrences without mutating shared authored nodes.
+
+In development builds (`"jsx": "react-jsxdev"`), `jsxDEV` (`core/jsx/dev.ts`) records exact source file and line
+numbers. Raw XML uses explicit nodes (`<Comment>`, `<CDATA>`, `<XMLDecl>`) instead of JSX comments that compilers drop.
+`<XMLDecl>` and pre-root `<Comment>` nodes precede the single `<svg>` root. A declaration can occur only once, first. A
+document fragment can carry this sequence. Runtime-only bindings, including solver functions, stay in a side table.
+
+Static strings and conditional arrays work for `class` and `points` attributes to keep source readable. JSX `key` stays
+distinct from SVG `id` and `<Repeat keys={...}>`. The automatic runtimes consume a separate JSX key without emitting it.
+The root `moyo` entry also exports `createElement` for the spread-before-key emit path. It normalizes children and
+removes the JSX key under the same rules. If the transformer omits source information, leave `source` absent.
+
+**Multi-mount browser isolation:** `mountVNode` (`moyo/dom`) stores per-occurrence `NodeMeta` in
+`WeakMap<SVGElement, NodeMeta>` per mount. When a host shows multiple SVGs at once (such as `Matrix` cards or `Diff`
+sides), each live SVG mounts in an isolated DOM tree. Shadow DOM, `<iframe>`, or raster previews prevent duplicate SVG
+ID and `<style>` selector collisions.
+
+**Numeric precision:** Geometric math runs in full IEEE 754 `number` precision. `exportSVG(vnode, { precision: 4 })`
+rounds numeric SVG attributes and parsed numeric values inside `d`, `points`, transforms, and CSS lengths to `precision`
+decimal places (default `4`, integer from 0 through 100). Round the shortest round-tripping decimal representation to
+nearest, with ties away from zero. Reject nonfinite numbers. The serializer strips trailing fractional zeros, normalizes
+`-0` to `0`, and keeps IDs, text content, and private metadata strings verbatim. Unit rules live under
+[Canvas, Paper, and Margin](#canvas-paper-and-margin).
+
+## Structural IDs, scope, and stableKey
+
+Resolve authored IDs and references before hoisting. An element with an explicit ID opens a scope for its children.
+Resolve its own attributes in the parent scope. Named Repeat entries open one scope per iteration.
+
+- **Plain `id`:** Simple IDs stay verbatim, such as `id="frame"`, `id="Guides"`, and `id="Slants"`.
+- **Hyphen (`-`) for words and repeat counters:** Local IDs use `kebab-case`. A named `<Repeat id="slant-row" n={3}>`
+  sets scopes `slant-row-0`, `slant-row-1`, and `slant-row-2` (with optional `start` or `keys`), so `./part` inside it
+  resolves to `slant-row-0_part`.
+- **Underscore (`_`) for scope boundaries only:** Scoped composition separates ancestor segments with `_`, as in
+  `left_rib` and `row-2_col-3_dot`. Authored local IDs cannot contain `_`.
+
+Relative scope markers work in `id`, `url(#...)`, `href="#..."`, `xlink:href="#..."`,
+`<Style rules={{ "#./...": ... }} />`, and `<Handle id="./..." />`:
+
+- Repeat keys replace the decimal counter. Require distinct nonempty strings of ASCII letters, digits, or hyphens. A
+  keyed Repeat provides persistent anchors only to children with explicit relative IDs.
+- `./part` joins the nearest ancestor scope with `_`, or writes plain `part` at root level.
+- `../part` moves up one scope level before joining. If a path steps past the root scope, `Validate` fails.
+- Scope-less `<g>`, `<Fragment>`, and function components pass the current scope down unchanged.
+- When a child inside an anonymous `<Repeat n={3}>` uses `./`, the repeat injects the index (`gallery-0_part`, or
+  `part-0` at root). If `part-0` at root collides with an authored sibling, `Validate` fails. When children declare no
+  `id`, no `id` enters the SVG.
+
+Resolve scopes before hoisting. Collect reachable `def(...)` declarations once per document. An import alone never
+registers a global definition. Preserve underscores and dots in external IDs. CSS escapes literal dots. In `inspect`,
+`#ZIGZ.DOWN` is a literal ID.
+
+Every rendered occurrence receives a deterministic, class-independent `stableKey` inside `NodeMeta` and `SceneSnapshot`:
+
+- Nodes with a resolved SVG `id` take `#<id>`, such as `#frame` or `#left_rib`.
+- Anonymous nodes build a `/`-separated path from the nearest ancestor `#<id>` (or `/svg` when no ancestor has an `id`).
+- Under each parent, an only child of its tag uses `tag`. Siblings that share a tag use 0-based `tag[i]` (such as
+  `#slant-row-2/path` or `#Squares/path[0]`).
+
+For a `use` instance, prefix the referenced root key with the placement key and `/`. For example, `#dot-2/#dot/circle`
+identifies the circle in the second placement. Apply the same rule recursively. The Scene links each instance to its
+definition. The mount maps the actual `use` element to its placement. A hit on that element alone cannot identify a
+specific descendant of its instance.
+
+Because `stableKey` ignores CSS `class` attributes, style edits do not break element anchors. If a sibling is prepended,
+anonymous keys shift. Use explicit IDs for persistent targets. If an anonymous path loses its unique correspondence,
+detach its pins and report its Locks as ambiguous. A reused array index alone cannot establish identity.
+
+## W3C SVG standard and PreRender
+
+Static JSX types catch misspelled identifier attributes and wrong value types on declared attributes. Because TypeScript
+permits unknown hyphenated JSX names (such as `stroke-wdith`), `JSX.IntrinsicElements` and runtime `PreRender` tables
+derive from one versioned SVG vocabulary.
+
+All public serialization, mount, and export paths invoke `PreRender` (`lib/src/core`, exposed via `moyo/core`):
+
+- **Validate:** Enforces hyphenated attribute names, spreads, namespace bindings, mandatory W3C element content-model
+  nesting, and unique resolved IDs. Authored local ID segments must match `^[A-Za-z][A-Za-z0-9-]*$`, so authored
+  resolved IDs match `^[A-Za-z][A-Za-z0-9-]*(?:_[A-Za-z][A-Za-z0-9-]*)*$`. When external passthrough IDs from `Derender`
+  keep structural `origin: "derendered"` provenance and are valid XML `NCName` values, they stay verbatim. `Validate`
+  also rejects broken `url(#...)`, `href="#..."`, or `xlink:href="#..."` references, invalid `../` scope depth,
+  conflicting `def(...)` IDs, and duplicate `<Handle />` IDs.
+- **Lint:** Emits non-fatal advisory warnings only, such as empty layers, zero-dimension shapes, or hidden geometry.
+
+## Typed Style and hoisting
+
+Authoring APIs never accept raw CSS strings. TSX element attributes and emitted CSS use exact W3C SVG spelling
+(`stroke-width`, `stroke-dasharray`, `fill-opacity`, `viewBox`, `inkscape:label`). Typed `Style` rule objects
+(`drawing.style`, `drawing.profiles`, `<Style rules={...} />`, and `Variant.style`) use camelCase keys that `moyo`
+compiles to concrete CSS without `var(...)`:
+
+- `fill` maps to `fill`
+- `fillOpacity` maps to `fill-opacity`
+- `stroke` maps to `stroke`
+- `strokeWidth` maps to `stroke-width` (non-geometric appearance weights only)
+- `strokeOpacity` maps to `stroke-opacity`
+- `strokeLinecap` maps to `stroke-linecap`
+- `strokeLinejoin` maps to `stroke-linejoin`
+- `dash` (`"solid" | "dashed" | "dotted" | readonly number[]`) maps to `stroke-dasharray` in active canvas units
+- `opacity` maps to `opacity`
+- `visible: false` emits `display: none` (`visible: true` restores display on that element without overriding a hidden
+  ancestor)
+
+**Cascade.** Typed selectors accept a single tag, class, or ID, including scoped ID references before resolution. Keep
+each block's declaration order. Never coalesce repeated selectors across intervening rules. Map `solid` to `none`,
+`dashed` to `4 2`, and `dotted` to `1 2` in active units. Reject empty, all-zero, negative, or nonfinite dash lists.
+
+Keep external stylesheets and inline declarations in their original context. For authored content, emit `drawing.style`,
+then typed blocks in document order, then the selected Profile and effective Variant overrides. This is source order.
+Resolve CSS inheritance, importance, specificity, presentation attributes, and inline styles before computing
+appearance. If a higher-priority declaration blocks a requested edit, report the conflict. Do not report an ineffective
+edit as applied.
+
+Only Derender accepts external CSS. Resolve geometry properties such as `r`, `width`, and `d` before computing geometry.
+If supported static processing cannot determine a property, mark dependent measurements unresolved. Exclude such output
+from definitive hashes and automatic repairs.
+
+**Fill editing.** Moyo preserves authored SVG fill on open paths and polylines under W3C SVG2 implicit fill closure. The
+`fillable` field in `NodeMeta` and `Scene` is a per-target editing hint derived across `g` and `use` with cycle
+protection. Rectangles, circles, ellipses, polygons, and paths with every subpath explicitly closed support fill edits.
+Lines, polylines, and paths with open subpaths do not. Report `"mixed"` for heterogeneous targets. Disable group fill
+controls unless all relevant leaves support them. Never close a path or clear its authored fill to enforce an editing
+hint.
+
+**Geometric widths.** A computed number carries no dependency information. Authors bind a geometry-dependent width with
+`stroke-width={geometric(frameWidth)}`. The `geometric` helper marks the value for the resolution pass. Emit only the
+numeric width in SVG. Ordinary numeric presentation attributes remain editable. Propagate the restriction to affected
+descendants and placements. Reject any Style, Profile, or Rule override that changes a protected width, including
+through a class or ancestor. Report `strokeWidthLocked` for those targets. A Param change can update both inset and
+width. Preserve imported presentation attributes as data without inferring a Param dependency.
+
+**Hoisting order:** After ID scope resolution completes, `moyo` collects `<Style>` and `def(...)` entries in pre-order
+traversal. For authored roots, emit `<title>`, `<desc>`, RDF metadata, root definitions, the hoisted stylesheet, and
+then the body. Combine existing root definitions with collected declarations. Deduplicate `def(...)` entries by resolved
+ID and keep the first occurrence. Conflicting definitions with the same ID fail `Validate`. Keep nested definitions in
+their local scope. Preserve imported child order during round trips.
+
+## Canvas, Paper, and Margin
+
+`Paper`, `Margin`, and `Canvas` are immutable value objects derived from `sumi` with explicit layout boxes, origins,
+facing spreads, and content sizing:
+
+- **Validation, defaults, and rotation:** `Paper` `width` and `height` must be finite and positive (default
+  `unit: "mm"`, `name: "custom"`). `Margin` and bleed take one to four finite nonnegative sides in CSS order. Only
+  `Margin` reduces `inner` (`left + right < width`, `top + bottom < height`). `bleed` expands outward from `trim` with
+  non-negative sides (default `0`). `rotate()` swaps dimensions and rotates both `Margin` and `bleed` clockwise by 90
+  degrees (`[top, right, bottom, left]` becomes `[left, top, right, bottom]`), even on squares. Resolve facing sides
+  before rotation. Rotate an explicit trim origin as `[−oy − height, ox]` about local zero. Recompute named origins.
+  `portrait()` and `landscape()` leave squares and matching orientations unchanged. `.with(...)` returns a new value.
+- **`Paper` type and presets:** `Paper` acts as both TypeScript type and value with zero global mutable registry.
+  Authors use read-only presets (`Paper.a4`, `Paper.a5`, `Paper.a6`, `Paper.us`, `Paper.business`, `Paper.icon64`) or
+  create local sizes via `Paper({ width, height, unit, name })`.
+- **Positioned boxes (`inner`, `trim`, `bleed`):** `Canvas` exposes `inner`, `trim`, and `bleed` as positioned `Rect`
+  values in active units. After conversion to PDF points, they supply the PDF `ArtBox` (`inner`), `TrimBox` (`trim`),
+  and `MediaBox` (`bleed`). When `bleed` equals zero, `bleed` matches `trim`. When `bleed` exceeds zero, `exportSVG`
+  sets the SVG viewport and `viewBox` to `bleed`.
+- **First-class `origin`:** `Canvas` stores `origin` to set the top-left coordinate of `trim`. Allowed values are
+  `"inner"` (default, `(-left, -top)` so `inner` starts at `(0, 0)`), `"paper"` (`(0, 0)`), `"center"`
+  (`(-width / 2, -height / 2)`), or `[ox, oy]`.
+- **Facing spreads:** `Margin` accepts `{ top, bottom, inside, outside }` with `side: "recto" | "verso"`. `recto` maps
+  `left = inside` and `right = outside`. `verso` maps `right = inside` and `left = outside`.
+- **Units and physical protocol coordinates:** Bare numbers inside a `Drawing` use `canvas.unit` (`"mm"`, `"cm"`,
+  `"in"`, `"pt"`, `"px"`, default `"mm"`). Convert mixed units explicitly with `convertUnit(value, from, to)` or
+  `canvas.toUnit(value, from)` using exact constants (`1 in = 25.4 mm = 72 pt = 96 px`, `1 cm = 10 mm`). `param.mm`
+  values stay in millimeters until the author converts them. Protocol points ending in `Mm` measure millimeters from
+  `trim`'s top-left corner (`x` right, `y` down). Every `Scene` publishes forward and inverse transforms between local
+  coordinates, document millimeters, and PDF points (bottom-left origin relative to `MediaBox`). Architectural `scale`
+  stays in Phase 2 (`scale = 1` default).
+- **Content-fit sizing (`Canvas.fit`):** `Canvas.fit(bounds, { padding: 0, unit: "mm", origin: "inner" })` computes a
+  fitted `Canvas` from a measured `Rect` (`bounds`), translation, and nonnegative padding margins with zero SVG parsing.
+  `scene` measures geometry bounds by default (or explicit ink bounds) in a known coordinate space, resolves missing
+  viewports or font metrics before fitting, and propagates `needs-dom` when required measurements remain unknown. Keep
+  explicit ink-fitted sheets fixed across later `Profile` changes, and reject empty or zero-area bounds. The root `moyo`
+  facade composes measurement and `Canvas.fit` into a single-call helper on a `VNode` tree.
+- **Imported viewports and host metadata:** Unitless imported SVG viewports (such as `width="180" height="90"`) convert
+  as CSS `px` at 96 DPI instead of assuming millimeters. Active `unit`, `origin`, `viewBox`, positioned `boxes`, and
+  optional studio `medium` hints (`"paper"`, `"transparent"`, `"wood"`, `"acrylic"`, `"dark"`) flow through
+  `SceneSnapshot.canvas`. Export the actual viewport and viewBox. Keep studio hints and inspection guides private.
+  Compose nested viewport, `preserveAspectRatio`, and element transforms. Require a host viewport for unresolved
+  percentages. Report unresolved physical dimensions until the host supplies it.
+
+For a 100 × 60 mm sheet, use margins `[5, 8, 7, 10]`, bleed `[1, 2, 3, 4]`, and the inner origin. The inner size is 82 ×
+48 mm. The viewBox is `-14 -6 106 64`. Local zero maps to document (10, 5) mm and PDF (14, 58) × 72 / 25.4 points.
+Exclude screen zoom from both mappings.
+
+## Two-dimensional geometry
+
+The `geometry` module remains pure TypeScript on top of `sumi-geometry` algebraic values (`Point`, `Vec`, `Segment`,
+`Line`, `Rect`, `Parallelogram`, `Circle`, `Ellipse`, `Arc`, `Polygon`, `Polyline`, `Bezier`, `Equation`, `Sweep`) plus
+`inset`, anchors, and `place` helpers. Angles use clockwise degrees in SVG y-down coordinates. `Line` is finite and
+directed, `Segment` carries length and angle, and `Equation` represents an infinite carrier.
+
+Start `Hatch` at the supplied point or the shape's local origin. `Sweep` visits parallel lines at signed multiples of a
+positive perpendicular step in increasing index order. Sort spans along each directed line. Keep separate interior spans
+for concave shapes. Ignore tangencies with zero span. Reject open regions, invalid steps, and work above the host limit.
+Phase 2 `inspect sweep(...)` varies Params independently of this operation. Compute tight curve bounds from endpoints
+and interior extrema within the directed arc or Bézier interval. Reject nonfinite coordinates and undefined directions.
+
+`Ruler` fits whole major intervals of `unit × multiple` into the available span. Split the remainder equally between the
+two margins. Include both endpoints in minor and major ticks, including coincident ticks. With a span of 93, unit 1, and
+multiple 10, the fitted length is 90 and each margin gains 1.5.
+
+At the `PathData` boundary, `core` parses SVG path `d` syntax and rounds numeric operands for serialization while
+preserving arc flags. `geometry` evaluates curves, extrema, lengths, and bounds directly from full-precision numeric
+segments without a duplicate path parser. `scene` connects `core`'s parsed path segments to `geometry` evaluation.
+
+Heavy boolean and offset libraries (`kurbo` plus `i_overlay` Wasm, `cavalier-contours-js`, or `clipper2-js`) stay in
+Phase 2 until a concrete consumer case needs them.
+
+## Components and Extensions
+
+Moyo separates document primitives, pure sheet builders, TSX drawing components, and stateless document extensions:
+
+- **`core` document primitives (`core`):** `<Style>`, `def(...)`, `<Comment>`, `<CDATA>`, `<XMLDecl>`, plus scope
+  resolution, repeat iteration boundary handling (including anonymous repeats, without adding SVG wrappers or mutating
+  shared nodes), occurrence keys, and duplicate ID detection with zero `geometry` or `canvas` dependency.
+- **`canvas` value builders (`canvas`):** Pure, JSX-free immutable sheet and grid helpers (`Paper`, `Margin`, `Canvas`,
+  `Ruler`, `Grid`).
+- **Built-in `Component` tags (`component`):** Pure TSX drawing helpers built on `core`, `geometry`, and `canvas`
+  (`<SVG>`, `<Layer>`, `<Repeat>`, `<Tile>`, `<Hatch>`, `<Path>`). `component` owns the public `<Repeat>` tag and
+  expands child subtrees eagerly in place using `core`'s iteration boundary hooks. `Tile` emits `<use>` placements
+  referencing a definition and assigns positional classes (`tile-row-first`, `tile-row-last`, `tile-col-first`,
+  `tile-col-last`, index classes) to separate primary patterns from repeats. Emit rows first and columns within each
+  row. Number classes from one (`tile-row-1`, `tile-col-1`). A single position is both first and last. Let authors
+  supply an ID per placement for prepared controls. Without one, keep the placement anonymous.
+- **`Extension` and `Dialect` (`core` contract, `extension` built-ins):** `core` defines the stateless `Extension` and
+  `Dialect` interfaces and hook runner (staying pure W3C SVG with zero global registry), while `extension`
+  (`lib/src/extension/`, exposed via `moyo/extension`) provides the built-in `Dialect` implementations (`inkscape()` and
+  `rdf(meta)`) and optional pure W3C SVG passes strictly through `core`'s public contract. Built-in extensions and
+  external third-party extensions (such as `axidraw()` and `toji()`) use the exact same boundary. Callers pass them
+  explicitly via `<SVG extensions={[...]}>` or `exportSVG(doc, { extensions: [...] })`. An `Extension` provides `name`
+  plus optional post-normalize `transform`, `validate`, and `lint` hooks. Run `transform` hooks once in declared order.
+  If a transform changes the tree, resolve affected scopes, references, and occurrence `NodeMeta` again and re-run
+  `PreRender` validation before measurement, hashing, mounting, or serialization. Any transform that duplicates an ID or
+  breaks a reference fails on every public output path. A `Dialect` specializes `Extension` for XML/SVG markup
+  extensions by adding `namespaces`, permitted `elements` and `attributes` for `PreRender`, and optional root `metadata`
+  injection. Compile-time JSX types extend via TypeScript module augmentation.
+
+## Derender
+
+The `derender` module unifies external Inkscape and Adobe Illustrator SVG ingestion with SVG-to-TSX conversion over the
+same `VNode` representation without `eval`. It exports callable lowercase functions (`sanitize`, `evaluate`, `include`,
+`extract`, `decompile`) implementing the operations below:
+
+- **Secure static mode (`Evaluate` and `Include`):** Parse XML in strict mode (`saxes` in CLI, `DOMParser` in browser
+  hosts) using W3C SVG2 secure static mode through a shared `sanitize` filter as the baseline. The import layer rejects
+  scripts, event attributes, external resources, DTDs, custom XML entities, animation, foreign content, and nodes after
+  the root. Reject DTDs before parsing. Apply one policy to both parser outputs, including namespaces, inline CSS,
+  stylesheets, and nested references. Permit only local fragment resource links. Reject unsupported CSS that cannot be
+  screened safely. Limit input size, depth, nodes, path work, and expansion. Report cycles and limit failures before
+  mount, code generation, or export.
+- **Preservation.** Retain namespace bindings, private attributes such as `_:width`, comments, CDATA, the XML
+  declaration, artboard dimensions, allowed CSS, and external IDs. Read the declaration from source before DOM
+  conversion. Preserve mixed text order and whitespace. Compare parsed semantics across hosts.
+- **Decompile.** Encode all untrusted text and attribute values as string literals in JSX expressions. Represent
+  comments, CDATA, and the declaration with the corresponding explicit nodes. Emit a default export. Preserve import
+  origin through a Derender constructor for external markup, including inline CSS and dotted IDs. Reapply the same
+  safety policy on reconstruction. An origin field grants no trust.
+- **Extraction.** `--target '#id'` selects a reusable fragment by literal ID. Carry its local transform, namespace
+  bindings, inherited paint, and transitive references. Omit editor-only ancestor hiding. Keep the target's own
+  visibility. Reject missing targets, unresolved dependencies, and conflicting IDs across includes. For Kata `#ZIGZ`,
+  retain both placements of `#ENTR` through `#ZIGS` and only one definition of `#ENTR`.
+
+By default, `Decompile` removes auto-generated Inkscape IDs matching
+`^(path|rect|circle|ellipse|line|polygon|polyline|g|use|text|tspan)\d+$` when reachability is certain and no reference
+exists. References include `url(#...)`, `href="#..."`, `xlink:href="#..."`, CSS `#id`, ARIA ID lists, and the selected
+root. Pass `--keep-ids` to retain raw IDs. Output `.tsx` passes straight through `oxfmt`.
+
+## Export
+
+Moyo handles production outputs outside the pure core:
+
+- **SVG:** Pure W3C serializer (`exportSVG`).
+- **PNG:** Host rasterization (`librsvg` optional in CLI or native `<canvas>` in browser) outside core dependencies.
+- **Offline static PDF (optional `moyo/export` backend):** Rust/Wasm pipeline (`usvg` + `svg2pdf` + `lopdf`) cached for
+  offline PWA and identical CLI execution. It writes static vector PDF using `Canvas` `bleed` (`MediaBox`), `trim`
+  (`TrimBox`), and `inner` (`ArtBox`), plus root-only XMP metadata without invented dates. It also supports placeholder
+  stamping, A5-to-A4 imposition, and 1 to 2 embedded WOFF2 or TTF label fonts. Prepared editable PDF production (such as
+  `toji imprint`) stays outside Moyo core in consumer projects or dedicated adapters.
+- **Proof output.** `render --proof` adds registration marks after the clean render without pulling `Profile` selection
+  or `Matrix` replay into `export`. The caller renders the clean and review appearances, confirms unchanged clean
+  geometry, obtains printed ink bounds from `scene`, and passes the resolved tree, `Canvas`, measured ink bounds, and
+  formatted tag text to `export`. `export` checks space and ink clearances, stamps marks, validates the final document
+  through `PreRender`, and returns marker centers and placement transforms so the caller attaches them with the clean
+  `Provenance`, review `Profile`, and printed `Style` digest on the full render record.
+
+### Proof registration
+
+For each logical sheet, return the four marker centers in trim-relative millimeters in clockwise order from top left.
+Use 3 mm black squares. Only the top-left marker has a central 1 mm white square. Place centers 4 mm inward from each
+adjacent trim edge. Reserve 6 mm corner squares and a 6 mm high strip between the two bottom squares for the tag. If the
+trim positions conflict with ink, use the same layout relative to the outer bleed box. In that case all marks must fit
+outside trim. Reject overlaps, unknown clearances, and insufficient printable space. Never move or scale artwork to make
+room.
+
+Print ASCII `M1 <key>` in the strip using 8 pt text, where `<key>` is a fixed-length 16-hex-digit lookup prefix of the
+SHA-256 digest over the canonical JSON tuple
+`[source, moyoVersion, geometryHash, styleHash, profile, printedStyleHash]`. Keep the full identities, digests, tag
+text, marker centers, and placement transforms in the render record. Measure the actual glyphs before accepting a
+placement, and require the full ink box to fit the strip (`12 mm` plus tag width wide, and height above `12 mm`). Use
+`<key>` only to find candidates, preserving [Iris registration rules](../../../iris/doc/spec/devices.md) for full
+identity checks, explicit selection on ambiguous, missing, unreadable, or stale matches, and calibration on failed
+registration. For imposition, return each logical sheet's placement transform, preserve physical scale, map each sheet
+through its own recorded placement exactly once, and reject a layout that cannot fit at that scale.
+
+**Deferred PDF container option.** Optional `--embed-variant` (Variant JSON plus `Provenance`) and `--embed-source`
+(`.tsx` or `.svg` via PDF `/EmbeddedFile` with `/FlateDecode`) stay deferred and off by default for commercial PDFs.

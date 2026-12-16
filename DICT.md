@@ -1,0 +1,83 @@
+# Dictionary
+
+This dictionary defines the canonical domain terms for `moyo`, a 2D vector drawing engine, variation system, and client
+protocol. Use each term with one meaning across code, CLI flags, schemas, and companion tools.
+
+## Terms
+
+**Axis** A variation dimension in a `Matrix`. An `Axis` is either selectable (`values`) or derived from code
+(`computed`). _Avoid_: Dimension, param axis
+
+**Canvas** An immutable 2D sheet definition that combines `Paper`, `Margin`, `bleed`, `origin`, and `unit`. It exposes
+positioned `inner`, `trim`, and `bleed` boxes.
+
+**Check** One constraint inside a `Policy` or `Drawing` that evaluates geometry, style, or layout and emits a `Finding`.
+_Avoid_: Validation rule, lint rule
+
+**Component** A pure TSX function that converts typed inputs into a `VNode` subtree, such as `SVG`, `Layer`, `Repeat`,
+`Tile`, `Hatch`, or `Path`. _Avoid_: Mixture, widget
+
+**Derender** Safe, `eval`-free ingestion of external SVG files (such as Inkscape or Adobe Illustrator documents) into
+`VNode` trees or formatted `.tsx` source.
+
+**Dialect** A specialized `Extension` that adds XML namespaces, permitted element or attribute grammar, and optional
+root metadata (such as `inkscape` or `rdf`) to pure W3C SVG.
+
+**Drawing** A loadable TSX source file exporting one default entry, either static (`<SVG />`) or parametric
+(`drawing(...)`). Authors share ordinary named `Component` items and helpers alongside it. _Avoid_: Template, sheet
+
+**Extension** A stateless document pipeline hook passed explicitly to `core` (such as a post-normalize transform, lint
+pass, or XML `Dialect`) with zero global registry. _Avoid_: Mixture, plugin
+
+**FeedbackPacket** A transport-agnostic payload that carries user directives, `Draft` or `Review` annotations,
+measurements, `Matrix` or `Diff` selections, `Lock` updates, and `LiveAttention` context.
+
+**Finding** A structured result from a `Check`. It contains a status (`pass`, `warn`, `fail`, `needs-dom`), measured
+values, targets, and optional `suggest` patches.
+
+**Handle** A declarative `<Handle />` meta-node (`vary` or `solve`) inside a parametric `Drawing`. It maps canvas
+pointer drags to constrained `Param` updates and stays out of exported SVG.
+
+**LiveAttention** Compact deictic telemetry (`surface`, pointer and hover coordinates, hovered `stableKey`, active
+selections, and optional `deskStream` updates) streamed from a companion workbench without screenshots.
+
+**Lock** A regression guard on an element (`stableKey`), a `Variant` (`variantId`), or a scoped element (`variantId`
+plus `stableKey`, such as `front#cut_outline`) that fails on unintended drift. _Avoid_: Freeze, frozen key
+
+**Matrix** A default module entry that produces Variants from drawings or render functions through `cartesian`,
+`collection`, or `assembly` expansion. _Avoid_: Spec, catalog, series
+
+**Overlay** An ephemeral agent-to-human visual layer (`OverlayPacket`) drawn in trim-relative document millimeters
+(`callout`, `dimension`, `construction`, `ghost`, `questionPin`) that stays out of exported SVG.
+
+**Param** A typed structural or geometric input (`Params` in prose, `params` in code) declared by a parametric `Drawing`
+or `Matrix`. It can alter coordinates and `geometryHash`. _Avoid_: Prop, option, knob
+
+**Policy** A composable set of `Check` definitions, such as `builtin.print`, `builtin.plotter`, or `builtin.laser`,
+composable with `.extend(...)` and evaluated on one `Scene` or a `Matrix`.
+
+**Profile** A named `Style` preset, such as `outlined`, `filled`, or `dark`, that changes visual appearance without
+changing `geometryHash`. _Avoid_: Skin, theme
+
+**Proof** A printable `Drawing` or `Variant` output (`render --proof`) stamped with four corner fiducials and a compact
+`Provenance` tag for physical review or real-pen testing. _Avoid_: Proof sheet, test printout
+
+**Provenance** A record of the source, engine version, and full geometry and Style digests for one render. The source
+identifies a Drawing or a Matrix cell. A compact Proof tag carries lookup hints.
+
+**Rule** Authored customization logic inside a `Matrix` that adapts `params`, `Profile`, or `Style` for matching
+`Variant` subsets with human-readable `intent` text. _Avoid_: Check, policy rule
+
+**Scene** The inspection model for one render. It tracks occurrences, measurements, and unresolved bounds.
+
+**SceneSnapshot** The serializable state of a Scene, with optional DOM measurements. It can serve as a comparison
+baseline for the recorded revision.
+
+**SemanticDiff** A structured comparison between two rendered outputs keyed by `stableKey` and dual hashes
+(`geometryHash`, `styleHash`). It emits a top-level `verdict` and element delta groups.
+
+**Style** An appearance-only layer (fill, stroke, non-geometric stroke width, dash pattern, opacity, and visibility)
+that can alter `styleHash` without altering `geometryHash`. _Avoid_: Paint, skin
+
+**Variant** One concrete realization of a `Drawing` (`schemaVersion`, `drawing` or `matrix` plus `variantId`, effective
+`params`, `Profile`, `Style` overrides, and `Provenance`) for single-pass replay. _Avoid_: Recipe, preset, item

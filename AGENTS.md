@@ -1,0 +1,151 @@
+# Moyo Agent Instructions
+
+Moyo is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. It owns `lib/`,
+`cli/`, and `doc/` with zero UI, zero HTTP server, and zero embedded AI.
+
+## Before editing
+
+Read [the Moyo specification](doc/spec.md), [the dictionary](DICT.md), and the contract for the affected behavior.
+
+| Change                                                                                                                                                    | Owner                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Canonical terms and avoided synonyms                                                                                                                      | [Dictionary](DICT.md)                          |
+| Module layout, package subpaths, naming conventions, and top-level boundaries                                                                             | [Moyo specification](doc/spec.md)              |
+| TSX runtime, `VNode`, IDs, W3C SVG vocabulary and `PreRender`, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` | [Drawing specification](doc/spec/drawing.md)   |
+| Parametric `Drawing`, `Params` versus `Style` hashes, `Variant`, `Matrix`, `Axis`, and `Rule`                                                             | [Matrix specification](doc/spec/matrix.md)     |
+| `Scene`, `Policy`, `Check`, `Finding`, `Lock`, `SemanticDiff`, `<Handle />`, wire packets, CLI, and MCP                                                   | [Protocol specification](doc/spec/protocol.md) |
+| Phased milestones, validation benchmarks, and open tasks                                                                                                  | [Implementation plan](PLAN.md)                 |
+
+Treat [NOTE.md](NOTE.md) as historical Turkish design context only, not as a specification. Retire it after Phase 1
+implementation and tests land. Treat [XRAY.md](XRAY.md) as a Phase 0 specification review record. Accepted decisions
+live in `DICT.md`, `doc/spec/`, and `PLAN.md`.
+
+Use canonical terms from `DICT.md` across code, CLI flags, schemas, and docs. Reject avoided synonyms (`template`,
+`recipe`, `skin`, `freeze`, `mixture`, `spec`, `catalog`). If code and a specification disagree, identify the difference
+before changing the specification. When a contract changes, update the owning documents and make sure that relative
+links and anchors resolve.
+
+## Skills
+
+Load only the skills whose guidance applies to the active task.
+
+| Skill            | When to load                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `ts`             | Before writing or revising TypeScript or TSX code, JSX runtime types, or `tsconfig.json` |
+| `testing`        | Before writing or revising tests, choosing test seams, or designing benchmark coverage   |
+| `naming`         | Before creating, renaming, or proposing durable names, paths, CLI flags, or schema keys  |
+| `lfhs`           | Before placing, configuring, or cleaning ignored project-local paths under `.local/`     |
+| `playwright-cli` | When automating browser checks or inspecting `moyo/dom` mounts                           |
+| `simple-english` | When writing or revising specifications, `README.md`, `AGENTS.md`, or CLI diagnostics    |
+| `bash`           | When writing or revising reusable shell scripts                                          |
+| `mint`           | Only when the user explicitly requests a repository history reset                        |
+
+UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `good-css`, `modern-css`,
+`modern-web-guidance`) belong to `../iris`. The `ruby` skill is not needed for read-only inspection of `../sumi` or
+`../kata`.
+
+## Sibling repositories
+
+| Repository | Role                                                        | Key contracts and references                                                                 |
+| ---------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `../sumi`  | Predecessor Ruby SVG toolkit                                | `../sumi/geometry/`, `../sumi/standard/`, `../sumi/derender/`, `../sumi/showcase/srv/`       |
+| `../iris`  | Companion Svelte 5 workbench, bridge, and hardware host     | [Iris spec](../iris/doc/spec.md), [Iris dict](../iris/DICT.md), [Iris plan](../iris/PLAN.md) |
+| `../kata`  | Primary production consumer and corpus fixture source       | [Kata README](../kata/README.md), [Kata plan](../kata/PLAN.md), `../kata/src/`               |
+| `../toji`  | Downstream PDF processor, SVG Imprinter, and Node reference | [SVG declarations](../toji/doc/spec/lib.md#svg-declarations), `../toji/web/package.json`     |
+
+- In `../sumi`, read `../sumi/geometry/lib/sumi/geometry/`, `../sumi/standard/lib/sumi/standard/`, and
+  `../sumi/derender/lib/sumi/derender/` for mathematical and serialization reference. Use
+  `../sumi/showcase/srv/pacman.{sumi,svg,yml}` and `../sumi/showcase/srv/copperplate.{sumi,svg,yml}` as Phase 1
+  benchmarks. Preserve math and output semantics, not Ruby execution scope (`method_missing`, `instance_eval`, global
+  mutable `Paper` registries, or multi-gem packaging).
+- `../iris` consumes `moyo/*` subpaths, `moyo/dom`, `solveHandle`, `Proof` registration, and versioned wire packets
+  through built package `exports` (`.js` and `.d.ts`). Never point `svelte-check` at raw `moyo` `.tsx` sources or extend
+  `moyo/tsconfig.json`, because `"jsxImportSource": "moyo"` and TypeScript 7 settings must stay isolated from Svelte
+  compilation. Keep UI, HTTP or WebSocket hosting, workspace state, and hardware adapters outside `moyo`. Treat
+  `../iris/mockup/` as exploratory Phase 0 history only, and never infer production schemas or field names from mockup
+  code.
+- `../kata` supplies real Inkscape SVG fixtures under `../kata/src/` (including `../kata/src/copp/src/page/classic.svg`
+  `#ZIGZ` and `UPST`), prepared Page parity cases, and the zero-memory reproduction trial. Keep publication concepts
+  (`Page`, `Zine`, `Book`, `Opus`, `Form`, `Cell`, `Prom`, product codes, cache, locks) and `toji imprint` preparation
+  outside `moyo` core. Never write to the external Kata corpus directory, and run parity comparisons in an isolated
+  output root.
+- `../toji` defines downstream SVG Imprinter rules and serves as the sibling Node 26 and TypeScript tooling reference
+  (`../toji/.node-version`, `../toji/.oxfmtrc.json`, `../toji/.oxlintrc.json`, `../toji/web/package.json`). Make sure
+  that Moyo SVG output and `Tile` placement IDs satisfy Toji's selector (`#id` and `#id > use.class`), disjoint vector
+  target, and root-only XMP rules, while keeping Toji invocation outside `moyo` core.
+
+## Architecture invariants
+
+- Keep `lib/src/core` free of external and internal dependencies. Keep headless package subpaths (`moyo`, `moyo/core`,
+  `moyo/geometry`, `moyo/canvas`, `moyo/derender`, `moyo/extension`, `moyo/component`, `moyo/scene`, `moyo/matrix`,
+  `moyo/export`, `moyo/audit`, `moyo/wire`) free of DOM types in their `.d.ts` declarations, and isolate browser DOM
+  types in `moyo/dom`.
+- Name all Moyo directories and source, test, and documentation files with lowercase single ASCII words (zero `-` or
+  `_`). Split variants into nested directories such as `core/jsx/{runtime,dev}.ts`, `cli/src/loader/{node,bun}.ts`, and
+  `export/png/{node,browser}.ts`, keeping hyphens only in external tool root files (`package-lock.json`,
+  `.node-version`), standard uppercase root files (`README.md`, `LICENSE`, `DICT.md`, `PLAN.md`, `AGENTS.md`), and
+  `./jsx-runtime` / `./jsx-dev-runtime` `exports` keys. Follow W3C DOM acronym casing (`<SVG>`, `<XMLDecl>`, `<CDATA>`,
+  `exportSVG`, `enrichWithDOM`, `exportPNG`, `exportPDF`, standalone lowercase `dom/` or `svg`, and `variantId` /
+  `overlayId` / `questionId`).
+- Route public SVG serialization (`exportSVG`), DOM mounting (`moyo/dom`), and export entries (`moyo/export`) through
+  `PreRender` (`lib/src/core`) validation first. Keep `exportSVG` output pure W3C SVG with zero synthetic IDs and zero
+  `data-moyo-*` attributes, and map DOM elements to occurrence `NodeMeta` through `WeakMap<SVGElement, NodeMeta>` per
+  mount.
+- Keep `VNode` records immutable with no per-occurrence mutable metadata. Compute resolved scopes, occurrence
+  `NodeMeta`, and `stableKey` in a separate normalization pass so reused subtrees never mutate shared authored nodes.
+- Keep the geometry and style split honest. Values that enter coordinate math belong in `Params` (affecting
+  `geometryHash`) and bind geometry-dependent stroke weights with `geometric(...)`, while appearance-only values belong
+  in `Style` or `Profile` (affecting only `styleHash`).
+- Treat TSX `Drawing`, `Matrix`, and file `Policy` modules as host-authorized executable code. Keep all external SVG
+  inputs ingested through `Derender` strictly on the untrusted data path under W3C SVG2 secure static mode without
+  `eval`.
+- Decode every versioned public payload (`moyo.variant/1`, `moyo.scene/1`, `moyo.diff/1`, `moyo.feedback/1`,
+  `moyo.overlay/1`, `moyo.attention/1`) through `core`'s shared strict runtime JSON `codec` (`core/codec.ts`, with each
+  producer module owning its schema while `moyo/wire` re-exports all six decoders for thin clients), rejecting unknown
+  keys, nonfinite numbers, and unsupported `schemaVersion` values.
+- Reserve CLI stdout for deterministic JSON or `--jsonl` output, and send human diagnostics to stderr. Write files only
+  when `--output` is given, and never mutate `.tsx` source files in place (including during `verify --autofix`).
+
+## Toolchain and verification
+
+Target Node 26+ ESM and TypeScript 7 strict mode with `"jsx": "react-jsx"`, `"jsxImportSource": "moyo"`, and erasable
+TypeScript syntax. Keep emitted `.d.ts` declarations compatible with both TypeScript 7 and TypeScript 6 consumers. In
+the Phase 1 packed consumer check, type-check the unpacked `moyo` `.d.ts` surface under both TypeScript 7 and TypeScript
+6 in an isolated consumer directory so `../iris` (`svelte-check`) consumes `moyo/*` exports cleanly without colliding on
+root `node_modules/.bin/tsc`. Use `oxfmt` for formatting (including Markdown) and `oxlint` for linting. Do not add
+competing formatters or linters.
+
+Run headless unit and integration suites with `node --test`. Run `moyo/dom`, `needs-dom`, and multi-mount isolation
+tests (Shadow DOM or `<iframe>`) in Playwright. Build standalone CLI releases with
+`bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig`, then run a smoke test of the compiled
+binary outside `node_modules`.
+
+Keep host PNG rasterization (`rsvg-convert` or browser `<canvas>`) and the static Rust/Wasm PDF prototype (`usvg`,
+`svg2pdf`, `lopdf`) as optional capabilities outside core dependencies. Return `backend-unavailable` when a requested
+optional encoder is absent.
+
+Follow the [validation ladder and benchmarks](PLAN.md#validation-ladder-and-benchmarks) and the three early experiments
+in `PLAN.md`. Compare Moyo against `../sumi` and `../kata` by declared dimensions, geometry, and independent rendered
+appearance rather than raw SVG byte equality (Sumi writes up to six decimal places and nested CSS, while Moyo defaults
+to four decimal places and hoisted typed CSS). Require exact byte equality across repeated Moyo runs with fixed inputs.
+
+## Local layout
+
+This repository follows `lfhs` under `.local/`.
+
+- `.local/bin/`: Author-owned local helper scripts.
+- `.local/var/js/`: Build output, coverage reports, and packed npm archives.
+- `.local/var/rust/`: Local build output for the optional Rust/Wasm export prototype.
+- `.local/tmp/playwright-cli/`: Automatic `playwright-cli` output.
+- `.local/tmp/`: Disposable scratch files, parity test outputs, and standalone binary smoke tests.
+
+Because this checkout lives inside Dropbox, keep large SDKs, Rust/Wasm toolchains, and browser runtimes outside
+`.local/` in standard platform home or cache locations.
+
+Before you open or attach a `playwright-cli` session, set `PLAYWRIGHT_MCP_OUTPUT_DIR` to the absolute path of
+`.local/tmp/playwright-cli` in the repository root.
+
+```sh
+repo_root=$(git rev-parse --show-toplevel) &&
+  PLAYWRIGHT_MCP_OUTPUT_DIR="$repo_root/.local/tmp/playwright-cli" playwright-cli open
+```
