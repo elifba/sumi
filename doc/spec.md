@@ -11,13 +11,12 @@ Moyo is a public Zero-React TypeScript and TSX engine for deterministic 2D param
 
 Read this overview for module boundaries and canonical vocabulary. Then read the specification owner for each subsystem.
 
-| Document                          | Owns                                                                                                                                                |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Dictionary](../DICT.md)          | Canonical terms and avoided synonyms across `moyo`                                                                                                  |
-| [Drawing](spec/drawing.md)        | TSX runtime, `VNode` tree, structural IDs, W3C standard, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` |
-| [Matrix](spec/matrix.md)          | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant` portability, `Matrix` expansion models, `Axis`, and `Rule`                          |
-| [Protocol](spec/protocol.md)      | `Scene` and `SceneSnapshot`, `Policy` and `Finding`, `Lock`, `SemanticDiff`, `Handle`, `FeedbackPacket`, CLI, and MCP                               |
-| [Implementation Plan](../PLAN.md) | Current state, phased milestones, validation benchmarks, and open tasks                                                                             |
+| Document                     | Owns                                                                                                                                                |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Dictionary](../DICT.md)     | Canonical terms and avoided synonyms across `moyo`                                                                                                  |
+| [Drawing](spec/drawing.md)   | TSX runtime, `VNode` tree, structural IDs, W3C standard, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` |
+| [Matrix](spec/matrix.md)     | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant` portability, `Matrix` expansion models, `Axis`, and `Rule`                          |
+| [Protocol](spec/protocol.md) | `Scene` and `SceneSnapshot`, `Policy` and `Finding`, `Lock`, `SemanticDiff`, `Handle`, `FeedbackPacket`, CLI, and MCP                               |
 
 ## Core design boundaries
 
@@ -85,10 +84,10 @@ CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) s
    splits by host or sub-concern, use nested single-word directories instead of compound filenames (for example,
    `core/jsx/runtime.ts`, `core/jsx/dev.ts`, `cli/src/loader/node.ts`, `cli/src/loader/bun.ts`, `export/png/node.ts`,
    `export/png/browser.ts`, `matrix/solver.ts`). Exceptions are external tool-mandated root files (`package-lock.json`,
-   `.node-version`), standard uppercase repository root files (`README.md`, `LICENSE`, `DICT.md`, `PLAN.md`,
-   `AGENTS.md`), and automatic JSX protocol keys in `package.json` `exports` (`./jsx-runtime`, `./jsx-dev-runtime`).
-   Specification examples such as `parallel-pen.matrix.ts` and `laser-box.matrix.tsx` represent authored consumer paths
-   outside Moyo's own source tree.
+   `.node-version`), standard uppercase repository root files (`README.md`, `LICENSE`, `DICT.md`, `AGENTS.md`), and
+   automatic JSX protocol keys in `package.json` `exports` (`./jsx-runtime`, `./jsx-dev-runtime`). Specification
+   examples such as `parallel-pen.matrix.ts` and `laser-box.matrix.tsx` represent authored consumer paths outside Moyo's
+   own source tree.
 3. **Singular concern-based modules:** Name each library module with one short, singular word describing a single
    cohesive concern (`core`, `geometry`, `canvas`, `derender`, `extension`, `component`, `scene`, `matrix`, `dom`,
    `export`, `audit`, `wire`). Avoid generic catch-all names (`util`, `helpers`, `common`, `more`, `misc`) and avoid
@@ -103,7 +102,7 @@ CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) s
 
 ## Design decisions
 
-These decisions guide Phase 1. The [plan](../PLAN.md#validation-ladder-and-benchmarks) lists the evidence still needed.
+These decisions guide Phase 1.
 
 | Topic                                                                 | Owner document                                        | Status                        |
 | --------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |

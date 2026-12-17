@@ -50,12 +50,12 @@ source. A Diff records both targets. Its spatial updates name side `A` or `B`. R
 Every rendered `Drawing` or ingested SVG yields a structured inspection graph across four explicit assurance stages
 without pixel reads on the headless path:
 
-1. **`analytic` / `needs-dom` (browserless, [benchmark](../../PLAN.md#open-tasks)):** `inspectScene(vnode)` computes
-   analytical bounds in document millimeters (`trim` top-left origin) with `bboxKind.geometry: "analytic"` for pure
-   vector shapes. It builds physical `inventory`, evaluates `<Handle />` descriptors (`id`, `pos`, `label`, `guide`),
-   publishes `Scene.canvas` forward and inverse transforms, and runs spatial predicates. Distinguish missing font
-   metrics that `dom` enrichment can resolve from unsupported effects (such as arbitrary filters) that remain
-   `incomplete`. Mark only affected kinds `unknown`, and return `needs-dom` on dependent Checks.
+1. **`analytic` / `needs-dom` (browserless):** `inspectScene(vnode)` computes analytical bounds in document millimeters
+   (`trim` top-left origin) with `bboxKind.geometry: "analytic"` for pure vector shapes. It builds physical `inventory`,
+   evaluates `<Handle />` descriptors (`id`, `pos`, `label`, `guide`), publishes `Scene.canvas` forward and inverse
+   transforms, and runs spatial predicates. Distinguish missing font metrics that `dom` enrichment can resolve from
+   unsupported effects (such as arbitrary filters) that remain `incomplete`. Mark only affected kinds `unknown`, and
+   return `needs-dom` on dependent Checks.
 2. **`reopened-svg` (external `.svg` ingestion):** Opening an external `.svg` directly via `Derender` evaluates the same
    normalized geometry, `stableKey` paths, and `Canvas` dimensions with `origin: "derendered"`. Because external SVG has
    no parametric source ownership, Param bindings and parametric `Handle` solvers remain absent unless restored in TSX.

@@ -14,11 +14,11 @@ Read [the Moyo specification](doc/spec.md), [the dictionary](DICT.md), and the c
 | TSX runtime, `VNode`, IDs, W3C SVG vocabulary and `PreRender`, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` | [Drawing specification](doc/spec/drawing.md)   |
 | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant`, `Matrix`, `Axis`, and `Rule`                                                             | [Matrix specification](doc/spec/matrix.md)     |
 | `Scene`, `Policy`, `Check`, `Finding`, `Lock`, `SemanticDiff`, `<Handle />`, wire packets, CLI, and MCP                                                   | [Protocol specification](doc/spec/protocol.md) |
-| Phased milestones, validation benchmarks, and open tasks                                                                                                  | [Implementation plan](PLAN.md)                 |
+| Phased milestones, validation benchmarks, and open tasks                                                                                                  | `.local/doc/plan.md` (when available)          |
 
 Treat [NOTE.md](NOTE.md) as historical Turkish design context only, not as a specification. Retire it after Phase 1
-implementation and tests land. Treat [XRAY.md](XRAY.md) as a Phase 0 specification review record. Accepted decisions
-live in `DICT.md`, `doc/spec/`, and `PLAN.md`.
+implementation and tests land. The Phase 0 review is in `.local/doc/xray.md` when available. Accepted contracts live in
+`DICT.md` and `doc/spec/`.
 
 Use canonical terms from `DICT.md` across code, CLI flags, schemas, and docs. Reject avoided synonyms (`template`,
 `recipe`, `skin`, `freeze`, `mixture`, `spec`, `catalog`). If code and a specification disagree, identify the difference
@@ -49,8 +49,8 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 | Repository | Role                                                        | Key contracts and references                                                                 |
 | ---------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `../sumi`  | Predecessor Ruby SVG toolkit                                | `../sumi/geometry/`, `../sumi/standard/`, `../sumi/derender/`, `../sumi/showcase/srv/`       |
-| `../iris`  | Companion Svelte 5 workbench, bridge, and hardware host     | [Iris spec](../iris/doc/spec.md), [Iris dict](../iris/DICT.md), [Iris plan](../iris/PLAN.md) |
-| `../kata`  | Primary production consumer and corpus fixture source       | [Kata README](../kata/README.md), [Kata plan](../kata/PLAN.md), `../kata/src/`               |
+| `../iris`  | Companion Svelte 5 workbench, bridge, and hardware host     | [Iris spec](../iris/doc/spec.md), `../iris/.local/doc/dict.md`, `../iris/.local/doc/plan.md` |
+| `../kata`  | Primary production consumer and corpus fixture source       | [Kata README](../kata/README.md), `../kata/.local/doc/plan.md`, `../kata/src/`               |
 | `../toji`  | Downstream PDF processor, SVG Imprinter, and Node reference | [SVG declarations](../toji/doc/spec/lib.md#svg-declarations), `../toji/web/package.json`     |
 
 - In `../sumi`, read `../sumi/geometry/lib/sumi/geometry/`, `../sumi/standard/lib/sumi/standard/`, and
@@ -83,10 +83,10 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 - Name all Moyo directories and source, test, and documentation files with lowercase single ASCII words (zero `-` or
   `_`). Split variants into nested directories such as `core/jsx/{runtime,dev}.ts`, `cli/src/loader/{node,bun}.ts`, and
   `export/png/{node,browser}.ts`, keeping hyphens only in external tool root files (`package-lock.json`,
-  `.node-version`), standard uppercase root files (`README.md`, `LICENSE`, `DICT.md`, `PLAN.md`, `AGENTS.md`), and
-  `./jsx-runtime` / `./jsx-dev-runtime` `exports` keys. Follow W3C DOM acronym casing (`<SVG>`, `<XMLDecl>`, `<CDATA>`,
-  `exportSVG`, `enrichWithDOM`, `exportPNG`, `exportPDF`, standalone lowercase `dom/` or `svg`, and `variantId` /
-  `overlayId` / `questionId`).
+  `.node-version`), standard uppercase root files (`README.md`, `LICENSE`, `DICT.md`, `AGENTS.md`), and `./jsx-runtime`
+  / `./jsx-dev-runtime` `exports` keys. Follow W3C DOM acronym casing (`<SVG>`, `<XMLDecl>`, `<CDATA>`, `exportSVG`,
+  `enrichWithDOM`, `exportPNG`, `exportPDF`, standalone lowercase `dom/` or `svg`, and `variantId` / `overlayId` /
+  `questionId`).
 - Route public SVG serialization (`exportSVG`), DOM mounting (`moyo/dom`), and export entries (`moyo/export`) through
   `PreRender` (`lib/src/core`) validation first. Keep `exportSVG` output pure W3C SVG with zero synthetic IDs and zero
   `data-moyo-*` attributes, and map DOM elements to occurrence `NodeMeta` through `WeakMap<SVGElement, NodeMeta>` per
@@ -124,15 +124,16 @@ Keep host PNG rasterization (`rsvg-convert` or browser `<canvas>`) and the stati
 `svg2pdf`, `lopdf`) as optional capabilities outside core dependencies. Return `backend-unavailable` when a requested
 optional encoder is absent.
 
-Follow the [validation ladder and benchmarks](PLAN.md#validation-ladder-and-benchmarks) and the three early experiments
-in `PLAN.md`. Compare Moyo against `../sumi` and `../kata` by declared dimensions, geometry, and independent rendered
-appearance rather than raw SVG byte equality (Sumi writes up to six decimal places and nested CSS, while Moyo defaults
-to four decimal places and hoisted typed CSS). Require exact byte equality across repeated Moyo runs with fixed inputs.
+When `.local/doc/plan.md` is available, follow its validation ladder, benchmarks, and three early experiments. Compare
+Moyo against `../sumi` and `../kata` by declared dimensions, geometry, and independent rendered appearance rather than
+raw SVG byte equality (Sumi writes up to six decimal places and nested CSS, while Moyo defaults to four decimal places
+and hoisted typed CSS). Require exact byte equality across repeated Moyo runs with fixed inputs.
 
 ## Local layout
 
 This repository follows `lfhs` under `.local/`.
 
+- `.local/doc/`: Use `xfiles` for local plans, reviews, and research notes.
 - `.local/bin/`: Author-owned local helper scripts.
 - `.local/var/js/`: Build output, coverage reports, and packed npm archives.
 - `.local/var/rust/`: Local build output for the optional Rust/Wasm export prototype.
