@@ -87,6 +87,13 @@ nearest, with ties away from zero. Reject nonfinite numbers. The serializer stri
 `-0` to `0`, and keeps IDs, text content, and private metadata strings verbatim. Unit rules live under
 [Canvas, Paper, and Margin](#canvas-paper-and-margin).
 
+**Canonical SVG formatting:** `exportSVG` emits deterministic, human-readable SVG directly inside `core` with zero
+external formatter dependencies so Node, Bun, and browser hosts produce identical bytes. Use 2-space indentation, target
+a 120-character line width, keep short leaf elements on one line, place one attribute per line on roots and long
+elements, indent hoisted `<style>` CSS cleanly, emit no trailing spaces, and end with a single newline. Use a
+deterministic attribute order on authored output while preserving imported child order on round trips. Never alter
+whitespace inside `<text>`, `<tspan>`, elements with `xml:space="preserve"`, `<Comment>`, or `<CDATA>`.
+
 ## Structural IDs, scope, and stableKey
 
 Resolve authored IDs and references before hoisting. An element with an explicit ID opens a scope for its children.
@@ -332,7 +339,9 @@ same `VNode` representation without `eval`. It exports callable lowercase functi
 By default, `Decompile` removes auto-generated Inkscape IDs matching
 `^(path|rect|circle|ellipse|line|polygon|polyline|g|use|text|tspan)\d+$` when reachability is certain and no reference
 exists. References include `url(#...)`, `href="#..."`, `xlink:href="#..."`, CSS `#id`, ARIA ID lists, and the selected
-root. Pass `--keep-ids` to retain raw IDs. Output `.tsx` passes straight through `oxfmt`.
+root. Pass `--keep ids` to retain raw IDs. `Decompile` emits `oxfmt`-clean `.tsx` directly (verified with zero diff
+under `oxfmt --check`) so browser hosts and standalone binaries need no external formatter. When `oxfmt` is available,
+the CLI also passes emitted `.tsx` through `oxfmt`'s programmatic API.
 
 ## Export
 
@@ -382,5 +391,6 @@ explicit selection on ambiguous, missing, unreadable, or stale matches, and cali
 imposition, return each logical sheet's placement transform, preserve physical scale, map each sheet through its own
 recorded placement exactly once, and reject a layout that cannot fit at that scale.
 
-**Deferred PDF container option.** Optional `--embed-variant` (Variant JSON plus `Provenance`) and `--embed-source`
-(`.tsx` or `.svg` via PDF `/EmbeddedFile` with `/FlateDecode`) stay deferred and off by default for commercial PDFs.
+**Deferred PDF container option.** Optional repeatable `--embed variant` (Variant JSON plus `Provenance`) and
+`--embed source` (`.tsx` or `.svg` via PDF `/EmbeddedFile` with `/FlateDecode`) stay deferred and off by default for
+commercial PDFs.

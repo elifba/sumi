@@ -16,7 +16,8 @@ Read this overview for module boundaries and canonical vocabulary. Then read the
 | [Dictionary](../DICT.md)     | Canonical terms and avoided synonyms across `moyo`                                                                                                  |
 | [Drawing](spec/drawing.md)   | TSX runtime, `VNode` tree, structural IDs, W3C standard, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` |
 | [Matrix](spec/matrix.md)     | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant` portability, `Matrix` expansion models, `Axis`, and `Rule`                          |
-| [Protocol](spec/protocol.md) | `Scene` and `SceneSnapshot`, `Policy` and `Finding`, `Lock`, `SemanticDiff`, `Handle`, `FeedbackPacket`, CLI, and MCP                               |
+| [Protocol](spec/protocol.md) | `Scene` and `SceneSnapshot`, `Policy` and `Finding`, `Lock`, `SemanticDiff`, `Handle`, and `FeedbackPacket`                                         |
+| [CLI](spec/cli.md)           | Command syntax, `run` shebang mode, `cli/` layout, JSON and JSON Lines output, exit codes, file writes, loaders, and MCP                            |
 
 ## Core design boundaries
 
@@ -34,6 +35,10 @@ Read this overview for module boundaries and canonical vocabulary. Then read the
 5. **Trusted code versus untrusted SVG data:** TSX `Drawing` modules, imported TypeScript modules, Git baselines, and
    file `Policy` modules are trusted executable code. The host authorizes those inputs. External SVG files ingested
    through `Derender` stay strictly on the untrusted data path.
+6. **Canonical formatting:** Every text artifact emitted by Moyo (SVG, hoisted CSS, decompiled TSX, and JSON) is
+   deterministic and human-readable by default. `exportSVG` formats SVG directly inside `core` with zero external
+   dependencies, `Decompile` emits `oxfmt`-clean TSX directly, and `oxfmt` is the single formatter family for
+   TypeScript, TSX, and Markdown with zero competing formatters.
 
 ## Library layout (`lib/`)
 
@@ -99,6 +104,9 @@ CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) s
 5. **File names versus SVG IDs:** File naming rules govern repository paths only. Authored SVG structural `id` values
    inside drawings keep the separate [Drawing ID rules](spec/drawing.md#structural-ids-scope-and-stablekey) (`-` inside
    local IDs and `_` for scope boundaries).
+6. **Single-word CLI commands and flags:** Name every CLI command and flag with one lowercase ASCII word (`[a-z0-9]+`).
+   Never use hyphens, underscores, or short aliases (for example `--keep ids` and `--embed variant` instead of
+   hyphenated flags).
 
 ## Design decisions
 
@@ -111,4 +119,4 @@ These decisions guide Phase 1.
 | Numeric rounding policy and SVG precision scope                       | [Drawing](spec/drawing.md#tsx-runtime-and-vnode-tree) | Settled                       |
 | Initial 2D geometry MVP types and Wasm boolean deferral               | [Drawing](spec/drawing.md#two-dimensional-geometry)   | Settled (`Phase 2: booleans`) |
 | TypeScript authoring API for `drawing(...)` and `matrix(...)`         | [Matrix](spec/matrix.md#authoring-api)                | Settled                       |
-| Hybrid CLI runtime (`Node 26+` dev/npm plus `bun --compile` releases) | [Protocol](spec/protocol.md#cli-and-mcp-surface)      | Settled                       |
+| Hybrid CLI runtime (`Node 26+` dev/npm plus `bun --compile` releases) | [CLI](spec/cli.md#runtime-layout-and-distribution)    | Settled                       |

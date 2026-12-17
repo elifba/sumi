@@ -13,7 +13,8 @@ Read [the Moyo specification](doc/spec.md), [the dictionary](DICT.md), and the c
 | Module layout, package subpaths, naming conventions, and top-level boundaries                                                                             | [Moyo specification](doc/spec.md)              |
 | TSX runtime, `VNode`, IDs, W3C SVG vocabulary and `PreRender`, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` | [Drawing specification](doc/spec/drawing.md)   |
 | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant`, `Matrix`, `Axis`, and `Rule`                                                             | [Matrix specification](doc/spec/matrix.md)     |
-| `Scene`, `Policy`, `Check`, `Finding`, `Lock`, `SemanticDiff`, `<Handle />`, wire packets, CLI, and MCP                                                   | [Protocol specification](doc/spec/protocol.md) |
+| `Scene`, `Policy`, `Check`, `Finding`, `Lock`, `SemanticDiff`, `<Handle />`, and wire packets                                                             | [Protocol specification](doc/spec/protocol.md) |
+| CLI commands, `run` shebang mode, flags, JSON/JSONL output, exit codes, file writes, loaders, and MCP                                                     | [CLI specification](doc/spec/cli.md)           |
 | Phased milestones, validation benchmarks, and open tasks                                                                                                  | `.local/doc/plan.md` (when available)          |
 
 Treat [NOTE.md](NOTE.md) as historical Turkish design context only, not as a specification. Retire it after Phase 1
@@ -85,11 +86,12 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
   `.node-version`), standard uppercase root files (`README.md`, `LICENSE`, `DICT.md`, `AGENTS.md`), and `./jsx-runtime`
   / `./jsx-dev-runtime` `exports` keys. Follow W3C DOM acronym casing (`<SVG>`, `<XMLDecl>`, `<CDATA>`, `exportSVG`,
   `enrichWithDOM`, `exportPNG`, `exportPDF`, standalone lowercase `dom/` or `svg`, and `variantId` / `overlayId` /
-  `questionId`).
+  `questionId`). Name every CLI command and flag with one lowercase ASCII word (zero hyphens, underscores, or short
+  aliases).
 - Route public SVG serialization (`exportSVG`), DOM mounting (`moyo/dom`), and export entries (`moyo/export`) through
-  `PreRender` (`lib/src/core`) validation first. Keep `exportSVG` output pure W3C SVG with zero synthetic IDs and zero
-  `data-moyo-*` attributes, and map DOM elements to occurrence `NodeMeta` through `WeakMap<SVGElement, NodeMeta>` per
-  mount.
+  `PreRender` (`lib/src/core`) validation first. Keep `exportSVG` output canonical, human-readable pure W3C SVG
+  formatted inside `core` with zero synthetic IDs and zero `data-moyo-*` attributes, and map DOM elements to occurrence
+  `NodeMeta` through `WeakMap<SVGElement, NodeMeta>` per mount.
 - Keep `VNode` records immutable with no per-occurrence mutable metadata. Compute resolved scopes, occurrence
   `NodeMeta`, and `stableKey` in a separate normalization pass so reused subtrees never mutate shared authored nodes.
 - Keep the geometry and style split honest. Values that enter coordinate math belong in `Params` (affecting
@@ -102,8 +104,11 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
   `moyo.overlay/1`, `moyo.attention/1`) through `core`'s shared strict runtime JSON `codec` (`core/codec.ts`, with each
   producer module owning its schema while `moyo/wire` re-exports all six decoders for thin clients), rejecting unknown
   keys, nonfinite numbers, and unsupported `schemaVersion` values.
-- Reserve CLI stdout for deterministic JSON or `--jsonl` output, and send human diagnostics to stderr. Write files only
-  when `--output` is given, and never mutate `.tsx` source files in place (including during `verify --autofix`).
+- Reserve CLI stdout for deterministic JSON or `--jsonl` output on the five machine verbs (`render`, `inspect`,
+  `verify`, `diff`, `derender`), raw formatted SVG on `run` (empty with `--output` or `--save`), and JSON-RPC frames on
+  `mcp`. Send human diagnostics to stderr. Write files only when `--output` or `run --save` is given, keep a no-clobber
+  default (`--overwrite` for existing non-source files), and never mutate `.tsx` source files in place (including during
+  `verify --fix`).
 
 ## Toolchain and verification
 

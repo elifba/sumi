@@ -7,8 +7,9 @@ updated: 2026-12-17
 # Protocol specification
 
 This document specifies the client-agnostic `scene` measurement, `audit` verification, `Lock`, `SemanticDiff`, `matrix`
-`solveHandle`, `wire` feedback and overlay packets, and CLI/MCP interfaces of `moyo`. Core drawing rules live in the
-[Drawing specification](drawing.md), and variation models live in the [Matrix specification](matrix.md).
+`solveHandle`, and `wire` feedback and overlay packets of `moyo`. Command-line syntax, `run`, and MCP live in the
+[CLI specification](cli.md). Core drawing rules live in the [Drawing specification](drawing.md), and variation models
+live in the [Matrix specification](matrix.md).
 
 - [Ownership and boundaries](#ownership-and-boundaries)
 - [Scene and SceneSnapshot](#scene-and-scenesnapshot)
@@ -21,7 +22,6 @@ This document specifies the client-agnostic `scene` measurement, `audit` verific
 - [Live attention stream (`LiveAttention`)](#live-attention-stream-liveattention)
 - [Wire examples](#wire-examples)
 - [CLI and MCP surface](#cli-and-mcp-surface)
-- [Command inputs and results](#command-inputs-and-results)
 
 ## Ownership and boundaries
 
@@ -170,8 +170,8 @@ Otherwise only clearing the Finding qualifies.
 1. The original `Finding` improves or clears.
 2. Every active `Lock` holds.
 3. Zero new failures appear across affected `Drawing` and `Matrix` checks.
-4. No required measurement is `needs-dom`. Combined `--autofix` patches re-verify together against the final state,
-   bound to the evaluated revision and target `Variant` set.
+4. No required measurement is `needs-dom`. Combined `--fix` patches re-verify together against the final state, bound to
+   the evaluated revision and target `Variant` set.
 
 ## Lock
 
@@ -431,103 +431,5 @@ A reply supplies context only. Apply requires a separate user action on the curr
 
 ## CLI and MCP surface
 
-Moyo exposes five commands. Commands write files only when `--output` is given, and print JSON or `--jsonl` on stdout.
-Moyo also defines 1:1 MCP tool schemas (with an optional stateless stdio adapter) and keeps HTTP server and interactive
-bridge hosting outside `moyo` in companion `iris`:
-
-1. **`render INPUT`:** Render a `Drawing`, `Matrix`, or `--variant` target to SVG, PNG, or PDF (`--format svg|png|pdf`,
-   inferred from `--output` suffix, default `svg`, with `--matrix`, `--proof`, or Phase 2 `--crop` options). When
-   `--output` is omitted for SVG, JSON stdout includes inline `svg` alongside `Provenance`. When `--output` is a
-   directory on a Matrix, preflight all destinations before writing. Encode each ID as a single portable filename
-   component and append the format extension. Reject collisions under the destination filesystem rules, reserved names,
-   and paths outside the chosen directory. Report each successful file and each failure in cell order. Keep successful
-   files and return failure for a partial batch. Binary formats require `--output`.
-2. **`inspect INPUT [QUERY]`:** Route the `matrix` section directly to `matrix` for [axis metadata](matrix.md#axes)
-   without calling `inspectScene`. Use `inspectScene` for queries on a rendered Drawing or external `.svg` input. The
-   grammar accepts a `section` (`brief`, `anchors`, `nodes`, `meta`, `matrix`, `inventory`), a `selector` (`#frame`,
-   `#*_rib`, `#slant-row-*`, `.angle`, or literal external IDs such as `#ZIGZ.DOWN`), or a predicate `call` (`distance`,
-   `pitch`, `contains`, `overlaps`, `aligned`, `spacing`, `clearance`, plus optional `basis` token). Phase 2 adds
-   `sensitivity()` and `sweep(...)`. Empty matches return an empty array in JSON.
-3. **`verify INPUT`:** Check `Provenance` hashes, run `--policy print|plotter|laser|file.ts` (`analytic` plus
-   `needs-dom`), enforce `--lock` regressions, and compute `--autofix` patches for `safe: true` suggestions. Basic
-   `--matrix` verification ships in Phase 1 (axis-clustered summaries stay in Phase 2). `verify --autofix` computes safe
-   fixes in memory and prints the report plus patched `Variant` JSON on stdout. When `--output` is given, it writes the
-   file. It never mutates `.tsx` source files in place.
-4. **`diff INPUT_A [INPUT_B]`:** Emit `SemanticDiff` JSON across four modes: two variant targets (`variant`),
-   `--baseline <ref|file>` (`baseline`), `--sequence` (`sequence`), or an external `.svg` file (`inkscape`).
-5. **`derender FILE.svg`:** Convert raw, Inkscape, or Adobe Illustrator SVG into formatted `.tsx` (`--target '#id'` for
-   scoped extraction, unused auto-IDs stripped by default, `--keep-ids` to retain raw IDs). When `--output` is omitted,
-   JSON stdout includes the generated `tsx` string.
-
-### Command inputs and results
-
-For render, inspect, and verify, use `INPUT` for a Drawing, Matrix, or Variant file. Use an external `.svg` file
-directly as `INPUT` for `inspect`, `verify`, and `diff` in `reopened-svg` mode. With a Matrix input, `--variant ID`
-selects one cell. With no positional input, `--variant FILE.json` loads a saved Variant. Never infer a cell from a file
-suffix. Use `--matrix` for the whole set. Reject a simultaneous cell selection. A Matrix render requires an explicit
-selection or `--matrix`. Use `inspect INPUT matrix` for the gallery. For batch output, `--output` must name a directory.
-With `diff CURRENT --baseline REF`, REF is A and CURRENT is B. With two inputs, use positional order. Use two saved
-Variant files to compare individual cells. `diff MATRIX --sequence` emits adjacent pairs in expansion order.
-
-Allow `--set k=v` and `--profile` on render, inspect, and verify. Decode according to the Param schema, including JSON
-for custom paper objects. Reject duplicate keys. A CLI override wins over saved or generated values. With
-`render --proof`, apply `--profile` only to the review appearance and return the
-[Proof registration record](drawing.md#proof-registration) for each sheet, including when writing an artifact.
-
-Reserve `--policy` and `--autofix` for verify. A repeated `--lock` consumes one target each time on verify or diff.
-Reject irrelevant flags and conflicting output formats. With `--output`, write the artifact, generated source, patched
-Variant, or otherwise the JSON report. Refuse a single patched Variant output for a multi-cell repair. Never overwrite
-source inputs.
-
-For selectors, treat a dot after `#` literally. A leading dot selects a class. An asterisk matches zero or more
-characters within one ID. Accept exact occurrence paths, including `/svg/path[0]`. Predicate arguments are
-comma-separated selectors, finite numeric literals, or the axis and box tokens above. Reject nested calls. For example,
-`moyo inspect sheet.tsx 'clearance(#frame,trim)'` and MCP tool `inspect` with
-`{"input":"sheet.tsx","query":"clearance(#frame,trim)"}` return the same signed gaps in millimeters. Quote shell queries
-that contain globs or brackets. For example, `moyo inspect sheet.tsx '#Squares/path[0]'` maps to
-`{"input":"sheet.tsx","query":"#Squares/path[0]"}`.
-
-Each tool takes the corresponding verb name. The following examples show the MCP arguments, required result content, and
-representative diagnostic codes. The CLI uses the same inputs and results.
-
-| Tool       | Arguments                                      | Success             | Example error                                         |
-| ---------- | ---------------------------------------------- | ------------------- | ----------------------------------------------------- |
-| `render`   | `{"input":"copperplate.tsx"}`                  | `svg`, `provenance` | `backend-unavailable` for a requested missing encoder |
-| `inspect`  | `{"input":"sheet.tsx","query":"inventory"}`    | Physical inventory  | `invalid-input` for a malformed query                 |
-| `verify`   | `{"input":"sheet.tsx","policy":"print"}`       | Checks and Findings | `needs-dom` for an unresolved required bound          |
-| `diff`     | `{"input":"sheet.tsx","baseline":"prior.svg"}` | SemanticDiff        | `missing-baseline` for an absent reference            |
-| `derender` | `{"input":"classic.svg","target":"#ZIGZ"}`     | `tsx`               | `invalid-input` for a missing selection               |
-
-Return diagnostics as `{ code, detail }` with optional target and source location. Report tool errors in the structured
-result even without an artifact.
-
-Use JSON on stdout. JSON Lines emits one result per input or cell in sequence order, followed by
-`{"type":"summary","succeeded":1,"failed":0,"exitCode":0}` for a single success. Send human diagnostics to stderr. MCP
-returns the same structured results and diagnostic codes. Use the first applicable exit status in this table.
-
-| Exit | Outcome                                                             |
-| ---- | ------------------------------------------------------------------- |
-| 2    | Invalid input, missing baseline, or replay mismatch                 |
-| 6    | Unavailable backend or output error                                 |
-| 5    | Lock violation                                                      |
-| 4    | Policy failure                                                      |
-| 3    | Incomplete verification, including required unresolved measurements |
-| 0    | Success                                                             |
-
-Browser-only enrichment runs in Playwright or Iris. An inspection can report unknown bounds successfully. Verification
-cannot certify a required unknown measurement.
-
-### CLI runtime and distribution
-
-Source imports such as `./parallel-pen.js` refer to the emitted module. In a source workspace, resolve an absent
-relative `.js` entry to its unique `.ts` or `.tsx` source. Reject ambiguous candidates across loaders.
-
-Headless modules use standard ESM TypeScript. Browser adapters and CLI loaders own host-specific APIs.
-
-- **Development and `npm` distribution (`Node 26+`):** Tests (`node --test`), linting (`oxfmt`, `oxlint`), and `npm`
-  usage target Node 26+. They use `module.registerHooks` plus `oxc-transform` or `esbuild` for user `.tsx` loading and
-  internal `"moyo"` package subpath resolution.
-- **Standalone CLI binary (`bun build --compile`):** Zero-dependency release binaries compile via Bun
-  (`--no-compile-autoload-dotenv --no-compile-autoload-bunfig`). A thin `Bun.plugin` hook resolves `"moyo"`,
-  `"moyo/jsx-runtime"`, `"moyo/jsx-dev-runtime"`, and the canonical `moyo/*` subpaths inside user `.tsx` files without
-  `node_modules`. Release automation runs an isolated `./moyo render` smoke test outside any `node_modules` directory.
+The command-line contract, `run` shebang mode, JSON and JSON Lines output, diagnostic codes, exit codes, atomic file
+writes, runtime loaders, and MCP stdio adapter live in the [CLI specification](cli.md).
