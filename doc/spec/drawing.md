@@ -218,8 +218,8 @@ All public serialization, mount, and export paths invoke `PreRender` (`lib/src/c
 
 Authoring APIs never accept raw CSS strings. TSX element attributes and emitted CSS use exact W3C SVG spelling
 (`stroke-width`, `stroke-dasharray`, `fill-opacity`, `viewBox`, `inkscape:label`). Typed `Style` rule objects
-(`drawing.style`, `drawing.profiles`, `<Style rules={...} />`, and `Variant.style`) use camelCase keys that `moyo`
-compiles to concrete CSS without `var(...)`:
+(`drawing.style`, `<Style rules={...} />`, `drawing.profiles`, `Rule` `style`, and `Variant.style`) use camelCase keys
+that `moyo` compiles to concrete CSS without `var(...)`:
 
 - `fill` maps to `fill`
 - `fillOpacity` maps to `fill-opacity`
@@ -233,21 +233,47 @@ compiles to concrete CSS without `var(...)`:
 - `visible: false` emits `display: none` (`visible: true` restores display on that element without overriding a hidden
   ancestor)
 
-The six authored-only typography and layout keys below extend hoisted `styles` rules and are rejected in `Profile`,
-`Variant.style`, and `Rule` `style` objects:
+Six additional typography and layout keys apply only to authored rules in `drawing.style` and `<Style rules={...} />`.
+Reject all six keys in `drawing.profiles`, `Rule` `style`, and `Variant.style`:
 
-- `fontFamily` (`string`) maps to `font-family`
-- `fontSize` (`number | string`) maps to `font-size`
-- `fontWeight` (`number | string`) maps to `font-weight`
-- `letterSpacing` (`number | string`) maps to `letter-spacing`
-- `textAnchor` (`"start" | "middle" | "end"`) maps to `text-anchor`
-- `overflow` (`"visible" | "hidden" | "scroll" | "auto"`) maps to `overflow`
+- `fontFamily` (`string`) maps to `font-family`. Reject empty strings, leading or trailing whitespace, ASCII control
+  characters (including `\0`, `\r`, and `\n`), and `;`, `{`, `}`, `,`, `"`, `'`, or `\`. Emit the generic CSS family
+  keywords `serif`, `sans-serif`, `monospace`, `cursive`, `fantasy`, and `system-ui` unquoted. Wrap every other family
+  name in double quotes (for example `"Operator Mono Lig"`).
+- `fontSize` (`number | string`) maps to `font-size`. Accept a finite non-negative `number` or a string matching
+  `^(?:0|[0-9]+(?:\.[0-9]+)?(?:px|pt|mm|cm|in))$`.
+- `fontWeight` (`"normal" | "bold" | number`) maps to `font-weight`. Emit `"normal"` or `"bold"` unchanged. For a finite
+  `number` from `1` through `1000`, round it under the [numeric precision rule](#tsx-runtime-and-vnode-tree) and emit it
+  without a unit (for example `300`). Reject numbers outside `1` through `1000`, nonfinite numbers, and other strings.
+- `letterSpacing` (`number | string`) maps to `letter-spacing`. Accept a finite `number` or a string matching
+  `^(?:0|-?[0-9]+(?:\.[0-9]+)?(?:px|pt|mm|cm|in))$`.
+- `textAnchor` (`"start" | "middle" | "end"`) maps to `text-anchor` unchanged.
+- `overflow` (`"visible" | "hidden" | "scroll" | "auto"`) maps to `overflow` unchanged.
+
+In an SVG stylesheet, `px` denotes one local SVG user unit (one `canvas.unit` on an `<SVG canvas={canvas}>` root whose
+viewport uses that unit). For `fontSize` and `letterSpacing`, round each numeric value to `precision` decimal places
+under the [numeric precision rule](#tsx-runtime-and-vnode-tree). If the rounded value is `0`, emit `0` without a unit
+(so `letterSpacing: 0` emits `0`). For a non-zero bare `number`, append `px` (so `fontSize: 2.8` emits `2.8px` and
+`fontSize: 5` emits `5px`). For a non-zero length string, keep its explicit unit unchanged (for example `2.8px` or
+`2.5pt`). Explicit `pt`, `mm`, `cm`, and `in` strings remain CSS absolute lengths (`1 in = 96 px` in local user units).
+Reject negative `fontSize` values, nonfinite numbers, unitless non-zero strings, scientific notation, whitespace,
+uppercase units, relative units such as `em`, `rem`, or `%`, CSS functions such as `calc(...)` or `var(...)`, and
+keywords.
+
+Resolved values of `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing`, and `textAnchor` enter the `geometry`
+projection as font-metric and text-positioning inputs in [Canonical hashes](matrix.md#canonical-hashes). The resolved
+value of `overflow` enters the `style` projection. Because `drawing.profiles`, `Rule` `style`, and `Variant.style`
+reject all six keys, `Profile` switches and `Variant` overrides cannot alter font metrics or layout clipping. A saved
+`Variant.style` records only effective overrides using the ten appearance keys above. During replay, rendering the
+drawing source restores `drawing.style` and `<Style rules={...} />` before applying the selected `Profile` and saved
+`Variant.style` overrides.
 
 **Cascade.** Typed selectors accept `*` (universal), a single tag, a class, or an ID (including scoped ID references
-before resolution). Reject `*` in `Profile` and `Variant.style`. Reject raw inline `style` attribute strings on authored
-elements, and use a scoped `#id` or class selector rule in `styles` when one element overrides a shared rule. Keep each
-block's declaration order. Never coalesce repeated selectors across intervening rules. Map `solid` to `none`, `dashed`
-to `4 2`, and `dotted` to `1 2` in active units. Reject empty, all-zero, negative, or nonfinite dash lists.
+before resolution). Reject `*` in `drawing.profiles`, `Rule` `style`, and `Variant.style`. Reject raw inline `style`
+attribute strings on authored elements. When one element overrides a shared rule, add a `#id` or class selector rule in
+`drawing.style` or `<Style rules={...} />` (including scoped `#./...` references inside `<Style rules={...} />`). Keep
+each block's declaration order. Never coalesce repeated selectors across intervening rules. Map `solid` to `none`,
+`dashed` to `4 2`, and `dotted` to `1 2` in active units. Reject empty, all-zero, negative, or nonfinite dash lists.
 
 Keep external stylesheets and inline declarations in their original context. For authored content, emit `drawing.style`,
 then typed blocks in document order, then the selected Profile and effective Variant overrides. This is source order.
