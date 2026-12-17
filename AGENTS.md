@@ -17,8 +17,7 @@ Read [the Moyo specification](doc/spec.md), [the dictionary](DICT.md), and the c
 | Phased milestones, validation benchmarks, and open tasks                                                                                                  | `.local/doc/plan.md` (when available)          |
 
 Treat [NOTE.md](NOTE.md) as historical Turkish design context only, not as a specification. Retire it after Phase 1
-implementation and tests land. The Phase 0 review is in `.local/doc/xray.md` when available. Accepted contracts live in
-`DICT.md` and `doc/spec/`.
+implementation and tests land. Accepted contracts live in `DICT.md` and `doc/spec/`.
 
 Use canonical terms from `DICT.md` across code, CLI flags, schemas, and docs. Reject avoided synonyms (`template`,
 `recipe`, `skin`, `freeze`, `mixture`, `spec`, `catalog`). If code and a specification disagree, identify the difference
@@ -50,7 +49,7 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 | ---------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `../sumi`  | Predecessor Ruby SVG toolkit                                | `../sumi/geometry/`, `../sumi/standard/`, `../sumi/derender/`, `../sumi/showcase/srv/`       |
 | `../iris`  | Companion Svelte 5 workbench, bridge, and hardware host     | [Iris spec](../iris/doc/spec.md), `../iris/.local/doc/dict.md`, `../iris/.local/doc/plan.md` |
-| `../kata`  | Primary production consumer and corpus fixture source       | [Kata README](../kata/README.md), `../kata/.local/doc/plan.md`, `../kata/src/`               |
+| `../kata`  | Primary production consumer and corpus fixture source       | [Kata README](../kata/README.md), `../kata/.local/doc/todo.md`, `../kata/src/`               |
 | `../toji`  | Downstream PDF processor, SVG Imprinter, and Node reference | [SVG declarations](../toji/doc/spec/lib.md#svg-declarations), `../toji/web/package.json`     |
 
 - In `../sumi`, read `../sumi/geometry/lib/sumi/geometry/`, `../sumi/standard/lib/sumi/standard/`, and
@@ -135,6 +134,7 @@ This repository follows `lfhs` under `.local/`.
 
 - `.local/doc/`: Use `xfiles` for local plans, reviews, and research notes.
 - `.local/bin/`: Author-owned local helper scripts.
+- `.local/var/doc/`: Archived working documents, including the Phase 0 review.
 - `.local/var/js/`: Build output, coverage reports, and packed npm archives.
 - `.local/var/rust/`: Local build output for the optional Rust/Wasm export prototype.
 - `.local/tmp/playwright-cli/`: Automatic `playwright-cli` output.
