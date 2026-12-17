@@ -137,7 +137,7 @@ and hoisted typed CSS). Require exact byte equality across repeated Moyo runs wi
 
 This repository follows `lfhs` under `.local/`.
 
-- `.local/doc/`: Use `xfiles` for local plans, reviews, and research notes.
+- `.local/doc/`: Use `quad` for local plans, reviews, and research notes.
 - `.local/bin/`: Author-owned local helper scripts.
 - `.local/var/doc/`: Archived working documents, including the Phase 0 review.
 - `.local/var/js/`: Build output, coverage reports, and packed npm archives.
