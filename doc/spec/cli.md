@@ -125,6 +125,10 @@ absent, return exit code `6` with code `backend-unavailable`.
 `--precision N` sets decimal places for SVG serialization and canonical hashes (`0` through `100`, integer, default
 `4`).
 
+For SVG, use the [`exportSVG` result](drawing.md#svg-formatting) unchanged. For the same resolved document and
+precision, the decoded `svg` string, the SVG file, and the raw SVG from `run` have identical UTF-8 bytes, including the
+final newline.
+
 For a complete render, include `complete: true` and `provenance` in stdout JSON. Without `--output`, include inline
 `svg`. With `--output`, report the installed file's `output` and `bytes` and omit inline `svg`.
 
@@ -288,13 +292,8 @@ evaluated on each adjacent pair `(cell[i], cell[i + 1])`. Reject `--set` and `--
 `--target '#id'` extracts one reusable fragment and its transitive dependencies by literal ID. `--keep ids` retains
 unused auto-generated Inkscape IDs. Reject any `--keep` value other than `ids` with exit code `2`.
 
-The `Decompile` emitter writes `oxfmt`-clean `.tsx` directly so browser hosts and standalone binaries produce formatted
-output without an external formatter dependency. When `oxfmt` is available in the CLI environment, the CLI also passes
-the emitted `.tsx` through `oxfmt`'s programmatic API using the repository defaults (`printWidth: 120`, 2-space
-indentation, semicolons, and double quotes).
-
-When you omit `--output`, stdout JSON includes inline `tsx`. When you pass `--output`, stdout JSON omits inline `tsx`
-and includes `output` and `bytes`.
+Use the [`decompile` result](drawing.md#derender) unchanged. Without `--output`, include it as `tsx` in stdout JSON.
+With `--output`, write the same UTF-8 bytes to the file, omit `tsx`, and report `output` and `bytes`.
 
 ### `run`
 
@@ -490,9 +489,8 @@ outside any `node_modules` directory.
 The CLI reads no implicit configuration environment variables. It uses `PATH` only to locate optional `rsvg-convert` and
 `git`. Autoloading of `.env` and `bunfig.toml` stays disabled in compiled binaries.
 
-`core` and `derender` have no dependency on `oxfmt`. `exportSVG` formats SVG directly, and `Decompile` emits
-`oxfmt`-clean `.tsx` directly. The CLI loads `oxfmt` optionally when present in the host environment and adds no
-competing formatter.
+The CLI and MCP adapter serialize their own response envelopes. Neither loads `oxfmt` or reads project formatting
+settings at runtime. Preserve the library's SVG and TSX strings through JSON, JSON Lines, and JSON-RPC encoding.
 
 ## MCP stdio adapter
 

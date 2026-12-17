@@ -208,8 +208,12 @@ paper remains distinct from a preset with the same size. Hydrate Paper before ca
 
 These excerpts assume imports of the builders, Checks, and drawing Components. Example module paths such as
 `copperplate.tsx`, `parallel-pen.matrix.ts`, and `laser-box.matrix.tsx` represent consumer paths outside Moyo's own
-source tree. The Copperplate frame binds its width directly to a Param. The full benchmark also includes the grid and
-hatching.
+source tree.
+
+Keep the [construction visible in TSX](drawing.md#authoring-in-tsx) as a Drawing gains parameters. In Copperplate,
+`Guides` builds the slanted lines and square grid. The `slant` angle controls the hatch direction, `unit` gives the
+perpendicular pitch in millimeters, and `step` counts minor intervals per major grid interval. One `frameWidth` sets
+both the stroke and its half-width inset. An author can change the frame color independently in `style`.
 
 ```tsx
 // copperplate.tsx (standalone parametric Drawing)
@@ -222,7 +226,7 @@ export default drawing({
     unit: param.mm(6, [3, 12]),
     frameWidth: param.mm(0.6, [0.1, 1.2]),
   },
-  style: { ".angle": { stroke: "green", strokeWidth: 0.12 } },
+  style: { ".angle": { stroke: "green", strokeWidth: 0.12 }, ".frame": { stroke: "blue" } },
   profiles: { outlined: {}, filled: { ".frame": { fill: "#dbeafe" } } },
   checks: [slantClearance],
   render({ cols, rows, slant, step, unit, frameWidth }) {
@@ -233,7 +237,6 @@ export default drawing({
         <rect
           class="frame"
           {...inset(canvas.inner, frameWidth / 2)}
-          stroke="blue"
           stroke-width={geometric(frameWidth, "frameWidth")}
           fill="none"
         />

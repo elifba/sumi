@@ -35,10 +35,11 @@ Read this overview for module boundaries and canonical vocabulary. Then read the
 5. **Trusted code versus untrusted SVG data:** TSX `Drawing` modules, imported TypeScript modules, Git baselines, and
    file `Policy` modules are trusted executable code. The host authorizes those inputs. External SVG files ingested
    through `Derender` stay strictly on the untrusted data path.
-6. **Canonical formatting:** Every text artifact emitted by Moyo (SVG, hoisted CSS, decompiled TSX, and JSON) is
-   deterministic and human-readable by default. `exportSVG` formats SVG directly inside `core` with zero external
-   dependencies, `Decompile` emits `oxfmt`-clean TSX directly, and `oxfmt` is the single formatter family for
-   TypeScript, TSX, and Markdown with zero competing formatters.
+6. **Readable source.** Authors can write and edit a [Drawing in TSX](spec/drawing.md#authoring-in-tsx) directly. Keep
+   the construction visible, from named dimensions to the layers and repeated shapes they control.
+7. **Canonical formatting.** Moyo emits deterministic, human-readable SVG, CSS, TSX, and JSON. The library owns
+   [SVG and typed CSS](spec/drawing.md#svg-formatting) in `core` and [decompiled TSX](spec/drawing.md#derender) in
+   `derender`. Hosts pass these artifacts through unchanged. Use `oxfmt` for development and verification only.
 
 ## Library layout (`lib/`)
 

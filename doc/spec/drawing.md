@@ -11,7 +11,9 @@ for a pure 2D SVG `Drawing`. Parametric `Variant` definitions and multi-variant 
 [Matrix specification](matrix.md).
 
 - [Ownership and boundaries](#ownership-and-boundaries)
+- [Authoring in TSX](#authoring-in-tsx)
 - [TSX runtime and VNode tree](#tsx-runtime-and-vnode-tree)
+- [SVG formatting](#svg-formatting)
 - [Structural IDs, scope, and stableKey](#structural-ids-scope-and-stablekey)
 - [W3C SVG standard and PreRender](#w3c-svg-standard-and-prerender)
 - [Typed Style and hoisting](#typed-style-and-hoisting)
@@ -30,6 +32,38 @@ for a pure 2D SVG `Drawing`. Parametric `Variant` definitions and multi-variant 
    `drawing(...)` definition with no disk writes.
 3. **Zero output pollution:** `exportSVG(vnode)` writes pure W3C SVG only. It never writes synthetic IDs or
    `data-moyo-*` attributes.
+
+## Authoring in TSX
+
+Start a small Drawing with ordinary SVG tags inside `<SVG>`. A reader can find a dimension, change it once, and see
+which shapes move. Here `pitch` sets the distance between the dot centers. Increasing it moves the right dot and widens
+the sheet by the same amount.
+
+```tsx
+import { Canvas, SVG } from "moyo";
+
+const pitch = 18;
+const margin = 6;
+const canvas = Canvas({ width: pitch + 2 * margin, height: 2 * margin });
+
+export default (
+  <SVG canvas={canvas}>
+    <defs>
+      <circle id="dot" cy={margin} r={2} />
+    </defs>
+    <g id="dots">
+      <use href="#dot" x={margin} />
+      <use href="#dot" x={margin + pitch} />
+    </g>
+  </SVG>
+);
+```
+
+Keep related geometry and its calculations together. Use a named `Component` for a recognizable part of the drawing. Use
+`Tile` for placements of one definition or `Repeat` for a sequence of related shapes. Keep the repeat count and spacing
+visible at the call site. Expose adjustable inputs through [`drawing(...)`](matrix.md#authoring-api) when callers need
+them. Static drawings need no parameter schema, `Matrix`, or generated `VNode` records in the source. These are
+authoring guidelines. `PreRender` checks the resulting document.
 
 ## TSX runtime and VNode tree
 
@@ -87,12 +121,38 @@ nearest, with ties away from zero. Reject nonfinite numbers. The serializer stri
 `-0` to `0`, and keeps IDs, text content, and private metadata strings verbatim. Unit rules live under
 [Canvas, Paper, and Margin](#canvas-paper-and-margin).
 
-**Canonical SVG formatting:** `exportSVG` emits deterministic, human-readable SVG directly inside `core` with zero
-external formatter dependencies so Node, Bun, and browser hosts produce identical bytes. Use 2-space indentation, target
-a 120-character line width, keep short leaf elements on one line, place one attribute per line on roots and long
-elements, indent hoisted `<style>` CSS cleanly, emit no trailing spaces, and end with a single newline. Use a
-deterministic attribute order on authored output while preserving imported child order on round trips. Never alter
-whitespace inside `<text>`, `<tspan>`, elements with `xml:space="preserve"`, `<Comment>`, or `<CDATA>`.
+## SVG formatting
+
+`exportSVG` formats the validated document in `core` without external dependencies. With fixed inputs and precision,
+Node, Bun, and browser hosts emit identical UTF-8 bytes. A reader can follow each placement back to its definition in
+the file. For example, the group in the [static Drawing](#authoring-in-tsx) reads as follows.
+
+```xml
+<g id="dots">
+  <use href="#dot" x="6"/>
+  <use href="#dot" x="24"/>
+</g>
+```
+
+- Indent child elements by two spaces. Put each sibling on its own line. Use double quotes, `/>` for empty elements, LF
+  line endings, no trailing layout spaces, and one final LF.
+- Keep a start tag or empty element on one line when it fits in 120 characters. Count Unicode code points after XML
+  escaping, including indentation. Apply this rule to the root too. For a longer tag, put each attribute on a separate
+  line one level deeper. Align the closing `>` or `/>` with the opening `<`. Never split an attribute value to fit the
+  line.
+- For authored elements, emit `xmlns` first when present. Sort `xmlns:*` declarations by prefix in ascending UTF-16 code
+  unit order, independent of locale. Then emit `id`, `href`, `xlink:href`, and `class` when present. Keep the remaining
+  attributes in construction order.
+- For imported (`derendered`) elements, emit `xmlns` first when present, sort `xmlns:*` declarations by prefix in
+  ascending UTF-16 code unit order, emit `id`, `href`, `xlink:href`, and `class` when present, and sort the remaining
+  attributes by `(namespacePrefix, localName)` in ascending UTF-16 code unit order with unprefixed attributes first.
+- Format parsed path commands and operands with single spaces (`d="M 0 6 L 90 6"`). Preserve command case, arc flags,
+  and subpath boundaries.
+- In the [hoisted stylesheet](#typed-style-and-hoisting), start each rule on its own line. Indent each declaration one
+  level inside the rule, with a space after the colon and a final semicolon. Preserve cascade order.
+- Content takes precedence over layout. Preserve imported child order and external CSS. Never insert or remove
+  whitespace in mixed content, text nodes, `<text>`, `<tspan>`, `xml:space="preserve"` subtrees, comments, or CDATA.
+  Keep short text such as `<title>Dot</title>` with its tags.
 
 ## Structural IDs, scope, and stableKey
 
@@ -173,9 +233,21 @@ compiles to concrete CSS without `var(...)`:
 - `visible: false` emits `display: none` (`visible: true` restores display on that element without overriding a hidden
   ancestor)
 
-**Cascade.** Typed selectors accept a single tag, class, or ID, including scoped ID references before resolution. Keep
-each block's declaration order. Never coalesce repeated selectors across intervening rules. Map `solid` to `none`,
-`dashed` to `4 2`, and `dotted` to `1 2` in active units. Reject empty, all-zero, negative, or nonfinite dash lists.
+The six authored-only typography and layout keys below extend hoisted `styles` rules and are rejected in `Profile`,
+`Variant.style`, and `Rule` `style` objects:
+
+- `fontFamily` (`string`) maps to `font-family`
+- `fontSize` (`number | string`) maps to `font-size`
+- `fontWeight` (`number | string`) maps to `font-weight`
+- `letterSpacing` (`number | string`) maps to `letter-spacing`
+- `textAnchor` (`"start" | "middle" | "end"`) maps to `text-anchor`
+- `overflow` (`"visible" | "hidden" | "scroll" | "auto"`) maps to `overflow`
+
+**Cascade.** Typed selectors accept `*` (universal), a single tag, a class, or an ID (including scoped ID references
+before resolution). Reject `*` in `Profile` and `Variant.style`. Reject raw inline `style` attribute strings on authored
+elements, and use a scoped `#id` or class selector rule in `styles` when one element overrides a shared rule. Keep each
+block's declaration order. Never coalesce repeated selectors across intervening rules. Map `solid` to `none`, `dashed`
+to `4 2`, and `dotted` to `1 2` in active units. Reject empty, all-zero, negative, or nonfinite dash lists.
 
 Keep external stylesheets and inline declarations in their original context. For authored content, emit `drawing.style`,
 then typed blocks in document order, then the selected Profile and effective Variant overrides. This is source order.
@@ -301,15 +373,19 @@ Moyo separates document primitives, pure sheet builders, TSX drawing components,
 - **`Extension` and `Dialect` (`core` contract, `extension` built-ins):** `core` defines the stateless `Extension` and
   `Dialect` interfaces and hook runner (staying pure W3C SVG with zero global registry), while `extension`
   (`lib/src/extension/`, exposed via `moyo/extension`) provides the built-in `Dialect` implementations (`inkscape()` and
-  `rdf(meta)`) and optional pure W3C SVG passes strictly through `core`'s public contract. Built-in extensions and
-  external third-party extensions (such as `axidraw()` and `toji()`) use the exact same boundary. Callers pass them
-  explicitly via `<SVG extensions={[...]}>` or `exportSVG(doc, { extensions: [...] })`. An `Extension` provides `name`
-  plus optional post-normalize `transform`, `validate`, and `lint` hooks. Run `transform` hooks once in declared order.
-  If a transform changes the tree, resolve affected scopes, references, and occurrence `NodeMeta` again and re-run
-  `PreRender` validation before measurement, hashing, mounting, or serialization. Any transform that duplicates an ID or
-  breaks a reference fails on every public output path. A `Dialect` specializes `Extension` for XML/SVG markup
-  extensions by adding `namespaces`, permitted `elements` and `attributes` for `PreRender`, and optional root `metadata`
-  injection. Compile-time JSX types extend via TypeScript module augmentation.
+  `rdf(meta)`) and optional pure W3C SVG passes strictly through `core`'s public contract. `inkscape()` declares both
+  `xmlns:inkscape` and `xmlns:sodipodi` on `<SVG>` and admits `inkscape:groupmode`, `inkscape:label`, and
+  `sodipodi:insensitive` attributes. Without `inkscape()`, `<Layer>` emits `<g id="...">` with pure W3C attributes. With
+  `inkscape()`, `<Layer>` adds `inkscape:groupmode="layer"`, `inkscape:label` when named, and
+  `sodipodi:insensitive="true"` when locked. Private namespaces such as `xmlns:_` stay outside `inkscape()`. Built-in
+  extensions and external third-party extensions (such as `axidraw()` and `toji()`) use the exact same boundary. Callers
+  pass them explicitly via `<SVG extensions={[...]}>` or `exportSVG(doc, { extensions: [...] })`. An `Extension`
+  provides `name` plus optional post-normalize `transform`, `validate`, and `lint` hooks. Run `transform` hooks once in
+  declared order. If a transform changes the tree, resolve affected scopes, references, and occurrence `NodeMeta` again
+  and re-run `PreRender` validation before measurement, hashing, mounting, or serialization. Any transform that
+  duplicates an ID or breaks a reference fails on every public output path. A `Dialect` specializes `Extension` for
+  XML/SVG markup extensions by adding `namespaces`, permitted `elements` and `attributes` for `PreRender`, and optional
+  root `metadata` injection. Compile-time JSX types extend via TypeScript module augmentation.
 
 ## Derender
 
@@ -339,9 +415,19 @@ same `VNode` representation without `eval`. It exports callable lowercase functi
 By default, `Decompile` removes auto-generated Inkscape IDs matching
 `^(path|rect|circle|ellipse|line|polygon|polyline|g|use|text|tspan)\d+$` when reachability is certain and no reference
 exists. References include `url(#...)`, `href="#..."`, `xlink:href="#..."`, CSS `#id`, ARIA ID lists, and the selected
-root. Pass `--keep ids` to retain raw IDs. `Decompile` emits `oxfmt`-clean `.tsx` directly (verified with zero diff
-under `oxfmt --check`) so browser hosts and standalone binaries need no external formatter. When `oxfmt` is available,
-the CLI also passes emitted `.tsx` through `oxfmt`'s programmatic API.
+root. Pass `--keep ids` to retain raw IDs.
+
+`decompile` in `moyo/derender` emits editable TSX. Show the retained SVG hierarchy as nested tags. Keep definitions,
+groups, and `<use>` references visible so an author can edit a shared shape once. Do not flatten placements, dump a
+serialized tree into a string, or infer Params and repeat formulas from coincident geometry. Source indentation must not
+add text nodes on recompilation.
+
+Emit the same UTF-8 source on all hosts without a runtime formatter, using the canonical imported attribute order under
+[SVG formatting](#svg-formatting) whenever `derender` serializes SVG fragments. Verify zero changes under
+`oxfmt --check` with the version locked in [package-lock.json](../../package-lock.json) and the
+[repository settings](../../.oxfmtrc.json) (width 120, two spaces, double quotes, and semicolons). Review the decompiled
+TSX snapshots on each formatter upgrade. Recompile the result and verify the selected SVG content, references, and
+significant whitespace.
 
 ## Export
 
