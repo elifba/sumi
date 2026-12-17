@@ -75,6 +75,10 @@ The `jsx` and `jsxs` runtime functions evaluate function components eagerly. The
 omitted booleans or `null` or `undefined`, text, and numeric `0` (preserving `0`). An explicit `kind` field keeps
 meta-nodes and XML nodes separate from namespaced SVG elements, and solver callbacks stay out of serializable trees.
 
+The `<SVG>` component associates a runtime descriptor with its root `VNode`. When a module exports that node as its
+default entry, the [CLI loader](cli.md#invocation-and-input-kinds) can identify a static `Drawing` without a
+`drawing(...)` wrapper. Keep the descriptor out of SVG attributes and serialized output.
+
 ```ts
 export type NodeMeta = {
   readonly stableKey: string;
