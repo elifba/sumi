@@ -38,7 +38,10 @@ live in the [Matrix specification](matrix.md).
    directly from its owner's schema module so a thin client decoding a packet never initializes the renderer, handle
    solver, or an encoder, while browser DOM types stay confined to `moyo/dom`. Reject unsupported versions before
    applying updates. Omission supplies no information. An empty list explicitly reports no entries. Only documented
-   nullable fields accept `null`. Decode Variants with the [Matrix schema](matrix.md#variant-and-provenance).
+   nullable fields accept `null`. Decode Variants with the [Matrix schema](matrix.md#variant-and-provenance). Two
+   additional strict file-exchange records share the same codec outside `moyo/wire`: `moyo.checks/1` (owned by `audit`
+   for persisted data-only Checks) and `moyo.baseline/1` (owned by `cli` to pair a `SceneSnapshot` with its separate
+   `Provenance`).
 
 A host assigns an opaque `revision` to the active state. Change it on source, input, resource, or baseline changes.
 Scope targets by revision and one source identity: `{ drawing }`, `{ matrix, variantId }`, `{ matrix }`, or `{ svg }`
@@ -144,11 +147,70 @@ validation:
   part with a tab on another. Report the returned Finding in `setFindings`. A single-cell replay lacks the other cells
   and cannot certify a whole-set Check.
 
-- **Data-only saved Checks:** Persistent user or review Check records stay limited to three serializable spatial
-  relations (`perpendicularPitch`, `equalSpacing`, and `minInkClearance`). Each saved Check states explicit target
-  membership (`fixed` exact keys or `group` selector pattern), millimeter limit or tolerance, `basis` (`"centerline"` or
-  `"ink"`), and optional `box` (`"inner"`, `"trim"`, or `"bleed"`). Keep host callbacks in compiled TSX/TS modules,
-  never in JSON Check data.
+- **Data-only saved Checks (`moyo.checks/1`):** Persistent user or review Check files stay limited to three serializable
+  spatial relations (`perpendicularPitch`, `equalSpacing`, and `minInkClearance`). The `audit` module defines their
+  schema and uses the strict JSON `codec` in `core`. Reject unknown keys, missing required fields, non-finite numbers,
+  and unsupported `schemaVersion` values. An empty `checks` array is valid and adds no Checks. Keep host callbacks in
+  compiled TSX or TS modules, never in JSON Check data.
+
+  Each entry requires non-empty strings `id` and `title`, a `relation`, and one of two forms of `targets`. The minimum
+  number of distinct occurrences is 2 for `perpendicularPitch`, 3 for `equalSpacing`, and 1 for `minInkClearance`.
+
+  - `{ "kind": "fixed", "keys": string[] }` requires unique, non-empty `stableKey` values. Reject lists shorter than the
+    relation minimum. On each run, fail the Check if any key is missing or ambiguous.
+  - `{ "kind": "group", "selector": string, "minCount"?: integer }` accepts one [inspect selector](cli.md#inspect) (ID,
+    ID pattern, class, or exact occurrence path). Reject other syntax. The optional `minCount` defaults to the relation
+    minimum. Reject smaller values. On each run, fail the Check if fewer than `minCount` distinct occurrences match,
+    even if the group is nonempty.
+
+  Each relation accepts only its own fields.
+
+  - `perpendicularPitch` requires `basis` (`"centerline"` or `"ink"`), finite `nominalMm > 0`, and finite
+    `toleranceMm >= 0`. Reject `axis`, `box`, and `minMm`.
+  - `equalSpacing` requires `axis` (`"x"` or `"y"`) and finite `toleranceMm >= 0`. Reject `basis`, `box`, `nominalMm`,
+    and `minMm`. Use `spacing(a, axis)` to obtain at least two successive gaps. Report the largest gap minus the
+    smallest gap in millimeters in `Finding.measured`. Compare at full precision. The Check passes if this range is at
+    most `toleranceMm`. For gaps of 10 and 10.015 mm, the range is 0.015 mm, which fails at 0.01 mm.
+  - `minInkClearance` requires `basis` equal to `"ink"`, `box` (`"inner"`, `"trim"`, or `"bleed"`), and finite `minMm`.
+    Reject `axis`, `nominalMm`, and `toleranceMm`.
+
+  Every saved Check runs per scene (including on every cell under `--matrix`) and emits `pass`, `fail`, or `needs-dom`.
+  Reject duplicate `id` values within one file, across repeated `--checks` files, or colliding with any active `Policy`
+  or drawing-local `Check` ID.
+
+  ```json
+  {
+    "schemaVersion": "moyo.checks/1",
+    "checks": [
+      {
+        "id": "slant-pitch",
+        "title": "Keep slant pitch at 6 mm",
+        "relation": "perpendicularPitch",
+        "targets": { "kind": "group", "selector": ".angle", "minCount": 2 },
+        "basis": "centerline",
+        "nominalMm": 6,
+        "toleranceMm": 0.01
+      },
+      {
+        "id": "dot-spacing",
+        "title": "Keep horizontal dot spacing equal",
+        "relation": "equalSpacing",
+        "targets": { "kind": "fixed", "keys": ["#dot-0", "#dot-1", "#dot-2"] },
+        "axis": "x",
+        "toleranceMm": 0.01
+      },
+      {
+        "id": "frame-margin",
+        "title": "Keep frame ink clearance to trim",
+        "relation": "minInkClearance",
+        "targets": { "kind": "fixed", "keys": ["#frame"] },
+        "basis": "ink",
+        "box": "trim",
+        "minMm": 2
+      }
+    ]
+  }
+  ```
 
 Use Check IDs as Policy keys. Reject duplicate additions, unknown overrides or disables, and conflicting operations. The
 default print Policy requires ink within bleed. The plotter Policy adds `noFill` to containment. The laser Policy
@@ -169,9 +231,15 @@ Otherwise only clearing the Finding qualifies.
 
 1. The original `Finding` improves or clears.
 2. Every active `Lock` holds.
-3. Zero new failures appear across affected `Drawing` and `Matrix` checks.
+3. Every affected Drawing and Matrix Check runs. The repair causes no new failures.
 4. No required measurement is `needs-dom`. Combined `--fix` patches re-verify together against the final state, bound to
    the evaluated revision and target `Variant` set.
+
+For combined repairs, compare writes to the same input on the same owner. A cell owns its local Params, Profile
+selection, and Style overrides. Identify it by its original `variantId`. A shared assembly Param belongs to the
+assembly. Compare Style writes by selector and property. Identical writes to one input apply once. Different values for
+one input invalidate the entire repair. For example, independent cells can set their own `width` to 60 and 90, but two
+parts cannot assign those values to the same shared `width`.
 
 ## Lock
 
