@@ -1,3 +1,9 @@
+---
+state: active
+created: 2026-12-16
+updated: 2026-12-17
+---
+
 # Matrix specification
 
 This document specifies parameterized `Drawing` authoring, `Params` versus `Style` hashes, portable `Variant` files,

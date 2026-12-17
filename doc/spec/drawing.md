@@ -1,3 +1,9 @@
+---
+state: active
+created: 2026-12-16
+updated: 2026-12-17
+---
+
 # Drawing specification
 
 This document specifies the `core`, `geometry`, `canvas`, `extension`, `component`, `derender`, and `export` boundaries

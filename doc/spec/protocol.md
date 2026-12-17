@@ -1,3 +1,9 @@
+---
+state: active
+created: 2026-12-16
+updated: 2026-12-17
+---
+
 # Protocol specification
 
 This document specifies the client-agnostic `scene` measurement, `audit` verification, `Lock`, `SemanticDiff`, `matrix`

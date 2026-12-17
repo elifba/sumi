@@ -1,3 +1,9 @@
+---
+state: active
+created: 2026-12-16
+updated: 2026-12-17
+---
+
 # Moyo specification
 
 Moyo is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. It owns the

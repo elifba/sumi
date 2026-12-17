@@ -1,3 +1,9 @@
+---
+state: active
+created: 2026-12-16
+updated: 2026-12-17
+---
+
 # Dictionary
 
 This dictionary defines the canonical domain terms for `moyo`, a 2D vector drawing engine, variation system, and client
