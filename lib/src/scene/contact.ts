@@ -52,6 +52,8 @@ function length(a: Point, b: Point): number {
 }
 
 function at({ from, to }: Line, t: number): Point {
+  if (t === 0) return from;
+  if (t === 1) return to;
   return { x: from.x + t * (to.x - from.x), y: from.y + t * (to.y - from.y) };
 }
 
@@ -121,28 +123,26 @@ function sides(edge: Line, p: Point, a: Outline, b?: Outline): Point[] {
   ];
 }
 
-export function contours(edges: readonly Line[], evenodd: boolean): Outline | undefined {
-  if (edges.length * edges.length > 200000) return;
-  const shape = { edges, closed: true, evenodd };
+export function contours(shapes: readonly Shape[]): Outline | undefined {
+  const outlines = shapes.filter((shape) => "edges" in shape);
+  if (outlines.length !== shapes.length) return;
+  const edges = outlines.flatMap((shape) => shape.edges);
+  if (outlines.every((shape) => !shape.closed)) return { edges, closed: false };
+  if (outlines.some((shape) => !shape.closed) || edges.length * edges.length > 200000) return;
+  const all = { edges, closed: true };
   const boundary: Line[] = [];
+  let budget = 200000;
   for (const edge of edges) {
-    for (const other of edges) {
-      if (edge === other) continue;
-      if (crosses(edge, other)) return;
-      if (!side(edge, other.from) && !side(edge, other.to)) {
-        const u = project(edge, other.from),
-          v = project(edge, other.to);
-        if (Math.min(u, v) < 1 && Math.max(u, v) > 0) return;
-      }
-      if (!side(edge, other.from)) {
-        const t = project(edge, other.from);
-        if (t > 0 && t < 1) return;
-      }
+    for (const [start, end] of intervals(edge, all)) {
+      budget -= edges.length;
+      if (budget < 0) return;
+      const p = at(edge, (start + end) / 2);
+      // Keep one copy of each exposed span, including coincident outer edges.
+      if (boundary.some((line) => !side(line, p) && project(line, p) > 0 && project(line, p) < 1)) continue;
+      const samples = sides(edge, p, all).map((q) => Math.max(...outlines.map((shape) => position(shape, q))));
+      if (samples.includes(0)) return;
+      if (samples[0] !== samples[1]) boundary.push({ from: at(edge, start), to: at(edge, end) });
     }
-    // Same-winding nested contours need not separate the interior from the exterior.
-    const samples = sides(edge, at(edge, 0.5), shape).map((p) => position(shape, p));
-    if (samples.includes(0)) return;
-    if (samples[0] !== samples[1]) boundary.push(edge);
   }
   if (!boundary.length) return;
   return { edges: boundary, closed: true, evenodd: true, compound: true };
@@ -191,7 +191,7 @@ export function distance(a: Shape, b: Shape): number {
 }
 
 // Split at each boundary crossing. Testing vertices alone misses excursions through a concavity.
-function* spans(line: Line, shape: Outline): Generator<Point> {
+function* intervals(line: Line, shape: Outline): Generator<[number, number]> {
   const cuts = [0, 1];
   for (const edge of shape.edges) {
     const a = side(line, edge.from),
@@ -203,9 +203,13 @@ function* spans(line: Line, shape: Outline): Generator<Point> {
   let start = 0;
   for (const end of cuts.toSorted((a, b) => a - b)) {
     if (end <= start || end > 1) continue;
-    yield at(line, (start + end) / 2);
+    yield [start, end];
     start = end;
   }
+}
+
+function* spans(line: Line, shape: Outline): Generator<Point> {
+  for (const [start, end] of intervals(line, shape)) yield at(line, (start + end) / 2);
 }
 
 export function contains(a: Shape, b: Shape): boolean {

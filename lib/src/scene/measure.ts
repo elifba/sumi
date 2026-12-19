@@ -340,7 +340,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       if (lines.length && !node.path?.segments.some((edge) => edge.curve)) {
         const closed = tag === "polygon" || !!node.path?.closed;
         const evenodd = paint["fill-rule"] === "evenodd";
-        if (compound && closed) shape = contours(lines, evenodd);
+        if (compound && closed) shape = contours([{ edges: lines, closed, evenodd }]);
         else if (!compound || !node.path?.segments.some((edge) => edge.command === "Z"))
           shape = { edges: lines, closed, evenodd };
       }
@@ -481,6 +481,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       });
     },
     contains(a, b) {
+      const groups = new Map<SceneNode, Shape | undefined>();
       return pairs(a, b, (first, second) => {
         const left = parts.get(first)?.geometry,
           right = parts.get(second)?.geometry;
@@ -498,10 +499,12 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           return { contains: false };
         if (!left || !right) return { contains: "needs-dom" as const };
         for (const y of right) {
-          if (!left.some((x) => contains(x, y))) {
-            if (left.length > 1 && left.some((x) => overlaps(x, y))) return { contains: "needs-dom" as const };
-            return { contains: false };
-          }
+          if (left.some((x) => contains(x, y))) continue;
+          if (left.length === 1) return { contains: false };
+          if (!groups.has(first)) groups.set(first, contours(left));
+          const group = groups.get(first);
+          if (!group) return { contains: left.every((x) => distance(x, y) > 0) ? false : ("needs-dom" as const) };
+          if (!contains(group, y)) return { contains: false };
         }
         return { contains: true };
       });

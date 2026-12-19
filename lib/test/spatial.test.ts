@@ -279,9 +279,49 @@ test("Compound polygons respect holes, nested winding and disconnected islands",
     assert.equal(scene.overlaps(ring, "#wide")[0]?.overlaps, true);
   }
   assert.equal(scene.contains("#same", "#wide")[0]?.contains, true);
-  assert.equal(scene.contains("#crossing", "#dot")[0]?.contains, "needs-dom");
+  assert.equal(scene.contains("#crossing", "#dot")[0]?.contains, true);
   assert.equal(scene.contains("#ring", "#reverse")[0]?.contains, true);
   assert.equal(scene.overlaps("#islands", "#dot")[0]?.overlaps, false);
+});
+
+function rect(x: number, y: number, width: number, height: number) {
+  return element("rect", { x, y, width, height });
+}
+
+test("A group covers targets across shared edges and overlaps but preserves gaps and holes", () => {
+  const scene = inspectScene(
+    SVG({
+      canvas: Canvas({ width: 20, height: 20 }),
+      children: [
+        element("g", { id: "tiles", children: [rect(0, 0, 5, 10), rect(5, 0, 5, 10)] }),
+        element("g", { id: "layers", children: [rect(0, 0, 6, 10), rect(4, 0, 6, 10)] }),
+        element("g", { id: "gap", children: [rect(0, 0, 4, 10), rect(6, 0, 4, 10)] }),
+        element("g", {
+          id: "segments",
+          children: [element("path", { d: "M0 0H5" }), element("path", { d: "M5 0H10" })],
+        }),
+        element("g", {
+          id: "dots",
+          children: [element("circle", { cx: 1, cy: 1, r: 1 }), element("circle", { cx: 9, cy: 9, r: 1 })],
+        }),
+        element("g", {
+          id: "frame",
+          children: [rect(0, 0, 10, 4), rect(0, 6, 10, 4), rect(0, 0, 4, 10), rect(6, 0, 4, 10)],
+        }),
+        element("circle", { id: "disk", cx: 5, cy: 5, r: 4 }),
+        element("path", { id: "square", d: "M0 0H10V10H0Z" }),
+        element("path", { id: "rim", d: "M0 0H10" }),
+      ],
+    }),
+  );
+  assert.equal(scene.contains("#segments", "#rim")[0]?.contains, true);
+  assert.equal(scene.contains("#dots", "#disk")[0]?.contains, false);
+  for (const id of ["#tiles", "#layers", "#gap", "#frame"]) {
+    const solid = id === "#tiles" || id === "#layers";
+    assert.equal(scene.contains(id, "#disk")[0]?.contains, solid);
+    assert.equal(scene.contains(id, "#square")[0]?.contains, solid);
+    assert.equal(scene.contains(id, "#rim")[0]?.contains, id !== "#gap");
+  }
 });
 
 test("A large selection stops before expanding more than 200,000 pairs", () => {
