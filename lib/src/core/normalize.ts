@@ -3,7 +3,7 @@ import { decimal, length, list } from "./number.js";
 import { declarations, isGeometric, paint, type Rule } from "./style.js";
 import { parsePath, type PathData } from "./path.js";
 import { attribute, tagName, type Tag } from "./vocabulary.js";
-import { sources, iterations, type Document, type ElementNode, type NodeMeta, type VNode } from "./vnode.js";
+import { imported, sources, iterations, type Document, type ElementNode, type NodeMeta, type VNode } from "./vnode.js";
 
 type Leaf = Extract<VNode, { text: string }>;
 export type Occurrence = {
@@ -62,7 +62,7 @@ function leaf(node: Leaf): Leaf {
   if (node.kind === "comment" && (text.includes("--") || text.endsWith("-")))
     throw new TypeError("Invalid XML comment.");
   if (node.kind === "cdata" && text.includes("]]>")) throw new TypeError("Invalid CDATA.");
-  if (node.kind === "xml-decl" && !/^version="1\.0"(?: standalone="(?:yes|no)")?$/.test(text))
+  if (node.kind === "xml-decl" && !/^version="1\.0"(?: encoding="UTF-8")?(?: standalone="(?:yes|no)")?$/.test(text))
     throw new TypeError("Invalid XML declaration.");
   return node;
 }
@@ -114,10 +114,20 @@ function accepts(tag: string, child: string): boolean {
 
 function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
   const active = new Set<Occurrence>();
-  const done = new Set<Occurrence>();
-  function visit(node: Occurrence): void {
+  const done = new Map<Occurrence, { count: number; depth: number }>();
+  function visit(node: Occurrence): { count: number; depth: number } {
     if (active.has(node)) throw new TypeError("Cyclic SVG reference.");
-    if (done.has(node)) return;
+    const known = done.get(node);
+    if (known) return known;
+    if (active.size >= 128) throw new RangeError("SVG reference depth limit exceeded.");
+    let count = 1,
+      depth = 1;
+    function follow(next: Occurrence): void {
+      const subtree = visit(next);
+      count += subtree.count;
+      depth = Math.max(depth, subtree.depth + 1);
+      if (count > 200000 || depth > 128) throw new RangeError("SVG expansion limit exceeded.");
+    }
     active.add(node);
     const { tag, attrs, children } = node;
     const fills = new Set<boolean | "mixed">();
@@ -126,26 +136,32 @@ function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
     if (["line", "polyline"].includes(tag)) fills.add(false);
     for (const child of children) {
       if (child.kind !== "element") continue;
-      visit(child);
+      follow(child);
       if (!["defs", "mask", "symbol"].includes(child.tag) && child.meta.fillable !== undefined)
         fills.add(child.meta.fillable);
     }
     const href = attrs.href ?? attrs["xlink:href"];
     if (tag === "use" && !href) throw new TypeError("Missing use reference.");
-    for (const ref of [attrs.href, attrs["xlink:href"], attrs.mask?.slice(4, -1)]) {
+    for (const ref of new Set([
+      attrs.href,
+      attrs["xlink:href"],
+      attrs.mask?.slice(4, -1),
+      ...(imported.get(node.original)?.references ?? []),
+    ])) {
       if (!ref) continue;
       const target = ids.get(ref.slice(1));
       if (!target) throw new TypeError(`Unresolved reference ${ref}.`);
       if (attrs.mask && target.tag !== "mask" && ref === attrs.mask.slice(4, -1))
         throw new TypeError("Expected a mask.");
-      visit(target);
+      follow(target);
       if (ref === href && target.meta.strokeWidthLocked) inheritLock(node, target.meta);
       if (ref === href && target.meta.fillable !== undefined) fills.add(target.meta.fillable);
     }
     const [fillable] = fills;
     if (fillable !== undefined) node.meta = { ...node.meta, fillable: fills.size > 1 ? "mixed" : fillable };
     active.delete(node);
-    done.add(node);
+    done.set(node, { count, depth });
+    return { count, depth };
   }
   visit(root);
 }
@@ -240,14 +256,30 @@ function normalize(
   const xlink = original.attrs["xmlns:xlink"];
   function visit(node: ElementNode, scope: string[], path: string): Occurrence {
     const { tag } = node;
-    if (!tagName(tag) && !grammar.elements.has(tag)) throw new TypeError(`Unsupported SVG element <${tag}>.`);
+    const external = imported.get(node);
+    if (!external && !tagName(tag) && !grammar.elements.has(tag))
+      throw new TypeError(`Unsupported SVG element <${tag}>.`);
     const attrs: Record<string, string> = {};
     let data: PathData | undefined;
     const stroke = node.attrs["stroke-width"];
     const bound = isGeometric(stroke) ? stroke : undefined;
     for (const [key, value] of Object.entries(node.attrs)) {
-      if (key === "xlink:href" && !xlink) throw new TypeError("Declare xmlns:xlink on the root.");
-      if (grammar.attributes.has(key) || !tagName(tag)) {
+      if (!external && key === "xlink:href" && !xlink) throw new TypeError("Declare xmlns:xlink on the root.");
+      if (external && key !== "d") {
+        if (typeof value !== "string") throw new TypeError("Invalid imported attribute.");
+        const kind = tagName(tag) ? attribute(tag, key) : undefined;
+        if (
+          tagName(tag) &&
+          (kind === "length" || kind === "list") &&
+          !(key === "stroke-dasharray" && value === "none") &&
+          !(key === "letter-spacing" && value === "normal")
+        )
+          attrs[key] = format(tag, key, value, scope, precision);
+        else if (kind === "number" && value !== "inherit") attrs[key] = decimal(Number(value), precision);
+        else if (key === "transform" || key === "gradientTransform")
+          attrs[key] = value.replace(/\(([^()]*)\)/g, (_match, values: string) => "(" + list(values, precision) + ")");
+        else attrs[key] = xml(value);
+      } else if (grammar.attributes.has(key) || !tagName(tag)) {
         if (!grammar.attributes.has(key) || typeof value !== "string")
           throw new TypeError(`Invalid dialect attribute ${key}.`);
         attrs[key] = xml(value);
@@ -266,12 +298,12 @@ function normalize(
       original: node,
       ...(data && { path: data }),
       ...(bound ? { strokeWidth: bound.width } : typeof stroke === "number" ? { strokeWidth: stroke } : {}),
-      css: {},
+      css: { ...external?.css },
       attrs,
       children: [],
       meta: {
         stableKey,
-        origin: "authored",
+        origin: external ? "derendered" : "authored",
         ...(source && { source }),
         ...(bound && { strokeWidthLocked: true }),
         ...(bound?.param && { strokeWidthParam: bound.param }),
@@ -300,7 +332,7 @@ function normalize(
         }
       } else if (child.kind === "element") {
         if (child.tag === "metadata" && node !== original) throw new TypeError("Expected root metadata.");
-        if (!grammar.elements.has(tag) && !accepts(tag, child.tag))
+        if (!external && !grammar.elements.has(tag) && !accepts(tag, child.tag))
           throw new TypeError(`Cannot put <${child.tag}> in <${tag}>.`);
         const index = seen.get(child.tag) ?? 0;
         seen.set(child.tag, index + 1);
@@ -314,7 +346,8 @@ function normalize(
       } else {
         if (
           child.kind === "xml-decl" ||
-          (!grammar.elements.has(tag) &&
+          (!external &&
+            !grammar.elements.has(tag) &&
             !["title", "desc", "text", "tspan"].includes(tag) &&
             child.kind !== "comment" &&
             child.text.trim())

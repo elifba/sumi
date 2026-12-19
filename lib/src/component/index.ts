@@ -1,7 +1,7 @@
 import type { RenderOptions } from "../core/extension.js";
-import type { Canvas } from "../canvas/index.js";
+import { Canvas, convertUnit, type Unit } from "../canvas/index.js";
 import type { Document, ElementNode } from "../core/vnode.js";
-import { element } from "../core/vnode.js";
+import { element, imported } from "../core/vnode.js";
 import { authoredRoot } from "../core/style.js";
 import type { Props } from "../core/vocabulary.js";
 import { hatch, type Line, type Point, type Rect } from "../geometry/index.js";
@@ -30,15 +30,29 @@ export function SVG({ canvas, extensions, ...props }: SVGProps): ElementNode {
   return node;
 }
 
+const size = (value: unknown, fallback: number): [number, Unit] => {
+  if (value === undefined) return [fallback, "px"];
+  if (typeof value !== "string" || value.endsWith("%")) throw new TypeError("A host viewport is required.");
+  const unit = value.slice(-2);
+  return [parseFloat(value), unit === "mm" || unit === "cm" || unit === "in" || unit === "pt" ? unit : "px"];
+};
+
 export function canvasOf(root: ElementNode): Canvas {
   const canvas = sheets.get(authoredRoot(root));
+  if (!canvas && imported.has(root)) {
+    const [width, unit] = size(root.attrs.width, 300);
+    const [height, other] = size(root.attrs.height, 150);
+    return Canvas({ width, height: convertUnit(height, other, unit), unit });
+  }
   if (!canvas) throw new TypeError("Expected an SVG component.");
   return canvas;
 }
 
 export function isDrawing(value: unknown): value is Document {
   const root = Array.isArray(value) ? value.at(-1) : value;
-  return !!root && typeof root === "object" && sheets.has(authoredRoot(root));
+  return (
+    !!root && typeof root === "object" && (sheets.has(authoredRoot(root)) || (root.tag === "svg" && imported.has(root)))
+  );
 }
 
 export function Layer({

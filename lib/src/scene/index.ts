@@ -39,7 +39,7 @@ export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometr
       if (
         (!Object.hasOwn(presentation, key) || (key === "stroke-width" && node.meta.strokeWidthLocked)) &&
         !key.includes(":") &&
-        !["class", "id", "href", "xlink:href", "mask", "xmlns"].includes(key)
+        !["class", "id", "href", "xlink:href", "mask", "xmlns", "style", "role"].includes(key)
       )
         geometry[key] = value;
     }
@@ -54,7 +54,7 @@ export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometr
     const children: JSONValue[] = [];
     for (const child of node.children) {
       if (child.kind === "element") {
-        if (!["defs", "title", "desc", "metadata", "mask", "symbol"].includes(child.tag))
+        if (!["defs", "title", "desc", "metadata", "style", "mask", "symbol"].includes(child.tag))
           children.push(project(child, colors));
       } else if ((tag === "text" || tag === "tspan") && (child.kind === "text" || child.kind === "cdata"))
         children.push(child.text);

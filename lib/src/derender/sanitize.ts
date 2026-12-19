@@ -1,0 +1,240 @@
+import { preRender, type Document, type ElementNode, type VNode } from "../core/index.js";
+import { imported } from "../core/vnode.js";
+import { attribute, tagName } from "../core/vocabulary.js";
+import { cascade, declarations, property, stylesheet, type Sheet } from "./css.js";
+
+const namespaces: Record<string, string> = {
+  xmlns: "http://www.w3.org/2000/svg",
+  "xmlns:xlink": "http://www.w3.org/1999/xlink",
+  "xmlns:rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+  "xmlns:dc": "http://purl.org/dc/elements/1.1/",
+  "xmlns:cc": "http://creativecommons.org/ns#",
+  "xmlns:inkscape": "http://www.inkscape.org/namespaces/inkscape",
+  "xmlns:sodipodi": "http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd",
+};
+const descriptive = new Set([
+  "rdf:RDF",
+  "rdf:Description",
+  "rdf:Bag",
+  "rdf:Seq",
+  "rdf:li",
+  "cc:Work",
+  "cc:Agent",
+  "cc:license",
+  "dc:title",
+  "dc:description",
+  "dc:creator",
+  "dc:rights",
+  "dc:date",
+  "dc:format",
+  "dc:type",
+  "dc:subject",
+  "dc:publisher",
+]);
+const extra = new Set(["style", "metadata", "linearGradient", "radialGradient", "stop", "clipPath"]);
+const name = /^[_\p{L}][\p{L}\p{N}\p{M}_.\u00B7-]*$/u;
+
+function content(tag: string, parent?: string): void {
+  if (!parent) {
+    if (tag !== "svg") throw new TypeError("Expected an SVG document.");
+  } else if (parent === "metadata" || descriptive.has(parent)) {
+    if (!descriptive.has(tag)) throw new TypeError("Unsupported metadata.");
+  } else if (
+    (!tagName(tag) && !extra.has(tag)) ||
+    (tag === "metadata" && parent !== "svg") ||
+    (tag === "stop" && !parent.endsWith("Gradient")) ||
+    (tag === "tspan"
+      ? !["text", "tspan"].includes(parent)
+      : !["svg", "g", "defs", "mask", "symbol", "clipPath", "linearGradient", "radialGradient"].includes(parent) &&
+        !(parent !== "style" && ["desc", "title"].includes(tag)))
+  )
+    throw new TypeError(`Unsupported SVG element <${tag}>.`);
+}
+
+function check(tag: string, key: string, value: string, refs: Set<string>, bindings: Record<string, string>): void {
+  const colon = key.indexOf(":");
+  if (/^on/i.test(key.slice(colon + 1))) throw new TypeError("Event attributes are not permitted.");
+  if (key === "xmlns" || key.startsWith("xmlns:")) {
+    if (
+      (key !== "xmlns" && !/^xmlns:(?!xml)[A-Za-z_][\w.-]*$/i.test(key)) ||
+      !value ||
+      /\s/.test(value) ||
+      (Object.hasOwn(namespaces, key) && namespaces[key] !== value)
+    )
+      throw new TypeError(`Invalid namespace ${key}.`);
+    return;
+  }
+  if (colon >= 0) {
+    const prefix = key.slice(0, colon);
+    if (prefix !== "xml" && !bindings["xmlns:" + prefix]) throw new TypeError(`Unbound prefix ${prefix}.`);
+    if (descriptive.has(tag) && ["rdf:about", "rdf:resource", "xml:lang"].includes(key)) return;
+    if (/^(?:_|sodipodi|inkscape):[A-Za-z_][\w-]*$/.test(key) && !/(?:href|src|url|base)$/i.test(key)) return;
+    if (!["xlink:href", "xml:space", "xml:lang"].includes(key))
+      throw new TypeError("Unsupported namespaced attribute.");
+  }
+  if (key === "id") {
+    if (!name.test(value)) throw new TypeError("Invalid SVG ID.");
+    return;
+  }
+  if (key === "href" || key === "xlink:href") {
+    if (!["use", "linearGradient", "radialGradient"].includes(tag) || value[0] !== "#" || !name.test(value.slice(1)))
+      throw new TypeError("Expected a local SVG reference.");
+    refs.add(value);
+    return;
+  }
+  if (
+    key === "style" ||
+    [
+      "class",
+      "role",
+      "aria-label",
+      "aria-labelledby",
+      "aria-describedby",
+      "aria-hidden",
+      "xml:space",
+      "xml:lang",
+    ].includes(key)
+  )
+    return;
+  if ((tag === "style" && key === "type" && value === "text/css") || (tag === "svg" && key === "version")) return;
+  if (key === "transform" || (tag.endsWith("Gradient") && key === "gradientTransform")) {
+    const transforms = value.matchAll(/([A-Za-z]+)\s*\(([^()]*)\)/g);
+    const arities: Record<string, number[]> = {
+      translate: [1, 2],
+      scale: [1, 2],
+      rotate: [1, 3],
+      skewX: [1],
+      skewY: [1],
+      matrix: [6],
+    };
+    let index = 0;
+    for (const entry of transforms) {
+      const args = entry[2]?.trim().split(/\s*,\s*|\s+/) ?? [];
+      const fn = entry[1] ?? "";
+      if (
+        !/^\s*,?\s*$/.test(value.slice(index, entry.index)) ||
+        !Object.hasOwn(arities, fn) ||
+        !arities[fn]?.includes(args.length) ||
+        !args.every((x) => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(x) && Number.isFinite(Number(x)))
+      )
+        throw new TypeError("Invalid SVG transform.");
+      index = entry.index + entry[0].length;
+    }
+    if (!index || value.slice(index).trim()) throw new TypeError("Invalid SVG transform.");
+    return;
+  }
+  if (
+    tag.endsWith("Gradient") &&
+    ["x1", "y1", "x2", "y2", "cx", "cy", "r", "fx", "fy", "gradientUnits", "spreadMethod"].includes(key)
+  )
+    return;
+  if (tag === "stop" && key === "offset") return;
+  if (tag === "clipPath" && key === "clipPathUnits") return;
+  const kind = tagName(tag) ? attribute(tag, key) : undefined;
+  if (
+    kind &&
+    kind !== "paint" &&
+    ![
+      "mask",
+      "display",
+      "visibility",
+      "fill-rule",
+      "shape-rendering",
+      "stroke-linecap",
+      "stroke-linejoin",
+      "font-family",
+      "font-weight",
+      "text-anchor",
+      "overflow",
+    ].includes(key)
+  )
+    return;
+  property(key, value, refs);
+}
+
+export function sanitize(document: Document): Document {
+  const sheet: Sheet = [];
+  const resources = new Set<string>();
+  let count = 0,
+    work = 0,
+    paths = 0,
+    size = 0;
+  const nodes = "kind" in document ? [document] : document;
+  const root = nodes.at(-1);
+  if (root?.kind !== "element" || root.tag !== "svg") throw new TypeError("Expected an SVG root.");
+  function collect(node: VNode, depth: number): void {
+    if (++count > 50000 || depth > 96) throw new RangeError("SVG tree limit exceeded.");
+    if (node.kind === "element") {
+      if (node.tag === "style") {
+        stylesheet(
+          node.children.map((child) => (child.kind === "text" || child.kind === "cdata" ? child.text : "")).join(""),
+          sheet,
+          resources,
+        );
+      }
+      for (const child of node.children) collect(child, depth + 1);
+    }
+  }
+  collect(root, 1);
+  sheet.sort((a, b) => a.rank - b.rank);
+  const stack: ElementNode[] = [];
+  function visit(node: ElementNode, scope: Record<string, string>, preserve: boolean): ElementNode {
+    const { tag } = node;
+    content(tag, stack.at(-1)?.tag);
+    const attrs: Record<string, string> = {};
+    const bindings = { ...scope };
+    if (!stack.length && node.attrs.xmlns === undefined) attrs.xmlns = namespaces.xmlns ?? "";
+    const refs = new Set<string>();
+    for (const [key, value] of Object.entries(node.attrs)) {
+      if (typeof value !== "string") throw new TypeError("Expected a string attribute.");
+      size += key.length + value.length;
+      if ((key === "class" || key === "id") && value.length > 4096) throw new RangeError("SVG name limit exceeded.");
+      if (key.startsWith("xmlns:")) bindings[key] = value;
+    }
+    if (descriptive.has(tag) && !bindings["xmlns:" + tag.split(":")[0]])
+      throw new TypeError("Unbound metadata prefix.");
+    for (const [key, value] of Object.entries(node.attrs)) {
+      if (typeof value !== "string") throw new TypeError("Expected a string attribute.");
+      check(tag, key, value, refs, bindings);
+      if (key === "d" && (paths += value.length) > 1000000) throw new RangeError("SVG path work limit exceeded.");
+      attrs[key] = value;
+    }
+    stack.push(node);
+    if ((work += sheet.length * stack.length) > 2000000 || size > 4194304)
+      throw new RangeError("SVG work limit exceeded.");
+    const css = cascade(stack, sheet, declarations(attrs.style ?? "", refs));
+    for (const value of Object.values(css)) if (value.startsWith("url(#")) refs.add(value.slice(4, -1));
+    const children: VNode[] = [];
+    const mixed =
+      preserve ||
+      attrs["xml:space"] === "preserve" ||
+      ["text", "tspan", "title", "desc", "style"].includes(tag) ||
+      node.children.some((child) => child.kind === "cdata" || (child.kind === "text" && child.text.trim()));
+    for (const child of node.children) {
+      if (child.kind === "element")
+        children.push(visit(child, bindings, preserve || attrs["xml:space"] === "preserve"));
+      else if (child.kind === "style" || child.kind === "xml-decl") throw new TypeError("Unexpected SVG content.");
+      else if (mixed || child.kind !== "text" || child.text.trim()) {
+        size += child.text.length;
+        children.push(Object.freeze({ kind: child.kind, text: child.text }));
+      }
+    }
+    stack.pop();
+    const result = Object.freeze({
+      kind: "element" as const,
+      tag,
+      attrs: Object.freeze(attrs),
+      children: Object.freeze(children),
+    });
+    imported.set(result, { css, references: Array.from(refs) });
+    return result;
+  }
+  const prolog = nodes.slice(0, -1).map((node) => {
+    if (node.kind !== "comment" && node.kind !== "xml-decl") throw new TypeError("Invalid prolog.");
+    return Object.freeze({ kind: node.kind, text: node.text });
+  });
+  const result = Object.freeze([...prolog, visit(root, {}, false)]);
+  const tree = preRender(result);
+  for (const ref of resources) if (!tree.ids.has(ref.slice(1))) throw new TypeError(`Unresolved reference ${ref}.`);
+  return result;
+}

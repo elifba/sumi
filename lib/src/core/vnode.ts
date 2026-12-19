@@ -26,6 +26,8 @@ export type VNode =
 export type Document = VNode | readonly VNode[];
 export type Child = VNode | readonly Child[] | string | number | boolean | null | undefined;
 export type Component<P> = (props: P) => Document;
+// Only the import filter registers immutable, screened nodes.
+export const imported = new WeakMap<ElementNode, { css: Record<string, string>; references: readonly string[] }>();
 export const sources = new WeakMap<VNode, Source>();
 
 type Iteration = Readonly<{ id: string | undefined; key: string }>;
@@ -140,11 +142,23 @@ export function Comment({ children }: { children: string }): VNode {
 export function CDATA({ children }: { children: string }): VNode {
   return Object.freeze({ kind: "cdata", text: children });
 }
-export function XMLDecl({ version = "1.0", standalone }: { version?: "1.0"; standalone?: "yes" | "no" }): VNode {
-  if (version !== "1.0" || (standalone !== undefined && standalone !== "yes" && standalone !== "no"))
+export function XMLDecl({
+  version = "1.0",
+  encoding,
+  standalone,
+}: {
+  version?: "1.0";
+  encoding?: "UTF-8";
+  standalone?: "yes" | "no";
+}): VNode {
+  if (
+    version !== "1.0" ||
+    (encoding !== undefined && encoding !== "UTF-8") ||
+    (standalone !== undefined && standalone !== "yes" && standalone !== "no")
+  )
     throw new TypeError("Invalid XML declaration.");
   return Object.freeze({
     kind: "xml-decl",
-    text: `version="${version}"${standalone === undefined ? "" : ` standalone="${standalone}"`}`,
+    text: `version="${version}"${encoding ? ' encoding="UTF-8"' : ""}${standalone === undefined ? "" : ` standalone="${standalone}"`}`,
   });
 }

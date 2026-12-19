@@ -7,6 +7,7 @@
     "paths": { "playwright": ["./.local/var/js/node_modules/playwright/index.d.ts"] },
     "rootDir": ".",
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "resolveJsonModule": true
   },
   "include": ["lib/test", "cli/test", "cli/pack.ts", "cli/setup.ts"]

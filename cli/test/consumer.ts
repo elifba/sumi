@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { roundtrip, sample, unsafe } from "../../lib/test/consumer/imports.ts";
 import pkg from "#manifest" with { type: "json" };
 
 test("The packed headless consumer renders the same SVG on Node, Bun and Chromium", async (t) => {
@@ -161,15 +162,25 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
         : route.fulfill({ body: "<!doctype html>", contentType: "text/html" }),
     );
     await page.goto("https://moyo.test/");
-    const rendered = await page.evaluate(async (url) => {
-      const module = await import(url);
-      return {
-        svg: module.svg,
-        hashes: await module.digests,
-        copperplate: module.copperplate,
-        guideHashes: await module.guideHashes,
-      };
-    }, "https://moyo.test/browser.js");
+    const rendered = await page.evaluate(
+      async ({ url, input }) => {
+        const module = await import(url);
+        return {
+          svg: module.svg,
+          imported: module.roundtrip(input),
+          rejected: module.rejected(),
+          hashes: await module.digests,
+          copperplate: module.copperplate,
+          guideHashes: await module.guideHashes,
+        };
+      },
+      { url: "https://moyo.test/browser.js", input: sample },
+    );
+    assert.equal(rendered.imported, roundtrip(sample));
+    assert.deepEqual(
+      rendered.rejected,
+      unsafe.map(() => true),
+    );
     assert.equal(rendered.svg, expected);
     assert.equal(rendered.copperplate, copperplate);
     assert.deepEqual(rendered.guideHashes, guideHashes);

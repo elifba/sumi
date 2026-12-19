@@ -121,7 +121,10 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       if (target) include(visit(target, stableKey + "/", x("x"), y("y"), paint, hidden));
     } else if (tag === "svg" || tag === "g" || tag === "symbol") {
       for (const child of node.children)
-        if (child.kind === "element" && !["title", "desc", "metadata", "symbol", "mask", "defs"].includes(child.tag))
+        if (
+          child.kind === "element" &&
+          !["title", "desc", "metadata", "style", "symbol", "mask", "defs"].includes(child.tag)
+        )
           include(visit(child, prefix, tx, ty, paint, hidden));
     } else {
       if (tag === "path" && node.path) {
@@ -169,6 +172,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         record.inkBboxMm = union(record.strokeBboxMm, filled ? record.geometryBboxMm : null);
       }
     }
+    if (attrs.transform || (tag === "svg" && node !== tree.root)) record.bboxKind.geometry = "unknown";
     if (record.geometryBboxMm && Object.values(record.geometryBboxMm).some((v) => !Number.isFinite(v)))
       record.bboxKind.geometry = "unknown";
     if (record.bboxKind.geometry === "unknown") {

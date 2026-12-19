@@ -6,7 +6,10 @@ function escape(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\r", "&#13;");
 }
 
-function attributes(attrs: Occurrence["attrs"]): string[] {
+function qualified(key: string): string {
+  return key.includes(":") ? key.replace(":", "\0") : "\0" + key;
+}
+export function attributeOrder(attrs: Readonly<Record<string, unknown>>, imported: boolean): string[] {
   const keys = Object.keys(attrs);
   const priority = [
     "xmlns",
@@ -16,7 +19,16 @@ function attributes(attrs: Occurrence["attrs"]): string[] {
     "xlink:href",
     "class",
   ];
-  return [...priority, ...keys.filter((key) => !priority.includes(key))].flatMap((key) => {
+  const rest = keys.filter((key) => !priority.includes(key));
+  if (imported)
+    rest.sort((a, b) => {
+      return qualified(a) < qualified(b) ? -1 : qualified(a) > qualified(b) ? 1 : 0;
+    });
+  return [...priority.filter((key) => Object.hasOwn(attrs, key)), ...rest];
+}
+
+function attributes({ attrs, meta }: Occurrence): string[] {
+  return attributeOrder(attrs, meta.origin === "derendered").flatMap((key) => {
     const value = attrs[key];
     return value === undefined
       ? []
@@ -48,7 +60,7 @@ function render(
   const { tag, attrs, children } = node;
   const start = indent + "<" + tag;
   const end = children.length || rules.length ? ">" : "/>";
-  const parts = attributes(attrs);
+  const parts = attributes(node);
   let open = [start, ...parts].join(" ") + end;
   if (parts.length && [...open].length > 120)
     open = [start, ...parts.map((s) => indent + "  " + s), indent + end].join("\n");
@@ -62,7 +74,7 @@ function render(
   const lines: string[] = [];
   const prefix = inline ? "" : indent + "  ";
   const body = [...children];
-  if (!indent && !preserve && tag === "svg") {
+  if (!indent && !preserve && tag === "svg" && node.meta.origin === "authored") {
     for (const name of ["title", "desc", "metadata", "defs"]) {
       for (const child of children) {
         if (child.kind === "element" && child.tag === name) {

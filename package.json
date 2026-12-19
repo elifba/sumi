@@ -23,6 +23,10 @@
     "./matrix": "./.local/var/js/build/lib/matrix/index.js",
     "./canvas": "./.local/var/js/build/lib/canvas/index.js",
     "./component": "./.local/var/js/build/lib/component/index.js",
+    "./derender": {
+      "browser": "./.local/var/js/build/lib/derender/browser.js",
+      "default": "./.local/var/js/build/lib/derender/node.js"
+    },
     "./extension": "./.local/var/js/build/lib/extension/index.js",
     "./scene": "./.local/var/js/build/lib/scene/index.js"
   },
