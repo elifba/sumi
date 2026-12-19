@@ -27,11 +27,12 @@ const descriptive = new Set([
   "dc:rights",
   "dc:date",
   "dc:format",
+  "dc:language",
   "dc:type",
   "dc:subject",
   "dc:publisher",
 ]);
-const extra = new Set(["style", "metadata", "linearGradient", "radialGradient", "stop", "clipPath"]);
+const extra = new Set(["style", "metadata", "linearGradient", "radialGradient", "stop"]);
 const name = /^[_\p{L}][\p{L}\p{N}\p{M}_.\u00B7-]*$/u;
 
 function content(tag: string, parent?: string): void {

@@ -37,8 +37,8 @@ export function inkscape(): Dialect {
   };
 }
 
-const fields = ["title", "creator", "description", "rights", "date"] as const;
-export function rdf(meta: Partial<Record<(typeof fields)[number], string>>): Dialect {
+const fields = ["format", "title", "creator", "description", "language", "rights", "date"] as const;
+export function rdf(meta: Partial<Record<(typeof fields)[number] | "type", string>>): Dialect {
   const children = fields.flatMap((key) =>
     meta[key] === undefined ? [] : [element("dc:" + key, { children: meta[key] })],
   );
@@ -48,11 +48,17 @@ export function rdf(meta: Partial<Record<(typeof fields)[number], string>>): Dia
       rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
       dc: "http://purl.org/dc/elements/1.1/",
     },
-    elements: ["rdf:RDF", "rdf:Description", ...fields.map((key) => "dc:" + key)],
-    attributes: ["rdf:about"],
+    elements: ["rdf:RDF", "rdf:Description", "dc:type", ...fields.map((key) => "dc:" + key)],
+    attributes: ["rdf:about", "rdf:resource"],
     metadata: element("metadata", {
       children: element("rdf:RDF", {
-        children: element("rdf:Description", { "rdf:about": "", children }),
+        children: element("rdf:Description", {
+          "rdf:about": "",
+          children: [
+            ...children,
+            ...(meta.type !== undefined ? [element("dc:type", { "rdf:resource": meta.type })] : []),
+          ],
+        }),
       }),
     }),
   };

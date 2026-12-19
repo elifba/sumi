@@ -13,6 +13,7 @@ import {
   revise,
   type Extension,
 } from "moyo";
+import { evaluate } from "moyo/derender";
 import { inkscape, rdf } from "moyo/extension";
 
 const canvas = Canvas({ width: 10, height: 10 });
@@ -25,8 +26,20 @@ const layer = Layer({
 const plain = SVG({ canvas, children: layer });
 
 test("Dialects apply to one document and descriptive markup stays out of both hashes", async () => {
-  const extensions = [inkscape(), rdf({ title: "Ink & paper", creator: "M" })];
+  const extensions = [
+    inkscape(),
+    rdf({
+      title: "Ink & paper",
+      creator: "M",
+      language: "en",
+      format: "image/svg+xml",
+      type: "http://purl.org/dc/dcmitype/StillImage",
+    }),
+  ];
   const result = exportSVG(plain, { extensions });
+  const reopened = exportSVG(evaluate(result));
+  assert.match(reopened, /<dc:language>en<\/dc:language>/);
+  assert.match(reopened, /<dc:type rdf:resource="http:\/\/purl.org\/dc\/dcmitype\/StillImage"\/>/);
   assert.match(result, /xmlns:inkscape=/);
   assert.match(result, /xmlns:sodipodi=/);
   assert.match(result, /<dc:title>Ink &amp; paper<\/dc:title>/);
