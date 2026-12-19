@@ -22,6 +22,7 @@ import { bounds, union, type Box } from "./bounds.js";
 
 type Stroke = Line & { width?: number };
 type Parts = { lines: Stroke[]; geometry: Shape[] | undefined; ink: Shape[] | undefined };
+type Selection = string | readonly string[];
 type Pair<T> = { a: string; b: string } & T;
 export type SceneNode = NodeMeta & {
   tag: string;
@@ -40,15 +41,15 @@ export type Scene = Readonly<{
   nodes: readonly SceneNode[];
   inventory: () => Inventory;
   snapshot: (fingerprints?: Fingerprints) => SceneSnapshot;
-  select: (selector: string) => SceneNode[];
+  select: (selector: Selection) => SceneNode[];
   distance: (a: string, b: string, basis?: "centerline" | "ink") => Pair<{ distanceMm: number | null | "needs-dom" }>[];
   contains: (a: string, b: string) => Pair<{ contains: boolean | "needs-dom" }>[];
   overlaps: (a: string, b?: string) => Pair<{ overlaps: boolean | "needs-dom" }>[];
-  pitch: (selector: string, basis?: "centerline" | "ink") => number[];
+  pitch: (selector: Selection, basis?: "centerline" | "ink") => number[];
   aligned: (selector: string, axis: "x" | "y", tolerance?: number) => boolean | [] | "needs-dom";
-  spacing: (selector: string, axis: "x" | "y") => number[] | "needs-dom";
+  spacing: (selector: Selection, axis: "x" | "y") => number[] | "needs-dom";
   clearance: (
-    selector: string,
+    selector: Selection,
     box?: "inner" | "trim" | "bleed",
     basis?: "centerline" | "ink",
   ) => (number | null | "needs-dom")[];
@@ -62,7 +63,7 @@ function strokeBounds({ from, to }: Line, width: number): Box {
   return { x: box.x - dx, y: box.y - dy, w: box.w + 2 * dx, h: box.h + 2 * dy };
 }
 
-function matches(selector: string): (node: SceneNode) => boolean {
+export function matches(selector: string): (node: SceneNode) => boolean {
   if (/^\.[\w-]+$/.test(selector)) return (node) => node.class?.split(/\s+/).includes(selector.slice(1)) ?? false;
   if (/^#[\w.*-]+$/.test(selector)) {
     const pattern = new RegExp("^" + selector.slice(1).replaceAll(".", "\\.").replaceAll("*", ".*") + "$");
@@ -374,8 +375,10 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     const { x, y, w, h } = extent;
     return Math.min(x - left, y - top, right - (x + w), bottom - (y + h));
   }
-  function select(selector: string): SceneNode[] {
-    return nodes.filter(matches(selector));
+  function select(selector: Selection): SceneNode[] {
+    if (typeof selector === "string") return nodes.filter(matches(selector));
+    const keys = new Set(selector);
+    return nodes.filter((node) => keys.has(node.stableKey));
   }
   function pairs<T>(a: string, b: string, measure: (left: SceneNode, right: SceneNode) => T): Pair<T>[] {
     const left = select(a),
@@ -461,8 +464,11 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     },
     pitch(selector, basis = "centerline") {
       const selected = select(selector);
-      const lines = selected.flatMap((node) => parts.get(node)?.lines ?? []);
-      if (selected.length && !lines.length) throw new RangeError("Select straight segments for pitch.");
+      const lines = selected.flatMap((node) => {
+        const segments = parts.get(node)?.lines ?? [];
+        if (!segments.length) throw new RangeError("Select straight segments for pitch.");
+        return segments;
+      });
       return pitch(lines, basis);
     },
     aligned(selector, axis, tolerance = 0.01) {

@@ -199,9 +199,10 @@ validation:
 
 - **Data-only saved Checks (`moyo.checks/1`):** Persistent user or review Check files stay limited to three serializable
   spatial relations (`perpendicularPitch`, `equalSpacing`, and `minInkClearance`). The `audit` module defines their
-  schema and uses the strict JSON `codec` in `core`. Reject unknown keys, missing required fields, non-finite numbers,
-  and unsupported `schemaVersion` values. An empty `checks` array is valid and adds no Checks. Keep host callbacks in
-  compiled TSX or TS modules, never in JSON Check data.
+  schema and uses the strict JSON `codec` in `core`. Call `decodeChecks(value)` from `moyo/audit` to obtain the scene
+  Checks for `verify`. Reject unknown keys, missing required fields, non-finite numbers, and unsupported `schemaVersion`
+  values. An empty `checks` array is valid and adds no Checks. Keep host callbacks in compiled TSX or TS modules, never
+  in JSON Check data.
 
   Each entry requires non-empty strings `id` and `title`, a `relation`, and one of two forms of `targets`. The minimum
   number of distinct occurrences is 2 for `perpendicularPitch`, 3 for `equalSpacing`, and 1 for `minInkClearance`.
