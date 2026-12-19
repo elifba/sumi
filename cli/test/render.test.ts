@@ -712,16 +712,12 @@ test("derender preserves library bytes on stdout and disk and never replaces an 
   const inline = run(...args);
   assert.equal(inline.status, 0, inline.stderr);
   assert.equal(JSON.parse(inline.stdout).tsx, expected);
-  const file = run(...args, "--output", "cut.tsx", "--jsonl");
+  const file = run(...args, "--output", "cut.tsx");
   assert.equal(file.status, 0);
-  const lines = file.stdout
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line));
-  assert.equal(lines[0].output, "cut.tsx");
-  assert.equal(lines[0].bytes, Buffer.byteLength(expected));
-  assert.equal(lines[0].tsx, undefined);
-  assert.equal(lines[1].succeeded, 1);
+  const report = JSON.parse(file.stdout);
+  assert.equal(report.output, "cut.tsx");
+  assert.equal(report.bytes, Buffer.byteLength(expected));
+  assert.equal(report.tsx, undefined);
   assert.equal(read("cut.tsx"), expected);
   for (const path of ["page.SVG", "cut.tsx"]) {
     assert.equal(run(...args, "--output", path, "--overwrite").status, 6);
@@ -755,8 +751,9 @@ test("derender rejects invalid flags and unsafe data before writing TSX", (t) =>
     assert.equal(JSON.parse(failure.stdout).tsx, undefined);
     assert.equal(read("untouched"), "ok");
   }
-  const bad = run("derender", "bad.svg", "--jsonl");
-  assert.equal(bad.stderr, "");
-  assert.equal(JSON.parse(bad.stdout.split("\n")[0] ?? "").diagnostics[0].code, "invalid-input");
+  const bad = run("derender", "page.svg", "--jsonl");
+  assert.equal(bad.status, 2);
+  assert.equal(JSON.parse(bad.stdout).diagnostics[0].code, "invalid-flag");
+  assert.equal(JSON.parse(run("derender", "bad.svg").stdout).diagnostics[0].code, "invalid-input");
   assert.equal(run("derender", "missing.svg").status, 6);
 });

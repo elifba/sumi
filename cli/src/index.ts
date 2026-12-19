@@ -8,7 +8,7 @@ const [command = "", ...args] = process.argv.slice(2);
 const end = args.indexOf("--");
 const machine = ["render", "inspect", "verify", "diff", "derender"].includes(command);
 const switches = args.slice(0, end < 0 ? args.length : end);
-const jsonl = machine && switches.includes("--jsonl");
+const jsonl = machine && command !== "derender" && switches.includes("--jsonl");
 const batch =
   command === "diff"
     ? switches.includes("--sequence")
@@ -38,7 +38,7 @@ try {
         `moyo verify ${input} ${flags} [--policy NAME_OR_FILE] [--checks FILE.json]... [--baseline REF --lock TARGET...] [--fix] [--output FILE] [--overwrite] [--jsonl]`,
       );
     if (command === "--help" || command === "derender")
-      console.log("moyo derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite] [--jsonl]");
+      console.log("moyo derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite]");
     if (command === "--help" || command === "inspect")
       console.log(
         `moyo inspect (INPUT [QUERY] [--variant ID | --matrix] | --variant FILE.json) ${flags} [--output FILE] [--overwrite] [--jsonl]`,
@@ -72,7 +72,7 @@ try {
       }
     } else if (command === "derender") {
       const { derender } = await import("./command/derender.js");
-      report(command, jsonl, await derender(options));
+      report(command, false, await derender(options));
     } else if (command === "inspect") {
       const { inspect } = await import("./command/inspect.js");
       report(command, jsonl, await inspect(options, pkg.version));

@@ -124,7 +124,7 @@ export function parse(command: string, args: string[]): Options {
     if (!input || positionals.length > (command === "inspect" || command === "diff" ? 2 : 1))
       invalid("Expected one input.");
     if (command === "derender") {
-      if (["set", "profile", "precision", "format"].some((name) => seen.has(name)))
+      if (["set", "profile", "precision", "format", "jsonl"].some((name) => seen.has(name)))
         invalid("Unsupported derender flag.");
       if (values.keep !== undefined && values.keep !== "ids") invalid("Use --keep ids.");
       if (input !== "-" && !/\.svg$/i.test(input))
