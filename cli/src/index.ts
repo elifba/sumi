@@ -22,7 +22,7 @@ try {
     (command === "--help" && !args.length) ||
     ((command === "run" || machine) && args.length === 1 && args[0] === "--help")
   ) {
-    const flags = "[--set NAME=NUMBER] [--profile NAME]";
+    const flags = "[--set NAME=VALUE] [--profile NAME]";
     if (command === "--help" || command === "derender")
       console.log("moyo derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite] [--jsonl]");
     if (command === "--help" || command === "inspect")
