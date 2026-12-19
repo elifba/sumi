@@ -79,8 +79,9 @@ export function response(
   return { ok: !error, command, exitCode, diagnostics, ...payload };
 }
 
-export function report(command: string, jsonl: boolean, payload: object, error?: Failure): void {
+export function report(command: string, jsonl: boolean, payload: object, error?: Failure, rejection?: string): void {
   const result = response(command, payload, error);
+  if (rejection) result.diagnostics.push({ code: "repair-rejected", detail: rejection });
   const { exitCode } = result;
   if (jsonl) {
     console.log(JSON.stringify({ type: error ? "error" : "result", ...result }));
@@ -98,7 +99,13 @@ export type Item = Omit<ReturnType<typeof response>, "command"> & { index: numbe
     | { variantId: string }
     | { a: string; b: string }
   );
-export function aggregate(command: string, items: Item[], error?: Failure, setFindings: readonly Finding[] = []) {
+export function aggregate(
+  command: string,
+  items: Item[],
+  error?: Failure,
+  setFindings: readonly Finding[] = [],
+  patch?: { patched: boolean; rejection?: string },
+) {
   const failed = items.filter((item) => !item.ok).length;
   const setFailed = setFindings.filter((item) => item.status === "fail").length;
   const setIncomplete = setFindings.filter((item) => item.status === "needs-dom").length;
@@ -107,8 +114,11 @@ export function aggregate(command: string, items: Item[], error?: Failure, setFi
     error = new Failure("incomplete-verification", "A whole-set Check needs more measurements.", 3);
   const exitCode =
     [130, 2, 6, 5, 4, 3].find((code) => error?.exitCode === code || items.some((item) => item.exitCode === code)) ?? 0;
+  const result = response(command, {}, error);
+  if (patch?.rejection) result.diagnostics.push({ code: "repair-rejected", detail: patch.rejection });
   return {
-    ...response(command, {}, error),
+    ...result,
+    ...(patch && { patched: patch.patched }),
     ok: exitCode === 0,
     exitCode,
     items,
@@ -139,7 +149,7 @@ export function reportBatch(batch: ReturnType<typeof aggregate>, jsonl: boolean)
             setFindings: batch.setFindings,
           }),
         );
-      console.log(JSON.stringify({ type: "summary", ...summary, diagnostics }));
+      console.log(JSON.stringify({ type: "summary", ...summary, diagnostics, patched: batch.patched }));
     }
   } else {
     console.log(JSON.stringify(batch));

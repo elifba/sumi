@@ -6,7 +6,8 @@ import type { patch } from "./schema.js";
 
 export type Inspection<P = Values<Schema>> = Readonly<{ params: P; scene: Scene; style: Profile }>;
 export type CellInspection = Inspection & Readonly<{ variantId: string; profile: string | null }>;
-type Suggestion = Readonly<{ label: string; patch: Decoded<typeof patch> }>;
+export type Patch = Decoded<typeof patch>;
+type Suggestion = Readonly<{ label: string; patch: Patch }>;
 
 export type Result = Readonly<{
   status: "pass" | "warn" | "fail" | "needs-dom";
@@ -31,16 +32,19 @@ export type Declaration = Readonly<{
   scope: "scene" | "matrix";
   thresholds?: Readonly<Record<string, JSONValue>>;
 }>;
-export type SceneCheck<P = Values<Schema>> = Declaration & {
-  readonly scope: "scene";
-  run(input: Inspection<P>): Result;
-};
+type Criterion = { readonly improves?: (before: Result["measured"], after: Result["measured"]) => boolean };
+export type SceneCheck<P = Values<Schema>> = Declaration &
+  Criterion & {
+    readonly scope: "scene";
+    run(input: Inspection<P>): Result;
+  };
 export type Check =
   | SceneCheck
-  | (Declaration & {
-      readonly scope: "matrix";
-      run(cells: readonly CellInspection[]): Result;
-    });
+  | (Declaration &
+      Criterion & {
+        readonly scope: "matrix";
+        run(cells: readonly CellInspection[]): Result;
+      });
 export type Changes = Readonly<{ add?: readonly Check[]; override?: readonly Check[]; disable?: readonly string[] }>;
 export type Policy = Readonly<{
   checks: readonly Check[];

@@ -93,7 +93,27 @@ export async function execute(command: "render" | "inspect" | "verify" | "diff",
     }
     let batch;
     try {
-      batch = aggregate(command, items, cancelled ?? audit?.removed, cancelled ? [] : audit?.finish());
+      const fixed =
+        options.fix && audit && !cancelled && items.every((item) => ![2, 6, 130].includes(item.exitCode))
+          ? await audit.fix(definition.kind === "assembly")
+          : undefined;
+      if (fixed && !cancelled) {
+        for (const [index, { payload, failure }] of fixed.results.entries()) {
+          const selected = selections[index];
+          if (!selected) throw new Failure("invalid-input", "Missing Matrix cell.");
+          const { command: _command, ...result } = response(command, payload, failure);
+          items[index] = { index, variantId: selected.cell.variantId, ...result };
+        }
+      }
+      batch = aggregate(
+        command,
+        items,
+        cancelled ?? audit?.removed,
+        cancelled ? [] : (fixed?.setFindings ?? audit?.finish()),
+        options.fix
+          ? { patched: !cancelled && !!fixed?.patched, ...(fixed?.rejection && { rejection: fixed.rejection }) }
+          : undefined,
+      );
     } catch (error) {
       if (error instanceof Failure) return aggregate(command, items, error);
       throw error;

@@ -86,7 +86,8 @@ export function composePolicies(...sources: readonly Policy[]): Policy {
             item.scope === "scene" &&
             definitions.get(old.run) === key &&
             definitions.get(item.run) === key);
-        if (!same || canonical(declaration(old)) !== key) throw new TypeError("Conflicting Check " + item.id + ".");
+        if (!same || old.improves !== item.improves || canonical(declaration(old)) !== key)
+          throw new TypeError("Conflicting Check " + item.id + ".");
       }
       checks.set(item.id, item);
     }

@@ -12,6 +12,7 @@ export type Options = {
   query: string | undefined;
   variantId?: string;
   matrix: boolean;
+  fix: boolean;
   sequence: boolean;
   second?: string;
   baseline?: string;
@@ -44,6 +45,7 @@ export function parse(command: string, args: string[]): Options {
         set: { type: "string", multiple: true },
         variant: { type: "string" },
         matrix: { type: "boolean" },
+        fix: { type: "boolean" },
         sequence: { type: "boolean" },
         baseline: { type: "string" },
         lock: { type: "string", multiple: true },
@@ -62,6 +64,10 @@ export function parse(command: string, args: string[]): Options {
         seen.add(token.name);
       }
     const [operand, query] = positionals;
+    if (values.fix && (command !== "verify" || (values.matrix && values.output !== undefined)))
+      invalid("Use --fix with verify. Omit --output for Matrix repairs.");
+    if (values.fix && operand && /\.svg$/i.test(operand))
+      throw new Failure("invalid-input", "Cannot repair an external SVG.");
     if (command === "diff") {
       if (["variant", "matrix", "profile", "set", "format", "precision"].some((key) => seen.has(key)))
         invalid("Unsupported diff flag.");
@@ -166,6 +172,7 @@ export function parse(command: string, args: string[]): Options {
       checks: values.checks ?? [],
       ...(values.policy !== undefined && { policy: values.policy }),
       matrix: values.matrix ?? false,
+      fix: values.fix ?? false,
       sequence: values.sequence ?? false,
       ...(command === "diff" && query !== undefined && { second: query }),
       ...(values.baseline !== undefined && { baseline: values.baseline }),

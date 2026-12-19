@@ -17,6 +17,7 @@ const fit = check({
       targets: ["front#tab", "back#slot"],
       measured: { value: gap, unit: "mm" },
       detail: "Slot width minus tab width.",
+      ...(gap < 0 && { suggest: [{ label: "Fit the tab to the slot", patch: { params: { width: slot.w } } }] }),
     };
   },
 });

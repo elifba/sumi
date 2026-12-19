@@ -35,7 +35,7 @@ try {
       );
     if (command === "--help" || command === "verify")
       console.log(
-        `moyo verify ${input} ${flags} [--policy NAME_OR_FILE] [--checks FILE.json]... [--baseline REF --lock TARGET...] [--output FILE] [--overwrite] [--jsonl]`,
+        `moyo verify ${input} ${flags} [--policy NAME_OR_FILE] [--checks FILE.json]... [--baseline REF --lock TARGET...] [--fix] [--output FILE] [--overwrite] [--jsonl]`,
       );
     if (command === "--help" || command === "derender")
       console.log("moyo derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite] [--jsonl]");
@@ -61,8 +61,11 @@ try {
       reportBatch(await execute(command, options, pkg.version), jsonl);
     } else if (command === "verify" || command === "diff") {
       const { run } = command === "diff" ? await import("./command/diff.js") : await import("./command/verify.js");
-      const { payload, failure } = await run(options, pkg.version);
-      report(command, jsonl, payload, failure);
+      const result = await run(options, pkg.version);
+      const { payload, failure } = result;
+      const rejection = "rejection" in result && typeof result.rejection === "string" ? result.rejection : undefined;
+      report(command, jsonl, payload, failure, rejection);
+      if (rejection && !jsonl) diagnostic("repair-rejected", rejection);
       if (failure) {
         process.exitCode = failure.exitCode;
         if (!jsonl) diagnostic(failure.code, failure.message);

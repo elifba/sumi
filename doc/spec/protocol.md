@@ -302,7 +302,9 @@ list which checks ran and treat `needs-dom` as an incomplete outcome for unatten
 
 Identify a Finding by Check ID, scope, and target keys independently of measured values. Bind each suggestion to the
 evaluated revision and target set. A Check must define a measurable improvement criterion to permit a partial repair.
-Otherwise only clearing the Finding qualifies.
+Otherwise only clearing the Finding qualifies. The optional `improves(before, after)` method receives the two `measured`
+records. Return `true` for an improvement. The engine requires the same Finding ID, the same unit, and different
+non-null values before it accepts a partial repair.
 
 **Safe patch proof:** A `safe: true` patch must prove four invariants in memory:
 
@@ -317,6 +319,16 @@ selection, and Style overrides. Identify it by its original `variantId`. A share
 assembly. Compare Style writes by selector and property. Identical writes to one input apply once. Different values for
 one input invalidate the entire repair. For example, independent cells can set their own `width` to 60 and 90, but two
 parts cannot assign those values to the same shared `width`.
+
+Use `repair(initial, apply, shared)` from `moyo/audit` to test suggestions. The initial review has `cells`,
+`setFindings`, and `complete`. Each cell supplies its original `id`, active `checks`, `findings`, and `provenance`. Use
+an empty ID for a standalone Drawing. Set `shared` for an assembly. A whole-set suggestion can change shared Params
+across all parts. For local changes, its targets must identify one cell.
+
+The asynchronous `apply` callback receives a map of cell IDs to merged patches. Start each trial from the original
+inputs. Return a new review in the original order. Set `complete` only when all required Checks ran and all Locks hold.
+Return the final `state` to the caller only after the combined proof. The result also includes `patched`, the set of
+individually `safe` suggestions from the original review, and a `rejection` message if the combined trial failed.
 
 ## Lock
 

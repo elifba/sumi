@@ -183,6 +183,8 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const cellReport = check(cli, ...cellArgs);
   const batch = check(cli, "render", "parallel.tsx", "--matrix");
   const sequence = check(cli, "diff", "parallel.tsx", "--sequence");
+  const repair = check(cli, "verify", "pair.tsx", "--matrix", "--fix");
+  assert.equal(JSON.parse(repair).patched, true);
   writeFileSync(
     join(isolated, "press.ts"),
     'import "./dots.js"; import {builtin} from "moyo/audit"; export default builtin.laser;',
@@ -249,6 +251,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(check(binary, ...cellArgs), cellReport);
     assert.equal(check(binary, "render", "parallel.tsx", "--matrix"), batch);
     assert.equal(check(binary, "diff", "parallel.tsx", "--sequence"), sequence);
+    assert.equal(check(binary, "verify", "pair.tsx", "--matrix", "--fix"), repair);
     assert.equal(JSON.parse(check(binary, "diff", "cell.json", "cell.json")).diff.mode, "variant");
     const guarded = check(binary, "verify", "cell.json", "--baseline=parallel.tsx", "--lock=#band", "--lock", cellId);
     assert.deepEqual(JSON.parse(guarded).lockViolations, []);

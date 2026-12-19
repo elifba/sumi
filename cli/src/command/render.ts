@@ -15,7 +15,9 @@ import {
   type Param,
   type Provenance,
   type Variant,
+  decodeVariant,
 } from "moyo";
+import type { Patch } from "moyo/audit";
 import { Failure, detail } from "../error.js";
 import { load, type Sources } from "../loader/resolve.js";
 import { install } from "../output.js";
@@ -53,12 +55,7 @@ export function select(cell: Cell, edits?: Options, saved?: Selection): Selectio
   return cell.resolve({ params, ...(edits?.profile !== undefined && { profile: edits.profile }) }, saved);
 }
 
-export async function prepare(
-  options: Options,
-  moyoVersion: string,
-  selected?: Selected,
-  reference?: { cellId?: string; saved?: Variant; root?: string },
-): Promise<{
+export type Prepared = {
   tree: PreRender & { svg: string };
   provenance: Provenance;
   files: Sources;
@@ -66,7 +63,16 @@ export async function prepare(
   checks: Cell["checks"];
   policy: Cell["policy"];
   saved?: Variant;
-}> {
+  variant?: Variant;
+  revise: (patch: Patch) => Promise<Prepared>;
+};
+
+export async function prepare(
+  options: Options,
+  moyoVersion: string,
+  selected?: Selected,
+  reference?: { cellId?: string; saved?: Variant; root?: string },
+): Promise<Prepared> {
   const { input, output } = options;
   const records: Sources = new Map();
   const saved = reference?.saved ?? (/\.json$/i.test(input) ? variant(readJSON(input, records)) : undefined);
@@ -93,7 +99,7 @@ export async function prepare(
     throw new Failure(saved && !reference?.root ? "replay-mismatch" : "invalid-input", detail(error));
   }
   let base = process.cwd();
-  if (output) {
+  if (output && !options.fix) {
     try {
       base = realpathSync(dirname(output));
     } catch (error) {
@@ -101,7 +107,7 @@ export async function prepare(
     }
   }
 
-  async function build(edits?: Options) {
+  async function build(edits?: Options, repair?: { before: Selection; patch: Patch }): Promise<Prepared> {
     const precision = edits?.precision ?? saved?.precision ?? 4;
     let profile = edits?.profile ?? saved?.profile ?? null;
     let style = saved?.style ?? {};
@@ -111,16 +117,36 @@ export async function prepare(
     try {
       if (cell) {
         const previous = saved && { params: saved.params, profile: saved.profile, style: saved.style };
-        const selection = selected?.selection ?? select(cell, edits, previous);
+        const selection = repair
+          ? cell.resolve(repair.patch, repair.before)
+          : (selected?.selection ?? select(cell, edits, previous));
         ({ params, profile, style } = selection);
         drawing = cell.render(selection);
       } else {
+        if (repair) {
+          const { before, patch } = repair;
+          profile = patch.profile === undefined ? before.profile : patch.profile;
+          const merged = { ...before.style };
+          for (const [selector, block] of Object.entries(patch.style ?? {}))
+            merged[selector] = { ...merged[selector], ...block };
+          style = merged;
+        }
         if (isParametric(definition)) {
           if (saved && Object.keys(saved.params).length !== Object.keys(definition.params).length)
             throw new TypeError("Expected all saved Params.");
-          params = parameters(definition.params, { ...saved?.params, ...changes(definition.params, overrides) });
+          params = parameters(
+            definition.params,
+            repair
+              ? { ...repair.before.params, ...repair.patch.params }
+              : { ...saved?.params, ...changes(definition.params, overrides) },
+          );
           drawing = definition.render(params, profile ?? undefined);
-        } else if (profile !== null || Object.keys(overrides).length || Object.keys(saved?.params ?? {}).length)
+        } else if (
+          profile !== null ||
+          Object.keys(overrides).length ||
+          Object.keys(saved?.params ?? {}).length ||
+          Object.keys(repair?.patch.params ?? {}).length
+        )
           throw new TypeError("This Drawing has no Params or Profiles.");
         if (isDrawing(drawing)) drawing = withOverrides(drawing, style);
       }
@@ -141,12 +167,26 @@ export async function prepare(
         ...(await hashes(tree, canvasOf(tree.original))),
         moyoVersion,
       };
+      const selection = { params, profile, style };
+      const repaired =
+        repair &&
+        decodeVariant({
+          schemaVersion: "moyo.variant/1",
+          precision,
+          ...selection,
+          provenance,
+          ...("matrix" in provenance
+            ? { matrix: provenance.matrix, variantId: provenance.variantId }
+            : { drawing: provenance.drawing }),
+        });
       return {
         tree,
         provenance,
+        ...(repaired && { variant: repaired }),
         ...(saved && { saved }),
         files: saved ? new Map([...files, ...records]) : files,
-        selection: { params, profile, style },
+        selection,
+        revise: (patch) => build(edits, { before: selection, patch }),
         policy: cell?.policy,
         checks: cell?.checks ?? (isParametric(definition) ? definition.checks : []),
       };

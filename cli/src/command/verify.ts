@@ -6,6 +6,8 @@ import {
   isPolicy,
   verify,
   verifySet,
+  repair,
+  type Finding,
   type SceneCheck,
   type Policy,
   type CellInspection,
@@ -14,7 +16,8 @@ import { detail, Failure } from "../error.js";
 import { load, source as readSource, type Sources } from "../loader/resolve.js";
 import { install, response } from "../output.js";
 import type { Options } from "../parse.js";
-import { prepare, type Selected } from "./render.js";
+import { rebase } from "../variant.js";
+import { prepare, type Prepared, type Selected } from "./render.js";
 import { guards } from "./lock.js";
 
 function invalid(error: unknown): never {
@@ -51,7 +54,12 @@ async function singleSource(options: Options, version: string) {
 
 export async function run(options: Options, version: string) {
   const audit = await verification(options, version);
-  return audit.run();
+  const original = await audit.run();
+  if (!options.fix) return original;
+  const result = await audit.fix(false);
+  const item = result.results[0];
+  if (!item) throw new Failure("invalid-input", "Expected one repair result.");
+  return { ...item, rejection: result.rejection };
 }
 
 export async function verification(options: Options, version: string, batch?: readonly Selected[]) {
@@ -77,9 +85,7 @@ export async function verification(options: Options, version: string, batch?: re
     }
   }
 
-  async function evaluate(selected?: Selected) {
-    const source = selected ? await prepare(options, version, selected) : single;
-    if (!source) throw new Failure("invalid-input", "Expected a Matrix cell.");
+  function assess(source: Awaited<ReturnType<typeof singleSource>>, selected?: Selected) {
     const { params, style, profile } = source.selection;
     try {
       const scene = inspectScene(source.tree);
@@ -88,8 +94,7 @@ export async function verification(options: Options, version: string, batch?: re
         { params, scene, style },
         { policy, checks: [...source.checks, ...checks] },
       );
-      if (selected && uncertifiedChecks)
-        cells.push({ variantId: selected.cell.variantId, params, style, profile, scene });
+
       const incomplete = !selected && uncertifiedChecks;
       const failure = evidence?.lockViolations.length
         ? new Failure("lock-violation", "A protected target changed.", 5)
@@ -108,25 +113,112 @@ export async function verification(options: Options, version: string, batch?: re
         ...(incomplete && { uncertifiedChecks: incomplete }),
         provenance: source.provenance,
       };
-      if (!selected && options.output)
+
+      const variantId = source.provenance && "matrix" in source.provenance ? source.provenance.variantId : "";
+      const inspection = { variantId, params, style, profile, scene };
+      const complete = !incomplete && !evidence?.incomplete && !evidence?.lockViolations.length;
+      return { payload, failure, inspection, complete };
+    } catch (error) {
+      invalid(error);
+    }
+  }
+
+  function record(source: Prepared, selected: Selected | undefined, assessment = assess(source, selected)) {
+    return {
+      ...assessment,
+      source,
+      selected,
+      id: assessment.inspection.variantId,
+      checks: [...source.checks, ...checks, ...policy.checks],
+      findings: assessment.payload.findings,
+      provenance: source.provenance,
+    };
+  }
+  type Row = ReturnType<typeof record>;
+  const rows: Row[] = [];
+  async function evaluate(selected?: Selected) {
+    const source = selected ? await prepare(options, version, selected) : single;
+    if (!source) throw new Failure("invalid-input", "Expected a Matrix cell.");
+    const assessment = assess(source, selected);
+    const { payload, failure, inspection } = assessment;
+    if (options.fix && source.provenance) {
+      rows.push(record(source, selected, assessment));
+      return { payload: { ...payload, patched: false }, failure };
+    }
+    if (selected && policy.checks.some((c) => c.scope === "matrix")) cells.push(inspection);
+    if (!selected && options.output)
+      install(
+        options.output,
+        JSON.stringify(response("verify", payload, failure)) + "\n",
+        options.overwrite,
+        new Map([...source.files, ...files]),
+      );
+    return { payload, failure };
+  }
+
+  function whole(entries: CellInspection[]) {
+    try {
+      return verifySet(entries, policy);
+    } catch (error) {
+      invalid(error);
+    }
+  }
+
+  function review(entries: Row[]) {
+    return {
+      cells: entries,
+      complete: !locks.removed && entries.every((row) => row.complete),
+      setFindings: batch ? whole(entries.map((row) => row.inspection)) : [],
+    };
+  }
+  async function fix(shared: boolean) {
+    const original = review(rows);
+    const { state, safe, patched, rejection } = await repair(
+      original,
+      async (patches) => {
+        const entries: Row[] = [];
+        for (const row of rows) {
+          row.selected?.signal.throwIfAborted();
+          const patch = patches.get(row.id);
+          entries.push(patch ? record(await row.source.revise(patch), row.selected) : row);
+        }
+        return review(entries);
+      },
+      shared,
+    );
+    function certified(findings: readonly Finding[]) {
+      return findings.map((f) =>
+        f.suggest ? { ...f, suggest: f.suggest.map((s) => ({ ...s, safe: safe.has(s) })) } : f,
+      );
+    }
+    const results = state.cells.map((row, index) => {
+      const { payload, source, failure } = row;
+      const changed = patched && source.provenance.inputsSha256 !== rows[index]?.provenance.inputsSha256;
+      let variant = changed ? source.variant : undefined;
+      if (variant && options.output) {
+        variant = rebase(variant, options.output);
         install(
           options.output,
-          JSON.stringify(response("verify", payload, failure)) + "\n",
+          JSON.stringify(variant) + "\n",
           options.overwrite,
           new Map([...source.files, ...files]),
         );
-      return { payload, failure };
-    } catch (error) {
-      invalid(error);
-    }
+      }
+      return {
+        payload: {
+          ...payload,
+          findings: certified(row.findings),
+          patched: changed,
+          ...(variant && { variant, provenance: variant.provenance }),
+        },
+        failure,
+      };
+    });
+    return { results, patched, rejection, setFindings: certified(state.setFindings) };
   }
   function finish() {
     if (!batch || cells.length !== batch.length) return [];
-    try {
-      return verifySet(cells, policy);
-    } catch (error) {
-      invalid(error);
-    }
+    return whole(cells);
   }
-  return { run: evaluate, finish, files, removed: locks.removed };
+  return { run: evaluate, finish, fix, files, removed: locks.removed };
 }
