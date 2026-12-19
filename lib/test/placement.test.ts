@@ -49,6 +49,7 @@ test("A crop resolves as geometry with a stable hash across ID changes", async (
   assert.equal(positions.at(-1)?.geometryBboxMm?.y, 243.5);
   assert.equal(positions.at(-1)?.geometryBboxMm?.x, 193.404);
   assert.equal(scene.select("#Tile")[0]?.bboxKind.ink, "unknown");
+  assert.equal(scene.clearance("#shape.outline", "trim", "ink").at(-1), "needs-dom");
   assert.throws(
     () => renderSVG(SVG({ canvas, children: [element("g", { id: "x" }), element("g", { "clip-path": "url(#x)" })] })),
     /clipPath/,

@@ -113,6 +113,10 @@ to the inclusive tolerance. Spacing returns successive differences in sorted ord
 `clearance` returns the smallest signed gap from each selected geometry or ink bound to the four box edges. Print margin
 Checks default to `"ink"` basis.
 
+`aligned` returns a boolean. `spacing` returns gaps in millimeters. Both return `[]` for an empty selection and
+`"needs-dom"` if geometry is unknown. `clearance` returns one result per occurrence in document order. Each result is a
+signed distance in millimeters, `null` for a known empty bound, or `"needs-dom"` for an unknown bound.
+
 `Scene.inventory()` converts all five `Canvas` units to physical millimeters and reports three profiles: plotter
 centerlines (`penDownMm`, `penUpMm`, `penLifts`, `passes`), laser cuts (`closedCount`, `openCount`, `cutLengthMm`,
 `duplicateSegments`, `nearClosedCount`), and print appearance (`minStrokeMm`, `minMarginMm`, `swatches`, `inkBoundsMm`).

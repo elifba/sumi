@@ -125,6 +125,9 @@ test("Copperplate exposes the frame binding, distinct row placements and typed o
   const gaps = inspect("pitch(#slant-row-1, ink)");
   assert.equal(gaps.length, 14);
   for (const gap of gaps) assert.ok(Math.abs(gap - 5.88) < 1e-8);
+  assert.equal(inspect("aligned(#slant-row-*, x, 1e-6)"), true);
+  assert.deepEqual(inspect("spacing(#slant-row-*,y)"), [30]);
+  assert.deepEqual(inspect("clearance(#frame,trim,ink)", "--set=frameWidth=0.8"), [0]);
   const file = run("inspect", input, "#frame", "--output", "frame.json");
   assert.equal(file.stdout, read("frame.json"));
   const original = JSON.parse(run("render", input).stdout);
@@ -155,6 +158,12 @@ test("Invalid Params and ambiguous pitch queries stop before installation", (t) 
     ["pitch(#Squares)"],
     ["pitch(pitch(#frame))"],
     ["pitch(#frame,box)"],
+    ["aligned(.major, z)"],
+    ["aligned(.major, x, 1e309)"],
+    ["aligned(.major, y, 0x10)"],
+    ["spacing(.major, x, y)"],
+    ["clearance(#frame,,ink)"],
+    ["clearance(#frame, canvas)"],
   ]) {
     const failed = run("inspect", "copperplate.tsx", ...args, "--output", "result.json", "--overwrite");
     assert.equal(failed.status, 2, failed.stdout);

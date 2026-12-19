@@ -1,4 +1,4 @@
-import type { Canvas } from "../canvas/index.js";
+import { convertUnit, type Canvas } from "../canvas/index.js";
 import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js";
 import { coordinates, local, nested, transform, viewport, type SceneCanvas, type Viewport } from "./transform.js";
 import { apply, compose, translate, curveBounds, pitch, type Line, type Point } from "../geometry/index.js";
@@ -21,6 +21,13 @@ export type Scene = Readonly<{
   nodes: readonly SceneNode[];
   select: (selector: string) => SceneNode[];
   pitch: (selector: string, basis?: "centerline" | "ink") => number[];
+  aligned: (selector: string, axis: "x" | "y", tolerance?: number) => boolean | [] | "needs-dom";
+  spacing: (selector: string, axis: "x" | "y") => number[] | "needs-dom";
+  clearance: (
+    selector: string,
+    box?: "inner" | "trim" | "bleed",
+    basis?: "centerline" | "ink",
+  ) => (number | null | "needs-dom")[];
 }>;
 
 function bounds(x1: number, y1: number, x2: number, y2: number): Box {
@@ -42,6 +49,19 @@ function matches(selector: string): (node: SceneNode) => boolean {
   throw new TypeError("Invalid selector.");
 }
 
+function centers(nodes: SceneNode[], axis: "x" | "y"): number[] | "needs-dom" {
+  if (axis !== "x" && axis !== "y") throw new TypeError("Expected axis x or y.");
+  if (nodes.length === 1) throw new RangeError("Select at least two occurrences.");
+  const positions: number[] = [];
+  for (const node of nodes) {
+    if (node.bboxKind.geometry === "unknown") return "needs-dom";
+    const box = node.geometryBboxMm;
+    if (!box) throw new RangeError("An empty shape has no center.");
+    positions.push(axis === "x" ? box.x + box.w / 2 : box.y + box.h / 2);
+  }
+  return positions.toSorted((a, b) => a - b);
+}
+
 export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene {
   const tree = "root" in input ? input : preRender(input);
   const root = viewport(tree.root, canvas);
@@ -53,6 +73,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     parentView: Viewport,
     parent: Record<string, string>,
     hidden = false,
+    clipped = false,
     use?: Occurrence,
   ): SceneNode {
     const { tag, attrs, original } = node;
@@ -66,6 +87,11 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     const paint = appearance(node, parent);
     if (node.strokeWidth !== undefined) paint["stroke-width"] = String(node.strokeWidth);
     hidden ||= paint.display === "none" || paint.opacity === "0";
+    clipped ||=
+      (frame && paint.overflow !== "visible") ||
+      [node.css.mask ?? attrs.mask, node.css["clip-path"] ?? attrs["clip-path"]].some(
+        (value) => value && value !== "none",
+      );
     const stableKey = prefix + node.meta.stableKey;
     const href = attrs.href ?? attrs["xlink:href"];
     const record: SceneNode = {
@@ -121,7 +147,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       const target = tree.ids.get(href.slice(1));
       if (target) {
         const placement = { ...view, map: compose(map, translate(x("x"), y("y"))) };
-        include(visit(target, stableKey + "/", placement, paint, hidden, node));
+        include(visit(target, stableKey + "/", placement, paint, hidden, clipped, node));
       }
     } else if (tag === "svg" || tag === "g" || tag === "symbol") {
       for (const child of node.children)
@@ -129,7 +155,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           child.kind === "element" &&
           !["title", "desc", "metadata", "style", "symbol", "mask", "clipPath", "defs"].includes(child.tag)
         )
-          include(visit(child, prefix, view, paint, hidden));
+          include(visit(child, prefix, view, paint, hidden, clipped));
     } else {
       if (tag === "path" && node.path) {
         for (const { from, to, curve } of node.path.segments) {
@@ -195,7 +221,6 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         record.inkBboxMm = union(record.strokeBboxMm, filled ? record.geometryBboxMm : null);
       }
     }
-    if (frame && paint.overflow !== "visible") record.bboxKind.ink = "unknown";
     if (record.geometryBboxMm && Object.values(record.geometryBboxMm).some((v) => !Number.isFinite(v)))
       record.bboxKind.geometry = "unknown";
     if (record.bboxKind.geometry === "unknown") {
@@ -206,7 +231,8 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       record.strokeBboxMm = null;
       record.bboxKind.ink = "unknown";
     }
-    if (attrs.mask || attrs["clip-path"] || node.css.mask || node.css["clip-path"]) record.bboxKind.ink = "unknown";
+    if (clipped && record.inkBboxMm) record.bboxKind.ink = "unknown";
+    if (hidden) record.bboxKind.ink = "analytic";
     if (record.bboxKind.ink === "unknown") record.inkBboxMm = null;
     return record;
   }
@@ -223,6 +249,41 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       const lines = selected.flatMap((node) => strokes.get(node) ?? []);
       if (selected.length && !lines.length) throw new RangeError("Select straight segments for pitch.");
       return pitch(lines, basis);
+    },
+    aligned(selector, axis, tolerance = 0.01) {
+      if (!Number.isFinite(tolerance) || tolerance < 0) throw new RangeError("Expected a nonnegative tolerance.");
+      const positions = centers(select(selector), axis);
+      if (positions === "needs-dom") return positions;
+      const first = positions[0],
+        last = positions.at(-1);
+      if (first === undefined || last === undefined) return [];
+      return last <= first + tolerance;
+    },
+    spacing(selector, axis) {
+      const positions = centers(select(selector), axis);
+      if (positions === "needs-dom") return positions;
+      const gaps: number[] = [];
+      let previous: number | undefined;
+      for (const position of positions) {
+        if (previous !== undefined) gaps.push(position - previous);
+        previous = position;
+      }
+      return gaps;
+    },
+    clearance(selector, box = "trim", basis = "centerline") {
+      const frame = canvas[box];
+      const mm = convertUnit(1, canvas.unit, "mm");
+      const left = (frame.x - canvas.trim.x) * mm,
+        top = (frame.y - canvas.trim.y) * mm;
+      const right = left + frame.width * mm,
+        bottom = top + frame.height * mm;
+      return select(selector).map((node) => {
+        if (node.bboxKind[basis === "ink" ? "ink" : "geometry"] === "unknown") return "needs-dom";
+        const extent = basis === "ink" ? node.inkBboxMm : node.geometryBboxMm;
+        if (!extent) return null;
+        const { x, y, w, h } = extent;
+        return Math.min(x - left, y - top, right - (x + w), bottom - (y + h));
+      });
     },
   };
 }

@@ -1,8 +1,39 @@
-import { inspectScene } from "moyo";
+import { inspectScene, type Scene } from "moyo";
 import { prepare } from "./render.js";
 import { detail, Failure } from "../error.js";
 import { install, response } from "../output.js";
 import type { Options } from "../parse.js";
+
+function queryScene(scene: Scene, query: string): unknown {
+  const call = /^([a-z]+)\(([^()]*)\)$/.exec(query);
+  if (!call) return scene.select(query);
+  const args = call[2]?.split(",").map((token) => token.trim()) ?? [];
+  const [selector, second, third] = args;
+  if (!selector || args.length > 3 || args.includes("")) throw new TypeError("Invalid predicate arguments.");
+  switch (call[1]) {
+    case "pitch":
+      if (third === undefined && (second === undefined || second === "centerline" || second === "ink"))
+        return scene.pitch(selector, second);
+      break;
+    case "aligned":
+      if (
+        (second === "x" || second === "y") &&
+        (third === undefined || /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(third))
+      )
+        return scene.aligned(selector, second, third === undefined ? undefined : Number(third));
+      break;
+    case "spacing":
+      if ((second === "x" || second === "y") && third === undefined) return scene.spacing(selector, second);
+      break;
+    case "clearance":
+      if (
+        (second === undefined || second === "trim" || second === "inner" || second === "bleed") &&
+        (third === undefined || third === "centerline" || third === "ink")
+      )
+        return scene.clearance(selector, second, third);
+  }
+  throw new TypeError("Invalid predicate or arguments.");
+}
 
 export async function inspect(options: Options, moyoVersion: string): Promise<object> {
   const { tree, provenance, files } = /\.svg$/i.test(options.input)
@@ -34,10 +65,8 @@ export async function inspect(options: Options, moyoVersion: string): Promise<ob
         };
         break;
       }
-      default: {
-        const call = /^pitch\(\s*([^,\s()]+)\s*(?:,\s*(centerline|ink)\s*)?\)$/.exec(query);
-        result = call?.[1] ? scene.pitch(call[1], call[2] === "ink" ? "ink" : "centerline") : scene.select(query);
-      }
+      default:
+        result = queryScene(scene, query);
     }
   } catch (error) {
     throw new Failure("invalid-query", detail(error));
