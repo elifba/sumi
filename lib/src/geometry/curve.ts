@@ -6,11 +6,18 @@ type Arc = { kind: "arc"; rx: number; ry: number; angle: number; large: boolean;
 
 function range(a: number, b: number, c: number, d: number): [number, number] {
   const values = [a, d];
-  const p = -a + 3 * b - 3 * c + d,
-    q = 2 * (a - 2 * b + c),
-    r = b - a;
-  const delta = Math.sqrt(q * q - 4 * p * r);
-  for (const t of p === 0 ? [-r / q] : [(-q + delta) / (2 * p), (-q - delta) / (2 * p)]) {
+  const scale = Math.max(Math.abs(b - a), Math.abs(c - b), Math.abs(d - c));
+  if (!scale) return [a, a];
+  const r = (b - a) / scale;
+  const middle = (c - b) / scale;
+  const p = r - 2 * middle + (d - c) / scale;
+  const q = 2 * (middle - r);
+  const discriminant = q * q - 4 * p * r;
+  if (discriminant <= 0) return [Math.min(a, d), Math.max(a, d)];
+  // Recover the smaller root from the product to avoid cancellation near a quadratic.
+  const delta = Math.sqrt(discriminant);
+  const k = -(q + (q < 0 ? -delta : delta)) / 2;
+  for (const t of p === 0 ? [-r / q] : [k / p, r / k]) {
     if (t > 0 && t < 1) {
       const u = 1 - t;
       values.push(u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d);

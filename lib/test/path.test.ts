@@ -20,6 +20,15 @@ test("Cubic and quadratic smooth paths use reflected controls and full precision
   assert.equal(path("M0 0Q5 8.00001 10 0").box?.h, 4.000005);
 });
 
+test("A nearly quadratic cubic keeps its interior extremum in both directions", () => {
+  for (const sign of [1, -1]) {
+    const box = path(`M0 0 C1 ${sign} 2 ${sign} 3 ${sign}e-16`).box;
+    assert.ok(box);
+    assert.ok(Math.abs(box.h - 0.75) < 1e-14);
+    assert.equal(box.y, sign < 0 ? -box.h : 0);
+  }
+});
+
 test("Arcs retain case, separate adjacent flags, and bound only the directed sweep", () => {
   const arc = path("M0 0a10 5 0 0120 0");
   assert.match(arc.svg, /M 0 0 a 10 5 0 0 1 20 0/);
