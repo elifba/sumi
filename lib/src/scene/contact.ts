@@ -5,7 +5,7 @@ type Disk = Circle & { inner?: number };
 export type Shape = Outline | Disk;
 
 export function polygon(points: readonly Point[]): Outline {
-  return { closed: true, edges: points.map((to, i) => ({ from: points.at(i - 1) ?? to, to })) };
+  return { closed: true, edges: points.map((from, i) => ({ from, to: points[(i + 1) % points.length] ?? from })) };
 }
 
 function strip({ from, to }: Line, width: number, square: boolean): Outline {
@@ -70,6 +70,17 @@ function side({ from, to }: Line, p: Point): number {
   const a = (to.x - from.x) * (p.y - from.y),
     b = (to.y - from.y) * (p.x - from.x);
   return Math.abs(a - b) <= 8 * Number.EPSILON * (Math.abs(a) + Math.abs(b)) ? 0 : a - b;
+}
+
+export function hasArea(edges: readonly (Line & { start?: true; curve?: unknown })[]): boolean {
+  let base: Line | undefined;
+  for (const edge of edges) {
+    if (edge.curve) return true;
+    if (edge.start) base = undefined;
+    if (base && side(base, edge.to) !== 0) return true;
+    if (!base && length(edge.from, edge.to) > 0) base = edge;
+  }
+  return false;
 }
 
 // A boundary point belongs to the shape, but does not prove overlap.

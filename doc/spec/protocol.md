@@ -135,6 +135,12 @@ centerlines (`penDownMm`, `penUpMm`, `penLifts`, `passes`), laser cuts (`closedC
 `duplicateSegments`, `nearClosedCount`), and print appearance (`minStrokeMm`, `minMarginMm`, `swatches`, `inkBoundsMm`).
 When `Profile` changes, `inventory()` refreshes even with an unchanged `geometryHash`.
 
+The result has three fields, `plotter`, `laser`, and `print`. Both `plotter` and `laser` follow visible strokes. Fill
+alone contributes only to `print`. List distinct paint values in `swatches` in order of first use, with fill before
+stroke. Measure `minMarginMm` from the ink bounds to trim. A negative margin indicates overflow. Use `null` for the
+minimum stroke width when there are no strokes, and for the margin and bounds when there is no ink. Set each measurement
+that cannot be determined to `"incomplete"`. Keep independent measurements available.
+
 Traverse visible placements in document order. For plotter travel, follow each visible stroked subpath in order, count
 each pen-down run as a pass and each lift between runs once. Include pen-up travel between runs only. Apply dashes and
 clipping to plotted runs. For cuts, measure centerlines before dash styling. Count a closing command as a segment. Count

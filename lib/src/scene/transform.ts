@@ -1,5 +1,5 @@
 import { convertUnit, type Canvas } from "../canvas/index.js";
-import { compose, inverse, rotate, translate, type Affine } from "../geometry/index.js";
+import { apply, compose, inverse, rotate, translate, type Affine, type Rect } from "../geometry/index.js";
 import type { Occurrence } from "../core/index.js";
 
 function operation(name: string, [a = 0, b, c = 0, d = 0, e = 0, f = 0]: readonly number[]): Affine {
@@ -28,6 +28,32 @@ export function transform(parent: Affine, node: Occurrence): Affine {
 }
 
 export type Viewport = { map: Affine; width: number; height: number };
+
+export function clipBox(clip: Occurrence | undefined, view: Viewport): Rect | true {
+  const child = clip?.children[0];
+  if (
+    !clip ||
+    clip.children.length !== 1 ||
+    clip.attrs.clipPathUnits === "objectBoundingBox" ||
+    child?.kind !== "element" ||
+    child.tag !== "rect" ||
+    child.attrs.rx ||
+    child.attrs.ry ||
+    [clip, child].some((node) => node.attrs["clip-path"] || node.attrs.mask || node.css["clip-path"] || node.css.mask)
+  )
+    return true;
+  const map = transform(transform(view.map, clip), child);
+  if (map[1] || map[2]) return true;
+  const attrs = child.original.attrs;
+  const x = local(attrs.x ?? 0, view.width),
+    y = local(attrs.y ?? 0, view.height);
+  const width = local(attrs.width ?? 0, view.width),
+    height = local(attrs.height ?? 0, view.height);
+  if (!(width > 0 && height > 0)) return true;
+  const p = apply(map, { x, y }),
+    q = apply(map, { x: x + width, y: y + height });
+  return { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), width: Math.abs(p.x - q.x), height: Math.abs(p.y - q.y) };
+}
 export type SceneCanvas = Canvas &
   Readonly<{
     localToMm: Affine;
