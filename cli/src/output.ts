@@ -94,7 +94,10 @@ export function diagnostic(code: string, message: string): void {
   );
 }
 
-export type Item = Omit<ReturnType<typeof response>, "command"> & { index: number; variantId: string };
+export type Item = Omit<ReturnType<typeof response>, "command"> & { index: number } & (
+    | { variantId: string }
+    | { a: string; b: string }
+  );
 export function aggregate(command: string, items: Item[], error?: Failure, setFindings: readonly Finding[] = []) {
   const failed = items.filter((item) => !item.ok).length;
   const setFailed = setFindings.filter((item) => item.status === "fail").length;
@@ -103,7 +106,7 @@ export function aggregate(command: string, items: Item[], error?: Failure, setFi
   if (!error && setIncomplete)
     error = new Failure("incomplete-verification", "A whole-set Check needs more measurements.", 3);
   const exitCode =
-    [130, 2, 6, 4, 3].find((code) => error?.exitCode === code || items.some((item) => item.exitCode === code)) ?? 0;
+    [130, 2, 6, 5, 4, 3].find((code) => error?.exitCode === code || items.some((item) => item.exitCode === code)) ?? 0;
   return {
     ...response(command, {}, error),
     ok: exitCode === 0,
@@ -141,7 +144,8 @@ export function reportBatch(batch: ReturnType<typeof aggregate>, jsonl: boolean)
   } else {
     console.log(JSON.stringify(batch));
     for (const item of items)
-      for (const entry of item.diagnostics) diagnostic(entry.code, item.variantId + " " + entry.detail);
+      for (const entry of item.diagnostics)
+        diagnostic(entry.code, ("variantId" in item ? item.variantId : item.a + " -> " + item.b) + " " + entry.detail);
     for (const entry of diagnostics) diagnostic(entry.code, entry.detail);
   }
   process.exitCode = exitCode;

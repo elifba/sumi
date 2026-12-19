@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { extname } from "node:path";
 import { transformSync } from "oxc-transform";
 import { prelude } from "moyo";
-import { resolve, source, type Sources } from "./resolve.js";
+import { dependency, source, type Sources } from "./resolve.js";
 
 const inject = Object.fromEntries(prelude.map((name): [string, [string, string]] => [name, ["moyo", name]]));
 
@@ -15,7 +15,7 @@ export async function drawing(entry: string, files: Sources): Promise<unknown> {
       if (context.parentURL && modules.has(context.parentURL)) {
         if (name === "moyo" || name.startsWith("moyo/")) return next(name, { ...context, parentURL: import.meta.url });
         if (name.startsWith("./") || name.startsWith("../") || name.startsWith("/") || name.startsWith("file:")) {
-          const path = resolve(fileURLToPath(new URL(name, context.parentURL)));
+          const path = dependency(fileURLToPath(context.parentURL), fileURLToPath(new URL(name, context.parentURL)));
           const url = pathToFileURL(path).href;
           modules.add(url);
           return { url, shortCircuit: true };

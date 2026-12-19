@@ -2,10 +2,17 @@ import { decodeVariant, type Provenance, type Variant } from "moyo/matrix";
 import { Failure, detail } from "./error.js";
 import { source, type Sources } from "./loader/resolve.js";
 
-export function readVariant(input: string, files: Sources): Variant {
+export function readJSON(input: string, files: Sources): unknown {
   const json = source(input, files);
   try {
-    const value: unknown = JSON.parse(json);
+    return JSON.parse(json);
+  } catch (error) {
+    throw new Failure("invalid-input", detail(error));
+  }
+}
+
+export function variant(value: unknown): Variant {
+  try {
     if (
       value &&
       typeof value === "object" &&

@@ -12,6 +12,10 @@ export type Options = {
   query: string | undefined;
   variantId?: string;
   matrix: boolean;
+  sequence: boolean;
+  second?: string;
+  baseline?: string;
+  locks: readonly string[];
   checks: readonly string[];
   policy?: string;
   target?: string;
@@ -23,8 +27,8 @@ function invalid(message: string): never {
 }
 
 export function parse(command: string, args: string[]): Options {
-  if (!["run", "render", "inspect", "verify", "derender"].includes(command))
-    invalid("Expected run, render, inspect, verify or derender.");
+  if (!["run", "render", "inspect", "verify", "diff", "derender"].includes(command))
+    invalid("Expected run, render, inspect, verify, diff or derender.");
   try {
     const { values, positionals, tokens } = parseArgs({
       args,
@@ -40,6 +44,9 @@ export function parse(command: string, args: string[]): Options {
         set: { type: "string", multiple: true },
         variant: { type: "string" },
         matrix: { type: "boolean" },
+        sequence: { type: "boolean" },
+        baseline: { type: "string" },
+        lock: { type: "string", multiple: true },
         policy: { type: "string" },
         checks: { type: "string", multiple: true },
         profile: { type: "string" },
@@ -50,11 +57,32 @@ export function parse(command: string, args: string[]): Options {
     const seen = new Set<string>();
     for (const token of tokens)
       if (token.kind === "option") {
-        if (token.name !== "set" && token.name !== "checks" && seen.has(token.name))
+        if (!["set", "checks", "lock"].includes(token.name) && seen.has(token.name))
           invalid(`Duplicate --${token.name}.`);
         seen.add(token.name);
       }
     const [operand, query] = positionals;
+    if (command === "diff") {
+      if (["variant", "matrix", "profile", "set", "format", "precision"].some((key) => seen.has(key)))
+        invalid("Unsupported diff flag.");
+      if (
+        !operand ||
+        positionals.length > 2 ||
+        Number(query !== undefined) + Number(values.sequence ?? false) + Number(values.baseline !== undefined) !== 1
+      )
+        invalid("Supply a second input, --baseline, or --sequence.");
+      if (values.sequence && values.lock?.some((key) => !/^[/#]/.test(key)))
+        throw new Failure("invalid-input", "Sequence Locks must select unscoped elements.");
+    } else if (values.sequence || values.baseline !== undefined || values.lock)
+      invalid("Use --sequence, --baseline and --lock with diff.");
+    if (
+      values.baseline === "" ||
+      values.baseline === "-" ||
+      (command === "diff" && !values.sequence && query === "") ||
+      (command !== "derender" && positionals.includes("-")) ||
+      values.lock?.some((key) => !key.trim())
+    )
+      throw new Failure("invalid-input", "Expected a file path or a Lock target.");
     if (command !== "verify" && (values.policy !== undefined || values.checks))
       invalid("Use --checks and --policy with verify.");
     if (
@@ -79,7 +107,8 @@ export function parse(command: string, args: string[]): Options {
         throw new Failure("invalid-input", "Use --variant FILE.json without a positional input.");
     }
     const input = operand ?? values.variant;
-    if (!input || positionals.length > (command === "inspect" ? 2 : 1)) invalid("Expected one input.");
+    if (!input || positionals.length > (command === "inspect" || command === "diff" ? 2 : 1))
+      invalid("Expected one input.");
     if (command === "derender") {
       if (["set", "profile", "precision", "format"].some((name) => seen.has(name)))
         invalid("Unsupported derender flag.");
@@ -129,12 +158,16 @@ export function parse(command: string, args: string[]): Options {
       checks: values.checks ?? [],
       ...(values.policy !== undefined && { policy: values.policy }),
       matrix: values.matrix ?? false,
+      sequence: values.sequence ?? false,
+      ...(command === "diff" && query !== undefined && { second: query }),
+      ...(values.baseline !== undefined && { baseline: values.baseline }),
+      locks: values.lock ?? [],
       ...(operand && values.variant !== undefined && { variantId: values.variant }),
       params: Object.fromEntries(params),
       profile: values.profile,
       ...(values.target !== undefined && { target: values.target }),
       ...(values.keep === "ids" && { keep: values.keep }),
-      query,
+      query: command === "inspect" ? query : undefined,
       output,
       precision: precision === undefined ? undefined : Number(precision),
       overwrite: values.overwrite ?? false,

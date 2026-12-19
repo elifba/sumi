@@ -13,7 +13,7 @@ import * as derender from "moyo/derender";
 import * as extension from "moyo/extension";
 import * as scene from "moyo/scene";
 import * as wire from "moyo/wire";
-import { resolve, source, type Sources } from "./resolve.js";
+import { dependency, source, type Sources } from "./resolve.js";
 
 type Builder = {
   module(name: string, load: () => { loader: "object"; exports: object }): void;
@@ -72,7 +72,10 @@ Bun.plugin({
     build.onResolve({ filter: /^(?:\.\.?\/|\/|file:)/ }, ({ path, importer }) => {
       const files = locals.get(importer);
       if (!files) return;
-      const file = resolve(path.startsWith("file:") ? fileURLToPath(path) : absolute(dirname(importer), path));
+      const file = dependency(
+        importer,
+        path.startsWith("file:") ? fileURLToPath(path) : absolute(dirname(importer), path),
+      );
       locals.set(file, files);
       return { path: file };
     });

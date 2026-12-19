@@ -48,10 +48,14 @@ async function singleSource(options: Options, version: string) {
     : await prepare(options, version);
 }
 
+export async function run(options: Options, version: string) {
+  const audit = await verification(options, version);
+  return audit.run();
+}
+
 export async function verification(options: Options, version: string, batch?: readonly Selected[]) {
   const files: Sources = new Map();
   const checks = options.checks.flatMap((path) => saved(path, files));
-  // Load the Drawing first so shared Policy imports cannot change its source digest.
   const single = batch ? undefined : await singleSource(options, version);
   const extra = await requested(options.policy, files);
   const cells: CellInspection[] = [];
@@ -71,7 +75,7 @@ export async function verification(options: Options, version: string, batch?: re
     }
   }
 
-  async function run(selected?: Selected) {
+  async function evaluate(selected?: Selected) {
     const source = selected ? await prepare(options, version, selected) : single;
     if (!source) throw new Failure("invalid-input", "Expected a Matrix cell.");
     const { params, style, profile } = source.selection;
@@ -116,5 +120,5 @@ export async function verification(options: Options, version: string, batch?: re
       invalid(error);
     }
   }
-  return { run, finish, files };
+  return { run: evaluate, finish, files };
 }

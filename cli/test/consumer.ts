@@ -181,6 +181,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const cellArgs = ["render", "parallel.tsx", "--variant", cellId];
   const cellReport = check(cli, ...cellArgs);
   const batch = check(cli, "render", "parallel.tsx", "--matrix");
+  const sequence = check(cli, "diff", "parallel.tsx", "--sequence");
   writeFileSync(
     join(isolated, "press.ts"),
     'import "./dots.js"; import {builtin} from "moyo/audit"; export default builtin.laser;',
@@ -237,6 +238,10 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(check(binary, "inspect", "pen.tsx", "matrix"), matrix);
     assert.equal(check(binary, ...cellArgs), cellReport);
     assert.equal(check(binary, "render", "parallel.tsx", "--matrix"), batch);
+    assert.equal(check(binary, "diff", "parallel.tsx", "--sequence"), sequence);
+    assert.equal(JSON.parse(check(binary, "diff", "cell.json", "cell.json")).diff.mode, "variant");
+    assert.equal(JSON.parse(check(binary, "diff", "cell.json", "--baseline=parallel.tsx")).diff.verdict, "identical");
+    assert.equal(JSON.parse(check(binary, "diff", "pacman.json", "pacman.tsx")).diff.verdict, "identical");
     assert.equal(check(binary, ...verifyArgs), verified);
     assert.deepEqual(
       JSON.parse(check(binary, "verify", "pacman.tsx", "--policy=empty.ts")).provenance,
@@ -259,7 +264,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(readFileSync(join(isolated, "label.svg"), "utf8"), check(binary, "run", "label.tsx"));
     assert.equal(check(binary, ...labelArgs), labelReport);
     const contracts = JSON.parse(check(binary, "--version")).contracts;
-    for (const version of ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1", "moyo.checks/1"])
+    for (const version of ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1", "moyo.checks/1", "moyo.diff/1"])
       assert.ok(contracts.includes(version));
     assert.equal(check(binary, "render", "--variant", "pacman.json"), baseline);
     const inline = check(binary, "inspect", "pacman.tsx", "snapshot");

@@ -6,18 +6,20 @@ import { aggregate, diagnostic, report, reportBatch } from "./output.js";
 
 const [command = "", ...args] = process.argv.slice(2);
 const end = args.indexOf("--");
-const machine = ["render", "inspect", "verify", "derender"].includes(command);
-const jsonl = machine && args.slice(0, end < 0 ? args.length : end).includes("--jsonl");
+const machine = ["render", "inspect", "verify", "diff", "derender"].includes(command);
+const switches = args.slice(0, end < 0 ? args.length : end);
+const jsonl = machine && switches.includes("--jsonl");
 const batch =
-  (command === "inspect" || command === "render" || command === "verify") &&
-  args.slice(0, end < 0 ? args.length : end).includes("--matrix");
+  command === "diff"
+    ? switches.includes("--sequence")
+    : (command === "inspect" || command === "render" || command === "verify") && switches.includes("--matrix");
 try {
   if (command === "--version" && !args.length) {
     console.log(
       JSON.stringify({
         version: pkg.version,
         runtime: process.versions.bun ? "bun" : "node",
-        contracts: ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1", "moyo.checks/1"],
+        contracts: ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1", "moyo.checks/1", "moyo.diff/1"],
         dependencies: pkg.dependencies,
       }),
     );
@@ -27,6 +29,10 @@ try {
   ) {
     const flags = "[--set NAME=VALUE] [--profile NAME]";
     const input = "(INPUT [--variant ID | --matrix] | --variant FILE.json)";
+    if (command === "--help" || command === "diff")
+      console.log(
+        "moyo diff (A B | INPUT --baseline REF | MATRIX --sequence) [--lock TARGET]... [--output FILE] [--overwrite] [--jsonl]",
+      );
     if (command === "--help" || command === "verify")
       console.log(
         `moyo verify ${input} ${flags} [--policy NAME_OR_FILE] [--checks FILE.json]... [--output FILE] [--overwrite] [--jsonl]`,
@@ -47,12 +53,15 @@ try {
       );
   } else {
     const options = parse(command, args);
-    if (options.matrix && (command === "render" || command === "inspect" || command === "verify")) {
+    if (
+      (options.matrix && (command === "render" || command === "inspect" || command === "verify")) ||
+      (command === "diff" && options.sequence)
+    ) {
       const { execute } = await import("./batch.js");
       reportBatch(await execute(command, options, pkg.version), jsonl);
-    } else if (command === "verify") {
-      const { verification } = await import("./command/verify.js");
-      const { payload, failure } = await (await verification(options, pkg.version)).run();
+    } else if (command === "verify" || command === "diff") {
+      const { run } = command === "diff" ? await import("./command/diff.js") : await import("./command/verify.js");
+      const { payload, failure } = await run(options, pkg.version);
       report(command, jsonl, payload, failure);
       if (failure) {
         process.exitCode = failure.exitCode;

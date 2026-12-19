@@ -4,6 +4,17 @@ import { createHash } from "node:crypto";
 import { Failure, detail } from "../error.js";
 
 export type Sources = Map<string, string>;
+// The ESM cache skips load hooks when a second entry imports an existing module.
+const imports = new Map<string, Set<string>>();
+const digests: Sources = new Map();
+
+export function dependency(parent: string, path: string): string {
+  const file = resolve(path);
+  const edges = imports.get(parent) ?? new Set<string>();
+  edges.add(file);
+  imports.set(parent, edges);
+  return file;
+}
 
 export function source(path: string, files: Sources): string {
   try {
@@ -20,7 +31,7 @@ export function source(path: string, files: Sources): string {
   }
 }
 
-export function resolve(path: string): string {
+function resolve(path: string): string {
   if (!/\.(?:tsx?|m?js|json)$/i.test(path)) throw new Failure("invalid-input", `Unsupported local import ${path}.`);
   if (!path.endsWith(".js") || existsSync(path)) return path;
   const stem = path.slice(0, -3);
@@ -41,7 +52,16 @@ export async function load(input: string, files: Sources): Promise<unknown> {
     if (!extension && !/^#![^\r\n]*\bmoyo\b/.test(source(entry, files)))
       throw new Failure("invalid-input", "Expected a Moyo shebang.");
     const loader = process.versions.bun ? await import("./bun.js") : await import("./node.js");
-    return await loader.drawing(entry, files);
+    const definition = await loader.drawing(entry, files);
+    for (const [file, digest] of files) digests.set(file, digest);
+    const paths = new Set([entry]);
+    for (const path of paths) {
+      for (const child of imports.get(path) ?? []) paths.add(child);
+      const file = realpathSync(path);
+      const digest = digests.get(file);
+      if (digest) files.set(file, digest);
+    }
+    return definition;
   } catch (error) {
     if (error instanceof Failure) throw error;
     if (!existsSync(input)) throw new Failure("input-read-error", detail(error), 6);

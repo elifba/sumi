@@ -14,11 +14,12 @@ import {
   type Cell,
   type Param,
   type Provenance,
+  type Variant,
 } from "moyo";
 import { Failure, detail } from "../error.js";
 import { load, type Sources } from "../loader/resolve.js";
 import { install } from "../output.js";
-import { compareReplay, readVariant } from "../variant.js";
+import { compareReplay, readJSON, variant } from "../variant.js";
 import type { Options } from "../parse.js";
 
 function local(base: string, path: string): string {
@@ -56,6 +57,7 @@ export async function prepare(
   options: Options,
   moyoVersion: string,
   selected?: Selected,
+  reference?: { cellId?: string; saved?: Variant },
 ): Promise<{
   tree: PreRender & { svg: string };
   provenance: Provenance;
@@ -66,20 +68,26 @@ export async function prepare(
 }> {
   const { input, output } = options;
   const records: Sources = new Map();
-  const saved = /\.json$/i.test(input) ? readVariant(input, records) : undefined;
+  const saved = reference?.saved ?? (/\.json$/i.test(input) ? variant(readJSON(input, records)) : undefined);
   const path = saved ? resolve(dirname(input), "matrix" in saved ? saved.matrix : saved.drawing) : input;
   const files: Sources = selected?.files ?? new Map();
   const definition = selected ? undefined : await load(path, files);
   const entry = realpathSync(path);
-  const id = saved && "matrix" in saved ? saved.variantId : options.variantId;
+  const id =
+    saved && "matrix" in saved
+      ? saved.variantId
+      : (options.variantId ?? (isMatrix(definition) && !saved ? reference?.cellId : undefined));
   let cell = selected?.cell;
   try {
     if (isMatrix(definition)) {
       if (!id) throw new TypeError("Select a Matrix cell with --variant ID.");
       cell = definition.expand().cells.find((candidate) => candidate.variantId === id);
+      if (!cell && reference?.cellId && !saved)
+        throw new Failure("missing-baseline", "Missing reference cell " + id + ".");
       if (!cell) throw new TypeError("Unknown Matrix cell " + id + ".");
     } else if (id !== undefined) throw new TypeError("Expected a Matrix.");
   } catch (error) {
+    if (error instanceof Failure) throw error;
     throw new Failure(saved ? "replay-mismatch" : "invalid-input", detail(error));
   }
   let base = process.cwd();
