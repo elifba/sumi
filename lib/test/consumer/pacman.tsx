@@ -1,8 +1,8 @@
-import { Canvas, SVG, XMLDecl } from "moyo";
-import { Dots } from "./dots.js";
+import { Canvas, SVG, XMLDecl } from "moyo"
+import { Dots } from "./dots.js"
 
-const canvas = Canvas({ width: 180, height: 90, unit: "px" });
-const pitch = 18;
+const canvas = Canvas({ width: 180, height: 90, unit: "px" })
+const pitch = 18
 
 export default (
   <>
@@ -17,4 +17,4 @@ export default (
       <Dots pitch={pitch} />
     </SVG>
   </>
-);
+)

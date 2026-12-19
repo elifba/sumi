@@ -1,4 +1,4 @@
-import { Canvas, Paper, SVG, axis, drawing, matrix, param } from "moyo";
+import { Canvas, Paper, SVG, axis, drawing, matrix, param } from "moyo"
 
 const pen = drawing({
   params: {
@@ -23,9 +23,9 @@ const pen = drawing({
           transform={`rotate(${90 - slant} 10 10)`}
         />
       </SVG>
-    );
+    )
   },
-});
+})
 
 export default matrix({
   drawing: pen,
@@ -43,4 +43,4 @@ export default matrix({
     }),
   ],
   exclude: ({ nib, paper }) => nib === 6 && paper === "a6",
-});
+})

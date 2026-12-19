@@ -276,7 +276,7 @@ export default drawing({
   profiles: { outlined: {}, filled: { ".frame": { fill: "#dbeafe" } } },
   checks: [slantClearance],
   render({ cols, rows, slant, step, unit, frameWidth }) {
-    const canvas = Canvas({ width: cols * unit, height: rows * unit });
+    const canvas = Canvas({ width: cols * unit, height: rows * unit })
     return (
       <SVG canvas={canvas}>
         <Guides cols={cols} rows={rows} slant={slant} step={step} unit={unit} />
@@ -288,9 +288,9 @@ export default drawing({
           fill="none"
         />
       </SVG>
-    );
+    )
   },
-});
+})
 ```
 
 The next modules show the three expansion models. Each has its own default export. The Parallel Pen Matrix produces 24
@@ -308,14 +308,14 @@ export default drawing({
   },
   profiles: { outlined: {}, filled: { ".band": { fill: "#dbeafe" } } },
   render(params) {
-    return <ParallelPenSheet {...params} />;
+    return <ParallelPenSheet {...params} />
   },
-});
+})
 ```
 
 ```ts
 // parallel-pen.matrix.ts
-import ParallelPen from "./parallel-pen.js";
+import ParallelPen from "./parallel-pen.js"
 export default matrix({
   drawing: ParallelPen,
   axes: { nib: [3.0, 3.8, 4.5, 6.0], paper: ["a4", "a5", "a6"], profile: ["outlined", "filled"] },
@@ -328,7 +328,7 @@ export default matrix({
     }),
   ],
   exclude: ({ nib, paper }) => nib === 6.0 && paper === "a6",
-});
+})
 ```
 
 ```ts
@@ -336,7 +336,7 @@ export default matrix({
 export default matrix({
   drawings: { fig1: FigureOne, fig2: FigureTwo },
   axes: { profile: ["light", "dark"] },
-});
+})
 ```
 
 ```tsx
@@ -349,5 +349,5 @@ export default matrix({
     left: (v) => <BoxPanel side="left" {...v} />,
   },
   policy: builtin.laser.extend({ add: [slotTabKerfCheck] }),
-});
+})
 ```

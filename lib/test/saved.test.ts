@@ -1,10 +1,10 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
-import { Canvas, SVG, element, inspectScene, type Child } from "moyo";
-import { decodeChecks, verify } from "moyo/audit";
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { Canvas, SVG, element, inspectScene, type Child } from "moyo"
+import { decodeChecks, verify } from "moyo/audit"
 
-const schemaVersion = "moyo.checks/1";
-const targets = { kind: "group", selector: ".row" };
+const schemaVersion = "moyo.checks/1"
+const targets = { kind: "group", selector: ".row" }
 const spacing = {
   id: "spacing",
   title: "Keep equal gaps",
@@ -12,7 +12,7 @@ const spacing = {
   axis: "x",
   targets,
   toleranceMm: 0.01,
-};
+}
 const pitch = {
   id: "pitch",
   title: "Maintain pitch",
@@ -21,7 +21,7 @@ const pitch = {
   basis: "ink",
   nominalMm: 9,
   toleranceMm: 0,
-};
+}
 const clearance = {
   id: "clear",
   title: "Leave room",
@@ -30,12 +30,12 @@ const clearance = {
   basis: "ink",
   box: "trim",
   minMm: 1,
-};
+}
 
 function run(children: Child, ...entries: unknown[]) {
-  const scene = inspectScene(SVG({ canvas: Canvas({ width: 50, height: 30 }), children }));
-  const checks = decodeChecks({ schemaVersion, checks: entries });
-  return verify({ params: {}, scene, style: {} }, { checks }).findings;
+  const scene = inspectScene(SVG({ canvas: Canvas({ width: 50, height: 30 }), children }))
+  const checks = decodeChecks({ schemaVersion, checks: entries })
+  return verify({ params: {}, scene, style: {} }, { checks }).findings
 }
 const row = (x: number) =>
   element("line", {
@@ -47,16 +47,16 @@ const row = (x: number) =>
     y2: 10,
     stroke: "black",
     "stroke-width": 1,
-  });
+  })
 
 test("Saved Checks reject malformed files, inconsistent relations and insufficient target sets", () => {
-  assert.deepEqual(decodeChecks({ schemaVersion, checks: [] }), []);
+  assert.deepEqual(decodeChecks({ schemaVersion, checks: [] }), [])
   for (const file of [
     { schemaVersion: "moyo.checks/2", checks: [] },
     { schemaVersion, checks: [spacing, spacing] },
     { schemaVersion, checks: [], extra: 1 },
   ])
-    assert.throws(() => decodeChecks(file));
+    assert.throws(() => decodeChecks(file))
   for (const entry of [
     { ...spacing, axis: "z" },
     { ...spacing, basis: "ink" },
@@ -72,34 +72,34 @@ test("Saved Checks reject malformed files, inconsistent relations and insufficie
     { ...clearance, minMm: Infinity },
     { ...clearance, title: " " },
   ])
-    assert.throws(() => decodeChecks({ schemaVersion, checks: [entry] }));
-});
+    assert.throws(() => decodeChecks({ schemaVersion, checks: [entry] }))
+})
 
 test("Spacing uses the full gap range and fails when the group shrinks or a fixed target disappears", () => {
-  const keys = ["#bar2", "#bar12", "#bar22"];
-  const fixed = { ...spacing, id: "fixed", targets: { kind: "fixed", keys } };
-  const [group, exact] = run([2, 12, 22.015].map(row), spacing, fixed);
-  assert.equal(group?.status, "fail");
-  assert.deepEqual(group?.targets, keys);
-  const range = group?.measured.value;
-  assert.ok(typeof range === "number" && Math.abs(range - 0.015) < 1e-12);
-  assert.deepEqual(exact?.measured, group?.measured);
+  const keys = ["#bar2", "#bar12", "#bar22"]
+  const fixed = { ...spacing, id: "fixed", targets: { kind: "fixed", keys } }
+  const [group, exact] = run([2, 12, 22.015].map(row), spacing, fixed)
+  assert.equal(group?.status, "fail")
+  assert.deepEqual(group?.targets, keys)
+  const range = group?.measured.value
+  assert.ok(typeof range === "number" && Math.abs(range - 0.015) < 1e-12)
+  assert.deepEqual(exact?.measured, group?.measured)
   assert.deepEqual(
     run([2, 12].map(row), spacing, fixed).map((item) => item.status),
     ["fail", "fail"],
-  );
+  )
   assert.deepEqual(
     run([2, 12, 32].map(row), { ...spacing, toleranceMm: 10 }, fixed).map((item) => item.status),
     ["pass", "fail"],
-  );
-});
+  )
+})
 
 test("Pitch measures successive ink gaps and clearance keeps its sign", () => {
-  const [gaps, edge] = run([0, 10, 20].map(row), pitch, clearance);
-  assert.equal(gaps?.status, "pass");
-  assert.deepEqual(gaps?.measured, { value: [9, 9], unit: "mm" });
-  assert.equal(edge?.status, "fail");
-  assert.deepEqual(edge?.measured, { value: -0.5, unit: "mm" });
-  assert.equal(run([row(2), element("line", { class: "row", x1: 0, y1: 0, x2: 5, y2: 0 })], pitch)[0]?.status, "fail");
-  assert.equal(run(element("text", { class: "row", children: "A" }), clearance)[0]?.status, "needs-dom");
-});
+  const [gaps, edge] = run([0, 10, 20].map(row), pitch, clearance)
+  assert.equal(gaps?.status, "pass")
+  assert.deepEqual(gaps?.measured, { value: [9, 9], unit: "mm" })
+  assert.equal(edge?.status, "fail")
+  assert.deepEqual(edge?.measured, { value: -0.5, unit: "mm" })
+  assert.equal(run([row(2), element("line", { class: "row", x1: 0, y1: 0, x2: 5, y2: 0 })], pitch)[0]?.status, "fail")
+  assert.equal(run(element("text", { class: "row", children: "A" }), clearance)[0]?.status, "needs-dom")
+})

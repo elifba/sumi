@@ -1,5 +1,5 @@
-import { realpathSync } from "node:fs";
-import { dirname, relative, resolve, sep } from "node:path";
+import { realpathSync } from "node:fs"
+import { dirname, relative, resolve, sep } from "node:path"
 import {
   canvasOf,
   inspectScene,
@@ -17,59 +17,59 @@ import {
   type Provenance,
   type Variant,
   decodeVariant,
-} from "moyo";
-import type { Patch } from "moyo/audit";
-import { Failure, detail } from "../error.js";
-import { load, type Sources } from "../loader/resolve.js";
-import { install } from "../output.js";
-import { compareReplay, readJSON, variant } from "../variant.js";
-import type { Options } from "../parse.js";
+} from "moyo"
+import type { Patch } from "moyo/audit"
+import { Failure, detail } from "../error.js"
+import { load, type Sources } from "../loader/resolve.js"
+import { install } from "../output.js"
+import { compareReplay, readJSON, variant } from "../variant.js"
+import type { Options } from "../parse.js"
 
 function local(base: string, path: string): string {
-  return relative(base, path).split(sep).join("/");
+  return relative(base, path).split(sep).join("/")
 }
 
 function parseValue(field: Param | undefined, text: string): Param["default"] {
   switch (field?.kind) {
     case "enum":
-      return text;
+      return text
     case "paper":
-      return text.trimStart().startsWith("{") ? parameters({ paper: field }, { paper: JSON.parse(text) }).paper : text;
+      return text.trimStart().startsWith("{") ? parameters({ paper: field }, { paper: JSON.parse(text) }).paper : text
     case "bool":
-      return text === "true" || text === "false" ? text === "true" : text;
+      return text === "true" || text === "false" ? text === "true" : text
     default:
-      return /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text) ? Number(text) : text;
+      return /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text) ? Number(text) : text
   }
 }
 
-type Selection = ReturnType<Cell["resolve"]>;
-export type Selected = { cell: Cell; files: Sources; signal: AbortSignal; selection: Selection };
+type Selection = ReturnType<Cell["resolve"]>
+export type Selected = { cell: Cell; files: Sources; signal: AbortSignal; selection: Selection }
 
 function changes(schema: Cell["schema"], overrides: Options["params"]) {
   return Object.fromEntries(
     Object.entries(overrides).map(([key, text]) => [key, parseValue(schema[key], text)] as const),
-  );
+  )
 }
 
 export function select(cell: Cell, edits?: Options, saved?: Selection): Selection {
-  const params = changes(cell.schema, edits?.params ?? {});
+  const params = changes(cell.schema, edits?.params ?? {})
   return cell.resolve(
     { params, ...(edits?.profile !== undefined && !edits.proof && { profile: edits.profile }) },
     saved,
-  );
+  )
 }
 
 export type Prepared = {
-  tree: PreRender & { svg: string };
-  provenance: Provenance;
-  files: Sources;
-  selection: Selection;
-  checks: Cell["checks"];
-  policy: Cell["policy"];
-  saved?: Variant;
-  variant?: Variant;
-  revise: (patch: Patch) => Promise<Prepared>;
-};
+  tree: PreRender & { svg: string }
+  provenance: Provenance
+  files: Sources
+  selection: Selection
+  checks: Cell["checks"]
+  policy: Cell["policy"]
+  saved?: Variant
+  variant?: Variant
+  revise: (patch: Patch) => Promise<Prepared>
+}
 
 export async function prepare(
   options: Options,
@@ -77,91 +77,91 @@ export async function prepare(
   selected?: Selected,
   reference?: { cellId?: string; saved?: Variant; root?: string },
 ): Promise<Prepared> {
-  const { input, output } = options;
-  const records: Sources = new Map();
-  const saved = reference?.saved ?? (/\.json$/i.test(input) ? variant(readJSON(input, records)) : undefined);
+  const { input, output } = options
+  const records: Sources = new Map()
+  const saved = reference?.saved ?? (/\.json$/i.test(input) ? variant(readJSON(input, records)) : undefined)
   const path =
-    saved && !reference?.root ? resolve(dirname(input), "matrix" in saved ? saved.matrix : saved.drawing) : input;
-  const files: Sources = selected?.files ?? new Map();
-  const definition = selected ? undefined : await load(path, files, reference?.root);
-  const entry = realpathSync(path);
+    saved && !reference?.root ? resolve(dirname(input), "matrix" in saved ? saved.matrix : saved.drawing) : input
+  const files: Sources = selected?.files ?? new Map()
+  const definition = selected ? undefined : await load(path, files, reference?.root)
+  const entry = realpathSync(path)
   const id =
     saved && "matrix" in saved
       ? saved.variantId
-      : (options.variantId ?? (isMatrix(definition) && !saved ? reference?.cellId : undefined));
-  let cell = selected?.cell;
+      : (options.variantId ?? (isMatrix(definition) && !saved ? reference?.cellId : undefined))
+  let cell = selected?.cell
   try {
     if (isMatrix(definition)) {
-      if (!id) throw new TypeError("Select a Matrix cell with --variant ID.");
-      cell = definition.expand().cells.find((candidate) => candidate.variantId === id);
+      if (!id) throw new TypeError("Select a Matrix cell with --variant ID.")
+      cell = definition.expand().cells.find((candidate) => candidate.variantId === id)
       if (!cell && reference?.cellId && (!saved || reference.root))
-        throw new Failure("missing-baseline", "Missing reference cell " + id + ".");
-      if (!cell) throw new TypeError("Unknown Matrix cell " + id + ".");
-    } else if (id !== undefined) throw new TypeError("Expected a Matrix.");
+        throw new Failure("missing-baseline", "Missing reference cell " + id + ".")
+      if (!cell) throw new TypeError("Unknown Matrix cell " + id + ".")
+    } else if (id !== undefined) throw new TypeError("Expected a Matrix.")
   } catch (error) {
-    if (error instanceof Failure) throw error;
-    throw new Failure(saved && !reference?.root ? "replay-mismatch" : "invalid-input", detail(error));
+    if (error instanceof Failure) throw error
+    throw new Failure(saved && !reference?.root ? "replay-mismatch" : "invalid-input", detail(error))
   }
-  let base = process.cwd();
+  let base = process.cwd()
   if (output && !options.fix) {
     try {
-      base = realpathSync(dirname(output));
+      base = realpathSync(dirname(output))
     } catch (error) {
-      throw new Failure("output-error", detail(error), 6);
+      throw new Failure("output-error", detail(error), 6)
     }
   }
 
   async function build(edits?: Options, repair?: { before: Selection; patch: Patch }): Promise<Prepared> {
-    const precision = edits?.precision ?? saved?.precision ?? 4;
-    let profile = edits?.profile ?? saved?.profile ?? null;
-    let style = saved?.style ?? {};
-    const overrides = edits?.params ?? {};
-    let drawing: unknown = definition;
-    let params: Readonly<Record<string, Param["default"]>> = {};
+    const precision = edits?.precision ?? saved?.precision ?? 4
+    let profile = edits?.profile ?? saved?.profile ?? null
+    let style = saved?.style ?? {}
+    const overrides = edits?.params ?? {}
+    let drawing: unknown = definition
+    let params: Readonly<Record<string, Param["default"]>> = {}
     try {
       if (cell) {
-        const previous = saved && { params: saved.params, profile: saved.profile, style: saved.style };
+        const previous = saved && { params: saved.params, profile: saved.profile, style: saved.style }
         const selection = repair
           ? cell.resolve(repair.patch, repair.before)
-          : (selected?.selection ?? select(cell, edits, previous));
-        ({ params, profile, style } = selection);
-        drawing = cell.render(selection);
+          : (selected?.selection ?? select(cell, edits, previous))
+        ;({ params, profile, style } = selection)
+        drawing = cell.render(selection)
       } else {
         if (repair) {
-          const { before, patch } = repair;
-          profile = patch.profile === undefined ? before.profile : patch.profile;
-          const merged = { ...before.style };
+          const { before, patch } = repair
+          profile = patch.profile === undefined ? before.profile : patch.profile
+          const merged = { ...before.style }
           for (const [selector, block] of Object.entries(patch.style ?? {}))
-            merged[selector] = { ...merged[selector], ...block };
-          style = merged;
+            merged[selector] = { ...merged[selector], ...block }
+          style = merged
         }
         if (isParametric(definition)) {
           if (saved && Object.keys(saved.params).length !== Object.keys(definition.params).length)
-            throw new TypeError("Expected all saved Params.");
+            throw new TypeError("Expected all saved Params.")
           params = parameters(
             definition.params,
             repair
               ? { ...repair.before.params, ...repair.patch.params }
               : { ...saved?.params, ...changes(definition.params, overrides) },
-          );
-          drawing = definition.render(params, profile ?? undefined);
+          )
+          drawing = definition.render(params, profile ?? undefined)
         } else if (
           profile !== null ||
           Object.keys(overrides).length ||
           Object.keys(saved?.params ?? {}).length ||
           Object.keys(repair?.patch.params ?? {}).length
         )
-          throw new TypeError("This Drawing has no Params or Profiles.");
-        if (isDrawing(drawing)) drawing = withOverrides(drawing, style);
+          throw new TypeError("This Drawing has no Params or Profiles.")
+        if (isDrawing(drawing)) drawing = withOverrides(drawing, style)
       }
     } catch (error) {
-      throw new Failure("invalid-input", detail(error));
+      throw new Failure("invalid-input", detail(error))
     }
-    if (!isDrawing(drawing)) throw new Failure("invalid-input", "Expected an SVG Drawing.");
+    if (!isDrawing(drawing)) throw new Failure("invalid-input", "Expected an SVG Drawing.")
     try {
-      const tree = renderSVG(drawing, { precision });
-      const paths = Array.from(files, ([file, digest]) => [local(dirname(entry), file), digest] as const);
-      paths.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      const tree = renderSVG(drawing, { precision })
+      const paths = Array.from(files, ([file, digest]) => [local(dirname(entry), file), digest] as const)
+      paths.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       const provenance = {
         ...(cell
           ? { matrix: local(base, entry), variantId: cell.variantId, renderOrderIndex: cell.renderOrderIndex }
@@ -170,8 +170,8 @@ export async function prepare(
         inputsSha256: await hash([cell?.variantId ?? null, params, profile, style, precision]),
         ...(await hashes(tree, canvasOf(tree.original))),
         moyoVersion,
-      };
-      const selection = { params, profile, style };
+      }
+      const selection = { params, profile, style }
       const repaired =
         repair &&
         decodeVariant({
@@ -182,7 +182,7 @@ export async function prepare(
           ...("matrix" in provenance
             ? { matrix: provenance.matrix, variantId: provenance.variantId }
             : { drawing: provenance.drawing }),
-        });
+        })
       return {
         tree,
         provenance,
@@ -193,55 +193,55 @@ export async function prepare(
         revise: (patch) => build(edits, { before: selection, patch }),
         policy: cell?.policy,
         checks: cell?.checks ?? (isParametric(definition) ? definition.checks : []),
-      };
+      }
     } catch (error) {
-      throw new Failure("validation-error", detail(error));
+      throw new Failure("validation-error", detail(error))
     }
   }
 
   if (saved && !reference?.root) {
     const original = await build().catch((error: unknown) => {
-      throw new Failure("replay-mismatch", detail(error));
-    });
-    compareReplay(saved.provenance, original.provenance);
+      throw new Failure("replay-mismatch", detail(error))
+    })
+    compareReplay(saved.provenance, original.provenance)
     if (
       options.profile === undefined &&
       !Object.keys(options.params).length &&
       (options.precision === undefined || options.precision === saved.precision)
     )
-      return original;
+      return original
   }
-  const result = await build(options);
-  selected?.signal.throwIfAborted();
-  return result;
+  const result = await build(options)
+  selected?.signal.throwIfAborted()
+  return result
 }
 
 async function registration(clean: Prepared, override: string | undefined) {
-  const { provenance } = clean;
-  const review = override === undefined ? clean : await clean.revise({ profile: override });
+  const { provenance } = clean
+  const review = override === undefined ? clean : await clean.revise({ profile: override })
   if (review.provenance.geometryHash !== provenance.geometryHash)
-    throw new Failure("validation-error", "The review Profile changes the Drawing geometry.");
-  const { profile } = review.selection;
-  const printedStyleHash = review.provenance.styleHash;
-  const { moyoVersion, geometryHash, styleHash } = provenance;
+    throw new Failure("validation-error", "The review Profile changes the Drawing geometry.")
+  const { profile } = review.selection
+  const printedStyleHash = review.provenance.styleHash
+  const { moyoVersion, geometryHash, styleHash } = provenance
   const source =
     "matrix" in provenance
       ? { matrix: provenance.matrix, variantId: provenance.variantId }
-      : { drawing: provenance.drawing };
-  const digest = await hash([source, moyoVersion, geometryHash, styleHash, profile, printedStyleHash]);
-  const tag = "M1 " + digest.slice(0, 16);
-  const { exportProof } = await import("moyo/export");
+      : { drawing: provenance.drawing }
+  const digest = await hash([source, moyoVersion, geometryHash, styleHash, profile, printedStyleHash])
+  const tag = "M1 " + digest.slice(0, 16)
+  const { exportProof } = await import("moyo/export")
   try {
-    const scene = inspectScene(review.tree);
+    const scene = inspectScene(review.tree)
     const ink = scene
       .select(scene.ink().map((mark) => mark.stableKey))
-      .flatMap((node) => (node.bboxKind.ink === "unknown" ? [null] : (node.inkBboxMm ?? [])));
-    const result = exportProof(review.tree, scene.canvas, ink, tag);
-    if (!result) return null;
-    const { document, svg, ...placement } = result;
-    return { document, svg, proof: { profile, printedStyleHash, tag, ...placement } };
+      .flatMap((node) => (node.bboxKind.ink === "unknown" ? [null] : (node.inkBboxMm ?? [])))
+    const result = exportProof(review.tree, scene.canvas, ink, tag)
+    if (!result) return null
+    const { document, svg, ...placement } = result
+    return { document, svg, proof: { profile, printedStyleHash, tag, ...placement } }
   } catch (error) {
-    throw new Failure("validation-error", detail(error));
+    throw new Failure("validation-error", detail(error))
   }
 }
 
@@ -250,33 +250,33 @@ export async function render(
   moyoVersion: string,
   selected?: Selected,
 ): Promise<{ svg: string; payload: object; failure?: Failure }> {
-  const clean = await prepare(options.proof ? { ...options, profile: undefined } : options, moyoVersion, selected);
-  const { provenance, files } = clean;
-  const result = options.proof ? await registration(clean, options.profile) : undefined;
+  const clean = await prepare(options.proof ? { ...options, profile: undefined } : options, moyoVersion, selected)
+  const { provenance, files } = clean
+  const result = options.proof ? await registration(clean, options.profile) : undefined
   if (result === null)
     return {
       svg: "",
       payload: { complete: false, provenance },
       failure: new Failure("incomplete-proof", "Cannot measure the clearance for Proof marks.", 3),
-    };
-  const svg = result?.svg ?? clean.tree.svg;
-  const { output, overwrite } = options;
-  selected?.signal.throwIfAborted();
-  let content: string | Uint8Array = svg;
-  if (options.format === "png") {
-    const { exportPNG, BackendUnavailable } = await import("moyo/export");
-    const { prolog, original, precision } = clean.tree;
-    try {
-      content = await exportPNG(result?.document ?? [...prolog, original], { precision });
-    } catch (error) {
-      if (error instanceof BackendUnavailable) throw new Failure("backend-unavailable", detail(error), 6);
-      if (error instanceof RangeError || error instanceof TypeError)
-        throw new Failure("validation-error", detail(error));
-      throw new Failure("output-error", detail(error), 6);
     }
-    selected?.signal.throwIfAborted();
+  const svg = result?.svg ?? clean.tree.svg
+  const { output, overwrite } = options
+  selected?.signal.throwIfAborted()
+  let content: string | Uint8Array = svg
+  if (options.format === "png") {
+    const { exportPNG, BackendUnavailable } = await import("moyo/export")
+    const { prolog, original, precision } = clean.tree
+    try {
+      content = await exportPNG(result?.document ?? [...prolog, original], { precision })
+    } catch (error) {
+      if (error instanceof BackendUnavailable) throw new Failure("backend-unavailable", detail(error), 6)
+      if (error instanceof RangeError || error instanceof TypeError)
+        throw new Failure("validation-error", detail(error))
+      throw new Failure("output-error", detail(error), 6)
+    }
+    selected?.signal.throwIfAborted()
   }
-  if (output) install(output, content, overwrite, files);
+  if (output) install(output, content, overwrite, files)
   return {
     svg,
     payload: {
@@ -285,5 +285,5 @@ export async function render(
       ...(result && { proof: result.proof }),
       ...(output ? { output, bytes: Buffer.byteLength(content) } : { svg }),
     },
-  };
+  }
 }

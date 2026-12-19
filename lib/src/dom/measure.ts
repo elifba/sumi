@@ -1,15 +1,15 @@
-import { project, union } from "#bounds";
-import type { Document, RenderOptions } from "moyo/core";
-import { decodeScene, type Fingerprints, type Scene, type SceneSnapshot, type SnapshotNode } from "moyo/scene";
-import type { Mount } from "./index.js";
+import { project, union } from "#bounds"
+import type { Document, RenderOptions } from "moyo/core"
+import { decodeScene, type Fingerprints, type Scene, type SceneSnapshot, type SnapshotNode } from "moyo/scene"
+import type { Mount } from "./index.js"
 
 function combine(node: SnapshotNode, children: SnapshotNode[]): void {
   for (const kind of ["geometry", "stroke", "ink"] as const) {
-    if (node.bboxKind[kind] !== "unknown" || children.some((child) => child.bboxKind[kind] === "unknown")) continue;
-    const field = `${kind}BboxMm` as const;
-    for (const child of children) node[field] = union(node[field], child[field]);
-    node.bboxKind[kind] = children.some((child) => child.bboxKind[kind] === "dom") ? "dom" : "analytic";
-    if (children.some((child) => child.conservative)) node.conservative = true;
+    if (node.bboxKind[kind] !== "unknown" || children.some((child) => child.bboxKind[kind] === "unknown")) continue
+    const field = `${kind}BboxMm` as const
+    for (const child of children) node[field] = union(node[field], child[field])
+    node.bboxKind[kind] = children.some((child) => child.bboxKind[kind] === "dom") ? "dom" : "analytic"
+    if (children.some((child) => child.conservative)) node.conservative = true
   }
 }
 
@@ -21,80 +21,80 @@ export async function enrichWithDOM(
     ...fingerprints
   }: Fingerprints & { preview?: (input: Document, options: RenderOptions) => Promise<Uint8Array> } = {},
 ): Promise<SceneSnapshot> {
-  if (!scene.isFor(tree)) throw new TypeError("Expected the mounted Scene.");
+  if (!scene.isFor(tree)) throw new TypeError("Expected the mounted Scene.")
   // Force layout so that the browser requests the selected fonts before we wait.
-  root.getBoundingClientRect();
-  await root.ownerDocument.fonts.ready;
-  if (!root.isConnected) throw new TypeError("Expected a connected SVG mount.");
-  const snapshot = scene.snapshot(fingerprints);
-  if (!root.getClientRects().length) return snapshot;
-  const elements = new Map<string, SVGGraphicsElement>();
+  root.getBoundingClientRect()
+  await root.ownerDocument.fonts.ready
+  if (!root.isConnected) throw new TypeError("Expected a connected SVG mount.")
+  const snapshot = scene.snapshot(fingerprints)
+  if (!root.getClientRects().length) return snapshot
+  const elements = new Map<string, SVGGraphicsElement>()
   for (const element of root.querySelectorAll<SVGGraphicsElement>("text, tspan, use")) {
-    const key = meta.get(element)?.stableKey;
-    if (key) elements.set(key, element);
+    const key = meta.get(element)?.stableKey
+    if (key) elements.set(key, element)
   }
-  const clipped = new Set<string>();
-  const hidden = new Set<string>();
-  const children = new Map<string, SnapshotNode[]>();
+  const clipped = new Set<string>()
+  const hidden = new Set<string>()
+  const children = new Map<string, SnapshotNode[]>()
   for (const node of snapshot.nodes) {
-    const { parent, stableKey, style, tag } = node;
+    const { parent, stableKey, style, tag } = node
     if (parent) {
-      const group = children.get(parent) ?? [];
-      group.push(node);
-      children.set(parent, group);
+      const group = children.get(parent) ?? []
+      group.push(node)
+      children.set(parent, group)
     }
-    if ((parent && hidden.has(parent)) || style.display === "none") hidden.add(stableKey);
+    if ((parent && hidden.has(parent)) || style.display === "none") hidden.add(stableKey)
     if (
       (parent && clipped.has(parent)) ||
       (parent && tag === "svg" && style.overflow !== "visible") ||
       [style.mask, style["clip-path"]].some((value) => value && value !== "none")
     )
-      clipped.add(stableKey);
+      clipped.add(stableKey)
   }
   for (const node of snapshot.nodes.toReversed()) {
-    const { stableKey, tag, bboxKind, localToMm } = node;
-    if (hidden.has(stableKey)) continue;
-    const group = children.get(stableKey) ?? [];
+    const { stableKey, tag, bboxKind, localToMm } = node
+    if (hidden.has(stableKey)) continue
+    const group = children.get(stableKey) ?? []
     if ((tag === "g" || tag === "svg") && group.length) {
-      combine(node, group);
-      continue;
+      combine(node, group)
+      continue
     }
-    const element = elements.get(stableKey);
-    if (!element || bboxKind.geometry !== "unknown") continue;
-    const box = element.getBBox();
-    if (!box.width && !box.height) continue;
-    node.geometryBboxMm = project(localToMm, box);
-    bboxKind.geometry = "dom";
-    const [a, b, c, d] = localToMm;
-    if ((a || d) && (b || c)) node.conservative = true;
+    const element = elements.get(stableKey)
+    if (!element || bboxKind.geometry !== "unknown") continue
+    const box = element.getBBox()
+    if (!box.width && !box.height) continue
+    node.geometryBboxMm = project(localToMm, box)
+    bboxKind.geometry = "dom"
+    const [a, b, c, d] = localToMm
+    if ((a || d) && (b || c)) node.conservative = true
     // A use instance does not expose its painted descendants.
-    if (tag === "use") continue;
-    const paint = getComputedStyle(element);
+    if (tag === "use") continue
+    const paint = getComputedStyle(element)
     if (
       (paint.stroke !== "none" && paint.strokeOpacity !== "0" && paint.strokeWidth !== "0px") ||
       group.some((child) => child.bboxKind.stroke === "unknown")
     )
-      continue;
-    bboxKind.stroke = "analytic";
-    if (bboxKind.ink !== "unknown" || clipped.has(stableKey) || paint.filter !== "none") continue;
-    if (group.some((child) => child.bboxKind.ink !== "dom" || !child.inkBboxMm)) continue;
+      continue
+    bboxKind.stroke = "analytic"
+    if (bboxKind.ink !== "unknown" || clipped.has(stableKey) || paint.filter !== "none") continue
+    if (group.some((child) => child.bboxKind.ink !== "dom" || !child.inkBboxMm)) continue
     if (paint.fill !== "none" && paint.fillOpacity !== "0") {
-      node.inkBboxMm = { ...node.geometryBboxMm };
-      bboxKind.ink = "dom";
-    } else if (!group.length) bboxKind.ink = "analytic";
+      node.inkBboxMm = { ...node.geometryBboxMm }
+      bboxKind.ink = "dom"
+    } else if (!group.length) bboxKind.ink = "analytic"
   }
   if (preview) {
     const bytes = await preview([...tree.prolog, tree.original], {
       precision: tree.precision,
       ...(extensions && { extensions }),
-    });
-    const reader = new FileReader();
+    })
+    const reader = new FileReader()
     snapshot.previewPNG = await new Promise<string>((resolve, reject) => {
-      reader.addEventListener("load", () => resolve(String(reader.result).split(",")[1] ?? ""));
-      reader.addEventListener("error", () => reject(reader.error));
-      reader.readAsDataURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
-    });
-    if (!root.isConnected) throw new TypeError("Expected a connected SVG mount.");
+      reader.addEventListener("load", () => resolve(String(reader.result).split(",")[1] ?? ""))
+      reader.addEventListener("error", () => reject(reader.error))
+      reader.readAsDataURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }))
+    })
+    if (!root.isConnected) throw new TypeError("Expected a connected SVG mount.")
   }
-  return decodeScene(snapshot);
+  return decodeScene(snapshot)
 }

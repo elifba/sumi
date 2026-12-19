@@ -1,23 +1,23 @@
-import { element, revise, type Dialect, type ElementNode } from "../core/index.js";
+import { element, revise, type Dialect, type ElementNode } from "../core/index.js"
 
 declare module "../core/vocabulary.js" {
   interface DialectAttributes {
-    "inkscape:groupmode"?: "layer" | "group";
-    "inkscape:label"?: string;
-    "sodipodi:insensitive"?: "true" | "false";
+    "inkscape:groupmode"?: "layer" | "group"
+    "inkscape:label"?: string
+    "sodipodi:insensitive"?: "true" | "false"
   }
 }
 
 function annotate(node: ElementNode): ElementNode {
   const children = node.children.map((child) => {
     if (child.kind === "definition") {
-      const nested = annotate(child.node);
-      return nested === child.node ? child : Object.freeze({ ...child, node: nested });
+      const nested = annotate(child.node)
+      return nested === child.node ? child : Object.freeze({ ...child, node: nested })
     }
-    return child.kind === "element" ? annotate(child) : child;
-  });
-  const { layer } = node;
-  if (!layer && children.every((child, i) => child === node.children[i])) return node;
+    return child.kind === "element" ? annotate(child) : child
+  })
+  const { layer } = node
+  if (!layer && children.every((child, i) => child === node.children[i])) return node
   return revise(node, {
     children,
     attrs: layer
@@ -28,7 +28,7 @@ function annotate(node: ElementNode): ElementNode {
           ...(layer.locked && { "sodipodi:insensitive": "true" }),
         }
       : node.attrs,
-  });
+  })
 }
 
 export function inkscape(): Dialect {
@@ -40,20 +40,20 @@ export function inkscape(): Dialect {
     },
     attributes: ["inkscape:groupmode", "inkscape:label", "sodipodi:insensitive"],
     transform: (tree) => annotate(tree.root.original),
-  };
+  }
 }
 
-const fields = ["format", "title", "creator", "description", "language", "rights", "date"] as const;
+const fields = ["format", "title", "creator", "description", "language", "rights", "date"] as const
 type Metadata = Partial<Record<(typeof fields)[number] | "type", string>> & {
-  node?: "rdf:Description" | "cc:Work";
-};
+  node?: "rdf:Description" | "cc:Work"
+}
 
 export function rdf(meta: Metadata): Dialect {
-  const { node = "rdf:Description" } = meta;
-  if (node !== "rdf:Description" && node !== "cc:Work") throw new TypeError("Unsupported RDF node.");
+  const { node = "rdf:Description" } = meta
+  if (node !== "rdf:Description" && node !== "cc:Work") throw new TypeError("Unsupported RDF node.")
   const children = fields.flatMap((key) =>
     meta[key] === undefined ? [] : [element("dc:" + key, { children: meta[key] })],
-  );
+  )
   return {
     name: "rdf",
     namespaces: {
@@ -74,5 +74,5 @@ export function rdf(meta: Metadata): Dialect {
         }),
       }),
     }),
-  };
+  }
 }

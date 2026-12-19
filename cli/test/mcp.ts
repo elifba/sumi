@@ -1,62 +1,62 @@
-import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { createInterface } from "node:readline";
-import { decodeDiff } from "moyo/wire";
+import assert from "node:assert/strict"
+import { spawn, spawnSync } from "node:child_process"
+import { once } from "node:events"
+import { writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { createInterface } from "node:readline"
+import { decodeDiff } from "moyo/wire"
 
 export async function session(binary: string, cwd: string) {
-  const child = spawn(binary, ["mcp"], { cwd, stdio: ["pipe", "pipe", "ignore"] });
-  const closed = once(child, "close");
-  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-  let id = 0;
+  const child = spawn(binary, ["mcp"], { cwd, stdio: ["pipe", "pipe", "ignore"] })
+  const closed = once(child, "close")
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+  let id = 0
   function send(method: string, params: object, reply = true) {
-    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method, params, ...(reply && { id: ++id }) }) + "\n");
+    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method, params, ...(reply && { id: ++id }) }) + "\n")
   }
   async function request(method: string, params: object = {}) {
-    send(method, params);
-    const line = await lines.next();
-    assert.ok(!line.done);
-    const frame = JSON.parse(line.value);
-    assert.equal(frame.jsonrpc, "2.0");
-    assert.equal(frame.id, id);
-    assert.ok(frame.result, JSON.stringify(frame.error));
-    return frame.result;
+    send(method, params)
+    const line = await lines.next()
+    assert.ok(!line.done)
+    const frame = JSON.parse(line.value)
+    assert.equal(frame.jsonrpc, "2.0")
+    assert.equal(frame.id, id)
+    assert.ok(frame.result, JSON.stringify(frame.error))
+    return frame.result
   }
   async function call(name: string, values: object, argv?: string[]) {
-    const result = await request("tools/call", { name, arguments: values });
-    const data = result.structuredContent;
-    assert.deepEqual(JSON.parse(result.content[0].text), data);
-    assert.equal(result.isError, !data.ok);
+    const result = await request("tools/call", { name, arguments: values })
+    const data = result.structuredContent
+    assert.deepEqual(JSON.parse(result.content[0].text), data)
+    assert.equal(result.isError, !data.ok)
     if (argv) {
-      const fresh = spawnSync(binary, [name, ...argv], { cwd, encoding: "utf8" });
-      assert.equal(fresh.status, data.exitCode, fresh.stderr);
-      assert.deepEqual(data, JSON.parse(fresh.stdout));
+      const fresh = spawnSync(binary, [name, ...argv], { cwd, encoding: "utf8" })
+      assert.equal(fresh.status, data.exitCode, fresh.stderr)
+      assert.deepEqual(data, JSON.parse(fresh.stdout))
     }
-    return data;
+    return data
   }
   try {
     const hello = await request("initialize", {
       protocolVersion: "2025-11-25",
       capabilities: {},
       clientInfo: { name: "consumer", version: "1" },
-    });
-    assert.equal(hello.serverInfo.name, "moyo");
-    send("notifications/initialized", {}, false);
-    const { tools } = await request("tools/list");
+    })
+    assert.equal(hello.serverInfo.name, "moyo")
+    send("notifications/initialized", {}, false)
+    const { tools } = await request("tools/list")
     assert.deepEqual(
       tools.map((tool: { name: string }) => tool.name),
       ["render", "inspect", "verify", "diff", "derender"],
-    );
+    )
     for (const tool of tools)
-      for (const key of ["jsonl", "help", "version"]) assert.ok(!(key in tool.inputSchema.properties));
+      for (const key of ["jsonl", "help", "version"]) assert.ok(!(key in tool.inputSchema.properties))
     for (const [name, values] of [
       ["derender", { input: "-" }],
       ["diff", { inputA: "-", inputB: "-" }],
     ] as const) {
-      const failure = await call(name, values);
-      assert.equal(failure.diagnostics[0].code, "invalid-input");
+      const failure = await call(name, values)
+      assert.equal(failure.diagnostics[0].code, "invalid-input")
     }
     for (const values of [
       { input: "x", inputA: "x", inputB: "y" },
@@ -64,75 +64,75 @@ export async function session(binary: string, cwd: string) {
       { inputA: "x" },
       { input: "x", jsonl: true },
     ]) {
-      const failure = await call("diff", values);
-      assert.equal(failure.diagnostics[0].code, "invalid-flag");
+      const failure = await call("diff", values)
+      assert.equal(failure.diagnostics[0].code, "invalid-flag")
     }
-    assert.deepEqual(await request("ping"), {});
-    await call("derender", { input: "sample.svg", target: "#ZIGZ" }, ["sample.svg", "--target=#ZIGZ"]);
-    await call("derender", { input: "sample.svg" }, ["sample.svg"]);
+    assert.deepEqual(await request("ping"), {})
+    await call("derender", { input: "sample.svg", target: "#ZIGZ" }, ["sample.svg", "--target=#ZIGZ"])
+    await call("derender", { input: "sample.svg" }, ["sample.svg"])
     const sheetProof = await call("render", { input: "cell.json", proof: true, profile: "filled" }, [
       "cell.json",
       "--proof",
       "--profile=filled",
-    ]);
-    assert.equal(sheetProof.proof.profile, "filled");
-    assert.notEqual(sheetProof.provenance.styleHash, sheetProof.proof.printedStyleHash);
+    ])
+    assert.equal(sheetProof.proof.profile, "filled")
+    assert.notEqual(sheetProof.provenance.styleHash, sheetProof.proof.printedStyleHash)
     await call(
       "render",
       { input: "label.tsx", set: { paper: "a4", landscape: true, position: "right" }, precision: 6 },
       ["label.tsx", "--set=paper=a4", "--set=landscape=true", "--set=position=right", "--precision=6"],
-    );
-    await call("inspect", { input: "pacman.tsx", query: "snapshot" }, ["pacman.tsx", "snapshot"]);
-    await call("verify", { input: "pair.tsx", matrix: true }, ["pair.tsx", "--matrix"]);
-    await call("verify", { input: "pair.tsx", matrix: true, fix: true }, ["pair.tsx", "--matrix", "--fix"]);
-    await call("verify", { input: "pair.tsx", variant: "front" }, ["pair.tsx", "--variant=front"]);
+    )
+    await call("inspect", { input: "pacman.tsx", query: "snapshot" }, ["pacman.tsx", "snapshot"])
+    await call("verify", { input: "pair.tsx", matrix: true }, ["pair.tsx", "--matrix"])
+    await call("verify", { input: "pair.tsx", matrix: true, fix: true }, ["pair.tsx", "--matrix", "--fix"])
+    await call("verify", { input: "pair.tsx", variant: "front" }, ["pair.tsx", "--variant=front"])
     const pairs = await call("diff", { input: "parallel.tsx", sequence: true, lock: ["#band"] }, [
       "parallel.tsx",
       "--sequence",
       "--lock=#band",
-    ]);
-    assert.equal(pairs.exitCode, 5);
-    assert.equal(decodeDiff(pairs.items[0].diff).verdict, "style-only");
+    ])
+    assert.equal(pairs.exitCode, 5)
+    assert.equal(decodeDiff(pairs.items[0].diff).verdict, "style-only")
     for (const x of [0, 1]) {
       writeFileSync(
         join(cwd, "cut" + x + ".tsx"),
         `export default <SVG canvas={Canvas(Paper.a6)}>
         <path id="cut" d="M1 1L4 5" transform="translate(${x} 0)"/></SVG>;`,
-      );
+      )
     }
     const changed = await call("diff", { inputA: "cut0.tsx", inputB: "cut1.tsx", lock: ["#cut"] }, [
       "cut0.tsx",
       "cut1.tsx",
       "--lock=#cut",
-    ]);
-    assert.deepEqual(decodeDiff(changed.diff).lockViolations, [{ target: "#cut", reason: "moved" }]);
+    ])
+    assert.deepEqual(decodeDiff(changed.diff).lockViolations, [{ target: "#cut", reason: "moved" }])
     const guarded = await call("diff", { input: "cut1.tsx", baseline: "cut0.tsx", lock: ["#cut"] }, [
       "cut1.tsx",
       "--baseline=cut0.tsx",
       "--lock=#cut",
-    ]);
-    assert.deepEqual(guarded.diff, changed.diff);
-    const sheet = "dotsheet.tsx";
+    ])
+    assert.deepEqual(guarded.diff, changed.diff)
+    const sheet = "dotsheet.tsx"
     writeFileSync(
       join(cwd, sheet),
       'import {x} from "./coordinate.js"; export default <SVG canvas={Canvas(Paper.a6)}><circle id="dot" cx={x} cy={5} r={1}/></SVG>;',
-    );
+    )
     const draw = async (x: number) => {
-      writeFileSync(join(cwd, "coordinate.ts"), "export const x=" + x + ";");
-      const rendered = await call("render", { input: sheet }, [sheet]);
-      assert.ok(rendered.ok);
-      const verified = await call("verify", { input: sheet, policy: "print" }, [sheet, "--policy=print"]);
-      return { rendered, verified };
-    };
+      writeFileSync(join(cwd, "coordinate.ts"), "export const x=" + x + ";")
+      const rendered = await call("render", { input: sheet }, [sheet])
+      assert.ok(rendered.ok)
+      const verified = await call("verify", { input: sheet, policy: "print" }, [sheet, "--policy=print"])
+      return { rendered, verified }
+    }
     const first = await draw(5),
-      last = await draw(0);
-    assert.notEqual(first.rendered.svg, last.rendered.svg);
-    assert.notEqual(first.rendered.provenance.sourceSha256, last.rendered.provenance.sourceSha256);
-    assert.equal(first.verified.exitCode, 0);
-    assert.equal(last.verified.exitCode, 4);
+      last = await draw(0)
+    assert.notEqual(first.rendered.svg, last.rendered.svg)
+    assert.notEqual(first.rendered.provenance.sourceSha256, last.rendered.provenance.sourceSha256)
+    assert.equal(first.verified.exitCode, 0)
+    assert.equal(last.verified.exitCode, 4)
   } finally {
-    child.stdin.end();
-    const [code] = await closed;
-    assert.equal(code, 0);
+    child.stdin.end()
+    const [code] = await closed
+    assert.equal(code, 0)
   }
 }

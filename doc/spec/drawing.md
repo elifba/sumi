@@ -41,9 +41,9 @@ Start a small Drawing with ordinary SVG tags inside `<SVG>`. The Moyo loader sup
 distance between the dot centers. Increasing it moves the right dot and widens the sheet by the same amount.
 
 ```tsx
-const pitch = 18;
-const margin = 6;
-const canvas = Canvas({ width: pitch + 2 * margin, height: 2 * margin });
+const pitch = 18
+const margin = 6
+const canvas = Canvas({ width: pitch + 2 * margin, height: 2 * margin })
 
 export default (
   <SVG canvas={canvas}>
@@ -55,7 +55,7 @@ export default (
       <use href="#dot" x={margin + pitch} />
     </g>
   </SVG>
-);
+)
 ```
 
 Keep related geometry and its calculations together. Use a named `Component` for a recognizable part of the drawing. Use
@@ -96,7 +96,7 @@ reuse the types of the package exports, including the `Canvas`, `Paper`, `Grid`,
 drawings that need editor checks. Run `tsc --noEmit` separately from rendering.
 
 TypeScript only adds the JSX runtime imports when it emits JavaScript. For code that runs outside a Prelude-aware
-loader, write explicit imports such as `import { Canvas, SVG } from "moyo";` and omit `moyo/prelude` from `types`. Keep
+loader, write explicit imports such as `import { Canvas, SVG } from "moyo"` and omit `moyo/prelude` from `types`. Keep
 explicit imports in `.js` and `.mjs` files.
 
 ## TSX runtime and VNode tree
@@ -116,23 +116,23 @@ descriptor for a reconstructed document. Keep the descriptor out of SVG attribut
 
 ```ts
 export type NodeMeta = {
-  readonly stableKey: string;
-  readonly fillable?: boolean | "mixed";
-  readonly strokeWidthLocked?: boolean;
-  readonly strokeWidthParam?: string;
-  readonly origin: "authored" | "derendered";
-  readonly source?: { readonly fileName: string; readonly lineNumber: number; readonly columnNumber: number };
-};
+  readonly stableKey: string
+  readonly fillable?: boolean | "mixed"
+  readonly strokeWidthLocked?: boolean
+  readonly strokeWidthParam?: string
+  readonly origin: "authored" | "derendered"
+  readonly source?: { readonly fileName: string; readonly lineNumber: number; readonly columnNumber: number }
+}
 
 export type VNode =
   | {
-      readonly kind: "element";
-      readonly tag: string;
-      readonly attrs: Readonly<Record<string, unknown>>;
-      readonly children: readonly VNode[];
+      readonly kind: "element"
+      readonly tag: string
+      readonly attrs: Readonly<Record<string, unknown>>
+      readonly children: readonly VNode[]
     }
   | { readonly kind: "text" | "comment" | "cdata" | "xml-decl"; readonly text: string }
-  | { readonly kind: "style" | "handle"; readonly attrs: Readonly<Record<string, unknown>> };
+  | { readonly kind: "style" | "handle"; readonly attrs: Readonly<Record<string, unknown>> }
 ```
 
 `VNode` records are immutable authoring values with no per-occurrence mutable `meta`. A document normalization pass
@@ -535,9 +535,9 @@ add text nodes on recompilation.
 Emit the same UTF-8 source on all hosts without a runtime formatter, using the canonical imported attribute order under
 [SVG formatting](#svg-formatting) whenever `derender` serializes SVG fragments. Verify zero changes under
 `oxfmt --check` with the version locked in [package-lock.json](../../package-lock.json) and the
-[repository settings](../../.oxfmtrc.json) (width 120, two spaces, double quotes, and semicolons). Review the decompiled
-TSX snapshots on each formatter upgrade. Recompile the result and verify the selected SVG content, references, and
-significant whitespace.
+[repository settings](../../.oxfmtrc.json) (width 120, two spaces, double quotes, no statement semicolons). Review the
+decompiled TSX snapshots on each formatter upgrade. Recompile the result and verify the selected SVG content,
+references, and significant whitespace.
 
 ## Export
 

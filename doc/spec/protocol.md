@@ -435,26 +435,26 @@ exported SVG, `geometryHash`, and `styleHash`):
 
 ```tsx
 type NumericParamKey<P> = {
-  [K in keyof P]-?: P[K] extends number ? (number extends P[K] ? K : never) : never;
+  [K in keyof P]-?: P[K] extends number ? (number extends P[K] ? K : never) : never
 }[keyof P] &
-  string;
+  string
 
 type Vary<K extends string> = {
-  [A in K]: readonly [A] | readonly [A, Exclude<K, A>];
-}[K];
+  [A in K]: readonly [A] | readonly [A, Exclude<K, A>]
+}[K]
 
 type DragEvent<P> = {
-  readonly ptr: Point;
-  readonly start: { readonly ptr: Point; readonly params: Readonly<P> };
-  readonly delta: Point;
-};
+  readonly ptr: Point
+  readonly start: { readonly ptr: Point; readonly params: Readonly<P> }
+  readonly delta: Point
+}
 
 type HandleProps<P> = {
-  id: string;
-  at: Point;
-  guide?: Line & { curve?: Bezier | Arc };
-  label?: string;
-} & ({ vary: Vary<NumericParamKey<P>>; solve?: never } | { solve: (drag: DragEvent<P>) => Partial<P>; vary?: never });
+  id: string
+  at: Point
+  guide?: Line & { curve?: Bezier | Arc }
+  label?: string
+} & ({ vary: Vary<NumericParamKey<P>>; solve?: never } | { solve: (drag: DragEvent<P>) => Partial<P>; vary?: never })
 ```
 
 The second argument of `render` supplies a Handle component bound to its decoded Param type `P`. Only numeric builders

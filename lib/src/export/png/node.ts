@@ -1,8 +1,8 @@
-import { execFile } from "node:child_process";
-import { BackendUnavailable, encoder } from "./index.js";
+import { execFile } from "node:child_process"
+import { BackendUnavailable, encoder } from "./index.js"
 
-export { exportProof } from "../proof.js";
-export { BackendUnavailable };
+export { exportProof } from "../proof.js"
+export { BackendUnavailable }
 
 export const exportPNG: ReturnType<typeof encoder> = encoder(
   (svg, width, height) =>
@@ -14,16 +14,16 @@ export const exportPNG: ReturnType<typeof encoder> = encoder(
         (error, bytes) => {
           if (error) {
             if (error.code === "ENOENT" || error.code === "EACCES")
-              reject(new BackendUnavailable("Cannot run rsvg-convert."));
-            else reject(error);
-            return;
+              reject(new BackendUnavailable("Cannot run rsvg-convert."))
+            else reject(error)
+            return
           }
-          resolve(bytes);
+          resolve(bytes)
         },
-      );
+      )
       child.stdin?.on("error", (error: NodeJS.ErrnoException) => {
-        if (error.code !== "EPIPE") reject(error);
-      });
-      child.stdin?.end(svg);
+        if (error.code !== "EPIPE") reject(error)
+      })
+      child.stdin?.end(svg)
     }),
-);
+)

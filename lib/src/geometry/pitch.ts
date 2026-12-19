@@ -1,61 +1,61 @@
-import type { Line } from "./index.js";
+import type { Line } from "./index.js"
 
-type Stroke = Line & { width?: number };
+type Stroke = Line & { width?: number }
 export function pitch(lines: readonly Stroke[], basis: "centerline" | "ink" = "centerline"): number[] {
-  if (!lines.length) return [];
+  if (!lines.length) return []
   let length = 0,
     nx = 0,
-    ny = 0;
+    ny = 0
   for (const { from, to } of lines) {
     const x = to.x - from.x,
-      y = to.y - from.y;
-    const size = Math.hypot(x, y);
-    if (!size || !Number.isFinite(size)) throw new RangeError("Undefined line direction.");
+      y = to.y - from.y
+    const size = Math.hypot(x, y)
+    if (!size || !Number.isFinite(size)) throw new RangeError("Undefined line direction.")
     if (size > length) {
-      length = size;
-      nx = -y / size;
-      ny = x / size;
+      length = size
+      nx = -y / size
+      ny = x / size
     }
   }
   let min = 0,
-    max = 0;
+    max = 0
   const offsets = lines
     .map(({ from, to, width }) => {
       const dx = to.x - from.x,
-        dy = to.y - from.y;
-      const angle = (Math.atan((nx * dx + ny * dy) / (ny * dx - nx * dy)) * 180) / Math.PI;
-      min = Math.min(min, angle);
-      max = Math.max(max, angle);
-      if (max - min > 0.001) throw new RangeError("Select parallel lines for pitch.");
+        dy = to.y - from.y
+      const angle = (Math.atan((nx * dx + ny * dy) / (ny * dx - nx * dy)) * 180) / Math.PI
+      min = Math.min(min, angle)
+      max = Math.max(max, angle)
+      if (max - min > 0.001) throw new RangeError("Select parallel lines for pitch.")
       if (basis === "ink" && (width === undefined || !Number.isFinite(width) || width < 0))
-        throw new RangeError("Unknown stroke width.");
+        throw new RangeError("Unknown stroke width.")
       return {
         offset: ((from.x + to.x) * nx + (from.y + to.y) * ny) / 2,
         radius: basis === "ink" ? (width ?? 0) / 2 : 0,
-      };
+      }
     })
-    .toSorted((a, b) => a.offset - b.offset);
-  const distinct: typeof offsets = [];
+    .toSorted((a, b) => a.offset - b.offset)
+  const distinct: typeof offsets = []
   for (const current of offsets) {
-    const previous = distinct.at(-1);
+    const previous = distinct.at(-1)
     if (previous) {
-      const difference = current.offset - previous.offset;
+      const difference = current.offset - previous.offset
       if (
         difference <=
         32 * Number.EPSILON * Math.max(1, length, Math.abs(current.offset), Math.abs(previous.offset))
       ) {
-        previous.radius = Math.max(previous.radius, current.radius);
-        continue;
+        previous.radius = Math.max(previous.radius, current.radius)
+        continue
       }
     }
-    distinct.push(current);
+    distinct.push(current)
   }
-  if (distinct.length < 2) throw new RangeError("Select at least two distinct lines for pitch.");
-  const gaps: number[] = [];
-  let previous = distinct[0];
+  if (distinct.length < 2) throw new RangeError("Select at least two distinct lines for pitch.")
+  const gaps: number[] = []
+  let previous = distinct[0]
   for (const current of distinct.slice(1)) {
-    if (previous) gaps.push(Math.max(0, current.offset - previous.offset - current.radius - previous.radius));
-    previous = current;
+    if (previous) gaps.push(Math.max(0, current.offset - previous.offset - current.radius - previous.radius))
+    previous = current
   }
-  return gaps;
+  return gaps
 }

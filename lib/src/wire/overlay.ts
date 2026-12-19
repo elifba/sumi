@@ -9,24 +9,24 @@ import {
   tagged,
   type Decoded,
   type Guard,
-} from "../core/codec.js";
-import { bounds } from "../scene/schema.js";
-import { constraint } from "../audit/constraint.js";
-import { patch, validateStyle, variantId } from "../matrix/schema.js";
-import { combine } from "../matrix/patch.js";
-import { distinct, location, point, positive, scope, validateScope, type Scope } from "./scope.js";
+} from "../core/codec.js"
+import { bounds } from "../scene/schema.js"
+import { constraint } from "../audit/constraint.js"
+import { patch, validateStyle, variantId } from "../matrix/schema.js"
+import { combine } from "../matrix/patch.js"
+import { distinct, location, point, positive, scope, validateScope, type Scope } from "./scope.js"
 
-type Patch = Decoded<typeof patch>;
+type Patch = Decoded<typeof patch>
 const edit: Guard<Patch> = (value, path): value is Patch => {
-  if (!patch(value, path)) return false;
-  if (value.style) validateStyle(value.style, 100);
+  if (!patch(value, path)) return false
+  if (value.style) validateStyle(value.style, 100)
   return (
     value.profile !== undefined ||
     Object.keys(value.params ?? {}).length > 0 ||
     Object.values(value.style ?? {}).some((block) => Object.keys(block).length > 0)
-  );
-};
-const cell = object({ variantId, patch: edit });
+  )
+}
+const cell = object({ variantId, patch: edit })
 const primitive = tagged("kind", {
   callout: object({ kind: oneOf("callout"), id: name, text: name }, { stableKey: name, bboxMm: bounds }),
   dimension: object(
@@ -42,88 +42,87 @@ const primitive = tagged("kind", {
     { pointsMm: list(point), patch: edit, cells: list(cell), check: constraint },
   ),
   questionPin: object({ kind: oneOf("questionPin"), id: name, atMm: point, text: name }, { options: list(name) }),
-});
+})
 const schema = object(
   { schemaVersion: oneOf("moyo.overlay/1"), ...scope, id: name, primitives: list(primitive) },
   location,
-);
-export type OverlayPacket = Decoded<typeof schema>;
+)
+export type OverlayPacket = Decoded<typeof schema>
 
 export function decodeOverlay(value: unknown, active?: Scope): OverlayPacket {
-  const result = decode(schema, value);
-  validateScope(result, active);
-  const { target, primitives } = result;
+  const result = decode(schema, value)
+  validateScope(result, active)
+  const { target, primitives } = result
   distinct(
     primitives.map((entry) => entry.id),
     "primitive ID",
-  );
+  )
   for (const entry of primitives) {
     switch (entry.kind) {
       case "callout":
-        if (!!entry.stableKey === !!entry.bboxMm) throw new TypeError("Select one callout target.");
-        break;
+        if (!!entry.stableKey === !!entry.bboxMm) throw new TypeError("Select one callout target.")
+        break
       case "dimension":
         if (entry.keys ? entry.fromMm || entry.toMm : !entry.fromMm || !entry.toMm)
-          throw new TypeError("Select two points or two keys.");
-        break;
+          throw new TypeError("Select two points or two keys.")
+        break
       case "construction": {
-        const arc = [entry.centerMm, entry.radiusMm, entry.startDeg, entry.endDeg].filter((v) => v !== undefined);
+        const arc = [entry.centerMm, entry.radiusMm, entry.startDeg, entry.endDeg].filter((v) => v !== undefined)
         if (entry.pointsMm ? arc.length || entry.pointsMm.length < 2 : arc.length !== 4)
-          throw new TypeError("Supply a polyline or an arc.");
-        break;
+          throw new TypeError("Supply a polyline or an arc.")
+        break
       }
       case "ghost":
         if (Number(!!entry.patch) + Number(!!entry.cells) + Number(!!entry.check) > 1)
-          throw new TypeError("Separate single, batch and Check edits.");
+          throw new TypeError("Separate single, batch and Check edits.")
         if (entry.cells) {
           if (!entry.cells.length || !target || !("matrix" in target) || target.variantId !== undefined)
-            throw new TypeError("A batch needs cells and a whole Matrix target.");
+            throw new TypeError("A batch needs cells and a whole Matrix target.")
           distinct(
             entry.cells.map((c) => c.variantId),
             "cell ID",
-          );
+          )
         } else if (entry.patch && (!target || "svg" in target || ("matrix" in target && !target.variantId)))
-          throw new TypeError("A patch needs a Drawing or cell target.");
-        if (!entry.check && !entry.patch && !entry.cells && !entry.pointsMm?.length)
-          throw new TypeError("Empty ghost.");
-        if (entry.check && !target) throw new TypeError("Missing Check target.");
+          throw new TypeError("A patch needs a Drawing or cell target.")
+        if (!entry.check && !entry.patch && !entry.cells && !entry.pointsMm?.length) throw new TypeError("Empty ghost.")
+        if (entry.check && !target) throw new TypeError("Missing Check target.")
     }
   }
-  return result;
+  return result
 }
 
 type Preview = Scope & {
-  preview: string;
+  preview: string
   matrix?: {
-    kind: "cartesian" | "collection" | "assembly";
-    variantIds: readonly string[];
-    scopeVariants: readonly string[];
-  };
-};
+    kind: "cartesian" | "collection" | "assembly"
+    variantIds: readonly string[]
+    scopeVariants: readonly string[]
+  }
+}
 
 export function approvalKey(packet: OverlayPacket, candidateId: string, active: Preview): string {
-  const { id, primitives, target } = decodeOverlay(packet, active);
-  const candidate = primitives.find((p) => p.id === candidateId);
+  const { id, primitives, target } = decodeOverlay(packet, active)
+  const candidate = primitives.find((p) => p.id === candidateId)
   if (candidate?.kind !== "ghost" || !(candidate.cells || candidate.patch || candidate.check))
-    throw new TypeError("Select an editable ghost.");
-  decode(name, active.preview);
+    throw new TypeError("Select an editable ghost.")
+  decode(name, active.preview)
   if (target && "matrix" in target) {
-    const state = active.matrix;
-    if (!state) throw new TypeError("Supply the current Matrix and approved scope.");
-    const { variantIds, scopeVariants, kind } = state;
-    decode(oneOf("cartesian", "collection", "assembly"), kind);
-    distinct(variantIds, "Matrix cell ID");
-    distinct(scopeVariants, "scope cell ID");
-    const known = new Set(variantIds);
-    const allowed = new Set(scopeVariants);
+    const state = active.matrix
+    if (!state) throw new TypeError("Supply the current Matrix and approved scope.")
+    const { variantIds, scopeVariants, kind } = state
+    decode(oneOf("cartesian", "collection", "assembly"), kind)
+    distinct(variantIds, "Matrix cell ID")
+    distinct(scopeVariants, "scope cell ID")
+    const known = new Set(variantIds)
+    const allowed = new Set(scopeVariants)
     const edits =
       candidate.cells ??
-      (candidate.patch && target.variantId ? [{ variantId: target.variantId, patch: candidate.patch }] : []);
+      (candidate.patch && target.variantId ? [{ variantId: target.variantId, patch: candidate.patch }] : [])
     if (scopeVariants.some((key) => !known.has(key)) || edits.some((e) => !known.has(e.variantId)))
-      throw new TypeError("Unknown Matrix cell.");
-    if (target.variantId && !allowed.has(target.variantId)) throw new TypeError("Cell outside approved scope.");
-    const changes = combine(variantIds, edits, kind === "assembly");
-    for (const key of changes.keys()) if (!allowed.has(key)) throw new TypeError("Cell outside approved scope.");
+      throw new TypeError("Unknown Matrix cell.")
+    if (target.variantId && !allowed.has(target.variantId)) throw new TypeError("Cell outside approved scope.")
+    const changes = combine(variantIds, edits, kind === "assembly")
+    for (const key of changes.keys()) if (!allowed.has(key)) throw new TypeError("Cell outside approved scope.")
   }
   return canonical([
     id,
@@ -134,5 +133,5 @@ export function approvalKey(packet: OverlayPacket, candidateId: string, active: 
     packet.side ?? null,
     active.matrix ?? null,
     active.preview,
-  ]);
+  ])
 }

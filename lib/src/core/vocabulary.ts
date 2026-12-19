@@ -1,5 +1,5 @@
-import type { Child } from "./vnode.js";
-import type { Geometric } from "./style.js";
+import type { Child } from "./vnode.js"
+import type { Geometric } from "./style.js"
 
 export const presentation = Object.freeze({
   fill: "paint",
@@ -22,7 +22,7 @@ export const presentation = Object.freeze({
   "text-anchor": "string",
   "fill-rule": "string",
   "shape-rendering": "string",
-} as const);
+} as const)
 
 const common = {
   mask: "string",
@@ -33,9 +33,9 @@ const common = {
   class: "class",
   "xml:space": "string",
   ...presentation,
-} as const;
-const box = { x: "length", y: "length", width: "length", height: "length" } as const;
-const viewport = { ...box, viewBox: "list", preserveAspectRatio: "string" } as const;
+} as const
+const box = { x: "length", y: "length", width: "length", height: "length" } as const
+const viewport = { ...box, viewBox: "list", preserveAspectRatio: "string" } as const
 
 export const vocabulary = {
   svg: { ...viewport, xmlns: "string", "xmlns:xlink": "string" },
@@ -56,38 +56,38 @@ export const vocabulary = {
   polygon: { points: "list" },
   polyline: { points: "list" },
   use: { ...box, href: "string", "xlink:href": "string" },
-} as const;
+} as const
 
-export type Tag = keyof typeof vocabulary;
-type Conditional = string | number | false | null | undefined;
+export type Tag = keyof typeof vocabulary
+type Conditional = string | number | false | null | undefined
 type Value<K> = K extends "number"
   ? number
   : K extends "length"
     ? number | `${number}${"" | "%" | "mm" | "cm" | "in" | "pt" | "px"}`
     : K extends "class" | "list"
       ? string | readonly Conditional[]
-      : string;
+      : string
 type Attributes<T extends Tag> = typeof common &
   (typeof vocabulary)[T] &
-  (T extends "svg" ? Record<`xmlns:${string}`, "string"> : unknown);
+  (T extends "svg" ? Record<`xmlns:${string}`, "string"> : unknown)
 export interface DialectElements {}
 export interface DialectAttributes {}
 export type Props<T extends Tag> = DialectAttributes & {
-  readonly [K in keyof Attributes<T>]?: Value<Attributes<T>[K]> | (K extends "stroke-width" ? Geometric : never);
+  readonly [K in keyof Attributes<T>]?: Value<Attributes<T>[K]> | (K extends "stroke-width" ? Geometric : never)
 } & {
-  readonly key?: string | number;
-  readonly children?: Child;
-};
+  readonly key?: string | number
+  readonly children?: Child
+}
 
 export function tagName(name: string): name is Tag {
-  return Object.hasOwn(vocabulary, name);
+  return Object.hasOwn(vocabulary, name)
 }
 
 export function attribute(tag: Tag, key: string): string | undefined {
-  const local: Readonly<Record<string, string>> = vocabulary[tag];
-  const shared: Readonly<Record<string, string>> = common;
-  if (tag === "svg" && /^xmlns:[a-zA-Z_][a-zA-Z0-9._-]*$/.test(key)) return "string";
-  if (Object.hasOwn(local, key)) return local[key];
-  if (Object.hasOwn(shared, key)) return shared[key];
-  return undefined;
+  const local: Readonly<Record<string, string>> = vocabulary[tag]
+  const shared: Readonly<Record<string, string>> = common
+  if (tag === "svg" && /^xmlns:[a-zA-Z_][a-zA-Z0-9._-]*$/.test(key)) return "string"
+  if (Object.hasOwn(local, key)) return local[key]
+  if (Object.hasOwn(shared, key)) return shared[key]
+  return undefined
 }

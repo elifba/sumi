@@ -12,7 +12,7 @@ import {
   inset,
   param,
   type Document,
-} from "moyo";
+} from "moyo"
 
 function Guides({ grid, slant, unit }: { grid: Grid; slant: number; unit: number }): Document {
   return (
@@ -40,7 +40,7 @@ function Guides({ grid, slant, unit }: { grid: Grid; slant: number; unit: number
         ))}
       </Layer>
     </>
-  );
+  )
 }
 
 export default drawing({
@@ -60,8 +60,8 @@ export default drawing({
   },
   profiles: { outlined: {}, filled: { ".frame": { fill: "#dbeafe" } } },
   render({ cols, rows, slant, step, unit, frameWidth }) {
-    const canvas = Canvas({ width: cols * unit, height: rows * unit });
-    const grid = Grid(canvas.inner, unit, step);
+    const canvas = Canvas({ width: cols * unit, height: rows * unit })
+    const grid = Grid(canvas.inner, unit, step)
     return (
       <>
         <XMLDecl standalone="no" />
@@ -79,6 +79,6 @@ export default drawing({
           </g>
         </SVG>
       </>
-    );
+    )
   },
-});
+})

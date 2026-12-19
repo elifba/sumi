@@ -1,5 +1,5 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import assert from "node:assert/strict"
+import { test } from "node:test"
 import {
   Canvas,
   Grid,
@@ -21,103 +21,93 @@ import {
   preRender,
   sweep,
   type Polygon,
-} from "moyo";
-import { jsx } from "moyo/jsx-runtime";
-import {
-  anchors,
-  edges,
-  equation,
-  intersect,
-  line,
-  parallelogram,
-  segment,
-  vector,
-  type Polyline,
-} from "moyo/geometry";
+} from "moyo"
+import { jsx } from "moyo/jsx-runtime"
+import { anchors, edges, equation, intersect, line, parallelogram, segment, vector, type Polyline } from "moyo/geometry"
 
-const canvas = Canvas({ width: 90, height: 60 });
+const canvas = Canvas({ width: 90, height: 60 })
 function close(actual: number, expected: number): void {
-  assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} differs from ${expected}`);
+  assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} differs from ${expected}`)
 }
 
 test("Directed lines preserve clockwise angles while carriers extend beyond both endpoints", () => {
-  const origin = { x: 4, y: 3 };
-  const down = line(origin, { length: 2, angle: 90 });
-  assert.deepEqual(segment(down), { length: 2, angle: 90 });
-  assert.deepEqual(vector(segment({ from: down.to, to: origin })), { x: 0, y: -2 });
-  const across = line({ x: 10, y: 15 }, { length: 4, angle: 0 });
-  const vertical = equation(down);
-  assert.deepEqual(intersect(vertical, equation(across)), { x: 4, y: 15 });
-  assert.equal(intersect(vertical, equation({ from: down.to, to: origin })), null);
-  assert.equal(intersect(vertical, equation(line(across.to, { angle: 270, length: 8 }))), null);
-  assert.throws(() => equation({ from: origin, to: origin }), /direction/);
-  assert.throws(() => segment({ from: origin, to: { x: Infinity, y: 2 } }), RangeError);
-  assert.throws(() => line(origin, { length: -1, angle: 0 }), RangeError);
-});
+  const origin = { x: 4, y: 3 }
+  const down = line(origin, { length: 2, angle: 90 })
+  assert.deepEqual(segment(down), { length: 2, angle: 90 })
+  assert.deepEqual(vector(segment({ from: down.to, to: origin })), { x: 0, y: -2 })
+  const across = line({ x: 10, y: 15 }, { length: 4, angle: 0 })
+  const vertical = equation(down)
+  assert.deepEqual(intersect(vertical, equation(across)), { x: 4, y: 15 })
+  assert.equal(intersect(vertical, equation({ from: down.to, to: origin })), null)
+  assert.equal(intersect(vertical, equation(line(across.to, { angle: 270, length: 8 }))), null)
+  assert.throws(() => equation({ from: origin, to: origin }), /direction/)
+  assert.throws(() => segment({ from: origin, to: { x: Infinity, y: 2 } }), RangeError)
+  assert.throws(() => line(origin, { length: -1, angle: 0 }), RangeError)
+})
 
 test("A slanted parallelogram uses the closing side and a polyline stays open", () => {
-  const { topLeft, topRight, bottomRight, bottomLeft, center } = anchors({ x: 1, y: 1, width: 6, height: 3 });
-  assert.deepEqual(center, { x: 4, y: 2.5 });
-  const side = segment({ from: { x: 3, y: 4 }, to: topLeft });
-  const base = { length: 4, angle: 0 };
-  const shape = parallelogram(topLeft, base, side);
-  const [a, b, c, d] = shape.points;
-  assert.deepEqual(b, { x: topRight.x - 2, y: topRight.y });
-  close(c.x, bottomRight.x);
-  close(c.y, bottomRight.y);
-  close(d.x, bottomLeft.x + 2);
-  assert.deepEqual(edges(shape).at(-1), { from: d, to: a });
-  const open: Polyline = { points: shape.points, closed: false };
-  assert.deepEqual(edges(open), edges(shape).slice(0, 3));
-  const rows = hatch(shape, 0, 1);
-  assert.equal(rows.length, 2);
-  for (const row of rows) close(segment(row).length, 4);
-  assert.throws(() => parallelogram(a, base, { length: 2, angle: 180 }), RangeError);
-  assert.throws(() => edges({ closed: false, points: [a] }), RangeError);
-});
+  const { topLeft, topRight, bottomRight, bottomLeft, center } = anchors({ x: 1, y: 1, width: 6, height: 3 })
+  assert.deepEqual(center, { x: 4, y: 2.5 })
+  const side = segment({ from: { x: 3, y: 4 }, to: topLeft })
+  const base = { length: 4, angle: 0 }
+  const shape = parallelogram(topLeft, base, side)
+  const [a, b, c, d] = shape.points
+  assert.deepEqual(b, { x: topRight.x - 2, y: topRight.y })
+  close(c.x, bottomRight.x)
+  close(c.y, bottomRight.y)
+  close(d.x, bottomLeft.x + 2)
+  assert.deepEqual(edges(shape).at(-1), { from: d, to: a })
+  const open: Polyline = { points: shape.points, closed: false }
+  assert.deepEqual(edges(open), edges(shape).slice(0, 3))
+  const rows = hatch(shape, 0, 1)
+  assert.equal(rows.length, 2)
+  for (const row of rows) close(segment(row).length, 4)
+  assert.throws(() => parallelogram(a, base, { length: 2, angle: 180 }), RangeError)
+  assert.throws(() => edges({ closed: false, points: [a] }), RangeError)
+})
 
 test("A grid fits whole major intervals and retains coincident minor ticks", () => {
-  const scale = Ruler(93, 1, 10);
-  assert.equal(scale.margin, 1.5);
-  assert.equal(scale.length, 90);
-  assert.equal(scale.minor.length, 91);
-  assert.equal(scale.major.at(-1), 91.5);
-  const grid = Grid(canvas.inner, 6, 5);
-  assert.equal(grid.rows, 2);
-  assert.equal(grid.row.height, 30);
-  assert.deepEqual(grid.minor.horizontal[5], grid.major.horizontal[1]);
-  assert.equal(grid.minor.vertical.length + grid.major.vertical.length, 20);
-  assert.throws(() => Ruler(1, 0, 2));
-  assert.throws(() => inset(canvas.trim, 30));
-});
+  const scale = Ruler(93, 1, 10)
+  assert.equal(scale.margin, 1.5)
+  assert.equal(scale.length, 90)
+  assert.equal(scale.minor.length, 91)
+  assert.equal(scale.major.at(-1), 91.5)
+  const grid = Grid(canvas.inner, 6, 5)
+  assert.equal(grid.rows, 2)
+  assert.equal(grid.row.height, 30)
+  assert.deepEqual(grid.minor.horizontal[5], grid.major.horizontal[1])
+  assert.equal(grid.minor.vertical.length + grid.major.vertical.length, 20)
+  assert.throws(() => Ruler(1, 0, 2))
+  assert.throws(() => inset(canvas.trim, 30))
+})
 
 test("Rotating the hatch changes horizontal intercepts and preserves the normal distance", () => {
-  const box = Grid(canvas.inner, 6, 5).row;
+  const box = Grid(canvas.inner, 6, 5).row
   for (const [slant, intercept] of [
     [55, 7.32464753257],
     [60, 6.92820323028],
     [58, 7.07507042017],
   ] as const) {
-    const lines = hatch(box, 180 - slant, 6);
-    assert.equal(lines.length, 15);
-    const top = lines.map(({ from }) => from).filter((p) => Math.abs(p.y) < 1e-8);
-    assert.ok(top.length > 2);
+    const lines = hatch(box, 180 - slant, 6)
+    assert.equal(lines.length, 15)
+    const top = lines.map(({ from }) => from).filter((p) => Math.abs(p.y) < 1e-8)
+    assert.ok(top.length > 2)
     for (const [i, p] of top.entries()) {
-      const next = top[i + 1];
-      if (next) close(p.x - next.x, intercept);
+      const next = top[i + 1]
+      if (next) close(p.x - next.x, intercept)
     }
-    for (const gap of pitch(lines)) close(gap, 6);
+    for (const gap of pitch(lines)) close(gap, 6)
     for (const { from, to } of lines) {
-      assert.ok(to.y > from.y);
-      for (const { x, y } of [from, to]) assert.ok(x >= -1e-8 && x <= 90 + 1e-8 && y >= -1e-8 && y <= 30 + 1e-8);
+      assert.ok(to.y > from.y)
+      for (const { x, y } of [from, to]) assert.ok(x >= -1e-8 && x <= 90 + 1e-8 && y >= -1e-8 && y <= 30 + 1e-8)
     }
   }
-  assert.equal(hatch(box, 0, 6).length, 4);
-  assert.equal(hatch(box, 90, 6).length, 14);
-  assert.equal(hatch(box, 0, 6, { x: 10, y: 15 }).length, 5);
-  assert.throws(() => hatch(box, 0, 0));
-  assert.throws(() => hatch(box, 0, 0.001), /limit/);
-});
+  assert.equal(hatch(box, 0, 6).length, 4)
+  assert.equal(hatch(box, 90, 6).length, 14)
+  assert.equal(hatch(box, 0, 6, { x: 10, y: 15 }).length, 5)
+  assert.throws(() => hatch(box, 0, 0))
+  assert.throws(() => hatch(box, 0, 0.001), /limit/)
+})
 
 test("A sweep keeps separate spans in line order and omits the boundary of a concave notch", () => {
   const region: Polygon = {
@@ -132,9 +122,9 @@ test("A sweep keeps separate spans in line order and omits the boundary of a con
       { x: 3, y: 10 },
       { x: 0, y: 10 },
     ],
-  };
-  const origin = { x: 5, y: 4 };
-  const rows = sweep(region, 0, 2, origin);
+  }
+  const origin = { x: 5, y: 4 }
+  const rows = sweep(region, 0, 2, origin)
   assert.deepEqual(
     rows.map(({ index, spans }) => [index, spans.map(({ from, to }) => [from.x, to.x])]),
     [
@@ -161,57 +151,57 @@ test("A sweep keeps separate spans in line order and omits the boundary of a con
       ],
       [1, [[0, 10]]],
     ],
-  );
-  const reversed = sweep(region, 180, 2, origin);
+  )
+  const reversed = sweep(region, 180, 2, origin)
   assert.deepEqual(reversed[0]?.spans, [
     { from: { x: 10, y: 8 }, to: { x: 7, y: 8 } },
     { from: { x: 3, y: 8 }, to: { x: 0, y: 8 } },
-  ]);
-  const paths = Hatch({ region, origin, angle: 0, step: 2, stroke: "red" });
-  const svg = exportSVG(SVG({ canvas, children: paths }));
-  assert.equal(paths.length, 7);
-  assert.match(svg, /M 7 4 L 10 4/);
-  assert.throws(() => sweep(region, 0, 2, origin, 6), /span limit/);
-  assert.throws(() => sweep({ closed: true, points: region.points.slice(0, 2) }, 0, 1), /polygon/);
-});
+  ])
+  const paths = Hatch({ region, origin, angle: 0, step: 2, stroke: "red" })
+  const svg = exportSVG(SVG({ canvas, children: paths }))
+  assert.equal(paths.length, 7)
+  assert.match(svg, /M 7 4 L 10 4/)
+  assert.throws(() => sweep(region, 0, 2, origin, 6), /span limit/)
+  assert.throws(() => sweep({ closed: true, points: region.points.slice(0, 2) }, 0, 1), /polygon/)
+})
 
 test("Circle tangencies vanish and oblique ellipse endpoints satisfy the ellipse equation", () => {
-  const center = { x: 5, y: 5 };
+  const center = { x: 5, y: 5 }
   assert.deepEqual(sweep({ center, radius: 5 }, 0, 5), [
     { index: 0, spans: [{ from: { x: 0, y: 5 }, to: { x: 10, y: 5 } }] },
-  ]);
+  ])
   const ellipse = { center, rx: 9, ry: 3 },
-    origin = { x: -10, y: 20 };
+    origin = { x: -10, y: 20 }
   assert.deepEqual(
     sweep(ellipse, 0, 2, origin).map((row) => row.index),
     [7, 8],
-  );
+  )
   for (const angle of [0, 33, 90, 135, 270]) {
-    const lines = hatch(ellipse, angle, 2, origin);
-    for (const gap of pitch(lines)) close(gap, 2);
+    const lines = hatch(ellipse, angle, 2, origin)
+    for (const gap of pitch(lines)) close(gap, 2)
     for (const { from, to } of lines)
-      for (const { x, y } of [from, to]) close(((x - 5) / 9) ** 2 + ((y - 5) / 3) ** 2, 1);
+      for (const { x, y } of [from, to]) close(((x - 5) / 9) ** 2 + ((y - 5) / 3) ** 2, 1)
   }
-  assert.throws(() => sweep({ center, radius: 0 }, 0, 1), RangeError);
-  assert.throws(() => sweep(ellipse, Number.NaN, 1), RangeError);
-  assert.throws(() => sweep(ellipse, 0, 1, { x: Infinity, y: 0 }), RangeError);
-});
+  assert.throws(() => sweep({ center, radius: 0 }, 0, 1), RangeError)
+  assert.throws(() => sweep(ellipse, Number.NaN, 1), RangeError)
+  assert.throws(() => sweep(ellipse, 0, 1, { x: Infinity, y: 0 }), RangeError)
+})
 
 test("Clipped fragments on the same carrier count once in either direction", () => {
   const strokes = [
     { from: { x: 1, y: 0 }, to: { x: 4, y: 0 }, width: 0.4 },
     { from: { x: 30, y: 6 }, to: { x: 16, y: 6 }, width: 0.2 },
     { from: { x: 60, y: 6 }, to: { x: 28, y: 6 }, width: 0.6 },
-  ];
-  assert.deepEqual(pitch(strokes), [6]);
-  assert.deepEqual(pitch(strokes, "ink"), [5.5]);
-  assert.throws(() => pitch([...strokes, { from: { x: 0, y: 0 }, to: { x: 1, y: 1 } }]), /parallel/);
-  assert.throws(() => pitch(strokes.slice(1)), /distinct/);
-  assert.throws(() => pitch([{ from: { x: 1, y: 1 }, to: { x: 1, y: 1 } }]), /direction/);
-});
+  ]
+  assert.deepEqual(pitch(strokes), [6])
+  assert.deepEqual(pitch(strokes, "ink"), [5.5])
+  assert.throws(() => pitch([...strokes, { from: { x: 0, y: 0 }, to: { x: 1, y: 1 } }]), /parallel/)
+  assert.throws(() => pitch(strokes.slice(1)), /distinct/)
+  assert.throws(() => pitch([{ from: { x: 1, y: 1 }, to: { x: 1, y: 1 } }]), /direction/)
+})
 
 test("Offset tiles keep direct placements and restart row and column classes", () => {
-  const tiles = Tile({ href: "#arch", x: -1, y: 60, rows: 2, cols: 2, dx: 29.734, dy: 30 });
+  const tiles = Tile({ href: "#arch", x: -1, y: 60, rows: 2, cols: 2, dx: 29.734, dy: 30 })
   assert.deepEqual(
     tiles.map(({ attrs }) => [attrs.x, attrs.y]),
     [
@@ -220,38 +210,38 @@ test("Offset tiles keep direct placements and restart row and column classes", (
       [-1, 90],
       [28.734, 90],
     ],
-  );
-  assert.deepEqual(tiles[0]?.attrs.class, ["tile-row-1", "tile-row-first", "tile-col-1", "tile-col-first"]);
-  assert.throws(() => Tile({ href: "#arch", y: Infinity }), RangeError);
-});
+  )
+  assert.deepEqual(tiles[0]?.attrs.class, ["tile-row-1", "tile-row-first", "tile-col-1", "tile-col-first"])
+  assert.throws(() => Tile({ href: "#arch", y: Infinity }), RangeError)
+})
 
 test("Placement keys, coordinates and pitch use full precision in millimeters", () => {
-  const sheet = Canvas({ width: 6, height: 4, unit: "cm", origin: "center" });
-  const path = jsx("path", { d: "M0,0h2 m-2 .61234L2 .61234", stroke: "black", "stroke-width": 0.04 });
+  const sheet = Canvas({ width: 6, height: 4, unit: "cm", origin: "center" })
+  const path = jsx("path", { d: "M0,0h2 m-2 .61234L2 .61234", stroke: "black", "stroke-width": 0.04 })
   const doc = SVG({
     canvas: sheet,
     children: [
       jsx("defs", { children: jsx("g", { id: "pair", children: path }) }),
       Tile({ href: "#pair", rows: 2, dy: 1, id: (row) => "row-" + row }),
     ],
-  });
-  const tree = preRender(doc, { precision: 1 });
-  const scene = inspectScene(tree);
-  assert.equal(scene.select("#row-*").length, 2);
-  const key = "#row-2/#pair/path";
-  const [instance] = scene.select(key);
-  assert.equal(instance?.geometryBboxMm?.y, 30);
-  assert.equal(instance?.geometryBboxMm?.x, 30);
-  assert.equal(scene.pitch("#row-2").length, 1);
-  for (const gap of scene.pitch(key)) close(gap, 6.1234);
-  for (const gap of scene.pitch(key, "ink")) close(gap, 5.7234);
-  assert.match(exportSVG(doc, { precision: 1 }), /d="M 0 0 h 2 m -2 0.6 L 2 0.6"/);
-  assert.match(exportSVG(doc), /tile-row-1 tile-row-first tile-col-1 tile-col-first tile-col-last/);
-  assert.throws(() => exportSVG(SVG({ canvas, children: jsx("path", { d: "M 1 2 L 0" }) })));
-});
+  })
+  const tree = preRender(doc, { precision: 1 })
+  const scene = inspectScene(tree)
+  assert.equal(scene.select("#row-*").length, 2)
+  const key = "#row-2/#pair/path"
+  const [instance] = scene.select(key)
+  assert.equal(instance?.geometryBboxMm?.y, 30)
+  assert.equal(instance?.geometryBboxMm?.x, 30)
+  assert.equal(scene.pitch("#row-2").length, 1)
+  for (const gap of scene.pitch(key)) close(gap, 6.1234)
+  for (const gap of scene.pitch(key, "ink")) close(gap, 5.7234)
+  assert.match(exportSVG(doc, { precision: 1 }), /d="M 0 0 h 2 m -2 0.6 L 2 0.6"/)
+  assert.match(exportSVG(doc), /tile-row-1 tile-row-first tile-col-1 tile-col-first tile-col-last/)
+  assert.throws(() => exportSVG(SVG({ canvas, children: jsx("path", { d: "M 1 2 L 0" }) })))
+})
 
 test("Repeat applies key scopes without wrappers or changes to the shared child", () => {
-  const child = jsx("path", { id: "./rib", d: "M0 0L1 1" });
+  const child = jsx("path", { id: "./rib", d: "M0 0L1 1" })
   const root = SVG({
     canvas,
     children: [
@@ -259,14 +249,14 @@ test("Repeat applies key scopes without wrappers or changes to the shared child"
       jsx("g", { id: "gallery", children: Repeat({ n: 2, children: child }) }),
       Repeat({ n: 1, children: child }),
     ],
-  });
+  })
   assert.deepEqual(
     [...preRender(root).ids.keys()],
     ["row-a_rib", "row-b_rib", "gallery", "gallery-0_rib", "gallery-1_rib", "rib-0"],
-  );
-  assert.equal(exportSVG(root).match(/<g /g)?.length, 1);
-  assert.throws(() => Repeat({ n: 2, keys: ["a", "a"], children: child }));
-});
+  )
+  assert.equal(exportSVG(root).match(/<g /g)?.length, 1)
+  assert.throws(() => Repeat({ n: 2, keys: ["a", "a"], children: child }))
+})
 
 test("Geometric widths propagate and reject CSS or Profile changes before export", async () => {
   const draw = drawing({
@@ -285,18 +275,18 @@ test("Geometric widths propagate and reject CSS or Profile changes before export
           }),
           jsx("use", { id: "copy", href: "#rib" }),
         ],
-      });
+      })
     },
-  });
-  const a = preRender(draw.render());
-  assert.equal(a.ids.get("copy")?.meta.strokeWidthParam, "weight");
-  assert.equal(a.ids.get("inner")?.meta.strokeWidthLocked, true);
-  const first = await hashes(a, canvas);
-  const red = await hashes(preRender(draw.render({}, "red")), canvas);
-  assert.equal(first.geometryHash, red.geometryHash);
-  assert.notEqual(first.styleHash, red.styleHash);
-  assert.throws(() => exportSVG(draw.render({}, "bad")), /geometric/);
-  assert.throws(() => draw.render({ weight: 4 }));
+  })
+  const a = preRender(draw.render())
+  assert.equal(a.ids.get("copy")?.meta.strokeWidthParam, "weight")
+  assert.equal(a.ids.get("inner")?.meta.strokeWidthLocked, true)
+  const first = await hashes(a, canvas)
+  const red = await hashes(preRender(draw.render({}, "red")), canvas)
+  assert.equal(first.geometryHash, red.geometryHash)
+  assert.notEqual(first.styleHash, red.styleHash)
+  assert.throws(() => exportSVG(draw.render({}, "bad")), /geometric/)
+  assert.throws(() => draw.render({ weight: 4 }))
   assert.throws(
     () =>
       exportSVG(
@@ -309,5 +299,5 @@ test("Geometric widths propagate and reject CSS or Profile changes before export
         }),
       ),
     /geometric/,
-  );
-});
+  )
+})

@@ -1,77 +1,77 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
-import { canvasOf, exportSVG, preRender, element, SVG, Canvas, inspectScene } from "moyo";
-import { Derender, SVG as Markup, decompile, evaluate, extract, include, sanitize } from "moyo/derender";
-import { sample, unsafe, roundtrip } from "./consumer/imports.ts";
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { canvasOf, exportSVG, preRender, element, SVG, Canvas, inspectScene } from "moyo"
+import { Derender, SVG as Markup, decompile, evaluate, extract, include, sanitize } from "moyo/derender"
+import { sample, unsafe, roundtrip } from "./consumer/imports.ts"
 
 test("The static SVG filter checks markup, expanded references and styles before output", () => {
-  for (const input of unsafe) assert.throws(() => evaluate(input), input);
-  assert.throws(() => sanitize(element("svg", { children: element("script", {}) })));
+  for (const input of unsafe) assert.throws(() => evaluate(input), input)
+  assert.throws(() => sanitize(element("svg", { children: element("script", {}) })))
   assert.throws(
     () => exportSVG(SVG({ canvas: Canvas({ width: 1, height: 1 }), children: element("g", { id: "a.b" }) })),
     /Invalid ID/,
-  );
-});
+  )
+})
 
 test("Imported SVG preserves private strings, mixed text, declarations and the external cascade", () => {
-  const drawing = evaluate(sample);
-  const tree = preRender(drawing);
-  assert.equal(canvasOf(tree.original).unit, "mm");
-  assert.equal(tree.ids.get("ZIGZ.first")?.meta.origin, "derendered");
-  assert.equal(tree.ids.get("ENTR")?.css.fill, "red");
-  const svg = exportSVG(drawing);
-  assert.match(svg, /^<\?xml version="1.0" encoding="UTF-8" standalone="no"\?>\n<!--source-->/);
-  assert.match(svg, /A &amp; B <tspan> <!\[CDATA\[<&>\]\]> <\/tspan> C/);
-  assert.match(svg, /_:width="21.010"\s+sodipodi:nodetypes="cc"/);
-  assert.equal(roundtrip(svg), svg);
-  assert.equal(canvasOf(preRender(evaluate('<svg width="180" height="90"/>')).original).unit, "px");
-  assert.equal(inspectScene(tree).select("#ENTR").length, 7);
-});
+  const drawing = evaluate(sample)
+  const tree = preRender(drawing)
+  assert.equal(canvasOf(tree.original).unit, "mm")
+  assert.equal(tree.ids.get("ZIGZ.first")?.meta.origin, "derendered")
+  assert.equal(tree.ids.get("ENTR")?.css.fill, "red")
+  const svg = exportSVG(drawing)
+  assert.match(svg, /^<\?xml version="1.0" encoding="UTF-8" standalone="no"\?>\n<!--source-->/)
+  assert.match(svg, /A &amp; B <tspan> <!\[CDATA\[<&>\]\]> <\/tspan> C/)
+  assert.match(svg, /_:width="21.010"\s+sodipodi:nodetypes="cc"/)
+  assert.equal(roundtrip(svg), svg)
+  assert.equal(canvasOf(preRender(evaluate('<svg width="180" height="90"/>')).original).unit, "px")
+  assert.equal(inspectScene(tree).select("#ENTR").length, 7)
+})
 
 test("Descriptive RDF is inert and namespace-bound", () => {
   const data =
-    '<svg xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><rdf:RDF><rdf:Description rdf:about="https://example.test/"><dc:title>Ink</dc:title></rdf:Description></rdf:RDF></metadata></svg>';
-  assert.match(roundtrip(data), /<dc:title>Ink<\/dc:title>/);
-  assert.throws(() => evaluate(data.replace("dc:title", "script")));
-});
+    '<svg xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><rdf:RDF><rdf:Description rdf:about="https://example.test/"><dc:title>Ink</dc:title></rdf:Description></rdf:RDF></metadata></svg>'
+  assert.match(roundtrip(data), /<dc:title>Ink<\/dc:title>/)
+  assert.throws(() => evaluate(data.replace("dc:title", "script")))
+})
 
 test("Extraction retains one shared shape, literal IDs and the target's own visibility", () => {
-  const selected = extract(evaluate(sample), "#ZIGZ");
-  const tree = preRender(selected);
-  assert.equal(tree.ids.get("ZIGS")?.children.length, 2);
-  assert.equal(inspectScene(tree).select("#ENTR").length, 4);
-  assert.equal(tree.ids.get("ENTR")?.css.fill, "red");
-  assert.equal(tree.ids.get("ZIGZ")?.attrs.transform, "translate(0 1)");
-  assert.doesNotMatch(exportSVG(selected), /display:none/);
-  assert.equal(preRender(include(sample, "#Draw")).ids.get("Draw")?.css.display, "none");
-  assert.equal(preRender(include(sample, "#ZIGZ.first")).ids.size, 3);
-  assert.throws(() => extract(evaluate(sample), "#missing"), /Unknown/);
-  const piece = include(sample, "#ZIGZ");
+  const selected = extract(evaluate(sample), "#ZIGZ")
+  const tree = preRender(selected)
+  assert.equal(tree.ids.get("ZIGS")?.children.length, 2)
+  assert.equal(inspectScene(tree).select("#ENTR").length, 4)
+  assert.equal(tree.ids.get("ENTR")?.css.fill, "red")
+  assert.equal(tree.ids.get("ZIGZ")?.attrs.transform, "translate(0 1)")
+  assert.doesNotMatch(exportSVG(selected), /display:none/)
+  assert.equal(preRender(include(sample, "#Draw")).ids.get("Draw")?.css.display, "none")
+  assert.equal(preRender(include(sample, "#ZIGZ.first")).ids.size, 3)
+  assert.throws(() => extract(evaluate(sample), "#missing"), /Unknown/)
+  const piece = include(sample, "#ZIGZ")
   assert.throws(
     () => exportSVG(SVG({ canvas: Canvas({ width: 10, height: 10 }), children: [piece, piece] })),
     /Duplicate/,
-  );
-});
+  )
+})
 
 test("An inherited paint server retains its transitive dependencies and the source viewport", () => {
   const xml =
-    '<svg width="40" height="30"><defs><linearGradient id="a"><stop offset="0" stop-color="red"/></linearGradient><linearGradient id="b" href="#a"/></defs><g fill="url(#b)" xmlns:_="urn:p"><rect id="x" _:width="1.0" width="1"/></g><circle id="other"/></svg>';
-  const tree = preRender(include(xml, "#x"));
-  assert.deepEqual([...tree.ids.keys()], ["a", "b", "x"]);
-  assert.equal(tree.ids.get("x")?.attrs.fill, "url(#b)");
-  assert.equal(tree.ids.get("x")?.attrs["xmlns:_"], "urn:p");
-  assert.equal(tree.root.attrs.width, "40");
-  assert.equal(tree.root.attrs.height, "30");
-});
+    '<svg width="40" height="30"><defs><linearGradient id="a"><stop offset="0" stop-color="red"/></linearGradient><linearGradient id="b" href="#a"/></defs><g fill="url(#b)" xmlns:_="urn:p"><rect id="x" _:width="1.0" width="1"/></g><circle id="other"/></svg>'
+  const tree = preRender(include(xml, "#x"))
+  assert.deepEqual([...tree.ids.keys()], ["a", "b", "x"])
+  assert.equal(tree.ids.get("x")?.attrs.fill, "url(#b)")
+  assert.equal(tree.ids.get("x")?.attrs["xmlns:_"], "urn:p")
+  assert.equal(tree.root.attrs.width, "40")
+  assert.equal(tree.root.attrs.height, "30")
+})
 
 test("TSX keeps reachable editor IDs and screens constructed nodes again", () => {
   const svg =
-    '<svg><style>#g1 {fill:red;}</style><g id="g1" aria-labelledby="text2"><text id="text2">A</text><path id="path3" d="M1 1"/><path id="path4" d="M2 2"/><use href="#path4"/></g></svg>';
-  const source = decompile(svg);
-  for (const id of ["g1", "text2", "path4"]) assert.ok(source.includes('id={"' + id + '"}'));
-  assert.doesNotMatch(source, /path3/);
-  assert.match(decompile(svg, { keep: "ids" }), /path3/);
-  assert.match(decompile(svg, { target: "#path3" }), /path3/);
-  assert.throws(() => Derender({ children: Markup.svg({ onload: "alert(1)" }) }), /Event/);
-  assert.throws(() => decompile("<svg><script/></svg>"));
-});
+    '<svg><style>#g1 {fill:red;}</style><g id="g1" aria-labelledby="text2"><text id="text2">A</text><path id="path3" d="M1 1"/><path id="path4" d="M2 2"/><use href="#path4"/></g></svg>'
+  const source = decompile(svg)
+  for (const id of ["g1", "text2", "path4"]) assert.ok(source.includes('id={"' + id + '"}'))
+  assert.doesNotMatch(source, /path3/)
+  assert.match(decompile(svg, { keep: "ids" }), /path3/)
+  assert.match(decompile(svg, { target: "#path3" }), /path3/)
+  assert.throws(() => Derender({ children: Markup.svg({ onload: "alert(1)" }) }), /Event/)
+  assert.throws(() => decompile("<svg><script/></svg>"))
+})

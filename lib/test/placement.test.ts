@@ -1,9 +1,9 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
-import { Canvas, SVG, Tile, def, element, hashes, inspectScene, renderSVG } from "moyo";
-import { evaluate, include } from "moyo/derender";
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { Canvas, SVG, Tile, def, element, hashes, inspectScene, renderSVG } from "moyo"
+import { evaluate, include } from "moyo/derender"
 
-const canvas = Canvas({ width: 210, height: 297 });
+const canvas = Canvas({ width: 210, height: 297 })
 function placements(id: string, width = 180) {
   return renderSVG(
     SVG({
@@ -29,34 +29,34 @@ function placements(id: string, width = 180) {
         }),
       ],
     }),
-  );
+  )
 }
 
 test("A crop resolves as geometry with a stable hash across ID changes", async () => {
-  const tree = placements("Crop");
-  const original = await hashes(tree, canvas);
-  const renamed = await hashes(placements("Print"), canvas);
-  assert.deepEqual(original, renamed);
-  assert.notEqual(original.geometryHash, (await hashes(placements("Crop", 181), canvas)).geometryHash);
-  assert.match(tree.svg, /clip-path="url\(#Crop\)"/);
-  assert.equal(tree.ids.get("Tile")?.children.length, 56);
-  const scene = inspectScene(tree);
-  const positions = scene.select("#shape");
-  assert.equal(positions.length, 56);
-  assert.equal(scene.select("#shape.outline").length, 56);
-  assert.equal(positions[0]?.geometryBboxMm?.y, 33.5);
-  assert.equal(positions[0]?.geometryBboxMm?.x, 15);
-  assert.equal(positions.at(-1)?.geometryBboxMm?.y, 243.5);
-  assert.equal(positions.at(-1)?.geometryBboxMm?.x, 193.404);
-  assert.deepEqual(scene.select("#Tile")[0]?.inkBboxMm, { x: 15, y: 33.5, w: 180, h: 240 });
-  assert.equal(scene.clearance("#shape.outline", "trim", "ink").at(-1), 15);
-  assert.deepEqual(scene.inventory().print.swatches, ["black"]);
+  const tree = placements("Crop")
+  const original = await hashes(tree, canvas)
+  const renamed = await hashes(placements("Print"), canvas)
+  assert.deepEqual(original, renamed)
+  assert.notEqual(original.geometryHash, (await hashes(placements("Crop", 181), canvas)).geometryHash)
+  assert.match(tree.svg, /clip-path="url\(#Crop\)"/)
+  assert.equal(tree.ids.get("Tile")?.children.length, 56)
+  const scene = inspectScene(tree)
+  const positions = scene.select("#shape")
+  assert.equal(positions.length, 56)
+  assert.equal(scene.select("#shape.outline").length, 56)
+  assert.equal(positions[0]?.geometryBboxMm?.y, 33.5)
+  assert.equal(positions[0]?.geometryBboxMm?.x, 15)
+  assert.equal(positions.at(-1)?.geometryBboxMm?.y, 243.5)
+  assert.equal(positions.at(-1)?.geometryBboxMm?.x, 193.404)
+  assert.deepEqual(scene.select("#Tile")[0]?.inkBboxMm, { x: 15, y: 33.5, w: 180, h: 240 })
+  assert.equal(scene.clearance("#shape.outline", "trim", "ink").at(-1), 15)
+  assert.deepEqual(scene.inventory().print.swatches, ["black"])
   assert.throws(
     () => renderSVG(SVG({ canvas, children: [element("g", { id: "x" }), element("g", { "clip-path": "url(#x)" })] })),
     /clipPath/,
-  );
-  assert.throws(() => evaluate('<svg><g clip-path="url(https://example.test/)"/></svg>'));
-});
+  )
+  assert.throws(() => evaluate('<svg><g clip-path="url(https://example.test/)"/></svg>'))
+})
 
 test("Transform syntax and rounding agree across authored and external shapes", () => {
   for (const transform of [
@@ -68,12 +68,12 @@ test("Transform syntax and rounding agree across authored and external shapes", 
     "skewX(Infinity)",
     "rotate(30) bad",
   ]) {
-    assert.throws(() => renderSVG(SVG({ canvas, children: element("g", { transform }) })));
-    assert.throws(() => evaluate(`<svg><g transform="${transform}"/></svg>`));
+    assert.throws(() => renderSVG(SVG({ canvas, children: element("g", { transform }) })))
+    assert.throws(() => evaluate(`<svg><g transform="${transform}"/></svg>`))
   }
-  const doc = evaluate('<svg><g transform="translate(0.55555 2) rotate(90)"/></svg>');
-  assert.match(renderSVG(doc).svg, /translate\(0.5556 2\) rotate\(90\)/);
-});
+  const doc = evaluate('<svg><g transform="translate(0.55555 2) rotate(90)"/></svg>')
+  assert.match(renderSVG(doc).svg, /translate\(0.5556 2\) rotate\(90\)/)
+})
 
 test("Polygon and polyline measurements use the original coordinate pairs under transforms", () => {
   const tree = renderSVG(
@@ -86,22 +86,22 @@ test("Polygon and polyline measurements use the original coordinate pairs under 
       }),
     }),
     { precision: 4 },
-  );
-  assert.match(tree.svg, /points="1 2 4,2 1 8"/);
-  const shape = inspectScene(tree).select("#shape")[0];
-  assert.equal(shape?.geometryBboxMm?.x, 1.00004 * 1000);
-  assert.equal(shape?.geometryBboxMm?.h, 6000);
-  assert.deepEqual(shape?.inkBboxMm, shape?.geometryBboxMm);
+  )
+  assert.match(tree.svg, /points="1 2 4,2 1 8"/)
+  const shape = inspectScene(tree).select("#shape")[0]
+  assert.equal(shape?.geometryBboxMm?.x, 1.00004 * 1000)
+  assert.equal(shape?.geometryBboxMm?.h, 6000)
+  assert.deepEqual(shape?.inkBboxMm, shape?.geometryBboxMm)
   const lines = inspectScene(
     evaluate(`<svg width="20mm" height="10mm" viewBox="0 0 20 10">
     <polyline class="rule" points="1,2 4,2 10,2" stroke="red"/>
     <polyline class="rule" points="1,5 4,5 10,5" stroke="red"/>
   </svg>`),
-  );
-  assert.deepEqual(lines.nodes[0]?.geometryBboxMm, { x: 1, y: 2, w: 9, h: 3 });
-  assert.deepEqual(lines.pitch(".rule"), [3]);
-  assert.throws(() => evaluate('<svg><polygon points="1,2 3"/></svg>'));
-});
+  )
+  assert.deepEqual(lines.nodes[0]?.geometryBboxMm, { x: 1, y: 2, w: 9, h: 3 })
+  assert.deepEqual(lines.pitch(".rule"), [3])
+  assert.throws(() => evaluate('<svg><polygon points="1,2 3"/></svg>'))
+})
 
 test("A mask resolves its region and paint in separate coordinate systems", () => {
   const scene = inspectScene(
@@ -119,12 +119,12 @@ test("A mask resolves its region and paint in separate coordinate systems", () =
       <rect id="b" x="20" y="10" width="20" height="12" mask="url(#half)" clip-path="url(#strip)"/>
       <rect id="c" width="12" height="8" mask="url(#half)" transform="translate(80 0) scale(-1 1)"/>
     </svg>`),
-  );
-  assert.deepEqual(scene.select("#a")[0]?.inkBboxMm, { x: 32, y: 13, w: 20, h: 8 });
-  assert.deepEqual(scene.select("#b")[0]?.inkBboxMm, { x: 30, y: 13, w: 5, h: 6 });
-  assert.deepEqual(scene.select("#c")[0]?.inkBboxMm, { x: 71, y: 0, w: 3, h: 8 });
-  assert.deepEqual(scene.inventory().print.swatches, ["black"]);
-});
+  )
+  assert.deepEqual(scene.select("#a")[0]?.inkBboxMm, { x: 32, y: 13, w: 20, h: 8 })
+  assert.deepEqual(scene.select("#b")[0]?.inkBboxMm, { x: 30, y: 13, w: 5, h: 6 })
+  assert.deepEqual(scene.select("#c")[0]?.inkBboxMm, { x: 71, y: 0, w: 3, h: 8 })
+  assert.deepEqual(scene.inventory().print.swatches, ["black"])
+})
 
 test("Renderer-dependent mask extents leave the target geometry available", () => {
   const scene = inspectScene(
@@ -140,11 +140,11 @@ test("Renderer-dependent mask extents leave the target geometry available", () =
       <rect id="a" x="20" y="10" width="20" height="12" mask="url(#mixed)"/>
       <rect id="b" x="20" y="10" width="20" height="12" mask="url(#percent)"/>
     </svg>`),
-  );
-  assert.equal(scene.contains("#a", "#b")[0]?.contains, true);
-  assert.equal(scene.distance("#a", "#b", "ink")[0]?.distanceMm, "needs-dom");
-  assert.equal(scene.inventory().print.inkBoundsMm, "incomplete");
-});
+  )
+  assert.equal(scene.contains("#a", "#b")[0]?.contains, true)
+  assert.equal(scene.distance("#a", "#b", "ink")[0]?.distanceMm, "needs-dom")
+  assert.equal(scene.inventory().print.inkBoundsMm, "incomplete")
+})
 
 test("Nested viewports resolve percentages in their own viewBox before alignment", () => {
   const scene = inspectScene(
@@ -155,11 +155,11 @@ test("Nested viewports resolve percentages in their own viewBox before alignment
       </svg>
     </g>
   </svg>`),
-  );
-  assert.deepEqual(scene.select("#inner")[0]?.geometryBboxMm, { x: 82, y: 8, w: 20, h: 10 });
-  assert.equal(scene.nodes[0]?.bboxKind.geometry, "analytic");
-  assert.deepEqual(scene.nodes[0]?.inkBboxMm, { x: 82, y: 8, w: 20, h: 10 });
-});
+  )
+  assert.deepEqual(scene.select("#inner")[0]?.geometryBboxMm, { x: 82, y: 8, w: 20, h: 10 })
+  assert.equal(scene.nodes[0]?.bboxKind.geometry, "analytic")
+  assert.deepEqual(scene.nodes[0]?.inkBboxMm, { x: 82, y: 8, w: 20, h: 10 })
+})
 
 test("A nested viewport clips before viewBox alignment unless overflow is visible", () => {
   const scene = inspectScene(
@@ -173,12 +173,12 @@ test("A nested viewport clips before viewBox alignment unless overflow is visibl
         </svg>
       </g>
     </svg>`),
-  );
-  const full = { x: 8, y: 13, w: 48, h: 28 };
-  assert.deepEqual(scene.select("#full")[0]?.inkBboxMm, full);
-  assert.deepEqual(scene.select("#cropped")[0]?.geometryBboxMm, full);
-  assert.deepEqual(scene.select("#cropped")[0]?.inkBboxMm, { x: 12, y: 15, w: 40, h: 20 });
-});
+  )
+  const full = { x: 8, y: 13, w: 48, h: 28 }
+  assert.deepEqual(scene.select("#full")[0]?.inkBboxMm, full)
+  assert.deepEqual(scene.select("#cropped")[0]?.geometryBboxMm, full)
+  assert.deepEqual(scene.select("#cropped")[0]?.inkBboxMm, { x: 12, y: 15, w: 40, h: 20 })
+})
 
 test("Each use sizes its symbol viewport independently", () => {
   const scene = inspectScene(
@@ -191,27 +191,27 @@ test("Each use sizes its symbol viewport independently", () => {
     <use href="#tile" x="90" y="10" width="20" height="20"/>
     <use href="#tile" y="30" width="40" height="10"/>
   </svg>`),
-  );
+  )
   assert.deepEqual(
     scene.select("#cell").map((node) => node.geometryBboxMm),
     [
       { x: 94, y: 14, w: 6, h: 12 },
       { x: 8, y: 32, w: 12, h: 6 },
     ],
-  );
-  assert.deepEqual(scene.inventory().print.inkBoundsMm, { x: 8, y: 14, w: 92, h: 24 });
-});
+  )
+  assert.deepEqual(scene.inventory().print.inkBoundsMm, { x: 8, y: 14, w: 92, h: 24 })
+})
 
 test("Viewports, ancestor transforms and use offsets compose before measuring curves", () => {
   const svg = evaluate(
     '<svg width="200mm" height="100mm" viewBox="0 0 50 50"><defs><path id="a" d="M0 0 Q5 8 10 0"/></defs><g transform="translate(5,2) rotate(90)"><use href="#a" x="3"/></g></svg>',
-  );
-  const scene = inspectScene(svg);
-  assert.deepEqual(scene.select("#a")[0]?.geometryBboxMm, { x: 52, y: 10, w: 8, h: 20 });
+  )
+  const scene = inspectScene(svg)
+  assert.deepEqual(scene.select("#a")[0]?.geometryBboxMm, { x: 52, y: 10, w: 8, h: 20 })
   const doc = evaluate(
     '<svg width="100mm" height="50mm" viewBox="0 0 50 50" preserveAspectRatio="none"><path id="arc" d="M0 0A10 5 0 0 1 20 0"/></svg>',
-  );
-  assert.deepEqual(inspectScene(doc).select("#arc")[0]?.geometryBboxMm, { x: 0, y: -5, w: 40, h: 5 });
+  )
+  assert.deepEqual(inspectScene(doc).select("#arc")[0]?.geometryBboxMm, { x: 0, y: -5, w: 40, h: 5 })
   const rotated = SVG({
     canvas,
     children: element("path", {
@@ -219,9 +219,9 @@ test("Viewports, ancestor transforms and use offsets compose before measuring cu
       transform: "translate(1.123456 0) rotate(90) scale(2)",
       d: "M0 0L10 0M0 3L10 3",
     }),
-  });
-  const tree = renderSVG(rotated, { precision: 1 });
-  assert.match(tree.svg, /translate\(1.1 0\)/);
-  assert.deepEqual(inspectScene(tree).pitch("#p"), [6]);
-  assert.equal(inspectScene(tree).select("#p")[0]?.geometryBboxMm?.x, 1.123456 - 6);
-});
+  })
+  const tree = renderSVG(rotated, { precision: 1 })
+  assert.match(tree.svg, /translate\(1.1 0\)/)
+  assert.deepEqual(inspectScene(tree).pitch("#p"), [6])
+  assert.equal(inspectScene(tree).select("#p")[0]?.geometryBboxMm?.x, 1.123456 - 6)
+})

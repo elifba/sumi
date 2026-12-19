@@ -1,5 +1,5 @@
-import { evaluate } from "moyo/derender";
-import { exportSVG } from "moyo/core";
+import { evaluate } from "moyo/derender"
+import { exportSVG } from "moyo/core"
 
 export const sample = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!--source-->
@@ -12,7 +12,7 @@ export const sample = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 </g>
 <text aria-label="&quot;} {invalid()}">{invalid()} &lt;script&gt;</text>
 <text>A &amp; B <tspan> <![CDATA[<&>]]> </tspan> C</text>
-</svg>`;
+</svg>`
 export const unsafe = [
   '<!DOCTYPE svg [<!ENTITY x "xx">]><svg>&x;</svg>',
   "<svg><script>alert(1)</script></svg>",
@@ -41,17 +41,17 @@ export const unsafe = [
   '<svg><g id="x0"/>' +
     Array.from({ length: 18 }, (_, i) => `<g id="x${i + 1}"><use href="#x${i}"/><use href="#x${i}"/></g>`).join("") +
     "</svg>",
-];
+]
 export function roundtrip(input: string): string {
-  return exportSVG(evaluate(input));
+  return exportSVG(evaluate(input))
 }
 export function rejected(): boolean[] {
   return unsafe.map((input) => {
     try {
-      evaluate(input);
-      return false;
+      evaluate(input)
+      return false
     } catch {
-      return true;
+      return true
     }
-  });
+  })
 }

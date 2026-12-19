@@ -1,135 +1,135 @@
-import type { RenderOptions } from "./extension.js";
-import type { Props, Tag, DialectElements } from "./vocabulary.js";
-import type { Rules } from "./style.js";
-import type { PathData } from "./path.js";
+import type { RenderOptions } from "./extension.js"
+import type { Props, Tag, DialectElements } from "./vocabulary.js"
+import type { Rules } from "./style.js"
+import type { PathData } from "./path.js"
 
-export type Source = Readonly<{ fileName: string; lineNumber: number; columnNumber: number }>;
+export type Source = Readonly<{ fileName: string; lineNumber: number; columnNumber: number }>
 export type NodeMeta = Readonly<{
-  stableKey: string;
-  fillable?: boolean | "mixed";
-  strokeWidthLocked?: boolean;
-  strokeWidthParam?: string;
-  origin: "authored" | "derendered";
-  source?: Source;
-}>;
+  stableKey: string
+  fillable?: boolean | "mixed"
+  strokeWidthLocked?: boolean
+  strokeWidthParam?: string
+  origin: "authored" | "derendered"
+  source?: Source
+}>
 export type ElementNode = Readonly<{
-  kind: "element";
-  tag: string;
-  extensions?: NonNullable<RenderOptions["extensions"]>;
-  layer?: Readonly<{ name?: string; locked?: boolean }>;
-  attrs: Readonly<Record<string, unknown>>;
-  children: readonly VNode[];
-}>;
-type Segment = PathData["segments"][number];
+  kind: "element"
+  tag: string
+  extensions?: NonNullable<RenderOptions["extensions"]>
+  layer?: Readonly<{ name?: string; locked?: boolean }>
+  attrs: Readonly<Record<string, unknown>>
+  children: readonly VNode[]
+}>
+type Segment = PathData["segments"][number]
 export type HandleData = Readonly<{
-  id: string;
-  at: Readonly<Segment["from"]>;
-  guide?: Readonly<Pick<Segment, "from" | "to" | "curve">>;
-  label?: string;
-}>;
+  id: string
+  at: Readonly<Segment["from"]>
+  guide?: Readonly<Pick<Segment, "from" | "to" | "curve">>
+  label?: string
+}>
 export type VNode =
   | ElementNode
   | Readonly<{ kind: "handle"; data: HandleData }>
   | Readonly<{ kind: "definition"; node: ElementNode }>
   | Readonly<{ kind: "text" | "comment" | "cdata" | "xml-decl"; text: string }>
-  | Readonly<{ kind: "style"; attrs: Rules }>;
-export type Document = VNode | readonly VNode[];
-export type Child = VNode | readonly Child[] | string | number | boolean | null | undefined;
-export type Component<P> = (props: P) => Document;
+  | Readonly<{ kind: "style"; attrs: Rules }>
+export type Document = VNode | readonly VNode[]
+export type Child = VNode | readonly Child[] | string | number | boolean | null | undefined
+export type Component<P> = (props: P) => Document
 // Only the import filter registers immutable, screened nodes.
-export const imported = new WeakMap<ElementNode, { css: Record<string, string>; references: readonly string[] }>();
-export const sources = new WeakMap<VNode, Source>();
+export const imported = new WeakMap<ElementNode, { css: Record<string, string>; references: readonly string[] }>()
+export const sources = new WeakMap<VNode, Source>()
 
-type Iteration = Readonly<{ id: string | undefined; key: string }>;
-export const iterations = new WeakMap<VNode, readonly Iteration[]>();
+type Iteration = Readonly<{ id: string | undefined; key: string }>
+export const iterations = new WeakMap<VNode, readonly Iteration[]>()
 
 export function revise(
   node: ElementNode,
   { attrs = node.attrs, children = node.children }: Partial<Pick<ElementNode, "attrs" | "children">>,
 ): ElementNode {
-  const copy = Object.freeze({ ...node, attrs: Object.freeze({ ...attrs }), children: Object.freeze([...children]) });
-  const source = sources.get(node);
-  if (source) sources.set(copy, source);
-  const scope = iterations.get(node);
-  if (scope) iterations.set(copy, scope);
-  return copy;
+  const copy = Object.freeze({ ...node, attrs: Object.freeze({ ...attrs }), children: Object.freeze([...children]) })
+  const source = sources.get(node)
+  if (source) sources.set(copy, source)
+  const scope = iterations.get(node)
+  if (scope) iterations.set(copy, scope)
+  return copy
 }
 
 export function def(document: Document): VNode {
-  const node = "kind" in document ? document : document.length === 1 ? document[0] : undefined;
+  const node = "kind" in document ? document : document.length === 1 ? document[0] : undefined
   if (node?.kind !== "element" || typeof node.attrs.id !== "string" || !node.attrs.id)
-    throw new TypeError("Expected one definition with an ID.");
-  return Object.freeze({ kind: "definition", node });
+    throw new TypeError("Expected one definition with an ID.")
+  return Object.freeze({ kind: "definition", node })
 }
 
 export function iteration(children: Child, id: string | undefined, key: string): readonly VNode[] {
   return Fragment({ children }).map((node) => {
-    const copy = Object.freeze({ ...node });
-    const source = sources.get(node);
-    if (source) sources.set(copy, source);
+    const copy = Object.freeze({ ...node })
+    const source = sources.get(node)
+    if (source) sources.set(copy, source)
     if (node.kind === "element" && copy.kind === "element") {
-      const evidence = imported.get(node);
-      if (evidence) imported.set(copy, evidence);
+      const evidence = imported.get(node)
+      if (evidence) imported.set(copy, evidence)
     }
-    iterations.set(copy, [{ id, key }, ...(iterations.get(node) ?? [])]);
-    return copy;
-  });
+    iterations.set(copy, [{ id, key }, ...(iterations.get(node) ?? [])])
+    return copy
+  })
 }
 
 export declare namespace JSX {
-  type Element = Document;
-  type IntrinsicElements = { [K in Tag]: Props<K> } & DialectElements;
+  type Element = Document
+  type IntrinsicElements = { [K in Tag]: Props<K> } & DialectElements
   interface ElementChildrenAttribute {
-    children: unknown;
+    children: unknown
   }
   interface IntrinsicAttributes {
-    key?: string | number;
+    key?: string | number
   }
 }
 
 function flatten(value: Child, nodes: VNode[]): void {
-  if (value == null || typeof value === "boolean") return;
+  if (value == null || typeof value === "boolean") return
   if (typeof value === "string" || typeof value === "number") {
-    if (typeof value === "number" && !Number.isFinite(value)) throw new RangeError("Expected finite text content.");
-    nodes.push(Object.freeze({ kind: "text", text: String(value) }));
-  } else if ("kind" in value) nodes.push(value);
-  else for (const child of value) flatten(child, nodes);
+    if (typeof value === "number" && !Number.isFinite(value)) throw new RangeError("Expected finite text content.")
+    nodes.push(Object.freeze({ kind: "text", text: String(value) }))
+  } else if ("kind" in value) nodes.push(value)
+  else for (const child of value) flatten(child, nodes)
 }
 
 export function Fragment(props: { children?: Child }): readonly VNode[] {
-  const nodes: VNode[] = [];
-  flatten(props.children, nodes);
-  return Object.freeze(nodes);
+  const nodes: VNode[] = []
+  flatten(props.children, nodes)
+  return Object.freeze(nodes)
 }
 
-type Inputs = Record<string, unknown> & { children?: Child; __source?: Source };
+type Inputs = Record<string, unknown> & { children?: Child; __source?: Source }
 export function jsx<P extends Inputs>(tag: string | Component<P>, props: P, _key?: unknown): Document {
   if (typeof tag === "function") {
     if (Object.hasOwn(props, "key")) {
-      props = { ...props };
-      delete props.key;
+      props = { ...props }
+      delete props.key
     }
-    return tag(props);
+    return tag(props)
   }
-  return element(tag, props);
+  return element(tag, props)
 }
 
 export function element(tag: string, props: Inputs): ElementNode {
-  const { children: content, key: _, ...attributes } = props;
-  const attrs: Record<string, unknown> = {};
+  const { children: content, key: _, ...attributes } = props
+  const attrs: Record<string, unknown> = {}
   for (const [name, value] of Object.entries(attributes)) {
     if (value != null)
       Object.defineProperty(attrs, name, {
         value: Array.isArray(value) ? Object.freeze([...value]) : value,
         enumerable: true,
-      });
+      })
   }
   return Object.freeze({
     kind: "element",
     tag,
     attrs: Object.freeze(attrs),
     children: Fragment({ children: content }),
-  });
+  })
 }
 
 export function jsxDEV<P extends Inputs>(
@@ -140,13 +140,13 @@ export function jsxDEV<P extends Inputs>(
   source?: Source,
   _self?: unknown,
 ): Document {
-  const node = jsx(tag, props, key);
-  if (source && "kind" in node && !sources.has(node)) sources.set(node, Object.freeze({ ...source }));
-  return node;
+  const node = jsx(tag, props, key)
+  if (source && "kind" in node && !sources.has(node)) sources.set(node, Object.freeze({ ...source }))
+  return node
 }
 
 export function createElement(tag: string | Component<Inputs>, props: Inputs | null, ...content: Child[]): Document {
-  const { key, __source, __self, ...rest } = props ?? {};
+  const { key, __source, __self, ...rest } = props ?? {}
   return jsxDEV(
     tag,
     content.length ? { ...rest, children: content.length === 1 ? content[0] : content } : rest,
@@ -154,32 +154,32 @@ export function createElement(tag: string | Component<Inputs>, props: Inputs | n
     false,
     __source,
     __self,
-  );
+  )
 }
 
 export function Comment({ children }: { children: string }): VNode {
-  return Object.freeze({ kind: "comment", text: children });
+  return Object.freeze({ kind: "comment", text: children })
 }
 export function CDATA({ children }: { children: string }): VNode {
-  return Object.freeze({ kind: "cdata", text: children });
+  return Object.freeze({ kind: "cdata", text: children })
 }
 export function XMLDecl({
   version = "1.0",
   encoding,
   standalone,
 }: {
-  version?: "1.0";
-  encoding?: "UTF-8";
-  standalone?: "yes" | "no";
+  version?: "1.0"
+  encoding?: "UTF-8"
+  standalone?: "yes" | "no"
 }): VNode {
   if (
     version !== "1.0" ||
     (encoding !== undefined && encoding !== "UTF-8") ||
     (standalone !== undefined && standalone !== "yes" && standalone !== "no")
   )
-    throw new TypeError("Invalid XML declaration.");
+    throw new TypeError("Invalid XML declaration.")
   return Object.freeze({
     kind: "xml-decl",
     text: `version="${version}"${encoding ? ' encoding="UTF-8"' : ""}${standalone === undefined ? "" : ` standalone="${standalone}"`}`,
-  });
+  })
 }

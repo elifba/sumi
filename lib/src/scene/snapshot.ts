@@ -1,27 +1,27 @@
-import type { Occurrence } from "../core/index.js";
-import { apply, arcGeometry, type Point, type Affine, type Line, type Arc, type Bezier } from "../geometry/index.js";
-import type { SceneNode } from "./measure.js";
-import type { Appearance } from "./paint.js";
-import { decodeScene, type Fingerprints, type SceneSnapshot, type SnapshotNode } from "./schema.js";
-import type { Viewport, SceneCanvas } from "./transform.js";
+import type { Occurrence } from "../core/index.js"
+import { apply, arcGeometry, type Point, type Affine, type Line, type Arc, type Bezier } from "../geometry/index.js"
+import type { SceneNode } from "./measure.js"
+import type { Appearance } from "./paint.js"
+import { decodeScene, type Fingerprints, type SceneSnapshot, type SnapshotNode } from "./schema.js"
+import type { Viewport, SceneCanvas } from "./transform.js"
 
 export type Placement = {
-  record: SceneNode;
-  parent: string | null;
-  node: Occurrence;
-  view: Viewport;
-  points: readonly Point[];
-  style: Appearance;
-  strokeWidthMm: number | undefined;
-};
+  record: SceneNode
+  parent: string | null
+  node: Occurrence
+  view: Viewport
+  points: readonly Point[]
+  style: Appearance
+  strokeWidthMm: number | undefined
+}
 
 export function project({ from, to, curve }: Line & { curve?: Arc | Bezier }, map: Affine) {
-  const edge = { fromMm: apply(map, from), toMm: apply(map, to) };
-  if (!curve) return edge;
+  const edge = { fromMm: apply(map, from), toMm: apply(map, to) }
+  if (!curve) return edge
   if (curve.kind === "bezier")
-    return { ...edge, bezier: { firstMm: apply(map, curve.first), lastMm: apply(map, curve.last) } };
-  const { center, u, v } = arcGeometry(from, to, curve, map);
-  return { ...edge, arc: { centerMm: center, uMm: u, vMm: v, large: curve.large, sweep: curve.sweep } };
+    return { ...edge, bezier: { firstMm: apply(map, curve.first), lastMm: apply(map, curve.last) } }
+  const { center, u, v } = arcGeometry(from, to, curve, map)
+  return { ...edge, arc: { centerMm: center, uMm: u, vMm: v, large: curve.large, sweep: curve.sweep } }
 }
 
 function occurrence(placement: Placement): SnapshotNode {
@@ -32,12 +32,12 @@ function occurrence(placement: Placement): SnapshotNode {
     style,
     view: { map },
     strokeWidthMm,
-  } = placement;
+  } = placement
   const segments = node.path?.segments.map((segment) => ({
     command: segment.command,
     start: !!segment.start,
     ...project(segment, map),
-  }));
+  }))
   const result: SnapshotNode = {
     ...record,
     parent,
@@ -51,16 +51,16 @@ function occurrence(placement: Placement): SnapshotNode {
     ...(record.source && { source: { ...record.source } }),
     ...(segments && { segments }),
     ...(strokeWidthMm !== undefined && { strokeWidthMm }),
-  };
+  }
   if (node.tag === "text" || node.tag === "tspan")
     result.text = node.children
       .map((child) => (child.kind === "text" || child.kind === "cdata" ? child.text : ""))
-      .join("");
+      .join("")
   for (const key of ["mask", "clip-path"]) {
-    const value = node.css[key] ?? node.attrs[key];
-    if (value !== undefined) result.style[key] = value;
+    const value = node.css[key] ?? node.attrs[key]
+    if (value !== undefined) result.style[key] = value
   }
-  return result;
+  return result
 }
 
 export function snapshot(
@@ -68,8 +68,8 @@ export function snapshot(
   placements: readonly Placement[],
   { sourceSha256, inputsSha256 }: Fingerprints,
 ): SceneSnapshot {
-  const { unit, origin, margin, inner, trim, bleed, localToMm, mmToLocal, mmToPDF, pdfToMm } = canvas;
-  const viewBox = placements[0]?.node.viewBox;
+  const { unit, origin, margin, inner, trim, bleed, localToMm, mmToLocal, mmToPDF, pdfToMm } = canvas
+  const viewBox = placements[0]?.node.viewBox
   const result: SceneSnapshot = {
     schemaVersion: "moyo.scene/1",
     canvas: {
@@ -88,6 +88,6 @@ export function snapshot(
     nodes: placements.map(occurrence),
     ...(sourceSha256 !== undefined && { sourceSha256 }),
     ...(inputsSha256 !== undefined && { inputsSha256 }),
-  };
-  return decodeScene(result);
+  }
+  return decodeScene(result)
 }

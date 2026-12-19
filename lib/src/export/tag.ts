@@ -1,5 +1,5 @@
-import { convertUnit, type Canvas } from "moyo/canvas";
-import { element } from "moyo/core";
+import { convertUnit, type Canvas } from "moyo/canvas"
+import { element } from "moyo/core"
 
 // Each pair is an (x,y) pen position in points on an 8 pt em. Spaces lift the pen.
 const glyphs: Readonly<Record<string, string>> = {
@@ -21,10 +21,10 @@ const glyphs: Readonly<Record<string, string>> = {
   d: "4046 4332120305163645",
   e: "04444332120305163645",
   f: "16112040 0333",
-};
+}
 
 export function label(canvas: Canvas, tag: string) {
-  if (!/^M1 [0-9a-f]{16}$/.test(tag)) throw new TypeError("Invalid Proof tag.");
+  if (!/^M1 [0-9a-f]{16}$/.test(tag)) throw new TypeError("Invalid Proof tag.")
   const strokes = Array.from(tag).flatMap((character, i) =>
     (glyphs[character] ?? "")
       .split(" ")
@@ -32,9 +32,9 @@ export function label(canvas: Canvas, tag: string) {
       .map((stroke) =>
         Array.from(stroke.matchAll(/(\d)(\d)/g), ([, x, y]) => ({ x: i * 6 + Number(x), y: Number(y) })),
       ),
-  );
-  const pt = convertUnit(1, "pt", "mm");
-  const span = Math.max(...strokes.flat().map(({ x }) => x));
+  )
+  const pt = convertUnit(1, "pt", "mm")
+  const span = Math.max(...strokes.flat().map(({ x }) => x))
   return {
     width: (span + 0.8) * pt,
     height: 6.8 * pt,
@@ -48,7 +48,7 @@ export function label(canvas: Canvas, tag: string) {
             )
             .join(" "),
         )
-        .join(" ");
+        .join(" ")
       return element("path", {
         d,
         fill: "none",
@@ -57,7 +57,7 @@ export function label(canvas: Canvas, tag: string) {
         "stroke-linecap": "round",
         "stroke-linejoin": "round",
         "stroke-dasharray": [0, 0],
-      });
+      })
     },
-  };
+  }
 }

@@ -5,14 +5,19 @@
     "suspicious": "warn"
   },
   "env": {
-    "node": true
+    "browser": true
   },
-  "ignorePatterns": ["**/.local", "**/node_modules"],
   "overrides": [
     {
-      "files": ["lib/src/dom/**/*.{js,ts,tsx}", "lib/test/browser/**/*.{js,ts,tsx}"],
+      "files": ["**/*.svelte", "**/*.svelte.{js,ts}"],
       "env": {
-        "browser": true
+        "svelte": true
+      }
+    },
+    {
+      "files": ["lib/test/**/*.mjs", "doc/help/**/*.mjs", "web/vite.config.ts", "web/test/**/*.{js,ts}"],
+      "env": {
+        "node": true
       }
     }
   ]

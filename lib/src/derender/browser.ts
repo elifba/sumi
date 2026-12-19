@@ -1,44 +1,44 @@
-import type { Document } from "../core/index.js";
-import { read, operations } from "./read.js";
+import type { Document } from "../core/index.js"
+import { read, operations } from "./read.js"
 
-export { extract } from "./extract.js";
-export { sanitize } from "./sanitize.js";
-export { Derender, SVG, XML } from "./source.js";
-export const { include, decompile } = operations(evaluate);
+export { extract } from "./extract.js"
+export { sanitize } from "./sanitize.js"
+export { Derender, SVG, XML } from "./source.js"
+export const { include, decompile } = operations(evaluate)
 
 type XMLNode = {
-  nodeType: number;
-  nodeName: string;
-  nodeValue: string | null;
-  attributes: ArrayLike<{ name: string; value: string }>;
-  childNodes: ArrayLike<XMLNode>;
-};
-declare const DOMParser: new () => { parseFromString: (source: string, type: "application/xml") => XMLNode };
+  nodeType: number
+  nodeName: string
+  nodeValue: string | null
+  attributes: ArrayLike<{ name: string; value: string }>
+  childNodes: ArrayLike<XMLNode>
+}
+declare const DOMParser: new () => { parseFromString: (source: string, type: "application/xml") => XMLNode }
 
 export function evaluate(input: string): Document {
   return read(input, (xml, reader) => {
     function visit(node: XMLNode): void {
-      const text = node.nodeValue ?? "";
+      const text = node.nodeValue ?? ""
       switch (node.nodeType) {
         case 1:
-          reader.open(node.nodeName, Object.fromEntries(Array.from(node.attributes, (a) => [a.name, a.value])));
-          for (const child of Array.from(node.childNodes)) visit(child);
-          reader.close();
-          break;
+          reader.open(node.nodeName, Object.fromEntries(Array.from(node.attributes, (a) => [a.name, a.value])))
+          for (const child of Array.from(node.childNodes)) visit(child)
+          reader.close()
+          break
         case 3:
-          reader.text(text);
-          break;
+          reader.text(text)
+          break
         case 4:
-          reader.cdata(text);
-          break;
+          reader.cdata(text)
+          break
         case 8:
-          reader.comment(text);
-          break;
+          reader.comment(text)
+          break
         default:
-          throw new TypeError("Unsupported XML node.");
+          throw new TypeError("Unsupported XML node.")
       }
     }
-    const document = new DOMParser().parseFromString(xml, "application/xml");
-    for (const node of Array.from(document.childNodes)) visit(node);
-  });
+    const document = new DOMParser().parseFromString(xml, "application/xml")
+    for (const node of Array.from(document.childNodes)) visit(node)
+  })
 }

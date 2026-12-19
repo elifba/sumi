@@ -1,5 +1,5 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import assert from "node:assert/strict"
+import { test } from "node:test"
 import {
   Canvas,
   Layer,
@@ -12,18 +12,18 @@ import {
   preRender,
   revise,
   type Extension,
-} from "moyo";
-import { evaluate } from "moyo/derender";
-import { inkscape, rdf } from "moyo/extension";
+} from "moyo"
+import { evaluate } from "moyo/derender"
+import { inkscape, rdf } from "moyo/extension"
 
-const canvas = Canvas({ width: 10, height: 10 });
+const canvas = Canvas({ width: 10, height: 10 })
 const layer = Layer({
   id: "guides",
   name: "A & B",
   locked: true,
   children: element("path", { id: "./bar", d: "M0 0 L1 2" }),
-});
-const plain = SVG({ canvas, children: layer });
+})
+const plain = SVG({ canvas, children: layer })
 
 test("Dialects apply to one document and descriptive markup stays out of both hashes", async () => {
   const extensions = [
@@ -35,67 +35,67 @@ test("Dialects apply to one document and descriptive markup stays out of both ha
       format: "image/svg+xml",
       type: "http://purl.org/dc/dcmitype/StillImage",
     }),
-  ];
-  const result = exportSVG(plain, { extensions });
-  const reopened = exportSVG(evaluate(result));
-  assert.match(reopened, /<rdf:Description rdf:about="">/);
-  assert.match(reopened, /<dc:language>en<\/dc:language>/);
-  assert.match(reopened, /<dc:type rdf:resource="http:\/\/purl.org\/dc\/dcmitype\/StillImage"\/>/);
-  assert.match(result, /xmlns:inkscape=/);
-  assert.match(result, /xmlns:sodipodi=/);
-  assert.match(result, /<dc:title>Ink &amp; paper<\/dc:title>/);
+  ]
+  const result = exportSVG(plain, { extensions })
+  const reopened = exportSVG(evaluate(result))
+  assert.match(reopened, /<rdf:Description rdf:about="">/)
+  assert.match(reopened, /<dc:language>en<\/dc:language>/)
+  assert.match(reopened, /<dc:type rdf:resource="http:\/\/purl.org\/dc\/dcmitype\/StillImage"\/>/)
+  assert.match(result, /xmlns:inkscape=/)
+  assert.match(result, /xmlns:sodipodi=/)
+  assert.match(result, /<dc:title>Ink &amp; paper<\/dc:title>/)
   assert.match(
     result,
     /<g id="guides" inkscape:groupmode="layer" inkscape:label="A &amp; B" sodipodi:insensitive="true">/,
-  );
-  const attached = SVG({ canvas, extensions, children: layer });
-  assert.equal(exportSVG(attached), result);
-  assert.equal(inspectScene(attached).select("#guides_bar").length, 1);
-  assert.deepEqual(await hashes(preRender(attached), canvas), await hashes(preRender(plain), canvas));
-  assert.match(exportSVG(plain), /<g id="guides">/);
+  )
+  const attached = SVG({ canvas, extensions, children: layer })
+  assert.equal(exportSVG(attached), result)
+  assert.equal(inspectScene(attached).select("#guides_bar").length, 1)
+  assert.deepEqual(await hashes(preRender(attached), canvas), await hashes(preRender(plain), canvas))
+  assert.match(exportSVG(plain), /<g id="guides">/)
   assert.throws(
     () => exportSVG(SVG({ canvas, children: element("g", { "inkscape:label": "No" }) })),
     /Unknown attribute/,
-  );
-  assert.throws(() => exportSVG(SVG({ canvas, "xmlns:inkscape": "wrong", extensions })), /Conflicting/);
-});
+  )
+  assert.throws(() => exportSVG(SVG({ canvas, "xmlns:inkscape": "wrong", extensions })), /Conflicting/)
+})
 
 test("A typed RDF work retains its class and Dublin Core resource on import", () => {
-  const work = rdf({ node: "cc:Work", type: "http://purl.org/dc/dcmitype/StillImage", title: "Arches" });
-  const svg = exportSVG(evaluate(exportSVG(plain, { extensions: [work] })));
-  assert.ok(svg.includes('xmlns:cc="http://creativecommons.org/ns#"'));
-  assert.match(svg, /<cc:Work rdf:about="">\s*<dc:title>Arches<\/dc:title>/);
-  assert.ok(svg.includes('<dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>'));
-});
+  const work = rdf({ node: "cc:Work", type: "http://purl.org/dc/dcmitype/StillImage", title: "Arches" })
+  const svg = exportSVG(evaluate(exportSVG(plain, { extensions: [work] })))
+  assert.ok(svg.includes('xmlns:cc="http://creativecommons.org/ns#"'))
+  assert.match(svg, /<cc:Work rdf:about="">\s*<dc:title>Arches<\/dc:title>/)
+  assert.ok(svg.includes('<dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>'))
+})
 
 test("Successive transforms see resolved occurrences and preserve Repeat boundaries", () => {
-  const calls: string[] = [];
+  const calls: string[] = []
   const pass: Extension = {
     name: "repeat",
     transform({ root }) {
-      calls.push("repeat");
+      calls.push("repeat")
       return revise(root.original, {
         children: Repeat({ id: "row", start: 1, n: 2, children: Layer({ id: "./grid" }) }),
-      });
+      })
     },
     validate({ ids }) {
-      calls.push(...ids.keys());
+      calls.push(...ids.keys())
     },
     lint: () => ["empty layer"],
-  };
-  const doc = SVG({ canvas, extensions: [pass, inkscape()] });
-  const result = preRender(doc);
-  assert.deepEqual(calls, ["repeat", "row-1_grid", "row-2_grid"]);
-  assert.deepEqual(result.warnings, ["empty layer"]);
-  assert.equal(result.ids.get("row-2_grid")?.attrs["inkscape:groupmode"], "layer");
-});
+  }
+  const doc = SVG({ canvas, extensions: [pass, inkscape()] })
+  const result = preRender(doc)
+  assert.deepEqual(calls, ["repeat", "row-1_grid", "row-2_grid"])
+  assert.deepEqual(result.warnings, ["empty layer"])
+  assert.equal(result.ids.get("row-2_grid")?.attrs["inkscape:groupmode"], "layer")
+})
 
 test("Transforms cannot introduce broken references or duplicate IDs", () => {
   for (const children of [[layer, layer], [element("use", { href: "#missing" })]]) {
     const doc = SVG({
       canvas,
       extensions: [{ name: "broken", transform: ({ root }) => revise(root.original, { children }) }],
-    });
-    for (const action of [() => exportSVG(doc), () => inspectScene(doc)]) assert.throws(action, /Duplicate|Unresolved/);
+    })
+    for (const action of [() => exportSVG(doc), () => inspectScene(doc)]) assert.throws(action, /Duplicate|Unresolved/)
   }
-});
+})

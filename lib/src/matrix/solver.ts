@@ -1,51 +1,51 @@
-import { sheets } from "../canvas/sheet.js";
-import { decode, dictionary, name } from "../core/codec.js";
-import { preRender, type Document } from "../core/index.js";
-import { authoredRoot } from "../core/style.js";
-import { apply, inverse, type Point } from "../geometry/index.js";
-import { locate } from "../scene/handle.js";
-import { viewport } from "../scene/transform.js";
-import type { Drawing } from "./drawing.js";
-import type { Matrix } from "./expand.js";
-import { bindings, point } from "./handle.js";
-import { isNumeric, parameters, snap, type Schema, type Values } from "./param.js";
-import { parameter } from "./schema.js";
-import { vary } from "./vary.js";
+import { sheets } from "../canvas/sheet.js"
+import { decode, dictionary, name } from "../core/codec.js"
+import { preRender, type Document } from "../core/index.js"
+import { authoredRoot } from "../core/style.js"
+import { apply, inverse, type Point } from "../geometry/index.js"
+import { locate } from "../scene/handle.js"
+import { viewport } from "../scene/transform.js"
+import type { Drawing } from "./drawing.js"
+import type { Matrix } from "./expand.js"
+import { bindings, point } from "./handle.js"
+import { isNumeric, parameters, snap, type Schema, type Values } from "./param.js"
+import { parameter } from "./schema.js"
+import { vary } from "./vary.js"
 
-type Params = Values<Schema>;
+type Params = Values<Schema>
 type Target<S extends Schema> = Readonly<{
-  revision: string;
-  params?: Values<S>;
-  profile?: string;
+  revision: string
+  params?: Values<S>
+  profile?: string
 }> &
-  ({ drawing: Drawing<S>; matrix?: never; variantId?: never } | { matrix: Matrix; variantId: string; drawing?: never });
-type Start<S extends Schema> = Readonly<{ ptrMm: Point; params: Values<S> }>;
+  ({ drawing: Drawing<S>; matrix?: never; variantId?: never } | { matrix: Matrix; variantId: string; drawing?: never })
+type Start<S extends Schema> = Readonly<{ ptrMm: Point; params: Values<S> }>
 type Preview<S extends Schema> = Readonly<{
-  revision: string;
-  status: "ok" | "unchanged" | "cancelled";
-  params: Values<S>;
-}>;
+  revision: string
+  status: "ok" | "unchanged" | "cancelled"
+  params: Values<S>
+}>
 
 function find(document: Document, id: string) {
-  const tree = preRender(document);
-  const canvas = sheets.get(authoredRoot(tree.original));
-  if (!canvas) throw new TypeError("Expected an SVG component.");
-  return locate(tree, viewport(tree.root, canvas), id);
+  const tree = preRender(document)
+  const canvas = sheets.get(authoredRoot(tree.original))
+  if (!canvas) throw new TypeError("Expected an SVG component.")
+  return locate(tree, viewport(tree.root, canvas), id)
 }
 
 function adjust(schema: Schema, initial: Params, patch: unknown): Params {
-  const changes = decode(dictionary(parameter), patch);
+  const changes = decode(dictionary(parameter), patch)
   const edits = Object.entries(changes).map(([key, value]) => {
-    const field = schema[key];
-    return [key, isNumeric(field) && typeof value === "number" ? snap(value, field) : value] as const;
-  });
-  return parameters(schema, { ...initial, ...Object.fromEntries(edits) });
+    const field = schema[key]
+    return [key, isNumeric(field) && typeof value === "number" ? snap(value, field) : value] as const
+  })
+  return parameters(schema, { ...initial, ...Object.fromEntries(edits) })
 }
 
 function complete(schema: Schema, values: Params): Params {
-  const decoded = parameters(schema, values);
-  if (Object.keys(values).length !== Object.keys(schema).length) throw new TypeError("Expected all starting Params.");
-  return decoded;
+  const decoded = parameters(schema, values)
+  if (Object.keys(values).length !== Object.keys(schema).length) throw new TypeError("Expected all starting Params.")
+  return decoded
 }
 
 export function solveHandle<S extends Schema = Schema>(
@@ -53,49 +53,49 @@ export function solveHandle<S extends Schema = Schema>(
   id: string,
   pointMm: Point,
   start: Start<NoInfer<S>>,
-): Preview<S>;
+): Preview<S>
 export function solveHandle(target: Target<Schema>, id: string, pointMm: Point, start: Start<Schema>): Preview<Schema> {
-  const { revision } = target;
-  if (!name(revision, "revision")) throw new TypeError("Expected a revision.");
-  const cell = target.matrix?.expand().cells.find((entry) => entry.variantId === target.variantId);
-  const schema = target.drawing?.params ?? cell?.schema;
-  if (!schema) return { revision, status: "cancelled", params: target.params ?? start.params };
-  const initial = complete(schema, start.params);
-  const current = target.params ? complete(schema, target.params) : initial;
-  const previous = { revision, status: "unchanged", params: current } as const;
-  const cancelled = { revision, status: "cancelled", params: current } as const;
-  const selection = cell?.resolve();
+  const { revision } = target
+  if (!name(revision, "revision")) throw new TypeError("Expected a revision.")
+  const cell = target.matrix?.expand().cells.find((entry) => entry.variantId === target.variantId)
+  const schema = target.drawing?.params ?? cell?.schema
+  if (!schema) return { revision, status: "cancelled", params: target.params ?? start.params }
+  const initial = complete(schema, start.params)
+  const current = target.params ? complete(schema, target.params) : initial
+  const previous = { revision, status: "unchanged", params: current } as const
+  const cancelled = { revision, status: "cancelled", params: current } as const
+  const selection = cell?.resolve()
   function render(params: Params): Document {
-    if (target.drawing) return target.drawing.render(params, target.profile);
-    if (!cell || !selection) throw new TypeError("Missing Matrix cell.");
-    return cell.render(cell.resolve(undefined, { ...selection, params, profile: target.profile ?? selection.profile }));
+    if (target.drawing) return target.drawing.render(params, target.profile)
+    if (!cell || !selection) throw new TypeError("Missing Matrix cell.")
+    return cell.render(cell.resolve(undefined, { ...selection, params, profile: target.profile ?? selection.profile }))
   }
-  const handle = find(render(initial), id);
-  if (!handle) return cancelled;
-  const binding = bindings.get(handle.data);
-  if (!binding) return cancelled;
+  const handle = find(render(initial), id)
+  if (!handle) return cancelled
+  const binding = bindings.get(handle.data)
+  if (!binding) return cancelled
   try {
-    const map = inverse(handle.map);
-    const ptr = apply(map, decode(point, pointMm));
-    const first = apply(map, decode(point, start.ptrMm));
-    let patch: unknown;
-    if ("solve" in binding) patch = binding.solve(ptr, first);
+    const map = inverse(handle.map)
+    const ptr = apply(map, decode(point, pointMm))
+    const first = apply(map, decode(point, start.ptrMm))
+    let patch: unknown
+    if ("solve" in binding) patch = binding.solve(ptr, first)
     else {
-      const goal = { x: handle.data.at.x + (ptr.x - first.x), y: handle.data.at.y + (ptr.y - first.y) };
+      const goal = { x: handle.data.at.x + (ptr.x - first.x), y: handle.data.at.y + (ptr.y - first.y) }
       patch = vary(schema, binding.vary, current, goal, (changes) => {
-        const trial = find(binding.trial(changes), id);
-        if (!trial) throw new RangeError("Missing trial Handle.");
-        return apply(map, trial.pos);
-      });
-      if (!patch) return previous;
+        const trial = find(binding.trial(changes), id)
+        if (!trial) throw new RangeError("Missing trial Handle.")
+        return apply(map, trial.pos)
+      })
+      if (!patch) return previous
     }
-    const params = adjust(schema, initial, patch);
-    const result = find(render(params), id);
-    if (!result) return cancelled;
-    inverse(result.map);
-    return { revision, status: "ok", params };
+    const params = adjust(schema, initial, patch)
+    const result = find(render(params), id)
+    if (!result) return cancelled
+    inverse(result.map)
+    return { revision, status: "ok", params }
   } catch {
     // Invalid trials must not replace the host's last valid preview.
-    return previous;
+    return previous
   }
 }

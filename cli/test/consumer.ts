@@ -1,47 +1,47 @@
-import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { test } from "node:test";
-import { pathToFileURL } from "node:url";
-import { createRequire } from "node:module";
-import { decompile, evaluate, extract } from "moyo/derender";
-import { exportSVG } from "moyo/core";
-import { decodeScene, decodeVariant } from "moyo/wire";
-import { roundtrip, sample, unsafe } from "../../lib/test/consumer/imports.ts";
-import pkg from "#manifest" with { type: "json" };
-import { repository } from "./setup.ts";
-import { session } from "./mcp.ts";
-import { packets } from "../../lib/test/packets.ts";
+import assert from "node:assert/strict"
+import { execFileSync, spawnSync } from "node:child_process"
+import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { test } from "node:test"
+import { pathToFileURL } from "node:url"
+import { createRequire } from "node:module"
+import { decompile, evaluate, extract } from "moyo/derender"
+import { exportSVG } from "moyo/core"
+import { decodeScene, decodeVariant } from "moyo/wire"
+import { roundtrip, sample, unsafe } from "../../lib/test/consumer/imports.ts"
+import pkg from "#manifest" with { type: "json" }
+import { repository } from "./setup.ts"
+import { session } from "./mcp.ts"
+import { packets } from "../../lib/test/packets.ts"
 
 test("The packed consumer renders the same SVG across hosts and isolates browser mounts", async (t) => {
-  mkdirSync(".local/tmp", { recursive: true });
-  const cwd = mkdtempSync(resolve(".local/var/js/consumer."));
-  const scratch = mkdtempSync(resolve(".local/tmp/compile."));
+  mkdirSync(".local/tmp", { recursive: true })
+  const cwd = mkdtempSync(resolve(".local/var/js/consumer."))
+  const scratch = mkdtempSync(resolve(".local/tmp/compile."))
   // The standalone process must not see the project's package or node_modules.
-  const isolated = mkdtempSync(join(tmpdir(), "moyo."));
+  const isolated = mkdtempSync(join(tmpdir(), "moyo."))
   t.after(() => {
-    for (const dir of [cwd, isolated, scratch]) rmSync(dir, { recursive: true, force: true });
-  });
-  const fixtures = "lib/test/consumer";
-  for (const dir of [cwd, isolated]) cpSync(fixtures, dir, { recursive: true });
-  writeFileSync(join(isolated, "sample.svg"), sample);
-  const source = decompile(sample);
-  const target = decompile(sample, { target: "#ZIGZ" });
+    for (const dir of [cwd, isolated, scratch]) rmSync(dir, { recursive: true, force: true })
+  })
+  const fixtures = "lib/test/consumer"
+  for (const dir of [cwd, isolated]) cpSync(fixtures, dir, { recursive: true })
+  writeFileSync(join(isolated, "sample.svg"), sample)
+  const source = decompile(sample)
+  const target = decompile(sample, { target: "#ZIGZ" })
   for (const dir of [cwd, isolated]) {
-    writeFileSync(join(dir, "imported.tsx"), source);
-    writeFileSync(join(dir, "target.tsx"), target);
+    writeFileSync(join(dir, "imported.tsx"), source)
+    writeFileSync(join(dir, "target.tsx"), target)
   }
   execFileSync(resolve(".local/var/js/node_modules/oxfmt/bin/oxfmt"), [
     "--no-ignore",
     "--check",
     join(cwd, "imported.tsx"),
     join(cwd, "target.tsx"),
-  ]);
-  const expected = readFileSync(join(cwd, "pacman.svg"), "utf8");
-  const archive = resolve(`.local/var/js/pkg/moyo-${pkg.version}.tgz`);
-  writeFileSync(join(cwd, "package.json"), '{"type":"module","private":true}');
+  ])
+  const expected = readFileSync(join(cwd, "pacman.svg"), "utf8")
+  const archive = resolve(`.local/var/js/pkg/moyo-${pkg.version}.tgz`)
+  writeFileSync(join(cwd, "package.json"), '{"type":"module","private":true}')
   execFileSync(
     "npm",
     [
@@ -55,30 +55,30 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       "typescript@6.0.3",
     ],
     { cwd },
-  );
-  const local = join(cwd, "node_modules");
-  const cli = join(local, "moyo/cli/index.js");
-  const packed = readFileSync(join(cwd, "node_modules/moyo/package.json"), "utf8");
-  assert.doesNotMatch(packed, /\.local\//);
+  )
+  const local = join(cwd, "node_modules")
+  const cli = join(local, "moyo/cli/index.js")
+  const packed = readFileSync(join(cwd, "node_modules/moyo/package.json"), "utf8")
+  assert.doesNotMatch(packed, /\.local\//)
 
   function check(binary: string, ...args: string[]): string {
-    return execFileSync(binary, args, { cwd: isolated, encoding: "utf8" });
+    return execFileSync(binary, args, { cwd: isolated, encoding: "utf8" })
   }
-  const guide = check(cli, "render", "copperplate.tsx");
-  const report = check(cli, "inspect", "copperplate.tsx", "inventory");
-  const inventory = JSON.parse(report).result;
-  assert.equal(inventory.laser.duplicateSegments, 7);
-  const copperplate = readFileSync(join(cwd, "copperplate.svg"), "utf8");
-  const { svg: guideSVG, provenance } = JSON.parse(guide);
-  const guideHashes = { geometryHash: provenance.geometryHash, styleHash: provenance.styleHash };
-  assert.equal(guideSVG, copperplate);
-  const baseline = check(cli, "render", "pacman.tsx");
-  const reference = JSON.parse(check(cli, "inspect", "pacman.tsx", "snapshot"));
-  const nodes = decodeScene(reference.snapshot).nodes;
-  const lines = readFileSync(join(cwd, "dots.tsx"), "utf8").split("\n");
-  const lineNumber = 1 + lines.findIndex((line) => line.includes('id="dot-2"'));
-  assert.equal(nodes.find((n) => n.stableKey === "#dot-2")?.source?.lineNumber, lineNumber);
-  const result = JSON.parse(baseline);
+  const guide = check(cli, "render", "copperplate.tsx")
+  const report = check(cli, "inspect", "copperplate.tsx", "inventory")
+  const inventory = JSON.parse(report).result
+  assert.equal(inventory.laser.duplicateSegments, 7)
+  const copperplate = readFileSync(join(cwd, "copperplate.svg"), "utf8")
+  const { svg: guideSVG, provenance } = JSON.parse(guide)
+  const guideHashes = { geometryHash: provenance.geometryHash, styleHash: provenance.styleHash }
+  assert.equal(guideSVG, copperplate)
+  const baseline = check(cli, "render", "pacman.tsx")
+  const reference = JSON.parse(check(cli, "inspect", "pacman.tsx", "snapshot"))
+  const nodes = decodeScene(reference.snapshot).nodes
+  const lines = readFileSync(join(cwd, "dots.tsx"), "utf8").split("\n")
+  const lineNumber = 1 + lines.findIndex((line) => line.includes('id="dot-2"'))
+  assert.equal(nodes.find((n) => n.stableKey === "#dot-2")?.source?.lineNumber, lineNumber)
+  const result = JSON.parse(baseline)
   const savedVariant = decodeVariant({
     schemaVersion: "moyo.variant/1",
     drawing: "pacman.tsx",
@@ -87,25 +87,22 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     profile: null,
     style: {},
     provenance: result.provenance,
-  });
-  writeFileSync(join(isolated, "pacman.json"), JSON.stringify(savedVariant));
-  const query = "distance(#dot-1,#dot-2)";
-  const measured = JSON.parse(check(cli, "inspect", "pacman.tsx", query)).result;
-  assert.equal(measured.length, 1);
-  assert.ok(Math.abs(measured[0].distanceMm - (6 * 25.4) / 96) < 1e-12);
-  assert.equal(result.svg, expected);
-  assert.equal(result.complete, true);
-  const spread = check(cli, "run", "spread.tsx");
-  assert.match(spread, /<use id="copy" xlink:href="#dot"\/>/);
-  assert.match(spread, /inkscape:label="Shapes"/);
-  assert.match(spread, /xmlns:xlink="http:\/\/www.w3.org\/1999\/xlink"/);
+  })
+  writeFileSync(join(isolated, "pacman.json"), JSON.stringify(savedVariant))
+  const query = "distance(#dot-1,#dot-2)"
+  const measured = JSON.parse(check(cli, "inspect", "pacman.tsx", query)).result
+  assert.equal(measured.length, 1)
+  assert.ok(Math.abs(measured[0].distanceMm - (6 * 25.4) / 96) < 1e-12)
+  assert.equal(result.svg, expected)
+  assert.equal(result.complete, true)
+  const spread = check(cli, "run", "spread.tsx")
+  assert.match(spread, /<use id="copy" xlink:href="#dot"\/>/)
+  assert.match(spread, /inkscape:label="Shapes"/)
+  assert.match(spread, /xmlns:xlink="http:\/\/www.w3.org\/1999\/xlink"/)
 
-  const compilers = [join(local, "typescript/bin/tsc"), resolve(".local/var/js/node_modules/typescript/bin/tsc")];
-  const preview = { revision: "r1", status: "ok", params: { paper: "a6", landscape: false, position: "right" } };
-  writeFileSync(
-    join(cwd, "scope.ts"),
-    'import "moyo";\n// @ts-expect-error The Prelude requires opt-in.\nvoid Canvas;',
-  );
+  const compilers = [join(local, "typescript/bin/tsc"), resolve(".local/var/js/node_modules/typescript/bin/tsc")]
+  const preview = { revision: "r1", status: "ok", params: { paper: "a6", landscape: false, position: "right" } }
+  writeFileSync(join(cwd, "scope.ts"), 'import "moyo";\n// @ts-expect-error The Prelude requires opt-in.\nvoid Canvas;')
   for (const jsx of ["react-jsx", "react-jsxdev"]) {
     writeFileSync(
       join(cwd, "tsconfig.json"),
@@ -124,33 +121,33 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
         },
         include: ["*.tsx", "*.ts"],
       }),
-    );
+    )
     for (const tsc of compilers) {
-      execFileSync(tsc, ["-p", "tsconfig.json"], { cwd, stdio: "inherit" });
+      execFileSync(tsc, ["-p", "tsconfig.json"], { cwd, stdio: "inherit" })
     }
-    const consumer = await import(pathToFileURL(join(cwd, jsx, "index.js")).href);
-    for (const packet of packets.slice(0, 3)) assert.deepEqual(consumer.decodeFeedback(packet), packet);
-    for (const packet of packets.slice(3, 5)) assert.deepEqual(consumer.decodeOverlay(packet), packet);
-    assert.deepEqual(consumer.decodeAttention(packets[5]), packets[5]);
-    assert.equal(consumer.svg, expected);
-    assert.deepEqual(consumer.preview, preview);
-    assert.deepEqual(consumer.gaps, measured);
-    assert.equal(consumer.copperplate, copperplate);
-    assert.deepEqual(consumer.inventory, inventory);
-    assert.equal(consumer.snapshot.schemaVersion, "moyo.scene/1");
-    assert.equal(consumer.snapshot.nodes.length, 74);
-    assert.equal(consumer.changes.verdict, "style-only");
-    assert.equal(consumer.changes.styleOnlyChanged[0].stableKey, "#frame");
-    assert.deepEqual(await consumer.guideHashes, guideHashes);
-    const { geometryHash, styleHash } = result.provenance;
-    assert.deepEqual(await consumer.digests, { geometryHash, styleHash });
+    const consumer = await import(pathToFileURL(join(cwd, jsx, "index.js")).href)
+    for (const packet of packets.slice(0, 3)) assert.deepEqual(consumer.decodeFeedback(packet), packet)
+    for (const packet of packets.slice(3, 5)) assert.deepEqual(consumer.decodeOverlay(packet), packet)
+    assert.deepEqual(consumer.decodeAttention(packets[5]), packets[5])
+    assert.equal(consumer.svg, expected)
+    assert.deepEqual(consumer.preview, preview)
+    assert.deepEqual(consumer.gaps, measured)
+    assert.equal(consumer.copperplate, copperplate)
+    assert.deepEqual(consumer.inventory, inventory)
+    assert.equal(consumer.snapshot.schemaVersion, "moyo.scene/1")
+    assert.equal(consumer.snapshot.nodes.length, 74)
+    assert.equal(consumer.changes.verdict, "style-only")
+    assert.equal(consumer.changes.styleOnlyChanged[0].stableKey, "#frame")
+    assert.deepEqual(await consumer.guideHashes, guideHashes)
+    const { geometryHash, styleHash } = result.provenance
+    assert.deepEqual(await consumer.digests, { geometryHash, styleHash })
     if (jsx === "react-jsxdev") {
-      assert.equal(consumer.location.lineNumber, lineNumber);
-      assert.equal(consumer.location.fileName, join(cwd, "dots.tsx"));
-    } else assert.equal(consumer.location, undefined);
+      assert.equal(consumer.location.lineNumber, lineNumber)
+      assert.equal(consumer.location.fileName, join(cwd, "dots.tsx"))
+    } else assert.equal(consumer.location, undefined)
   }
 
-  const standalone = join(isolated, "moyo");
+  const standalone = join(isolated, "moyo")
   execFileSync(
     "bun",
     [
@@ -165,42 +162,42 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       cli,
     ],
     { cwd: scratch },
-  );
-  const bad = readFileSync(join(isolated, "spread.tsx"), "utf8").replace("r={3}", 'stroke-wdith="2"');
-  writeFileSync(join(isolated, "bad.tsx"), bad);
-  writeFileSync(join(isolated, "data.svg"), "export default 1;");
+  )
+  const bad = readFileSync(join(isolated, "spread.tsx"), "utf8").replace("r={3}", 'stroke-wdith="2"')
+  writeFileSync(join(isolated, "bad.tsx"), bad)
+  writeFileSync(join(isolated, "data.svg"), "export default 1;")
   writeFileSync(
     join(isolated, "import.tsx"),
     'import value from "./data.svg"; import {SVG, Canvas} from "moyo"; export default <SVG canvas={Canvas({width:value,height:1})} />;',
-  );
-  const labelArgs = ["render", "label.tsx", "--set=paper=a4", "--set=landscape=true", "--set=position=right"];
-  const labelReport = check(cli, ...labelArgs);
-  const matrix = check(cli, "inspect", "parallel.tsx", "matrix");
-  const { cells, rules, axes } = JSON.parse(matrix).result;
-  assert.equal(cells.length, 22);
+  )
+  const labelArgs = ["render", "label.tsx", "--set=paper=a4", "--set=landscape=true", "--set=position=right"]
+  const labelReport = check(cli, ...labelArgs)
+  const matrix = check(cli, "inspect", "parallel.tsx", "matrix")
+  const { cells, rules, axes } = JSON.parse(matrix).result
+  assert.equal(cells.length, 22)
   assert.deepEqual(
     rules[0].targets,
     cells.slice(0, 12).map((cell: { variantId: string }) => cell.variantId),
-  );
-  assert.deepEqual(axes.nib.candidates, [2]);
-  const cellId = cells[0].variantId;
-  const cellArgs = ["render", "parallel.tsx", "--variant", cellId];
-  const cellReport = check(cli, ...cellArgs);
-  const batch = check(cli, "render", "parallel.tsx", "--matrix");
-  const sequence = check(cli, "diff", "parallel.tsx", "--sequence");
-  const repair = check(cli, "verify", "pair.tsx", "--matrix", "--fix");
-  assert.equal(JSON.parse(repair).patched, true);
+  )
+  assert.deepEqual(axes.nib.candidates, [2])
+  const cellId = cells[0].variantId
+  const cellArgs = ["render", "parallel.tsx", "--variant", cellId]
+  const cellReport = check(cli, ...cellArgs)
+  const batch = check(cli, "render", "parallel.tsx", "--matrix")
+  const sequence = check(cli, "diff", "parallel.tsx", "--sequence")
+  const repair = check(cli, "verify", "pair.tsx", "--matrix", "--fix")
+  assert.equal(JSON.parse(repair).patched, true)
   writeFileSync(
     join(isolated, "press.ts"),
     'import "./dots.js"; import {builtin} from "moyo/audit"; export default builtin.laser;',
-  );
-  const verifyArgs = ["verify", "pair.tsx", "--matrix", "--set=width=9", "--policy=press.ts"];
+  )
+  const verifyArgs = ["verify", "pair.tsx", "--matrix", "--set=width=9", "--policy=press.ts"]
   writeFileSync(
     join(isolated, "empty.ts"),
     'import "./dots.js"; import {policy} from "moyo/audit"; export default policy([]);',
-  );
-  const verified = check(cli, ...verifyArgs);
-  assert.equal(JSON.parse(verified).setFindings[0].status, "pass");
+  )
+  const verified = check(cli, ...verifyArgs)
+  assert.equal(JSON.parse(verified).setFindings[0].status, "pass")
   const cell = decodeVariant({
     schemaVersion: "moyo.variant/1",
     matrix: "parallel.tsx",
@@ -210,30 +207,30 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     style: {},
     precision: 4,
     provenance: JSON.parse(cellReport).provenance,
-  });
-  writeFileSync(join(isolated, "cell.json"), JSON.stringify(cell));
+  })
+  writeFileSync(join(isolated, "cell.json"), JSON.stringify(cell))
   writeFileSync(
     join(isolated, "pen.tsx"),
     readFileSync(join(isolated, "parallel.tsx"), "utf8").replace(/^import .*\n/, ""),
-  );
-  assert.match(JSON.parse(labelReport).svg, /cx="292"/);
-  const implicit = readFileSync(join(isolated, "label.tsx"), "utf8").replace(/^import .*\n/, "");
-  writeFileSync(join(isolated, "implicit.tsx"), implicit);
-  const labelNodes = JSON.parse(check(cli, "inspect", "implicit.tsx", "snapshot")).snapshot.nodes;
+  )
+  assert.match(JSON.parse(labelReport).svg, /cx="292"/)
+  const implicit = readFileSync(join(isolated, "label.tsx"), "utf8").replace(/^import .*\n/, "")
+  writeFileSync(join(isolated, "implicit.tsx"), implicit)
+  const labelNodes = JSON.parse(check(cli, "inspect", "implicit.tsx", "snapshot")).snapshot.nodes
   assert.equal(
     labelNodes.at(-1).source.lineNumber,
     1 + implicit.split("\n").findIndex((line) => line.includes('id="mark"')),
-  );
-  writeFileSync(join(isolated, "label"), "#!/usr/bin/env -S moyo run\n" + implicit);
-  linkSync(join(isolated, "label"), join(isolated, "alias.svg"));
-  writeFileSync(join(isolated, "size.ts"), "export const sheet: Canvas = Canvas(Paper.a6);");
-  mkdirSync(join(isolated, "v1.2"));
+  )
+  writeFileSync(join(isolated, "label"), "#!/usr/bin/env -S moyo run\n" + implicit)
+  linkSync(join(isolated, "label"), join(isolated, "alias.svg"))
+  writeFileSync(join(isolated, "size.ts"), "export const sheet: Canvas = Canvas(Paper.a6);")
+  mkdirSync(join(isolated, "v1.2"))
   writeFileSync(
     join(isolated, "v1.2", "card"),
     `#!/usr/bin/env -S moyo run
     import {sheet} from "../size.js";
     export default <SVG canvas={sheet}><circle r={1}/></SVG>;`,
-  );
+  )
   writeFileSync(
     join(isolated, "scope.tsx"),
     `
@@ -244,81 +241,81 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     if ("Canvas" in globalThis) throw Error("Leaked binding.");
     export default <SVG canvas={sheet}><Layer />{dot(Grid(sheet.inner, 2, 5).rows)}</SVG>;
   `,
-  );
-  const scope = check(cli, "run", "scope.tsx");
-  const repo = join(isolated, "repo");
-  const { commit } = repository(repo, "sha256");
-  cpSync(join(isolated, "scope.tsx"), join(repo, "scope.tsx"));
-  cpSync(join(isolated, "size.ts"), join(repo, "size.ts"));
-  commit();
-  writeFileSync(join(repo, "size.ts"), "export const sheet: Canvas = Canvas(Paper.a4);");
-  const historical = check(cli, "diff", "repo/scope.tsx", "--baseline=git:HEAD");
-  assert.equal(JSON.parse(historical).diff.sizeDiff, true);
-  assert.match(scope, /<g id="local"\/>/);
-  assert.match(scope, /<circle cx="14"/);
-  let face: Buffer | undefined;
+  )
+  const scope = check(cli, "run", "scope.tsx")
+  const repo = join(isolated, "repo")
+  const { commit } = repository(repo, "sha256")
+  cpSync(join(isolated, "scope.tsx"), join(repo, "scope.tsx"))
+  cpSync(join(isolated, "size.ts"), join(repo, "size.ts"))
+  commit()
+  writeFileSync(join(repo, "size.ts"), "export const sheet: Canvas = Canvas(Paper.a4);")
+  const historical = check(cli, "diff", "repo/scope.tsx", "--baseline=git:HEAD")
+  assert.equal(JSON.parse(historical).diff.sizeDiff, true)
+  assert.match(scope, /<g id="local"\/>/)
+  assert.match(scope, /<circle cx="14"/)
+  let face: Buffer | undefined
   for (const binary of [cli, standalone]) {
     const samples = Array.from({ length: 10 }, () => {
-      const start = performance.now();
-      const svg = check(binary, "run", "pacman.tsx");
-      const elapsed = performance.now() - start;
-      assert.equal(svg, expected);
-      return elapsed;
-    }).toSorted((a, b) => a - b);
-    const median = ((samples[4] ?? 0) + (samples[5] ?? 0)) / 2;
-    t.diagnostic((binary === cli ? "Node" : "Bun") + " cold run median over 10 processes " + median.toFixed(2) + " ms");
-    await session(binary, isolated);
+      const start = performance.now()
+      const svg = check(binary, "run", "pacman.tsx")
+      const elapsed = performance.now() - start
+      assert.equal(svg, expected)
+      return elapsed
+    }).toSorted((a, b) => a - b)
+    const median = ((samples[4] ?? 0) + (samples[5] ?? 0)) / 2
+    t.diagnostic((binary === cli ? "Node" : "Bun") + " cold run median over 10 processes " + median.toFixed(2) + " ms")
+    await session(binary, isolated)
     const png = spawnSync(binary, ["render", "pacman.tsx", "--output=face.png", "--overwrite"], {
       cwd: isolated,
       encoding: "utf8",
-    });
+    })
     if (png.status === 0) {
-      const bytes = readFileSync(join(isolated, "face.png"));
-      assert.equal(JSON.parse(png.stdout).bytes, bytes.length);
-      if (face) assert.deepEqual(bytes, face);
-      face = bytes;
+      const bytes = readFileSync(join(isolated, "face.png"))
+      assert.equal(JSON.parse(png.stdout).bytes, bytes.length)
+      if (face) assert.deepEqual(bytes, face)
+      face = bytes
     } else {
-      assert.equal(png.status, 6, png.stderr);
-      assert.equal(JSON.parse(png.stdout).diagnostics[0].code, "backend-unavailable");
-      assert.ok(spawnSync("rsvg-convert", ["--version"]).error);
+      assert.equal(png.status, 6, png.stderr)
+      assert.equal(JSON.parse(png.stdout).diagnostics[0].code, "backend-unavailable")
+      assert.ok(spawnSync("rsvg-convert", ["--version"]).error)
     }
-    assert.equal(check(binary, "diff", "repo/scope.tsx", "--baseline=git:HEAD"), historical);
-    assert.equal(check(binary, "run", "scope.tsx"), scope);
-    assert.equal(check(binary, "inspect", "pen.tsx", "matrix"), matrix);
-    assert.equal(check(binary, ...cellArgs), cellReport);
-    assert.equal(check(binary, "render", "parallel.tsx", "--matrix"), batch);
-    assert.equal(check(binary, "diff", "parallel.tsx", "--sequence"), sequence);
-    assert.equal(check(binary, "verify", "pair.tsx", "--matrix", "--fix"), repair);
-    assert.equal(JSON.parse(check(binary, "diff", "cell.json", "cell.json")).diff.mode, "variant");
-    const guarded = check(binary, "verify", "cell.json", "--baseline=parallel.tsx", "--lock=#band", "--lock", cellId);
-    assert.deepEqual(JSON.parse(guarded).lockViolations, []);
-    assert.equal(JSON.parse(check(binary, "diff", "cell.json", "--baseline=parallel.tsx")).diff.verdict, "identical");
-    assert.equal(JSON.parse(check(binary, "diff", "pacman.json", "pacman.tsx")).diff.verdict, "identical");
-    assert.equal(check(binary, ...verifyArgs), verified);
+    assert.equal(check(binary, "diff", "repo/scope.tsx", "--baseline=git:HEAD"), historical)
+    assert.equal(check(binary, "run", "scope.tsx"), scope)
+    assert.equal(check(binary, "inspect", "pen.tsx", "matrix"), matrix)
+    assert.equal(check(binary, ...cellArgs), cellReport)
+    assert.equal(check(binary, "render", "parallel.tsx", "--matrix"), batch)
+    assert.equal(check(binary, "diff", "parallel.tsx", "--sequence"), sequence)
+    assert.equal(check(binary, "verify", "pair.tsx", "--matrix", "--fix"), repair)
+    assert.equal(JSON.parse(check(binary, "diff", "cell.json", "cell.json")).diff.mode, "variant")
+    const guarded = check(binary, "verify", "cell.json", "--baseline=parallel.tsx", "--lock=#band", "--lock", cellId)
+    assert.deepEqual(JSON.parse(guarded).lockViolations, [])
+    assert.equal(JSON.parse(check(binary, "diff", "cell.json", "--baseline=parallel.tsx")).diff.verdict, "identical")
+    assert.equal(JSON.parse(check(binary, "diff", "pacman.json", "pacman.tsx")).diff.verdict, "identical")
+    assert.equal(check(binary, ...verifyArgs), verified)
     assert.deepEqual(
       JSON.parse(check(binary, "verify", "pacman.tsx", "--policy=empty.ts")).provenance,
       result.provenance,
-    );
-    assert.equal(check(binary, "render", "cell.json"), cellReport);
-    assert.deepEqual(JSON.parse(check(binary, "verify", "cell.json")).provenance, cell.provenance);
-    assert.equal(check(binary, "run", "implicit.tsx", ...labelArgs.slice(2)), JSON.parse(labelReport).svg);
-    rmSync(join(isolated, "label.svg"), { force: true });
-    assert.equal(check(binary, "run", "label", "--save"), "");
-    const card = JSON.parse(check(binary, "render", "v1.2/card"));
-    assert.equal(card.provenance.drawing, "v1.2/card");
-    assert.match(card.svg, /<circle r="1"/);
+    )
+    assert.equal(check(binary, "render", "cell.json"), cellReport)
+    assert.deepEqual(JSON.parse(check(binary, "verify", "cell.json")).provenance, cell.provenance)
+    assert.equal(check(binary, "run", "implicit.tsx", ...labelArgs.slice(2)), JSON.parse(labelReport).svg)
+    rmSync(join(isolated, "label.svg"), { force: true })
+    assert.equal(check(binary, "run", "label", "--save"), "")
+    const card = JSON.parse(check(binary, "render", "v1.2/card"))
+    assert.equal(card.provenance.drawing, "v1.2/card")
+    assert.match(card.svg, /<circle r="1"/)
     for (const flags of [
       ["--save"],
       ["--output", "alias.svg", "--overwrite"],
       ["--output", "label.tsx", "--overwrite"],
     ]) {
-      const conflict = spawnSync(binary, ["run", "label", ...flags], { cwd: isolated, encoding: "utf8" });
-      assert.equal(conflict.status, 6);
-      assert.equal(conflict.stdout, "");
+      const conflict = spawnSync(binary, ["run", "label", ...flags], { cwd: isolated, encoding: "utf8" })
+      assert.equal(conflict.status, 6)
+      assert.equal(conflict.stdout, "")
     }
-    assert.equal(readFileSync(join(isolated, "label.svg"), "utf8"), check(binary, "run", "label.tsx"));
-    assert.equal(check(binary, ...labelArgs), labelReport);
-    const contracts = JSON.parse(check(binary, "--version")).contracts;
+    assert.equal(readFileSync(join(isolated, "label.svg"), "utf8"), check(binary, "run", "label.tsx"))
+    assert.equal(check(binary, ...labelArgs), labelReport)
+    const contracts = JSON.parse(check(binary, "--version")).contracts
     for (const version of [
       "moyo.scene/1",
       "moyo.baseline/1",
@@ -329,36 +326,36 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       "moyo.overlay/1",
       "moyo.attention/1",
     ])
-      assert.ok(contracts.includes(version));
-    assert.equal(check(binary, "render", "--variant", "pacman.json"), baseline);
-    const inline = check(binary, "inspect", "pacman.tsx", "snapshot");
-    assert.equal(check(binary, "inspect", "pacman.tsx", "snapshot"), inline);
-    const current = JSON.parse(inline);
-    const snapshot = decodeScene(current.snapshot);
+      assert.ok(contracts.includes(version))
+    assert.equal(check(binary, "render", "--variant", "pacman.json"), baseline)
+    const inline = check(binary, "inspect", "pacman.tsx", "snapshot")
+    assert.equal(check(binary, "inspect", "pacman.tsx", "snapshot"), inline)
+    const current = JSON.parse(inline)
+    const snapshot = decodeScene(current.snapshot)
     // The JSX transformer can omit source locations. Compare every location that it supplies.
     const expectedNodes = nodes.map(({ source: location, ...node }, i) =>
       snapshot.nodes[i]?.source ? { ...node, source: location } : node,
-    );
-    assert.deepEqual(current, { ...reference, snapshot: { ...reference.snapshot, nodes: expectedNodes } });
-    const installed = check(binary, "inspect", "pacman.tsx", "snapshot", "--output", "saved.json", "--overwrite");
-    const saved = readFileSync(join(isolated, "saved.json"), "utf8");
-    assert.equal(JSON.parse(installed).bytes, Buffer.byteLength(saved));
+    )
+    assert.deepEqual(current, { ...reference, snapshot: { ...reference.snapshot, nodes: expectedNodes } })
+    const installed = check(binary, "inspect", "pacman.tsx", "snapshot", "--output", "saved.json", "--overwrite")
+    const saved = readFileSync(join(isolated, "saved.json"), "utf8")
+    assert.equal(JSON.parse(installed).bytes, Buffer.byteLength(saved))
     assert.deepEqual(JSON.parse(saved), {
       schemaVersion: "moyo.baseline/1",
       snapshot,
       provenance: current.provenance,
-    });
-    assert.equal(check(binary, "inspect", "copperplate.tsx", "inventory"), report);
-    assert.deepEqual(JSON.parse(check(binary, "inspect", "pacman.tsx", query)).result, measured);
-    assert.equal(JSON.parse(check(binary, "derender", "sample.svg")).tsx, source);
-    assert.equal(JSON.parse(check(binary, "derender", "sample.svg", "--target", "#ZIGZ")).tsx, target);
-    const stdin = execFileSync(binary, ["derender", "-"], { cwd: isolated, encoding: "utf8", input: sample });
-    assert.equal(JSON.parse(stdin).tsx, source);
-    assert.equal(check(binary, "run", "imported.tsx"), roundtrip(sample));
-    assert.equal(check(binary, "run", "target.tsx"), exportSVG(extract(evaluate(sample), "#ZIGZ")));
-    assert.equal(check(binary, "render", "pacman.tsx"), baseline);
-    assert.equal(check(binary, "render", "copperplate.tsx"), guide);
-    assert.equal(check(binary, "run", "copperplate.tsx"), copperplate);
+    })
+    assert.equal(check(binary, "inspect", "copperplate.tsx", "inventory"), report)
+    assert.deepEqual(JSON.parse(check(binary, "inspect", "pacman.tsx", query)).result, measured)
+    assert.equal(JSON.parse(check(binary, "derender", "sample.svg")).tsx, source)
+    assert.equal(JSON.parse(check(binary, "derender", "sample.svg", "--target", "#ZIGZ")).tsx, target)
+    const stdin = execFileSync(binary, ["derender", "-"], { cwd: isolated, encoding: "utf8", input: sample })
+    assert.equal(JSON.parse(stdin).tsx, source)
+    assert.equal(check(binary, "run", "imported.tsx"), roundtrip(sample))
+    assert.equal(check(binary, "run", "target.tsx"), exportSVG(extract(evaluate(sample), "#ZIGZ")))
+    assert.equal(check(binary, "render", "pacman.tsx"), baseline)
+    assert.equal(check(binary, "render", "copperplate.tsx"), guide)
+    assert.equal(check(binary, "run", "copperplate.tsx"), copperplate)
     for (const angle of [55, 60, 58])
       for (const row of [1, 2]) {
         const output = check(
@@ -368,29 +365,29 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
           `pitch(#slant-row-${row})`,
           "--set",
           `slant=${angle}`,
-        );
-        const { result: gaps } = JSON.parse(output);
-        assert.equal(gaps.length, 14);
-        for (const gap of gaps) assert.ok(Math.abs(gap - 6) < 0.01);
+        )
+        const { result: gaps } = JSON.parse(output)
+        assert.equal(gaps.length, 14)
+        for (const gap of gaps) assert.ok(Math.abs(gap - 6) < 0.01)
       }
-    assert.equal(check(binary, "run", "pacman.tsx"), expected);
-    assert.equal(check(binary, "run", "spread.tsx"), spread);
-    const invalid = spawnSync(binary, ["render", "bad.tsx"], { cwd: isolated, encoding: "utf8" });
-    assert.equal(invalid.status, 2);
-    assert.match(invalid.stderr, /stroke-wdith/);
-    const data = spawnSync(binary, ["render", "import.tsx"], { cwd: isolated, encoding: "utf8" });
-    assert.equal(data.status, 2);
-    assert.equal(JSON.parse(data.stdout).diagnostics[0].code, "invalid-input");
+    assert.equal(check(binary, "run", "pacman.tsx"), expected)
+    assert.equal(check(binary, "run", "spread.tsx"), spread)
+    const invalid = spawnSync(binary, ["render", "bad.tsx"], { cwd: isolated, encoding: "utf8" })
+    assert.equal(invalid.status, 2)
+    assert.match(invalid.stderr, /stroke-wdith/)
+    const data = spawnSync(binary, ["render", "import.tsx"], { cwd: isolated, encoding: "utf8" })
+    assert.equal(data.status, 2)
+    assert.equal(JSON.parse(data.stdout).diagnostics[0].code, "invalid-input")
   }
 
-  cpSync("lib/test/browser/mount.ts", join(cwd, "mount.ts"));
-  writeFileSync(join(cwd, "browser.ts"), 'export * from "./index.js"; export * from "./mount.js";');
+  cpSync("lib/test/browser/mount.ts", join(cwd, "mount.ts"))
+  writeFileSync(join(cwd, "browser.ts"), 'export * from "./index.js"; export * from "./mount.js";')
   for (const tsc of compilers) {
-    execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--lib", "ES2024,DOM"], { cwd, stdio: "inherit" });
+    execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--lib", "ES2024,DOM"], { cwd, stdio: "inherit" })
   }
-  execFileSync("bun", ["build", "browser.ts", "--target=browser", "--format=esm", "--outfile=browser.js"], { cwd });
-  rmSync(join(cwd, "scope.ts"));
-  writeFileSync(join(cwd, "implicit.tsx"), implicit);
+  execFileSync("bun", ["build", "browser.ts", "--target=browser", "--format=esm", "--outfile=browser.js"], { cwd })
+  rmSync(join(cwd, "scope.ts"))
+  writeFileSync(join(cwd, "implicit.tsx"), implicit)
   writeFileSync(
     join(cwd, "checks.tsx"),
     `
@@ -421,47 +418,47 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       }
     });
   `,
-  );
+  )
   for (const tsc of compilers) {
     execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--types", "moyo/prelude", "--lib", "ES2024,DOM"], {
       cwd,
       stdio: "inherit",
-    });
+    })
   }
-  writeFileSync(join(isolated, "dots.ts"), "export const value=1;");
+  writeFileSync(join(isolated, "dots.ts"), "export const value=1;")
   for (const binary of [cli, standalone]) {
-    const invalid = spawnSync(binary, ["render", "pacman.tsx"], { cwd: isolated, encoding: "utf8" });
-    assert.equal(invalid.status, 2);
-    assert.equal(JSON.parse(invalid.stdout).diagnostics[0].code, "ambiguous-import");
+    const invalid = spawnSync(binary, ["render", "pacman.tsx"], { cwd: isolated, encoding: "utf8" })
+    assert.equal(invalid.status, 2)
+    assert.equal(JSON.parse(invalid.stdout).diagnostics[0].code, "ambiguous-import")
   }
-  const { chromium }: typeof import("playwright") = createRequire(resolve(pkg.bin.moyo))("playwright");
-  const browser = await chromium.launch();
+  const { chromium }: typeof import("playwright") = createRequire(resolve(pkg.bin.moyo))("playwright")
+  const browser = await chromium.launch()
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage()
     await page.route("https://moyo.test/**", (route) =>
       route.request().url().endsWith("browser.js")
         ? route.fulfill({ path: join(cwd, "browser.js"), contentType: "text/javascript" })
         : route.fulfill({ body: "<!doctype html>", contentType: "text/html" }),
-    );
-    await page.goto("https://moyo.test/");
+    )
+    await page.goto("https://moyo.test/")
     const rendered = await page.evaluate(
       async ({ url, input, variant, messages, raster }) => {
-        const module = await import(url);
-        const canvas = document.createElement("canvas");
+        const module = await import(url)
+        const canvas = document.createElement("canvas")
         async function pixels(bytes: Uint8Array<ArrayBuffer>) {
-          const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-          canvas.width = bitmap.width;
-          canvas.height = bitmap.height;
-          const context = canvas.getContext("2d");
-          if (!context) throw Error("No 2D context.");
-          context.drawImage(bitmap, 0, 0);
-          bitmap.close();
+          const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }))
+          canvas.width = bitmap.width
+          canvas.height = bitmap.height
+          const context = canvas.getContext("2d")
+          if (!context) throw Error("No 2D context.")
+          context.drawImage(bitmap, 0, 0)
+          bitmap.close()
           return [
             canvas.width,
             canvas.height,
             ...context.getImageData(50, 45, 1, 1).data,
             context.getImageData(80, 23, 1, 1).data[3],
-          ];
+          ]
         }
         return {
           browserPNG: await pixels(await module.face()),
@@ -487,7 +484,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
           snapshot: module.snapshot,
           changes: module.changes,
           guideHashes: await module.guideHashes,
-        };
+        }
       },
       {
         url: "https://moyo.test/browser.js",
@@ -496,12 +493,12 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
         messages: packets,
         raster: face && Array.from(face),
       },
-    );
-    assert.deepEqual(rendered.browserPNG, [180, 90, 128, 0, 128, 255, 0]);
-    if (face) assert.deepEqual(rendered.hostPNG, rendered.browserPNG);
-    assert.deepEqual(rendered.packets, packets);
-    const keys = ["#left_rib", "#right_rib", "#copy"];
-    assert.deepEqual(rendered.preview, preview);
+    )
+    assert.deepEqual(rendered.browserPNG, [180, 90, 128, 0, 128, 255, 0])
+    if (face) assert.deepEqual(rendered.hostPNG, rendered.browserPNG)
+    assert.deepEqual(rendered.packets, packets)
+    const keys = ["#left_rib", "#right_rib", "#copy"]
+    assert.deepEqual(rendered.preview, preview)
     assert.deepEqual(rendered.mounts, {
       samples: [
         { keys, fill: "rgb(255, 0, 0)", width: 5, isolated: true },
@@ -510,57 +507,57 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       rejected: true,
       replaced: true,
       origin: "derendered",
-    });
-    assert.equal(rendered.imported, roundtrip(sample));
-    assert.deepEqual(rendered.variant, savedVariant);
-    const { before, after, snapshot, expected: label, mismatch, stale } = rendered.measurements;
-    assert.deepEqual(before, ["needs-dom"]);
-    assert.equal(rendered.measurements.hidden, "unknown");
-    assert.deepEqual(after, before);
-    assert.ok(stale && mismatch);
-    assert.ok(rendered.measurements.disconnected);
-    const enriched = decodeScene(snapshot);
-    assert.equal(enriched.sourceSha256, "f".repeat(64));
-    assert.ok(enriched.previewPNG);
-    const previewBytes = Buffer.from(enriched.previewPNG, "base64");
-    assert.equal(previewBytes.readUInt32BE(16), 756);
-    assert.equal(previewBytes.readUInt32BE(20), 378);
-    const byId = (id: string) => enriched.nodes.find((node) => node.id === id);
-    assert.ok(label.w > 0 && label.h > 0);
+    })
+    assert.equal(rendered.imported, roundtrip(sample))
+    assert.deepEqual(rendered.variant, savedVariant)
+    const { before, after, snapshot, expected: label, mismatch, stale } = rendered.measurements
+    assert.deepEqual(before, ["needs-dom"])
+    assert.equal(rendered.measurements.hidden, "unknown")
+    assert.deepEqual(after, before)
+    assert.ok(stale && mismatch)
+    assert.ok(rendered.measurements.disconnected)
+    const enriched = decodeScene(snapshot)
+    assert.equal(enriched.sourceSha256, "f".repeat(64))
+    assert.ok(enriched.previewPNG)
+    const previewBytes = Buffer.from(enriched.previewPNG, "base64")
+    assert.equal(previewBytes.readUInt32BE(16), 756)
+    assert.equal(previewBytes.readUInt32BE(20), 378)
+    const byId = (id: string) => enriched.nodes.find((node) => node.id === id)
+    assert.ok(label.w > 0 && label.h > 0)
     for (const id of ["label", "group"]) {
-      assert.deepEqual(byId(id)?.geometryBboxMm, label);
-      assert.deepEqual(byId(id)?.inkBboxMm, label);
-      assert.deepEqual(byId(id)?.bboxKind, { geometry: "dom", stroke: "analytic", ink: "dom" });
+      assert.deepEqual(byId(id)?.geometryBboxMm, label)
+      assert.deepEqual(byId(id)?.inkBboxMm, label)
+      assert.deepEqual(byId(id)?.bboxKind, { geometry: "dom", stroke: "analytic", ink: "dom" })
     }
-    assert.equal(byId("dot")?.bboxKind.geometry, "analytic");
-    assert.equal(byId("tilted")?.conservative, true);
-    assert.equal(enriched.nodes[0]?.conservative, true);
-    assert.equal(enriched.nodes[0]?.bboxKind.geometry, "dom");
-    assert.equal(enriched.nodes[0]?.bboxKind.ink, "unknown");
-    for (const id of ["clipped", "outlined", "word", "copy"]) assert.equal(byId(id)?.bboxKind.geometry, "dom");
-    assert.equal(byId("clipped")?.bboxKind.ink, "unknown");
-    assert.equal(byId("filtered")?.bboxKind.ink, "unknown");
-    assert.equal(byId("line")?.bboxKind.ink, "dom");
-    assert.equal(byId("outlined")?.bboxKind.stroke, "unknown");
-    assert.equal(byId("unit")?.bboxKind.geometry, "unknown");
-    assert.equal(rendered.source, source);
-    assert.equal(rendered.target, target);
+    assert.equal(byId("dot")?.bboxKind.geometry, "analytic")
+    assert.equal(byId("tilted")?.conservative, true)
+    assert.equal(enriched.nodes[0]?.conservative, true)
+    assert.equal(enriched.nodes[0]?.bboxKind.geometry, "dom")
+    assert.equal(enriched.nodes[0]?.bboxKind.ink, "unknown")
+    for (const id of ["clipped", "outlined", "word", "copy"]) assert.equal(byId(id)?.bboxKind.geometry, "dom")
+    assert.equal(byId("clipped")?.bboxKind.ink, "unknown")
+    assert.equal(byId("filtered")?.bboxKind.ink, "unknown")
+    assert.equal(byId("line")?.bboxKind.ink, "dom")
+    assert.equal(byId("outlined")?.bboxKind.stroke, "unknown")
+    assert.equal(byId("unit")?.bboxKind.geometry, "unknown")
+    assert.equal(rendered.source, source)
+    assert.equal(rendered.target, target)
     assert.deepEqual(
       rendered.rejected,
       unsafe.map(() => true),
-    );
-    assert.equal(rendered.svg, expected);
-    assert.deepEqual(rendered.gaps, measured);
-    assert.equal(rendered.copperplate, copperplate);
-    assert.deepEqual(rendered.inventory, inventory);
-    assert.equal(rendered.snapshot.nodes.length, 74);
-    assert.equal(rendered.changes.verdict, "style-only");
-    assert.equal(rendered.changes.styleOnlyChanged[0].after.fill, "#dbeafe");
-    assert.equal(rendered.snapshot.nodes.at(-1).strokeWidthParam, "frameWidth");
-    assert.deepEqual(rendered.guideHashes, guideHashes);
-    const { geometryHash, styleHash } = result.provenance;
-    assert.deepEqual(rendered.hashes, { geometryHash, styleHash });
+    )
+    assert.equal(rendered.svg, expected)
+    assert.deepEqual(rendered.gaps, measured)
+    assert.equal(rendered.copperplate, copperplate)
+    assert.deepEqual(rendered.inventory, inventory)
+    assert.equal(rendered.snapshot.nodes.length, 74)
+    assert.equal(rendered.changes.verdict, "style-only")
+    assert.equal(rendered.changes.styleOnlyChanged[0].after.fill, "#dbeafe")
+    assert.equal(rendered.snapshot.nodes.at(-1).strokeWidthParam, "frameWidth")
+    assert.deepEqual(rendered.guideHashes, guideHashes)
+    const { geometryHash, styleHash } = result.provenance
+    assert.deepEqual(rendered.hashes, { geometryHash, styleHash })
   } finally {
-    await browser.close();
+    await browser.close()
   }
-});
+})

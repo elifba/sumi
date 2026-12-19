@@ -1,9 +1,9 @@
-import { dialects, type RenderOptions } from "./extension.js";
-import { transforms, type Transform } from "./transform.js";
-import { decimal, length, list } from "./number.js";
-import { declarations, isGeometric, paint, type Rule } from "./style.js";
-import { parsePath, type PathData } from "./path.js";
-import { attribute, tagName, type Tag } from "./vocabulary.js";
+import { dialects, type RenderOptions } from "./extension.js"
+import { transforms, type Transform } from "./transform.js"
+import { decimal, length, list } from "./number.js"
+import { declarations, isGeometric, paint, type Rule } from "./style.js"
+import { parsePath, type PathData } from "./path.js"
+import { attribute, tagName, type Tag } from "./vocabulary.js"
 import {
   element,
   imported,
@@ -14,147 +14,146 @@ import {
   type HandleData,
   type NodeMeta,
   type VNode,
-} from "./vnode.js";
+} from "./vnode.js"
 
-type Leaf = Extract<VNode, { text: string }>;
+type Leaf = Extract<VNode, { text: string }>
 export type Occurrence = {
-  kind: "element";
-  tag: string;
-  original: ElementNode;
-  path?: PathData;
-  points?: readonly number[];
-  viewBox?: readonly number[];
-  transforms?: readonly Transform[];
-  strokeWidth?: number;
-  dash?: readonly number[];
-  css: Record<string, string>;
-  attrs: Record<string, string>;
-  children: (Leaf | Occurrence)[];
-  meta: NodeMeta;
-};
+  kind: "element"
+  tag: string
+  original: ElementNode
+  path?: PathData
+  points?: readonly number[]
+  viewBox?: readonly number[]
+  transforms?: readonly Transform[]
+  strokeWidth?: number
+  dash?: readonly number[]
+  css: Record<string, string>
+  attrs: Record<string, string>
+  children: (Leaf | Occurrence)[]
+  meta: NodeMeta
+}
 export type PreRender = {
-  precision: number;
-  prolog: Leaf[];
-  root: Occurrence;
-  original: ElementNode;
-  ids: Map<string, Occurrence>;
-  handles: ReadonlyMap<string, { data: HandleData; ancestors: readonly Occurrence[] }>;
-  rules: Rule[];
-  warnings: string[];
-};
+  precision: number
+  prolog: Leaf[]
+  root: Occurrence
+  original: ElementNode
+  ids: Map<string, Occurrence>
+  handles: ReadonlyMap<string, { data: HandleData; ancestors: readonly Occurrence[] }>
+  rules: Rule[]
+  warnings: string[]
+}
 
 function resolve(name: string, scope: string[]): string {
-  let index = scope.length;
-  const relative = name.startsWith("./") || name.startsWith("../");
-  if (name.startsWith("./")) name = name.slice(2);
+  let index = scope.length
+  const relative = name.startsWith("./") || name.startsWith("../")
+  if (name.startsWith("./")) name = name.slice(2)
   else
     while (name.startsWith("../")) {
-      name = name.slice(3);
-      if (--index < 0) throw new TypeError("ID scope escapes the document.");
+      name = name.slice(3)
+      if (--index < 0) throw new TypeError("ID scope escapes the document.")
     }
-  if (!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(name)) throw new TypeError(`Invalid ID ${name}.`);
-  const prefix = relative && index ? scope[index - 1] : undefined;
-  if (!prefix) return name;
-  return prefix.startsWith("-") ? name + prefix : prefix + "_" + name;
+  if (!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(name)) throw new TypeError(`Invalid ID ${name}.`)
+  const prefix = relative && index ? scope[index - 1] : undefined
+  if (!prefix) return name
+  return prefix.startsWith("-") ? name + prefix : prefix + "_" + name
 }
 
 function childScope(node: VNode, parent: string[]): string[] {
-  let scope = parent;
+  let scope = parent
   for (const { id, key } of iterations.get(node) ?? []) {
-    const prefix = id === undefined ? (scope.at(-1) ?? "") : resolve(id, scope);
-    scope = [...scope, prefix + "-" + key];
+    const prefix = id === undefined ? (scope.at(-1) ?? "") : resolve(id, scope)
+    scope = [...scope, prefix + "-" + key]
   }
-  return scope;
+  return scope
 }
 
 function xml(text: string): string {
   if (typeof text !== "string" || /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u.test(text))
-    throw new TypeError("Invalid XML text.");
-  return text;
+    throw new TypeError("Invalid XML text.")
+  return text
 }
 
 function leaf(node: Leaf): Leaf {
-  const text = xml(node.text);
+  const text = xml(node.text)
   if (node.kind === "comment" && (text.includes("--") || text.endsWith("-")))
-    throw new TypeError("Invalid XML comment.");
-  if (node.kind === "cdata" && text.includes("]]>")) throw new TypeError("Invalid CDATA.");
+    throw new TypeError("Invalid XML comment.")
+  if (node.kind === "cdata" && text.includes("]]>")) throw new TypeError("Invalid CDATA.")
   if (node.kind === "xml-decl" && !/^version="1\.0"(?: encoding="UTF-8")?(?: standalone="(?:yes|no)")?$/.test(text))
-    throw new TypeError("Invalid XML declaration.");
-  return node;
+    throw new TypeError("Invalid XML declaration.")
+  return node
 }
 
 function format(tag: Tag, key: string, value: unknown, scope: string[], precision: number): string {
-  const kind = attribute(tag, key);
-  if (!kind) throw new TypeError(`Unknown attribute ${key} on <${tag}>.`);
+  const kind = attribute(tag, key)
+  if (!kind) throw new TypeError(`Unknown attribute ${key} on <${tag}>.`)
   if (kind === "length") {
-    const text = length(value, precision);
+    const text = length(value, precision)
     if (["width", "height", "r", "rx", "ry", "stroke-width"].includes(key) && parseFloat(String(value)) < 0)
-      throw new RangeError(`Negative ${key}.`);
-    return text;
+      throw new RangeError(`Negative ${key}.`)
+    return text
   }
-  if (kind === "list") return list(value, precision).text;
-  if (kind === "number" && typeof value === "number") return decimal(value, precision);
-  if (kind === "class" && Array.isArray(value))
-    value = value.filter((item) => item !== false && item != null).join(" ");
-  if (typeof value !== "string" || kind === "number") throw new TypeError(`Invalid ${key} value.`);
-  if (kind === "paint") return paint(value);
-  if (key === "id") return resolve(value, scope);
+  if (kind === "list") return list(value, precision).text
+  if (kind === "number" && typeof value === "number") return decimal(value, precision)
+  if (kind === "class" && Array.isArray(value)) value = value.filter((item) => item !== false && item != null).join(" ")
+  if (typeof value !== "string" || kind === "number") throw new TypeError(`Invalid ${key} value.`)
+  if (kind === "paint") return paint(value)
+  if (key === "id") return resolve(value, scope)
   if (key === "href" || key === "xlink:href") {
-    if (!value.startsWith("#")) throw new TypeError("Expected a local reference.");
-    return "#" + resolve(value.slice(1), scope);
+    if (!value.startsWith("#")) throw new TypeError("Expected a local reference.")
+    return "#" + resolve(value.slice(1), scope)
   }
   if (key === "mask" || key === "clip-path") {
-    if (!value.startsWith("url(#") || !value.endsWith(")")) throw new TypeError(`Expected a local ${key} reference.`);
-    return "url(#" + resolve(value.slice(5, -1), scope) + ")";
+    if (!value.startsWith("url(#") || !value.endsWith(")")) throw new TypeError(`Expected a local ${key} reference.`)
+    return "url(#" + resolve(value.slice(5, -1), scope) + ")"
   }
   if (
     (key === "xmlns" && value !== "http://www.w3.org/2000/svg") ||
     (key === "xmlns:xlink" && value !== "http://www.w3.org/1999/xlink") ||
     (key.startsWith("xmlns:") && (!value || /\s/.test(value) || /^xmlns:xml/i.test(key)))
   )
-    throw new TypeError(`Invalid ${key} namespace.`);
-  return xml(value);
+    throw new TypeError(`Invalid ${key} namespace.`)
+  return xml(value)
 }
 
 function accepts(tag: string, child: string): boolean {
-  if (tag === "title" || tag === "desc") return false;
-  if (child === "title" || child === "desc") return true;
-  if (tag === "text" || tag === "tspan") return child === "tspan";
-  return child !== "tspan" && ["svg", "g", "defs", "symbol", "mask", "clipPath"].includes(tag);
+  if (tag === "title" || tag === "desc") return false
+  if (child === "title" || child === "desc") return true
+  if (tag === "text" || tag === "tspan") return child === "tspan"
+  return child !== "tspan" && ["svg", "g", "defs", "symbol", "mask", "clipPath"].includes(tag)
 }
 
 function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
-  const active = new Set<Occurrence>();
-  const done = new Map<Occurrence, { count: number; depth: number }>();
+  const active = new Set<Occurrence>()
+  const done = new Map<Occurrence, { count: number; depth: number }>()
   function visit(node: Occurrence): { count: number; depth: number } {
-    if (active.has(node)) throw new TypeError("Cyclic SVG reference.");
-    const known = done.get(node);
-    if (known) return known;
-    if (active.size >= 128) throw new RangeError("SVG reference depth limit exceeded.");
+    if (active.has(node)) throw new TypeError("Cyclic SVG reference.")
+    const known = done.get(node)
+    if (known) return known
+    if (active.size >= 128) throw new RangeError("SVG reference depth limit exceeded.")
     let count = 1,
-      depth = 1;
+      depth = 1
     function follow(next: Occurrence): void {
-      const subtree = visit(next);
-      count += subtree.count;
-      depth = Math.max(depth, subtree.depth + 1);
-      if (count > 200000 || depth > 128) throw new RangeError("SVG expansion limit exceeded.");
+      const subtree = visit(next)
+      count += subtree.count
+      depth = Math.max(depth, subtree.depth + 1)
+      if (count > 200000 || depth > 128) throw new RangeError("SVG expansion limit exceeded.")
     }
-    active.add(node);
-    const { tag, attrs, children } = node;
-    const fills = new Set<boolean | "mixed">();
-    if (node.path) fills.add(node.path.closed);
-    if (["rect", "circle", "ellipse", "polygon"].includes(tag)) fills.add(true);
-    if (["line", "polyline"].includes(tag)) fills.add(false);
+    active.add(node)
+    const { tag, attrs, children } = node
+    const fills = new Set<boolean | "mixed">()
+    if (node.path) fills.add(node.path.closed)
+    if (["rect", "circle", "ellipse", "polygon"].includes(tag)) fills.add(true)
+    if (["line", "polyline"].includes(tag)) fills.add(false)
     for (const child of children) {
-      if (child.kind !== "element") continue;
-      follow(child);
+      if (child.kind !== "element") continue
+      follow(child)
       if (!["defs", "mask", "symbol", "clipPath"].includes(child.tag) && child.meta.fillable !== undefined)
-        fills.add(child.meta.fillable);
+        fills.add(child.meta.fillable)
     }
-    const href = attrs.href ?? attrs["xlink:href"];
-    if (tag === "use" && !href) throw new TypeError("Missing use reference.");
-    const mask = (node.css.mask ?? attrs.mask)?.slice(4, -1);
-    const clip = (node.css["clip-path"] ?? attrs["clip-path"])?.slice(4, -1);
+    const href = attrs.href ?? attrs["xlink:href"]
+    if (tag === "use" && !href) throw new TypeError("Missing use reference.")
+    const mask = (node.css.mask ?? attrs.mask)?.slice(4, -1)
+    const clip = (node.css["clip-path"] ?? attrs["clip-path"])?.slice(4, -1)
     for (const ref of new Set([
       attrs.href,
       attrs["xlink:href"],
@@ -162,22 +161,22 @@ function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
       clip,
       ...(imported.get(node.original)?.references ?? []),
     ])) {
-      if (!ref) continue;
-      const target = ids.get(ref.slice(1));
-      if (!target) throw new TypeError(`Unresolved reference ${ref}.`);
-      if (ref === mask && target.tag !== "mask") throw new TypeError("Expected a mask.");
-      if (ref === clip && target.tag !== "clipPath") throw new TypeError("Expected a clipPath.");
-      follow(target);
-      if (ref === href && target.meta.strokeWidthLocked) inheritLock(node, target.meta);
-      if (ref === href && target.meta.fillable !== undefined) fills.add(target.meta.fillable);
+      if (!ref) continue
+      const target = ids.get(ref.slice(1))
+      if (!target) throw new TypeError(`Unresolved reference ${ref}.`)
+      if (ref === mask && target.tag !== "mask") throw new TypeError("Expected a mask.")
+      if (ref === clip && target.tag !== "clipPath") throw new TypeError("Expected a clipPath.")
+      follow(target)
+      if (ref === href && target.meta.strokeWidthLocked) inheritLock(node, target.meta)
+      if (ref === href && target.meta.fillable !== undefined) fills.add(target.meta.fillable)
     }
-    const [fillable] = fills;
-    if (fillable !== undefined) node.meta = { ...node.meta, fillable: fills.size > 1 ? "mixed" : fillable };
-    active.delete(node);
-    done.set(node, { count, depth });
-    return { count, depth };
+    const [fillable] = fills
+    if (fillable !== undefined) node.meta = { ...node.meta, fillable: fills.size > 1 ? "mixed" : fillable }
+    active.delete(node)
+    done.set(node, { count, depth })
+    return { count, depth }
   }
-  visit(root);
+  visit(root)
 }
 
 function inheritLock(node: Occurrence, parent: NodeMeta): void {
@@ -185,17 +184,17 @@ function inheritLock(node: Occurrence, parent: NodeMeta): void {
     ...node.meta,
     strokeWidthLocked: true,
     ...(parent.strokeWidthParam && { strokeWidthParam: parent.strokeWidthParam }),
-  };
+  }
 }
 
 function specificity({ selector }: Rule): number {
-  return selector.startsWith("#") ? 3 : selector.startsWith(".") ? 2 : selector === "*" ? 0 : 1;
+  return selector.startsWith("#") ? 3 : selector.startsWith(".") ? 2 : selector === "*" ? 0 : 1
 }
 function cascade(root: Occurrence, rules: Rule[]): void {
-  const sorted = rules.toSorted((a, b) => specificity(a) - specificity(b));
+  const sorted = rules.toSorted((a, b) => specificity(a) - specificity(b))
   function visit(node: Occurrence, parent?: NodeMeta): void {
-    if (parent?.strokeWidthLocked && node.attrs["stroke-width"] === undefined) inheritLock(node, parent);
-    const classes = node.attrs.class?.split(/\s+/) ?? [];
+    if (parent?.strokeWidthLocked && node.attrs["stroke-width"] === undefined) inheritLock(node, parent)
+    const classes = node.attrs.class?.split(/\s+/) ?? []
     for (const { selector, strokeWidth, dash, declarations: values } of sorted) {
       if (
         selector === "*" ||
@@ -204,16 +203,16 @@ function cascade(root: Occurrence, rules: Rule[]): void {
         (node.attrs.id && selector === "#" + node.attrs.id)
       ) {
         if (node.meta.strokeWidthLocked && values["stroke-width"] !== undefined)
-          throw new TypeError(`Cannot override the geometric stroke width on ${node.meta.stableKey}.`);
-        if (strokeWidth !== undefined) node.strokeWidth = strokeWidth;
-        if (dash) node.dash = dash;
-        else if (values["stroke-dasharray"] !== undefined) delete node.dash;
-        Object.assign(node.css, values);
+          throw new TypeError(`Cannot override the geometric stroke width on ${node.meta.stableKey}.`)
+        if (strokeWidth !== undefined) node.strokeWidth = strokeWidth
+        if (dash) node.dash = dash
+        else if (values["stroke-dasharray"] !== undefined) delete node.dash
+        Object.assign(node.css, values)
       }
     }
-    for (const child of node.children) if (child.kind === "element") visit(child, node.meta);
+    for (const child of node.children) if (child.kind === "element") visit(child, node.meta)
   }
-  visit(root);
+  visit(root)
 }
 
 export function preRender(
@@ -221,49 +220,49 @@ export function preRender(
   { precision = 4, extensions: extra = [] }: RenderOptions = {},
 ): PreRender {
   if (!Number.isInteger(precision) || precision < 0 || precision > 100)
-    throw new RangeError("Precision must be an integer from 0 to 100.");
-  const nodes = "kind" in document ? [document] : document;
-  const original = nodes.at(-1);
-  if (original?.kind !== "element" || original.tag !== "svg") throw new TypeError("Expected one SVG root.");
+    throw new RangeError("Precision must be an integer from 0 to 100.")
+  const nodes = "kind" in document ? [document] : document
+  const original = nodes.at(-1)
+  if (original?.kind !== "element" || original.tag !== "svg") throw new TypeError("Expected one SVG root.")
   const prolog = nodes.slice(0, -1).map((node, i) => {
     if (node.kind !== "comment" && !(node.kind === "xml-decl" && i === 0))
-      throw new TypeError("Invalid document prolog.");
-    return leaf(node);
-  });
-  const extensions = [...(original.extensions ?? []), ...extra];
-  const grammar = dialects(original, extensions);
-  let tree = normalize(grammar.document, precision, prolog, grammar);
-  if (!extensions.length) return tree;
-  protect(tree.root);
+      throw new TypeError("Invalid document prolog.")
+    return leaf(node)
+  })
+  const extensions = [...(original.extensions ?? []), ...extra]
+  const grammar = dialects(original, extensions)
+  let tree = normalize(grammar.document, precision, prolog, grammar)
+  if (!extensions.length) return tree
+  protect(tree.root)
   for (const { transform } of extensions) {
-    if (!transform) continue;
-    const root = transform(tree);
-    if (root.tag !== "svg") throw new TypeError("Expected one SVG root.");
+    if (!transform) continue
+    const root = transform(tree)
+    if (root.tag !== "svg") throw new TypeError("Expected one SVG root.")
     if (root !== tree.root.original) {
-      tree = normalize(root, precision, prolog, grammar);
-      protect(tree.root);
+      tree = normalize(root, precision, prolog, grammar)
+      protect(tree.root)
     }
   }
-  for (const extension of extensions) extension.validate?.(tree);
-  for (const extension of extensions) if (extension.lint) tree.warnings.push(...extension.lint(tree));
-  return { ...tree, original };
+  for (const extension of extensions) extension.validate?.(tree)
+  for (const extension of extensions) if (extension.lint) tree.warnings.push(...extension.lint(tree))
+  return { ...tree, original }
 }
 
 // Hooks replace immutable subtrees. In-place edits would bypass the next validation pass.
 function protect(node: Occurrence): void {
-  for (const child of node.children) if (child.kind === "element") protect(child);
-  Object.freeze(node.meta);
-  Object.freeze(node.css);
-  Object.freeze(node.attrs);
-  Object.freeze(node.children);
-  Object.freeze(node);
+  for (const child of node.children) if (child.kind === "element") protect(child)
+  Object.freeze(node.meta)
+  Object.freeze(node.css)
+  Object.freeze(node.attrs)
+  Object.freeze(node.children)
+  Object.freeze(node)
 }
 
 function signature(node: Occurrence): unknown {
   const values = Object.keys(node.attrs)
     .toSorted()
-    .map((key) => [key, node.attrs[key], node.original.attrs[key]]);
-  return [node.tag, values, node.children.map((child) => (child.kind === "element" ? signature(child) : child))];
+    .map((key) => [key, node.attrs[key], node.original.attrs[key]])
+  return [node.tag, values, node.children.map((child) => (child.kind === "element" ? signature(child) : child))]
 }
 
 function normalize(
@@ -273,69 +272,69 @@ function normalize(
   grammar: ReturnType<typeof dialects>,
 ): PreRender {
   for (const [name, uri] of Object.entries(grammar.namespaces))
-    if (original.attrs[name] !== uri) throw new TypeError(`Missing dialect namespace ${name}.`);
-  const ids = new Map<string, Occurrence>();
-  const handles = new Map<string, { data: HandleData; ancestors: readonly Occurrence[] }>();
-  const ancestors: Occurrence[] = [];
-  const definitions = new Map<string, { node: Occurrence; rules: Rule[] }>();
-  const collected: Occurrence[] = [];
-  const rules: Rule[] = [];
-  const xlink = original.attrs["xmlns:xlink"];
+    if (original.attrs[name] !== uri) throw new TypeError(`Missing dialect namespace ${name}.`)
+  const ids = new Map<string, Occurrence>()
+  const handles = new Map<string, { data: HandleData; ancestors: readonly Occurrence[] }>()
+  const ancestors: Occurrence[] = []
+  const definitions = new Map<string, { node: Occurrence; rules: Rule[] }>()
+  const collected: Occurrence[] = []
+  const rules: Rule[] = []
+  const xlink = original.attrs["xmlns:xlink"]
   function visit(node: ElementNode, scope: string[], path: string): Occurrence {
-    const { tag } = node;
-    const external = imported.get(node);
+    const { tag } = node
+    const external = imported.get(node)
     if (!external && !tagName(tag) && !grammar.elements.has(tag))
-      throw new TypeError(`Unsupported SVG element <${tag}>.`);
-    const attrs: Record<string, string> = {};
-    const lists: Pick<Occurrence, "points" | "viewBox" | "dash"> = {};
-    let data: PathData | undefined;
-    let operations: readonly Transform[] | undefined;
-    const stroke = node.attrs["stroke-width"];
-    const bound = isGeometric(stroke) ? stroke : undefined;
+      throw new TypeError(`Unsupported SVG element <${tag}>.`)
+    const attrs: Record<string, string> = {}
+    const lists: Pick<Occurrence, "points" | "viewBox" | "dash"> = {}
+    let data: PathData | undefined
+    let operations: readonly Transform[] | undefined
+    const stroke = node.attrs["stroke-width"]
+    const bound = isGeometric(stroke) ? stroke : undefined
     for (const [key, value] of Object.entries(node.attrs)) {
-      if (!external && key === "xlink:href" && !xlink) throw new TypeError("Declare xmlns:xlink on the root.");
+      if (!external && key === "xlink:href" && !xlink) throw new TypeError("Declare xmlns:xlink on the root.")
       if (key === "transform" || (external && key === "gradientTransform")) {
-        const parsed = transforms(value, precision);
-        attrs[key] = parsed.text;
-        if (key === "transform") operations = parsed.operations;
+        const parsed = transforms(value, precision)
+        attrs[key] = parsed.text
+        if (key === "transform") operations = parsed.operations
       } else if (
         (key === "viewBox" || key === "points" || (key === "stroke-dasharray" && value !== "none")) &&
         tagName(tag) &&
         attribute(tag, key) === "list"
       ) {
-        const { text, values } = list(value, precision);
+        const { text, values } = list(value, precision)
         if (key === "stroke-dasharray") {
-          if (external?.css[key] === undefined) lists.dash = values;
+          if (external?.css[key] === undefined) lists.dash = values
         } else {
-          if (key === "viewBox" ? values.length !== 4 : values.length % 2) throw new TypeError(`Invalid ${key}.`);
-          lists[key] = values;
+          if (key === "viewBox" ? values.length !== 4 : values.length % 2) throw new TypeError(`Invalid ${key}.`)
+          lists[key] = values
         }
-        attrs[key] = text;
+        attrs[key] = text
       } else if (external && key !== "d") {
-        if (typeof value !== "string") throw new TypeError("Invalid imported attribute.");
-        const kind = tagName(tag) ? attribute(tag, key) : undefined;
+        if (typeof value !== "string") throw new TypeError("Invalid imported attribute.")
+        const kind = tagName(tag) ? attribute(tag, key) : undefined
         if (
           tagName(tag) &&
           (kind === "length" || kind === "list") &&
           !(key === "stroke-dasharray" && value === "none") &&
           !(key === "letter-spacing" && value === "normal")
         )
-          attrs[key] = format(tag, key, value, scope, precision);
-        else if (kind === "number" && value !== "inherit") attrs[key] = decimal(Number(value), precision);
-        else attrs[key] = xml(value);
+          attrs[key] = format(tag, key, value, scope, precision)
+        else if (kind === "number" && value !== "inherit") attrs[key] = decimal(Number(value), precision)
+        else attrs[key] = xml(value)
       } else if (grammar.attributes.has(key) || !tagName(tag)) {
         if (!grammar.attributes.has(key) || typeof value !== "string")
-          throw new TypeError(`Invalid dialect attribute ${key}.`);
-        attrs[key] = xml(value);
+          throw new TypeError(`Invalid dialect attribute ${key}.`)
+        attrs[key] = xml(value)
       } else if (tag === "path" && key === "d") {
-        data = parsePath(value, precision);
-        attrs.d = data.text;
-      } else attrs[key] = format(tag, key, key === "stroke-width" && bound ? bound.width : value, scope, precision);
+        data = parsePath(value, precision)
+        attrs.d = data.text
+      } else attrs[key] = format(tag, key, key === "stroke-width" && bound ? bound.width : value, scope, precision)
     }
-    const { id } = attrs;
-    const stableKey = id ? "#" + id : path;
-    if (id) scope = [...scope, id];
-    const source = sources.get(node);
+    const { id } = attrs
+    const stableKey = id ? "#" + id : path
+    if (id) scope = [...scope, id]
+    const source = sources.get(node)
     const result: Occurrence = {
       kind: "element",
       tag,
@@ -354,62 +353,62 @@ function normalize(
         ...(bound && { strokeWidthLocked: true }),
         ...(bound?.param && { strokeWidthParam: bound.param }),
       },
-    };
-    const counts = new Map<string, number>();
+    }
+    const counts = new Map<string, number>()
     for (const child of node.children)
-      if (child.kind === "element") counts.set(child.tag, (counts.get(child.tag) ?? 0) + 1);
-    const seen = new Map<string, number>();
-    ancestors.push(result);
+      if (child.kind === "element") counts.set(child.tag, (counts.get(child.tag) ?? 0) + 1)
+    const seen = new Map<string, number>()
+    ancestors.push(result)
     for (const child of node.children) {
       if (child.kind === "handle") {
-        const key = resolve(child.data.id, childScope(child, scope));
-        if (handles.has(key)) throw new TypeError("Duplicate Handle ID " + key + ".");
-        handles.set(key, { data: child.data, ancestors: [...ancestors] });
+        const key = resolve(child.data.id, childScope(child, scope))
+        if (handles.has(key)) throw new TypeError("Duplicate Handle ID " + key + ".")
+        handles.set(key, { data: child.data, ancestors: [...ancestors] })
       } else if (child.kind === "definition") {
         if (!accepts(tag, "defs") || !accepts("defs", child.node.tag) || child.node.tag === "metadata")
-          throw new TypeError(`Cannot put a definition in <${tag}>.`);
-        const start = rules.length;
-        const position = collected.length;
-        const item = visit(child.node, childScope(child.node, childScope(child, scope)), "/svg/defs");
-        const key = item.attrs.id;
-        if (!key) throw new TypeError("Missing definition ID.");
-        const existing = definitions.get(key);
+          throw new TypeError(`Cannot put a definition in <${tag}>.`)
+        const start = rules.length
+        const position = collected.length
+        const item = visit(child.node, childScope(child.node, childScope(child, scope)), "/svg/defs")
+        const key = item.attrs.id
+        if (!key) throw new TypeError("Missing definition ID.")
+        const existing = definitions.get(key)
         if (existing) {
           if (
             JSON.stringify([signature(item), rules.splice(start)]) !==
             JSON.stringify([signature(existing.node), existing.rules])
           )
-            throw new TypeError(`Conflicting definition ${key}.`);
+            throw new TypeError(`Conflicting definition ${key}.`)
         } else {
-          definitions.set(key, { node: item, rules: rules.slice(start) });
-          collected.splice(position, 0, item);
+          definitions.set(key, { node: item, rules: rules.slice(start) })
+          collected.splice(position, 0, item)
         }
       } else if (child.kind === "style") {
-        if (!accepts(tag, "style")) throw new TypeError(`Cannot put Style in <${tag}>.`);
+        if (!accepts(tag, "style")) throw new TypeError(`Cannot put Style in <${tag}>.`)
         for (let [selector, block] of Object.entries(child.attrs)) {
-          if (selector.startsWith("#")) selector = "#" + resolve(selector.slice(1), childScope(child, scope));
+          if (selector.startsWith("#")) selector = "#" + resolve(selector.slice(1), childScope(child, scope))
           else if (selector !== "*" && !tagName(selector) && !/^\.[A-Za-z_][\w-]*$/.test(selector))
-            throw new TypeError(`Unsupported selector ${selector}.`);
+            throw new TypeError(`Unsupported selector ${selector}.`)
           rules.push({
             selector,
             declarations: declarations(block, precision),
             ...(block.strokeWidth !== undefined && { strokeWidth: block.strokeWidth }),
             ...(Array.isArray(block.dash) && { dash: block.dash }),
-          });
+          })
         }
       } else if (child.kind === "element") {
-        if (child.tag === "metadata" && node !== original) throw new TypeError("Expected root metadata.");
+        if (child.tag === "metadata" && node !== original) throw new TypeError("Expected root metadata.")
         if (!external && !grammar.elements.has(tag) && !accepts(tag, child.tag))
-          throw new TypeError(`Cannot put <${child.tag}> in <${tag}>.`);
-        const index = seen.get(child.tag) ?? 0;
-        seen.set(child.tag, index + 1);
+          throw new TypeError(`Cannot put <${child.tag}> in <${tag}>.`)
+        const index = seen.get(child.tag) ?? 0
+        seen.set(child.tag, index + 1)
         result.children.push(
           visit(
             child,
             childScope(child, scope),
             stableKey + "/" + child.tag + (counts.get(child.tag) === 1 ? "" : `[${index}]`),
           ),
-        );
+        )
       } else {
         if (
           child.kind === "xml-decl" ||
@@ -419,34 +418,34 @@ function normalize(
             child.kind !== "comment" &&
             child.text.trim())
         )
-          throw new TypeError(`Invalid content in <${tag}>.`);
-        result.children.push(leaf(child));
+          throw new TypeError(`Invalid content in <${tag}>.`)
+        result.children.push(leaf(child))
       }
     }
-    ancestors.pop();
-    return result;
+    ancestors.pop()
+    return result
   }
-  const root = visit(original, [], "/svg");
+  const root = visit(original, [], "/svg")
   if (definitions.size) {
     let defs = root.children.find(
       (child) => child.kind === "element" && child.tag === "defs" && !Object.keys(child.attrs).length,
-    );
+    )
     if (defs?.kind !== "element") {
-      defs = visit(element("defs", {}), [], "/svg/defs");
-      root.children.unshift(defs);
+      defs = visit(element("defs", {}), [], "/svg/defs")
+      root.children.unshift(defs)
     }
-    for (const entry of collected) defs.children.push(entry);
+    for (const entry of collected) defs.children.push(entry)
   }
   function register(node: Occurrence): void {
-    const { id } = node.attrs;
+    const { id } = node.attrs
     if (id) {
-      if (ids.has(id)) throw new TypeError(`Duplicate ID ${id}.`);
-      ids.set(id, node);
+      if (ids.has(id)) throw new TypeError(`Duplicate ID ${id}.`)
+      ids.set(id, node)
     }
-    for (const child of node.children) if (child.kind === "element") register(child);
+    for (const child of node.children) if (child.kind === "element") register(child)
   }
-  register(root);
-  checkReferences(root, ids);
-  cascade(root, rules);
-  return { precision, prolog, original, root, ids, handles, rules, warnings: [] };
+  register(root)
+  checkReferences(root, ids)
+  cascade(root, rules)
+  return { precision, prolog, original, root, ids, handles, rules, warnings: [] }
 }

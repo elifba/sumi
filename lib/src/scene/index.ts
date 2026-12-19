@@ -1,74 +1,74 @@
-import { canonical, type JSONValue } from "../core/codec.js";
-import type { Canvas } from "../canvas/index.js";
-import { decimal, presentation, type Occurrence, type PreRender } from "../core/index.js";
+import { canonical, type JSONValue } from "../core/codec.js"
+import type { Canvas } from "../canvas/index.js"
+import { decimal, presentation, type Occurrence, type PreRender } from "../core/index.js"
 
-declare const crypto: { subtle: { digest(name: string, data: Uint8Array): Promise<ArrayBuffer> } };
-declare const TextEncoder: new () => { encode(text: string): Uint8Array };
+declare const crypto: { subtle: { digest(name: string, data: Uint8Array): Promise<ArrayBuffer> } }
+declare const TextEncoder: new () => { encode(text: string): Uint8Array }
 
 export async function hash(value: JSONValue): Promise<string> {
-  const data = new TextEncoder().encode(canonical(value));
-  const result = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(result), (n) => n.toString(16).padStart(2, "0")).join("");
+  const data = new TextEncoder().encode(canonical(value))
+  const result = await crypto.subtle.digest("SHA-256", data)
+  return Array.from(new Uint8Array(result), (n) => n.toString(16).padStart(2, "0")).join("")
 }
 
-export { inspectScene, type Scene, type SceneNode } from "./measure.js";
-export type { Inventory } from "./inventory.js";
-export { decodeScene, type SceneSnapshot, type SnapshotNode, type Fingerprints } from "./schema.js";
-export type { SceneCanvas } from "./transform.js";
-export type { HandleDescriptor } from "./handle.js";
-import { appearance, inheritance, type Appearance } from "./paint.js";
+export { inspectScene, type Scene, type SceneNode } from "./measure.js"
+export type { Inventory } from "./inventory.js"
+export { decodeScene, type SceneSnapshot, type SnapshotNode, type Fingerprints } from "./schema.js"
+export type { SceneCanvas } from "./transform.js"
+export type { HandleDescriptor } from "./handle.js"
+import { appearance, inheritance, type Appearance } from "./paint.js"
 export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometryHash: string; styleHash: string }> {
-  const { precision, ids } = tree;
-  const styles: Appearance[] = [];
-  const inherited = inheritance(tree.root);
+  const { precision, ids } = tree
+  const styles: Appearance[] = []
+  const inherited = inheritance(tree.root)
   function project(node: Occurrence, parent: Appearance): JSONValue {
-    const { tag, attrs } = node;
-    const geometry: Record<string, string> = {};
+    const { tag, attrs } = node
+    const geometry: Record<string, string> = {}
     for (const [key, value] of Object.entries(attrs)) {
       if (
         (!Object.hasOwn(presentation, key) || (key === "stroke-width" && node.meta.strokeWidthLocked)) &&
         !key.includes(":") &&
         !["class", "id", "href", "xlink:href", "mask", "clip-path", "xmlns", "style", "role"].includes(key)
       )
-        geometry[key] = value;
+        geometry[key] = value
     }
-    const colors = appearance(node, parent);
-    const paint = { ...colors };
-    delete paint.mask;
-    delete paint["clip-path"];
+    const colors = appearance(node, parent)
+    const paint = { ...colors }
+    delete paint.mask
+    delete paint["clip-path"]
     for (const key of ["font-family", "font-size", "font-weight", "letter-spacing", "text-anchor"]) {
-      const value = colors[key];
-      if ((tag === "text" || tag === "tspan") && value !== undefined) geometry[key] = value;
-      delete paint[key];
+      const value = colors[key]
+      if ((tag === "text" || tag === "tspan") && value !== undefined) geometry[key] = value
+      delete paint[key]
     }
-    styles.push(paint);
-    const children: JSONValue[] = [];
+    styles.push(paint)
+    const children: JSONValue[] = []
     for (const child of node.children) {
       if (child.kind === "element") {
         if (!["defs", "title", "desc", "metadata", "style", "mask", "clipPath", "symbol"].includes(child.tag))
-          children.push(project(child, colors));
+          children.push(project(child, colors))
       } else if ((tag === "text" || tag === "tspan") && (child.kind === "text" || child.kind === "cdata"))
-        children.push(child.text);
+        children.push(child.text)
     }
-    const reference = attrs.href ?? attrs["xlink:href"];
+    const reference = attrs.href ?? attrs["xlink:href"]
     if (reference) {
-      const target = ids.get(reference.slice(1));
-      if (target) children.push(project(target, colors));
+      const target = ids.get(reference.slice(1))
+      if (target) children.push(project(target, colors))
     }
     for (const key of ["mask", "clip-path"]) {
-      const ref = node.css[key] ?? attrs[key];
-      if (!ref || ref === "none") continue;
-      const target = ids.get(ref.slice(5, -1));
-      if (target) children.push(project(target, inherited.get(target) ?? {}));
+      const ref = node.css[key] ?? attrs[key]
+      if (!ref || ref === "none") continue
+      const target = ids.get(ref.slice(5, -1))
+      if (target) children.push(project(target, inherited.get(target) ?? {}))
     }
-    return [tag, geometry, children];
+    return [tag, geometry, children]
   }
   const boxes = [canvas.inner, canvas.trim, canvas.bleed].map(({ x, y, width, height }) =>
     [x, y, width, height].map((n) => Number(decimal(n, precision))),
-  );
-  const geometry = [canvas.unit, boxes, project(tree.root, {})];
+  )
+  const geometry = [canvas.unit, boxes, project(tree.root, {})]
   return {
     geometryHash: await hash([1, "geometry", precision, geometry]),
     styleHash: await hash([1, "style", precision, styles]),
-  };
+  }
 }

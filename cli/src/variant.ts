@@ -1,28 +1,28 @@
-import { decodeVariant, type Provenance, type Variant } from "moyo/matrix";
-import { realpathSync } from "node:fs";
-import { dirname, relative, resolve, sep } from "node:path";
-import { Failure, detail } from "./error.js";
-import { source, type Sources } from "./loader/resolve.js";
+import { decodeVariant, type Provenance, type Variant } from "moyo/matrix"
+import { realpathSync } from "node:fs"
+import { dirname, relative, resolve, sep } from "node:path"
+import { Failure, detail } from "./error.js"
+import { source, type Sources } from "./loader/resolve.js"
 
 export function rebase(saved: Variant, output: string): Variant {
   try {
-    const path = resolve("matrix" in saved ? saved.matrix : saved.drawing);
+    const path = resolve("matrix" in saved ? saved.matrix : saved.drawing)
     const target = relative(realpathSync(dirname(output)), path)
       .split(sep)
-      .join("/");
-    const entry = "matrix" in saved ? { matrix: target } : { drawing: target };
-    return decodeVariant({ ...saved, ...entry, provenance: { ...saved.provenance, ...entry } });
+      .join("/")
+    const entry = "matrix" in saved ? { matrix: target } : { drawing: target }
+    return decodeVariant({ ...saved, ...entry, provenance: { ...saved.provenance, ...entry } })
   } catch (error) {
-    throw new Failure("output-error", detail(error), 6);
+    throw new Failure("output-error", detail(error), 6)
   }
 }
 
 export function readJSON(input: string, files: Sources): unknown {
-  const json = source(input, files);
+  const json = source(input, files)
   try {
-    return JSON.parse(json);
+    return JSON.parse(json)
   } catch (error) {
-    throw new Failure("invalid-input", detail(error));
+    throw new Failure("invalid-input", detail(error))
   }
 }
 
@@ -36,19 +36,19 @@ export function variant(value: unknown): Variant {
       value.schemaVersion.startsWith("moyo.variant/") &&
       value.schemaVersion !== "moyo.variant/1"
     )
-      throw new Failure("unsupported-version", "Unsupported Variant version.");
-    return decodeVariant(value);
+      throw new Failure("unsupported-version", "Unsupported Variant version.")
+    return decodeVariant(value)
   } catch (error) {
-    if (error instanceof Failure) throw error;
-    throw new Failure("invalid-input", detail(error));
+    if (error instanceof Failure) throw error
+    throw new Failure("invalid-input", detail(error))
   }
 }
 
 export function compareReplay(expected: Provenance, actual: Provenance): void {
   if ("matrix" in expected && (!("matrix" in actual) || actual.renderOrderIndex !== expected.renderOrderIndex))
-    throw new Failure("replay-mismatch", "Changed renderOrderIndex.");
+    throw new Failure("replay-mismatch", "Changed renderOrderIndex.")
   const changes = (["sourceSha256", "inputsSha256", "moyoVersion", "geometryHash", "styleHash"] as const).filter(
     (key) => expected[key] !== undefined && expected[key] !== actual[key],
-  );
-  if (changes.length) throw new Failure("replay-mismatch", "Changed " + changes.join(", ") + ".");
+  )
+  if (changes.length) throw new Failure("replay-mismatch", "Changed " + changes.join(", ") + ".")
 }

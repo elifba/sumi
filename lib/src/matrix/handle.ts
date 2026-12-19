@@ -1,60 +1,60 @@
-import { decode, finite, flag, list, name, object, oneOf, text } from "../core/codec.js";
-import type { Document, HandleData, VNode } from "../core/vnode.js";
-import type { Point } from "../geometry/index.js";
-import { isNumeric, type Schema, type Values } from "./param.js";
+import { decode, finite, flag, list, name, object, oneOf, text } from "../core/codec.js"
+import type { Document, HandleData, VNode } from "../core/vnode.js"
+import type { Point } from "../geometry/index.js"
+import { isNumeric, type Schema, type Values } from "./param.js"
 
 type NumericParamKey<P> = {
-  [K in keyof P]-?: P[K] extends number ? (number extends P[K] ? K : never) : never;
+  [K in keyof P]-?: P[K] extends number ? (number extends P[K] ? K : never) : never
 }[keyof P] &
-  string;
+  string
 
 type Vary<K extends string> = {
-  [A in K]: readonly [A] | readonly [A, Exclude<K, A>];
-}[K];
+  [A in K]: readonly [A] | readonly [A, Exclude<K, A>]
+}[K]
 
 export type DragEvent<P> = Readonly<{
-  ptr: Point;
-  start: Readonly<{ ptr: Point; params: Readonly<P> }>;
-  delta: Point;
-}>;
+  ptr: Point
+  start: Readonly<{ ptr: Point; params: Readonly<P> }>
+  delta: Point
+}>
 
 export type HandleProps<P> = HandleData &
-  ({ vary: Vary<NumericParamKey<P>>; solve?: never } | { solve: (drag: DragEvent<P>) => Partial<P>; vary?: never });
+  ({ vary: Vary<NumericParamKey<P>>; solve?: never } | { solve: (drag: DragEvent<P>) => Partial<P>; vary?: never })
 
-export type RenderContext<S extends Schema> = Readonly<{ Handle: (props: HandleProps<Values<S>>) => VNode }>;
-export const point = object({ x: finite, y: finite });
-const bezier = object({ kind: oneOf("bezier"), first: point, last: point });
-const arc = object({ kind: oneOf("arc"), rx: finite, ry: finite, angle: finite, large: flag, sweep: flag });
+export type RenderContext<S extends Schema> = Readonly<{ Handle: (props: HandleProps<Values<S>>) => VNode }>
+export const point = object({ x: finite, y: finite })
+const bezier = object({ kind: oneOf("bezier"), first: point, last: point })
+const arc = object({ kind: oneOf("arc"), rx: finite, ry: finite, angle: finite, large: flag, sweep: flag })
 
 function position(value: Point): Point {
-  return Object.freeze({ ...decode(point, value) });
+  return Object.freeze({ ...decode(point, value) })
 }
 
 function guideOf({ from, to, curve }: NonNullable<HandleData["guide"]>) {
-  const edge = { from: position(from), to: position(to) };
-  if (curve === undefined) return Object.freeze(edge);
+  const edge = { from: position(from), to: position(to) }
+  if (curve === undefined) return Object.freeze(edge)
   if (curve.kind === "bezier") {
-    const { first, last } = decode(bezier, curve);
+    const { first, last } = decode(bezier, curve)
     return Object.freeze({
       ...edge,
       curve: Object.freeze({ kind: "bezier" as const, first: position(first), last: position(last) }),
-    });
+    })
   }
-  const value = decode(arc, curve);
+  const value = decode(arc, curve)
   if (value.rx <= 0 || value.ry <= 0 || (from.x === to.x && from.y === to.y))
-    throw new RangeError("Invalid Handle arc.");
-  return Object.freeze({ ...edge, curve: Object.freeze({ ...value }) });
+    throw new RangeError("Invalid Handle arc.")
+  return Object.freeze({ ...edge, curve: Object.freeze({ ...value }) })
 }
 
-type Trial = (patch: Readonly<Record<string, number>>) => Document;
-type Binding = { vary: readonly string[]; trial: Trial } | { solve: (ptr: Point, start: Point) => unknown };
-export const bindings = new WeakMap<HandleData, Binding>();
+type Trial = (patch: Readonly<Record<string, number>>) => Document
+type Binding = { vary: readonly string[]; trial: Trial } | { solve: (ptr: Point, start: Point) => unknown }
+export const bindings = new WeakMap<HandleData, Binding>()
 
 export function context<S extends Schema>(schema: S, params: Values<S>, trial: Trial): RenderContext<S> {
   function Handle({ id, at, label, guide, vary, solve }: HandleProps<Values<S>>): VNode {
-    if (!name(id, "id") || (label !== undefined && !text(label, "label"))) throw new TypeError("Invalid Handle.");
+    if (!name(id, "id") || (label !== undefined && !text(label, "label"))) throw new TypeError("Invalid Handle.")
     if (vary !== undefined) {
-      const keys = decode(list(name), vary);
+      const keys = decode(list(name), vary)
       if (
         solve !== undefined ||
         !keys.length ||
@@ -62,25 +62,25 @@ export function context<S extends Schema>(schema: S, params: Values<S>, trial: T
         new Set(keys).size !== keys.length ||
         keys.some((key) => !Object.hasOwn(schema, key) || !isNumeric(schema[key]))
       )
-        throw new TypeError("Handle vary requires one or two distinct numeric Params.");
-    } else if (typeof solve !== "function") throw new TypeError("Expected Handle vary or solve.");
+        throw new TypeError("Handle vary requires one or two distinct numeric Params.")
+    } else if (typeof solve !== "function") throw new TypeError("Expected Handle vary or solve.")
     const data = Object.freeze({
       id,
       at: position(at),
       ...(label !== undefined && { label }),
       ...(guide !== undefined && { guide: guideOf(guide) }),
-    });
+    })
     if (solve) {
       bindings.set(data, {
         solve(ptr, start) {
-          const delta = position({ x: ptr.x - start.x, y: ptr.y - start.y });
+          const delta = position({ x: ptr.x - start.x, y: ptr.y - start.y })
           return solve(
             Object.freeze({ ptr: position(ptr), start: Object.freeze({ ptr: position(start), params }), delta }),
-          );
+          )
         },
-      });
-    } else bindings.set(data, { vary: Object.freeze([...vary]), trial });
-    return Object.freeze({ kind: "handle", data });
+      })
+    } else bindings.set(data, { vary: Object.freeze([...vary]), trial })
+    return Object.freeze({ kind: "handle", data })
   }
-  return Object.freeze({ Handle });
+  return Object.freeze({ Handle })
 }

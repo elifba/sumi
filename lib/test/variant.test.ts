@@ -1,7 +1,7 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
-import { decodeVariant as read, decodeProvenance } from "moyo/matrix";
-import { decodeVariant } from "moyo/wire";
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { decodeVariant as read, decodeProvenance } from "moyo/matrix"
+import { decodeVariant } from "moyo/wire"
 
 const evidence = {
   sourceSha256: "1".repeat(64),
@@ -9,25 +9,25 @@ const evidence = {
   geometryHash: "3".repeat(64),
   styleHash: "4".repeat(64),
   moyoVersion: "0.1.0",
-};
+}
 const fields = {
   schemaVersion: "moyo.variant/1",
   precision: 6,
   profile: null,
   params: { count: 2, paper: { width: 10, height: 20, unit: "cm", name: "label" }, side: "left", border: true },
   style: { ".mark": { fill: "red", dash: [1, 2] } },
-};
-const drawing = "../label.tsx";
-const matrix = "cards.ts";
-const variantId = "front";
-const single = { ...fields, drawing, provenance: { ...evidence, drawing } };
-const cell = { ...fields, matrix, variantId, provenance: { ...evidence, matrix, variantId, renderOrderIndex: 0 } };
+}
+const drawing = "../label.tsx"
+const matrix = "cards.ts"
+const variantId = "front"
+const single = { ...fields, drawing, provenance: { ...evidence, drawing } }
+const cell = { ...fields, matrix, variantId, provenance: { ...evidence, matrix, variantId, renderOrderIndex: 0 } }
 
 test("Variant and Provenance agree on exactly one source", () => {
   for (const record of [single, cell]) {
-    assert.deepEqual(read(record), record);
-    assert.deepEqual(decodeVariant(JSON.parse(JSON.stringify(record))), record);
-    assert.deepEqual(decodeProvenance(record.provenance), record.provenance);
+    assert.deepEqual(read(record), record)
+    assert.deepEqual(decodeVariant(JSON.parse(JSON.stringify(record))), record)
+    assert.deepEqual(decodeProvenance(record.provenance), record.provenance)
   }
   for (const input of [
     { ...single, matrix },
@@ -38,12 +38,12 @@ test("Variant and Provenance agree on exactly one source", () => {
     { ...cell, provenance: { ...cell.provenance, renderOrderIndex: -1 } },
     { ...cell, provenance: { ...evidence, matrix, variantId } },
   ])
-    assert.throws(() => decodeVariant(input), TypeError);
+    assert.throws(() => decodeVariant(input), TypeError)
   for (const id of ["", "#bad", "one two", "a/b"])
-    assert.throws(() => decodeVariant({ ...cell, variantId: id, provenance: { ...cell.provenance, variantId: id } }));
+    assert.throws(() => decodeVariant({ ...cell, variantId: id, provenance: { ...cell.provenance, variantId: id } }))
   for (const path of ["/file", "C:/file", "x\0y", "dir\\file"])
-    assert.throws(() => decodeVariant({ ...single, drawing: path, provenance: { ...evidence, drawing: path } }));
-});
+    assert.throws(() => decodeVariant({ ...single, drawing: path, provenance: { ...evidence, drawing: path } }))
+})
 
 test("The Variant decoder checks every input before replay", () => {
   for (const update of [
@@ -64,5 +64,5 @@ test("The Variant decoder checks every input before replay", () => {
       style: { "#mark": block },
     })),
   ])
-    assert.throws(() => decodeVariant({ ...single, ...update }), TypeError);
-});
+    assert.throws(() => decodeVariant({ ...single, ...update }), TypeError)
+})

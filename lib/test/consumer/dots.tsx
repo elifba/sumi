@@ -1,4 +1,4 @@
-import type { Document } from "moyo/core";
+import type { Document } from "moyo/core"
 
 export function Dots({ pitch }: { pitch: number }): Document {
   return (
@@ -13,5 +13,5 @@ export function Dots({ pitch }: { pitch: number }): Document {
         <use id="dot-3" href="#dot" class="tile-col-3 tile-col-last" x={2 * pitch} />
       </g>
     </>
-  );
+  )
 }

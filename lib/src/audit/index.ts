@@ -1,10 +1,10 @@
-export { check, policy, composePolicies, isPolicy } from "./policy.js";
-export { verify, verifySet, type Report } from "./verify.js";
-export { repair } from "./repair.js";
-export type { Patch } from "../matrix/check.js";
-export { decodeChecks } from "./saved.js";
-export { diff, checkLocks, MissingBaseline, type Side } from "./diff.js";
-export { decodeDiff, type SemanticDiff, type LockViolation } from "./schema.js";
+export { check, policy, composePolicies, isPolicy } from "./policy.js"
+export { verify, verifySet, type Report } from "./verify.js"
+export { repair } from "./repair.js"
+export type { Patch } from "../matrix/check.js"
+export { decodeChecks } from "./saved.js"
+export { diff, checkLocks, MissingBaseline, type Side } from "./diff.js"
+export { decodeDiff, type SemanticDiff, type LockViolation } from "./schema.js"
 export {
   builtin,
   withinCanvas,
@@ -17,5 +17,5 @@ export {
   noOverlap,
   hierarchy,
   minContrast,
-} from "./builtin.js";
-export type { Check, SceneCheck, Finding, Policy, Inspection, CellInspection } from "../matrix/check.js";
+} from "./builtin.js"
+export type { Check, SceneCheck, Finding, Policy, Inspection, CellInspection } from "../matrix/check.js"
