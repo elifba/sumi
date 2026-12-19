@@ -101,6 +101,19 @@ Measure minimum geometric distance and inclusive containment. Boundary contact h
 overlap. A box can rule out a hit. Intersect actual shapes to establish one. If required geometry or stroke width for
 `"ink"` basis remains unavailable, report `needs-dom`.
 
+Each pair record identifies the occurrences by their `stableKey` values in `a` and `b`. Visit the first selector in
+document order and then the second selector in document order for each match. Skip self-pairs and keep the first
+occurrence of each unordered pair. Reject queries that produce more than 200,000 pairs.
+
+- `distance` returns `distanceMm`. Use the region inside a closed shape and the segments of an open shape. For `"ink"`,
+  use the painted region. Return `null` if either region is empty.
+- `contains` returns `contains`. It is true if the first shape covers all of the second shape, including its boundary.
+- `overlaps` returns `overlaps`. It is true if the interiors intersect. For two segments, a crossing or a shared span
+  counts as overlap. A shared endpoint alone does not.
+
+Both boolean results are false for an empty shape. If the available measurements cannot decide a pair, set its result
+field to `"needs-dom"`. Keep the results for the other pairs.
+
 For `pitch`, select one family of straight segments at a time. Expand a selected group or placement to its segments.
 Require at least two distinct supporting lines. Compare directions modulo 180° with a maximum spread of 0.001°. Use the
 longest segment's unit normal (first in document order on ties). Project segment midpoints onto that normal, sort the

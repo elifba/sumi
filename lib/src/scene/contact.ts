@@ -1,0 +1,210 @@
+import type { Line, Point } from "../geometry/index.js";
+
+type Outline = { edges: readonly Line[]; closed: boolean; evenodd?: boolean };
+type Disk = { center: Point; radius: number; inner?: number };
+export type Shape = Outline | Disk;
+
+export function polygon(points: readonly Point[]): Outline {
+  return { closed: true, edges: points.map((to, i) => ({ from: points.at(i - 1) ?? to, to })) };
+}
+
+function strip({ from, to }: Line, width: number, square: boolean): Outline {
+  const scale = width / (2 * Math.hypot(to.x - from.x, to.y - from.y));
+  const dx = (to.x - from.x) * scale,
+    dy = (to.y - from.y) * scale;
+  const corner = (p: Point, sign: number, end: number) => ({
+    x: p.x - sign * dy + (square ? end * dx : 0),
+    y: p.y + sign * dx + (square ? end * dy : 0),
+  });
+  return polygon([corner(from, 1, -1), corner(to, 1, 1), corner(to, -1, 1), corner(from, -1, -1)]);
+}
+
+export function ink(shape: Shape, filled: boolean, width: number, rect: boolean): Shape[] {
+  if ("center" in shape) {
+    return [
+      {
+        center: shape.center,
+        radius: shape.radius + width / 2,
+        inner: filled ? 0 : Math.max(0, shape.radius - width / 2),
+      },
+    ];
+  }
+  const result: Shape[] = [];
+  if (filled) {
+    const first = shape.edges[0],
+      last = shape.edges.at(-1);
+    if (shape.closed) result.push(shape);
+    else if (first && last && first !== last) {
+      const closing = { from: last.to, to: first.from };
+      result.push({
+        ...shape,
+        closed: true,
+        edges: length(closing.from, closing.to) ? [...shape.edges, closing] : shape.edges,
+      });
+    }
+  }
+  if (width > 0) for (const edge of shape.edges) result.push(strip(edge, width, rect));
+  return result;
+}
+
+function length(a: Point, b: Point): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function at({ from, to }: Line, t: number): Point {
+  return { x: from.x + t * (to.x - from.x), y: from.y + t * (to.y - from.y) };
+}
+
+function project({ from, to }: Line, p: Point): number {
+  const x = to.x - from.x,
+    y = to.y - from.y;
+  return ((p.x - from.x) * x + (p.y - from.y) * y) / (x * x + y * y);
+}
+
+function nearest(line: Line, p: Point): number {
+  const t = project(line, p);
+  return length(p, t <= 0 ? line.from : t >= 1 ? line.to : at(line, t));
+}
+
+function side({ from, to }: Line, p: Point): number {
+  const a = (to.x - from.x) * (p.y - from.y),
+    b = (to.y - from.y) * (p.x - from.x);
+  return Math.abs(a - b) <= 8 * Number.EPSILON * (Math.abs(a) + Math.abs(b)) ? 0 : a - b;
+}
+
+// A boundary point belongs to the shape, but does not prove overlap.
+function position(shape: Outline, p: Point): number {
+  let winding = 0;
+  for (const edge of shape.edges) {
+    const { from, to } = edge;
+    const cross = side(edge, p);
+    if (!cross && (p.x - from.x) * (p.x - to.x) <= 0 && (p.y - from.y) * (p.y - to.y) <= 0) return 0;
+    if (from.y <= p.y && p.y < to.y && cross > 0) winding++;
+    if (to.y <= p.y && p.y < from.y && cross < 0) winding--;
+  }
+  return shape.closed && (shape.evenodd ? winding % 2 : winding) ? 1 : -1;
+}
+
+function crosses(a: Line, b: Line): boolean {
+  return side(a, b.from) * side(a, b.to) < 0 && side(b, a.from) * side(b, a.to) < 0;
+}
+
+function radial(center: Point, shape: Outline): [number, number] {
+  let min = Infinity,
+    max = 0;
+  for (const edge of shape.edges) {
+    min = Math.min(min, nearest(edge, center));
+    max = Math.max(max, length(center, edge.from), length(center, edge.to));
+  }
+  if (shape.closed && position(shape, center) > 0) min = 0;
+  return [min, max];
+}
+
+function gap(disk: Disk, other: Shape): number {
+  if ("center" in other) {
+    const d = length(disk.center, other.center);
+    return Math.max(
+      d - disk.radius - other.radius,
+      (disk.inner ?? 0) - d - other.radius,
+      (other.inner ?? 0) - d - disk.radius,
+    );
+  }
+  const [min, max] = radial(disk.center, other);
+  return Math.max(min - disk.radius, (disk.inner ?? 0) - max);
+}
+
+export function distance(a: Shape, b: Shape): number {
+  if ("center" in a) return Math.max(0, gap(a, b));
+  if ("center" in b) return Math.max(0, gap(b, a));
+  if (a.closed && b.edges.some((edge) => position(a, edge.from) >= 0)) return 0;
+  let min = Infinity;
+  for (const edge of a.edges) {
+    if (position(b, edge.from) >= 0) return 0;
+    for (const other of b.edges) {
+      if (crosses(edge, other)) return 0;
+      min = Math.min(
+        min,
+        nearest(edge, other.from),
+        nearest(edge, other.to),
+        nearest(other, edge.from),
+        nearest(other, edge.to),
+      );
+    }
+  }
+  return min;
+}
+
+// Split at each boundary crossing. Testing vertices alone misses excursions through a concavity.
+function* spans(line: Line, shape: Outline): Generator<Point> {
+  const cuts = [0, 1];
+  for (const edge of shape.edges) {
+    const a = side(line, edge.from),
+      b = side(line, edge.to);
+    if (a * b < 0) cuts.push(project(line, at(edge, a / (a - b))));
+    if (!a) cuts.push(project(line, edge.from));
+    if (!b) cuts.push(project(line, edge.to));
+  }
+  let start = 0;
+  for (const end of cuts.toSorted((a, b) => a - b)) {
+    if (end <= start || end > 1) continue;
+    yield at(line, (start + end) / 2);
+    start = end;
+  }
+}
+
+export function contains(a: Shape, b: Shape): boolean {
+  if ("center" in a) {
+    if ("center" in b) return length(a.center, b.center) + b.radius <= a.radius;
+    return radial(a.center, b)[1] <= a.radius;
+  }
+  if ("center" in b) return position(a, b.center) > 0 && a.edges.every((edge) => nearest(edge, b.center) >= b.radius);
+  if (!a.closed && b.closed) return false;
+  for (const edge of b.edges) {
+    if (position(a, edge.from) < 0 || position(a, edge.to) < 0) return false;
+    for (const p of spans(edge, a)) if (position(a, p) < 0) return false;
+  }
+  return true;
+}
+
+function enters(a: Outline, b: Outline): boolean {
+  for (const edge of a.edges) {
+    for (const p of spans(edge, b)) {
+      const where = position(b, p);
+      if (where > 0) return true;
+      if (where === 0 && a.closed) {
+        // On a shared edge, test the nearest open interval on each side of its normal.
+        const x = edge.from.y - edge.to.y,
+          y = edge.to.x - edge.from.x;
+        const normal = { from: p, to: { x: p.x + x, y: p.y + y } };
+        let step = 1;
+        for (const shape of [a, b])
+          for (const other of shape.edges) {
+            if (!side(other, p)) continue;
+            const u = side(normal, other.from),
+              v = side(normal, other.to);
+            if (u * v <= 0 && u !== v) step = Math.min(step, Math.abs(project(normal, at(other, u / (u - v)))) / 2);
+          }
+        for (const t of [step, -step]) {
+          const sample = at(normal, t);
+          if (position(a, sample) > 0 && position(b, sample) > 0) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+export function overlaps(a: Shape, b: Shape): boolean {
+  if ("center" in a) return gap(a, b) < 0;
+  if ("center" in b) return gap(b, a) < 0;
+  if (a.closed || b.closed) return (b.closed && enters(a, b)) || (a.closed && enters(b, a));
+  return a.edges.some((edge) =>
+    b.edges.some((other) => {
+      if (crosses(edge, other)) return true;
+      if (side(edge, other.from) || side(edge, other.to)) return false;
+      const u = project(edge, other.from),
+        v = project(edge, other.to);
+      return Math.min(u, v) < 1 && Math.max(u, v) > 0;
+    }),
+  );
+}

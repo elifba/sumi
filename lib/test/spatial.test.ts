@@ -59,8 +59,26 @@ test("Perpendicular ink gaps exclude the two half widths even when the boxes ove
     SVG({
       canvas: Canvas({ width: 40, height: 40 }),
       children: [
-        element("line", { class: "pair", x1: 10, y1: 10, x2: 26, y2: 22, stroke: "black", "stroke-width": 0.4 }),
-        element("line", { class: "pair", x1: 6.4, y1: 14.8, x2: 22.4, y2: 26.8, stroke: "black", "stroke-width": 0.6 }),
+        element("line", {
+          id: "a",
+          class: "pair",
+          x1: 10,
+          y1: 10,
+          x2: 26,
+          y2: 22,
+          stroke: "black",
+          "stroke-width": 0.4,
+        }),
+        element("line", {
+          id: "b",
+          class: "pair",
+          x1: 6.4,
+          y1: 14.8,
+          x2: 22.4,
+          y2: 26.8,
+          stroke: "black",
+          "stroke-width": 0.6,
+        }),
       ],
     }),
   );
@@ -68,4 +86,142 @@ test("Perpendicular ink gaps exclude the two half widths even when the boxes ove
   const [gap] = scene.pitch(".pair", "ink");
   assert.ok(pitch !== undefined && Math.abs(pitch - 6) < 1e-12 && pitch >= 5.75);
   assert.ok(gap !== undefined && Math.abs(gap - 5.5) < 1e-12 && gap < 5.75);
+  assert.deepEqual(scene.overlaps(".pair"), [{ a: "#a", b: "#b", overlaps: false }]);
+  for (const [basis, expected] of [
+    ["centerline", 6],
+    ["ink", 5.5],
+  ] as const) {
+    const distance = scene.distance("#a", "#b", basis)[0]?.distanceMm;
+    assert.ok(typeof distance === "number" && Math.abs(distance - expected) < 1e-12);
+  }
+});
+
+test("Repeated placements keep occurrence keys and visit each pair once in document order", () => {
+  const scene = inspectScene(
+    SVG({
+      canvas: Canvas({ width: 8, height: 4, unit: "cm" }),
+      children: [
+        element("defs", { children: element("circle", { id: "dot", cx: 1, cy: 1, r: 1 }) }),
+        ...[0, 2, 3].map((x) => element("use", { id: "copy" + x, href: "#dot", class: "copy", x })),
+      ],
+    }),
+  );
+  assert.deepEqual(scene.overlaps(".copy", "#copy*"), [
+    { a: "#copy0", b: "#copy2", overlaps: false },
+    { a: "#copy0", b: "#copy3", overlaps: false },
+    { a: "#copy2", b: "#copy3", overlaps: true },
+  ]);
+  assert.deepEqual(scene.distance("#dot", "#dot"), [
+    { a: "#copy0/#dot", b: "#copy2/#dot", distanceMm: 0 },
+    { a: "#copy0/#dot", b: "#copy3/#dot", distanceMm: 10 },
+    { a: "#copy2/#dot", b: "#copy3/#dot", distanceMm: 0 },
+  ]);
+  assert.deepEqual(scene.contains("#copy0", "#copy0"), []);
+  assert.deepEqual(scene.distance("#none", ".copy"), []);
+});
+
+test("Containment includes the boundary and checks the full segment across a concave region", () => {
+  const scene = inspectScene(
+    SVG({
+      canvas: Canvas({ width: 20, height: 20 }),
+      children: [
+        element("polygon", { id: "u", points: "0,0 10,0 10,10 7,10 7,4 3,4 3,10 0,10" }),
+        element("path", { id: "bridge", d: "M1 8H9" }),
+        element("path", { id: "rim", d: "M3 4H7" }),
+        element("circle", { id: "inside", cx: 5, cy: 2, r: 2 }),
+        element("circle", { id: "hole", cx: 5, cy: 7, r: 1 }),
+      ],
+    }),
+  );
+  assert.equal(scene.contains("#u", "#bridge")[0]?.contains, false);
+  assert.equal(scene.overlaps("#u", "#bridge")[0]?.overlaps, true);
+  assert.deepEqual(scene.contains("#u", "#rim"), [{ a: "#u", b: "#rim", contains: true }]);
+  assert.equal(scene.overlaps("#rim", "#u")[0]?.overlaps, false);
+  assert.equal(scene.contains("#u", "#inside")[0]?.contains, true);
+  assert.equal(scene.contains("#inside", "#u")[0]?.contains, false);
+  assert.equal(scene.distance("#u", "#hole")[0]?.distanceMm, 1);
+  assert.equal(scene.overlaps("#u", "#hole")[0]?.overlaps, false);
+});
+
+test("Shared edges distinguish adjacent rectangles from coincident interiors", () => {
+  const scene = inspectScene(
+    SVG({
+      canvas: Canvas({ width: 32, height: 20 }),
+      children: [
+        ...[0, 5, 10].map((x) => element("rect", { id: "r" + x, x, width: 10, height: 10 })),
+        element("path", { id: "same", d: "M0 0V10H10V0Z" }),
+        element("rect", { id: "tilted", width: 4, height: 4, transform: "translate(13 10) rotate(45)" }),
+      ],
+    }),
+  );
+  assert.equal(scene.overlaps("#r0", "#r5")[0]?.overlaps, true);
+  assert.equal(scene.overlaps("#r0", "#r10")[0]?.overlaps, false);
+  assert.equal(scene.overlaps("#r0", "#same")[0]?.overlaps, true);
+  assert.equal(scene.distance("#r0", "#r10")[0]?.distanceMm, 0);
+  assert.equal(scene.contains("#r0", "#same")[0]?.contains, true);
+  const diagonal = scene.distance("#tilted", "#r0")[0]?.distanceMm;
+  assert.ok(typeof diagonal === "number" && Math.abs(diagonal - 3 / Math.SQRT2) < 1e-12);
+});
+
+test("Ink distance respects hollow strokes, butt caps, hidden paint and unknown geometry", () => {
+  const scene = inspectScene(
+    SVG({
+      canvas: Canvas({ width: 24, height: 24 }),
+      children: [
+        element("circle", { id: "dot", cx: 10, cy: 10, r: 2 }),
+        element("circle", { id: "ring", cx: 10, cy: 10, r: 8, fill: "none", stroke: "black", "stroke-width": 2 }),
+        element("rect", {
+          id: "frame",
+          x: 2,
+          y: 2,
+          width: 16,
+          height: 16,
+          fill: "none",
+          stroke: "black",
+          "stroke-width": 2,
+        }),
+        element("line", { id: "line", x1: 2, y1: 10, x2: 5, y2: 10, stroke: "black", "stroke-width": 2 }),
+        element("text", { id: "label", children: "A" }),
+        element("rect", { id: "hidden", width: 24, height: 24, display: "none" }),
+        element("path", { id: "arc", d: "M0 10A10 10 0 0 0 20 10" }),
+      ],
+    }),
+  );
+  assert.equal(scene.distance("#ring", "#dot")[0]?.distanceMm, 0);
+  for (const id of ["#ring", "#frame"]) assert.equal(scene.distance(id, "#dot", "ink")[0]?.distanceMm, 5);
+  assert.equal(scene.distance("#line", "#dot", "ink")[0]?.distanceMm, 3);
+  assert.equal(scene.contains("#hidden", "#dot")[0]?.contains, true);
+  assert.equal(scene.distance("#hidden", "#dot", "ink")[0]?.distanceMm, null);
+  assert.equal(scene.distance("#label", "#dot")[0]?.distanceMm, "needs-dom");
+  assert.equal(scene.overlaps("#dot", "#arc")[0]?.overlaps, "needs-dom");
+});
+
+test("Straight paths distinguish crossings, shared endpoints and separate subpaths", () => {
+  const scene = inspectScene(
+    SVG({
+      canvas: Canvas({ width: 25, height: 25 }),
+      children: [
+        element("path", { id: "bar", d: "M1 5H9" }),
+        element("path", { id: "cross", d: "M5 0V10" }),
+        element("path", { id: "end", d: "M9 5V10" }),
+        element("path", { id: "split", d: "M1 5H3 M7 5H9" }),
+        element("path", { id: "compound", d: "M1 1H9V9H1Z M2 2H8V8H2Z" }),
+        element("path", { id: "far", d: "M20 20Q20 21 21 21" }),
+      ],
+    }),
+  );
+  assert.equal(scene.overlaps("#bar", "#cross")[0]?.overlaps, true);
+  assert.equal(scene.overlaps("#bar", "#end")[0]?.overlaps, false);
+  assert.equal(scene.distance("#split", "#cross")[0]?.distanceMm, 2);
+  assert.equal(scene.contains("#split", "#bar")[0]?.contains, false);
+  assert.equal(scene.contains("#compound", "#bar")[0]?.contains, "needs-dom");
+  assert.equal(scene.overlaps("#far", "#compound")[0]?.overlaps, false);
+});
+
+test("A large selection stops before expanding more than 200,000 pairs", () => {
+  const dot = element("circle", { class: "dot", r: 1 });
+  const scene = inspectScene(
+    SVG({ canvas: Canvas({ width: 10, height: 10 }), children: Array.from({ length: 633 }, () => dot) }),
+  );
+  assert.throws(() => scene.overlaps(".dot"), /pair limit/);
 });

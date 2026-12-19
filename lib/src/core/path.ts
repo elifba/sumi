@@ -4,7 +4,7 @@ type Point = { x: number; y: number };
 type Curve =
   | { kind: "bezier"; first: Point; last: Point }
   | { kind: "arc"; rx: number; ry: number; angle: number; large: boolean; sweep: boolean };
-type Segment = { from: Point; to: Point; curve?: Curve };
+type Segment = { from: Point; to: Point; curve?: Curve; start?: true; close?: true };
 export type PathData = Readonly<{ text: string; segments: readonly Segment[]; closed: boolean }>;
 
 export function parsePath(value: unknown, precision: number): PathData {
@@ -17,6 +17,7 @@ export function parsePath(value: unknown, precision: number): PathData {
     startX = 0,
     startY = 0,
     command = "",
+    start = true,
     open = false,
     closed = true;
   const output: string[] = [];
@@ -52,7 +53,8 @@ export function parsePath(value: unknown, precision: number): PathData {
     const previousQuadratic: Point | undefined = quadratic;
     cubic = quadratic = undefined;
     if (kind === "Z") {
-      segments.push({ from, to: { x: startX, y: startY } });
+      segments.push({ from, to: { x: startX, y: startY }, ...(start && { start }), close: true });
+      start = true;
       x = startX;
       y = startY;
       open = false;
@@ -84,6 +86,7 @@ export function parsePath(value: unknown, precision: number): PathData {
       if (open) closed = false;
       startX = nextX;
       startY = nextY;
+      start = true;
       command = relative ? "l" : "L";
     } else {
       const to = { x: nextX, y: nextY };
@@ -97,7 +100,10 @@ export function parsePath(value: unknown, precision: number): PathData {
         ![curve.first.x, curve.first.y, curve.last.x, curve.last.y].every(Number.isFinite)
       )
         throw new RangeError("Invalid curve coordinate.");
-      if (curve?.kind !== "arc" || x !== nextX || y !== nextY) segments.push({ from, to, ...(curve && { curve }) });
+      if (curve?.kind !== "arc" || x !== nextX || y !== nextY) {
+        segments.push({ from, to, ...(start && { start }), ...(curve && { curve }) });
+        start = false;
+      }
     }
     x = nextX;
     y = nextY;
