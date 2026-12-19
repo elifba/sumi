@@ -2,12 +2,14 @@
 import pkg from "#manifest" with { type: "json" };
 import { parse } from "./parse.js";
 import { Failure, detail } from "./error.js";
-import { report } from "./output.js";
+import { aggregate, diagnostic, report, reportBatch } from "./output.js";
 
 const [command = "", ...args] = process.argv.slice(2);
 const end = args.indexOf("--");
 const machine = ["render", "inspect", "derender"].includes(command);
 const jsonl = machine && args.slice(0, end < 0 ? args.length : end).includes("--jsonl");
+const batch =
+  (command === "inspect" || command === "render") && args.slice(0, end < 0 ? args.length : end).includes("--matrix");
 try {
   if (command === "--version" && !args.length) {
     console.log(
@@ -23,22 +25,27 @@ try {
     ((command === "run" || machine) && args.length === 1 && args[0] === "--help")
   ) {
     const flags = "[--set NAME=VALUE] [--profile NAME]";
-    const input = "(INPUT [--variant ID] | --variant FILE.json)";
+    const input = "(INPUT [--variant ID | --matrix] | --variant FILE.json)";
     if (command === "--help" || command === "derender")
       console.log("moyo derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite] [--jsonl]");
     if (command === "--help" || command === "inspect")
       console.log(
-        `moyo inspect (INPUT [QUERY] [--variant ID] | --variant FILE.json) ${flags} [--output FILE] [--overwrite] [--jsonl]`,
+        `moyo inspect (INPUT [QUERY] [--variant ID | --matrix] | --variant FILE.json) ${flags} [--output FILE] [--overwrite] [--jsonl]`,
       );
     if (command === "--help" || command === "render")
       console.log(
-        `moyo render ${input} ${flags} [--precision N] [--format svg] [--output FILE] [--overwrite] [--jsonl]`,
+        `moyo render ${input} ${flags} [--precision N] [--format svg] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,
       );
     if (command === "--help" || command === "run")
-      console.log(`moyo run ${input} ${flags} [--precision N] [--format svg] [--output FILE | --save] [--overwrite]`);
+      console.log(
+        `moyo run (INPUT [--variant ID] | --variant FILE.json) ${flags} [--precision N] [--format svg] [--output FILE | --save] [--overwrite]`,
+      );
   } else {
     const options = parse(command, args);
-    if (command === "derender") {
+    if (options.matrix && (command === "render" || command === "inspect")) {
+      const { execute } = await import("./batch.js");
+      reportBatch(await execute(command, options, pkg.version), jsonl);
+    } else if (command === "derender") {
       const { derender } = await import("./command/derender.js");
       report(command, jsonl, await derender(options));
     } else if (command === "inspect") {
@@ -53,12 +60,10 @@ try {
   }
 } catch (error) {
   const failure = error instanceof Failure ? error : new Failure("module-load-error", detail(error));
-  if (machine) report(command, jsonl, {}, failure);
-  if (!jsonl)
-    console.error(
-      failure.code +
-        " " +
-        failure.message.replace(/[\p{Cc}]/gu, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")),
-    );
+  if (batch) reportBatch(aggregate(command, [], failure), jsonl);
+  else {
+    if (machine) report(command, jsonl, {}, failure);
+    if (!jsonl) diagnostic(failure.code, failure.message);
+  }
   process.exitCode = failure.exitCode;
 }

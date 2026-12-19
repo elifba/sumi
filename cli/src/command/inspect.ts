@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import { hash, inspectScene, isMatrix, type Scene } from "moyo";
 import { load, type Sources } from "../loader/resolve.js";
 import { decodeBaseline } from "../baseline.js";
-import { prepare } from "./render.js";
+import { prepare, type Selected } from "./render.js";
 import { detail, Failure } from "../error.js";
 import { install, response } from "../output.js";
 import type { Options } from "../parse.js";
@@ -48,8 +48,9 @@ function queryScene(scene: Scene, query: string): unknown {
   throw new TypeError("Invalid predicate or arguments.");
 }
 
-export async function inspect(options: Options, moyoVersion: string): Promise<object> {
-  const { query = "brief", output, overwrite } = options;
+export async function inspect(options: Options, moyoVersion: string, selected?: Selected): Promise<object> {
+  const { query = "brief", overwrite } = options;
+  const output = selected ? undefined : options.output;
   function report(result: unknown, sources: Sources) {
     const payload = { result };
     if (output) install(output, JSON.stringify(response("inspect", payload)) + "\n", overwrite, sources);
@@ -73,7 +74,7 @@ export async function inspect(options: Options, moyoVersion: string): Promise<ob
   }
   const { tree, provenance, files } = /\.svg$/i.test(options.input)
     ? await (await import("./derender.js")).reopen(options)
-    : await prepare(options, moyoVersion);
+    : await prepare(options, moyoVersion, selected);
   const scene = inspectScene(tree);
   if (query === "snapshot") {
     const fingerprints = provenance ?? {

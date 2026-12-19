@@ -31,7 +31,7 @@ function script(path: string): boolean {
   }
 }
 
-export function install(path: string, content: string, overwrite: boolean, files: Sources): void {
+export function preflight(path: string, overwrite: boolean, files: Sources): void {
   try {
     const dest = lstatSync(path, { throwIfNoEntry: false });
     if (dest) {
@@ -43,6 +43,15 @@ export function install(path: string, content: string, overwrite: boolean, files
       }
       if (!overwrite) throw new Failure("output-exists", "The output file already exists.", 6);
     }
+  } catch (error) {
+    if (error instanceof Failure) throw error;
+    throw new Failure("output-error", detail(error), 6);
+  }
+}
+
+export function install(path: string, content: string, overwrite: boolean, files: Sources): void {
+  preflight(path, overwrite, files);
+  try {
     const temp = mkdtempSync(join(dirname(path), ".moyo-"));
     try {
       const artifact = join(temp, "artifact");
@@ -76,4 +85,42 @@ export function report(command: string, jsonl: boolean, payload: object, error?:
     console.log(JSON.stringify({ type: error ? "error" : "result", ...result }));
     console.log(JSON.stringify({ type: "summary", succeeded: error ? 0 : 1, failed: error ? 1 : 0, exitCode }));
   } else console.log(JSON.stringify(result));
+}
+
+export function diagnostic(code: string, message: string): void {
+  console.error(
+    code + " " + message.replace(/[\p{Cc}]/gu, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")),
+  );
+}
+
+export type Item = Omit<ReturnType<typeof response>, "command"> & { index: number; variantId: string };
+export function aggregate(command: string, items: Item[], error?: Failure) {
+  const failed = items.filter((item) => !item.ok).length;
+  const exitCode = error?.exitCode ?? (items.some((item) => item.exitCode === 2) ? 2 : failed ? 6 : 0);
+  return {
+    ...response(command, {}, error),
+    ok: exitCode === 0,
+    exitCode,
+    items,
+    summary: { succeeded: items.length - failed, failed, exitCode },
+  };
+}
+
+export function reportBatch(batch: ReturnType<typeof aggregate>, jsonl: boolean): void {
+  const { command, items, summary, diagnostics, exitCode } = batch;
+  if (jsonl) {
+    if (!items.length && diagnostics.length) {
+      console.log(JSON.stringify({ type: "error", command, exitCode, diagnostics }));
+      console.log(JSON.stringify({ type: "summary", ...summary }));
+    } else {
+      for (const item of items) console.log(JSON.stringify({ type: item.ok ? "result" : "error", command, ...item }));
+      console.log(JSON.stringify({ type: "summary", ...summary, diagnostics }));
+    }
+  } else {
+    console.log(JSON.stringify(batch));
+    for (const item of items)
+      for (const entry of item.diagnostics) diagnostic(entry.code, item.variantId + " " + entry.detail);
+    for (const entry of diagnostics) diagnostic(entry.code, entry.detail);
+  }
+  process.exitCode = exitCode;
 }

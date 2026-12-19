@@ -176,6 +176,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const cellId = cells[0].variantId;
   const cellArgs = ["render", "parallel.tsx", "--variant", cellId];
   const cellReport = check(cli, ...cellArgs);
+  const batch = check(cli, "render", "parallel.tsx", "--matrix");
   const cell = decodeVariant({
     schemaVersion: "moyo.variant/1",
     matrix: "parallel.tsx",
@@ -220,6 +221,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(check(binary, "run", "scope.tsx"), scope);
     assert.equal(check(binary, "inspect", "pen.tsx", "matrix"), matrix);
     assert.equal(check(binary, ...cellArgs), cellReport);
+    assert.equal(check(binary, "render", "parallel.tsx", "--matrix"), batch);
     assert.equal(check(binary, "render", "cell.json"), cellReport);
     assert.equal(check(binary, "run", "implicit.tsx", ...labelArgs.slice(2)), JSON.parse(labelReport).svg);
     rmSync(join(isolated, "label.svg"), { force: true });

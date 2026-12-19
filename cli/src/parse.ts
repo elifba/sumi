@@ -11,6 +11,7 @@ export type Options = {
   profile: string | undefined;
   query: string | undefined;
   variantId?: string;
+  matrix: boolean;
   target?: string;
   keep?: "ids";
 };
@@ -36,6 +37,7 @@ export function parse(command: string, args: string[]): Options {
         precision: { type: "string" },
         set: { type: "string", multiple: true },
         variant: { type: "string" },
+        matrix: { type: "boolean" },
         profile: { type: "string" },
         target: { type: "string" },
         keep: { type: "string" },
@@ -48,6 +50,11 @@ export function parse(command: string, args: string[]): Options {
         seen.add(token.name);
       }
     const [operand, query] = positionals;
+    if (values.matrix) {
+      if (command === "run" || command === "derender" || values.variant !== undefined || query === "matrix")
+        invalid("Unsupported --matrix combination.");
+      if (operand && /\.(json|svg)$/i.test(operand)) throw new Failure("invalid-input", "Expected a Matrix source.");
+    }
     if (command === "inspect" && query === "matrix" && (values.set || values.profile !== undefined))
       invalid("Matrix metadata does not accept overrides.");
     if (values.variant !== undefined) {
@@ -86,7 +93,7 @@ export function parse(command: string, args: string[]): Options {
     const suffix = extname(input);
     let output = values.output;
     if (values.overwrite && !values.save && !output) invalid("Set an output before --overwrite.");
-    const extension = output ? extname(output).slice(1).toLowerCase() : "";
+    const extension = output && !values.matrix ? extname(output).slice(1).toLowerCase() : "";
     const inferred =
       (command === "render" || command === "run") && ["svg", "png", "pdf"].includes(extension) ? extension : undefined;
     const format = values.format ?? inferred ?? "svg";
@@ -102,6 +109,7 @@ export function parse(command: string, args: string[]): Options {
     }
     return {
       input,
+      matrix: values.matrix ?? false,
       ...(operand && values.variant !== undefined && { variantId: values.variant }),
       params: Object.fromEntries(params),
       profile: values.profile,

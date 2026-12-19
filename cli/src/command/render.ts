@@ -25,12 +25,12 @@ function local(base: string, path: string): string {
   return relative(base, path).split(sep).join("/");
 }
 
-function parseValue(field: Param | undefined, text: string): unknown {
+function parseValue(field: Param | undefined, text: string): Param["default"] {
   switch (field?.kind) {
     case "enum":
       return text;
     case "paper":
-      return text.trimStart().startsWith("{") ? JSON.parse(text) : text;
+      return text.trimStart().startsWith("{") ? parameters({ paper: field }, { paper: JSON.parse(text) }).paper : text;
     case "bool":
       return text === "true" || text === "false" ? text === "true" : text;
     default:
@@ -38,19 +38,34 @@ function parseValue(field: Param | undefined, text: string): unknown {
   }
 }
 
+type Selection = ReturnType<Cell["resolve"]>;
+export type Selected = { cell: Cell; files: Sources; signal: AbortSignal; selection: Selection };
+
+function changes(schema: Cell["schema"], overrides: Options["params"]) {
+  return Object.fromEntries(
+    Object.entries(overrides).map(([key, text]) => [key, parseValue(schema[key], text)] as const),
+  );
+}
+
+export function select(cell: Cell, edits?: Options, saved?: Selection): Selection {
+  const params = changes(cell.schema, edits?.params ?? {});
+  return cell.resolve({ params, ...(edits?.profile !== undefined && { profile: edits.profile }) }, saved);
+}
+
 export async function prepare(
   options: Options,
   moyoVersion: string,
+  selected?: Selected,
 ): Promise<{ tree: PreRender & { svg: string }; provenance: Provenance; files: Sources }> {
   const { input, output } = options;
   const records: Sources = new Map();
   const saved = /\.json$/i.test(input) ? readVariant(input, records) : undefined;
   const path = saved ? resolve(dirname(input), "matrix" in saved ? saved.matrix : saved.drawing) : input;
-  const files: Sources = new Map();
-  const definition = await load(path, files);
+  const files: Sources = selected?.files ?? new Map();
+  const definition = selected ? undefined : await load(path, files);
   const entry = realpathSync(path);
   const id = saved && "matrix" in saved ? saved.variantId : options.variantId;
-  let cell: Cell | undefined;
+  let cell = selected?.cell;
   try {
     if (isMatrix(definition)) {
       if (!id) throw new TypeError("Select a Matrix cell with --variant ID.");
@@ -77,24 +92,18 @@ export async function prepare(
     let drawing: unknown = definition;
     let params: Readonly<Record<string, Param["default"]>> = {};
     try {
-      const schema = cell?.schema ?? (isParametric(definition) ? definition.params : {});
-      const entries = Object.entries(overrides).map(([key, text]) => [key, parseValue(schema[key], text)]);
-      const changes = Object.fromEntries(entries);
       if (cell) {
         const previous = saved && { params: saved.params, profile: saved.profile, style: saved.style };
-        const selection = cell.resolve(
-          { params: changes, ...(edits?.profile !== undefined && { profile: edits.profile }) },
-          previous,
-        );
+        const selection = selected?.selection ?? select(cell, edits, previous);
         ({ params, profile, style } = selection);
         drawing = cell.render(selection);
       } else {
         if (isParametric(definition)) {
           if (saved && Object.keys(saved.params).length !== Object.keys(definition.params).length)
             throw new TypeError("Expected all saved Params.");
-          params = parameters(definition.params, { ...saved?.params, ...changes });
+          params = parameters(definition.params, { ...saved?.params, ...changes(definition.params, overrides) });
           drawing = definition.render(params, profile ?? undefined);
-        } else if (profile !== null || entries.length || Object.keys(saved?.params ?? {}).length)
+        } else if (profile !== null || Object.keys(overrides).length || Object.keys(saved?.params ?? {}).length)
           throw new TypeError("This Drawing has no Params or Profiles.");
         if (isDrawing(drawing)) drawing = withOverrides(drawing, style);
       }
@@ -115,7 +124,7 @@ export async function prepare(
         ...(await hashes(tree, canvasOf(tree.original))),
         moyoVersion,
       };
-      return { tree, provenance, files: new Map([...files, ...records]) };
+      return { tree, provenance, files: saved ? new Map([...files, ...records]) : files };
     } catch (error) {
       throw new Failure("validation-error", detail(error));
     }
@@ -133,15 +142,21 @@ export async function prepare(
     )
       return original;
   }
-  return build(options);
+  const result = await build(options);
+  selected?.signal.throwIfAborted();
+  return result;
 }
 
-export async function render(options: Options, moyoVersion: string): Promise<{ svg: string; payload: object }> {
+export async function render(
+  options: Options,
+  moyoVersion: string,
+  selected?: Selected,
+): Promise<{ svg: string; payload: object }> {
   const {
     tree: { svg },
     provenance,
     files,
-  } = await prepare(options, moyoVersion);
+  } = await prepare(options, moyoVersion, selected);
   const { output, overwrite } = options;
   if (output) install(output, svg, overwrite, files);
   return {

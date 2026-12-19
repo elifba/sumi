@@ -1,0 +1,97 @@
+import { statSync } from "node:fs";
+import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
+import { isMatrix } from "moyo";
+import { inspect } from "./command/inspect.js";
+import { render, select, type Selected } from "./command/render.js";
+import { detail, Failure } from "./error.js";
+import { load, type Sources } from "./loader/resolve.js";
+import { aggregate, install, preflight, response, type Item } from "./output.js";
+import type { Options } from "./parse.js";
+
+function destinations(dir: string, selections: Selected[], overwrite: boolean, files: Sources): string[] {
+  try {
+    if (!statSync(dir).isDirectory()) throw new Failure("output-error", "Expected an output directory.", 6);
+    const names = new Set<string>();
+    const paths = selections.map(({ cell: { variantId } }) => {
+      const encoded = variantId.replace(/[^A-Za-z0-9._%-]/gu, (char) =>
+        Array.from(Buffer.from(char), (byte) => "%" + byte.toString(16).padStart(2, "0")).join(""),
+      );
+      const key = encoded.toLowerCase();
+      if (encoded.endsWith(".") || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/.test(key) || names.has(key))
+        throw new Failure("output-collision", "Invalid or conflicting output name for " + variantId + ".", 6);
+      names.add(key);
+      const file = encoded + ".svg";
+      // Node and Bun do not expose pathconf. Use the portable fallback from the CLI contract.
+      if (file.length > 255)
+        throw new Failure("output-error", `${variantId} needs ${file.length} bytes. The limit is 255.`, 6);
+      return join(dir, file);
+    });
+    for (const path of paths) preflight(path, overwrite, files);
+    return paths;
+  } catch (error) {
+    if (error instanceof Failure) throw error;
+    throw new Failure("output-error", detail(error), 6);
+  }
+}
+
+export async function execute(command: "render" | "inspect", options: Options, version: string) {
+  const { input, output, overwrite } = options;
+  const files: Sources = new Map();
+  const definition = await load(input, files);
+  if (!isMatrix(definition)) throw new Failure("invalid-input", "Expected a Matrix.");
+  const controller = new AbortController();
+  let selections: Selected[];
+  try {
+    selections = definition.expand().cells.map((cell) => ({
+      cell,
+      files,
+      selection: select(cell, options),
+      signal: controller.signal,
+    }));
+  } catch (error) {
+    throw new Failure("invalid-input", detail(error));
+  }
+  const paths = output && command === "render" ? destinations(output, selections, overwrite, files) : [];
+  if (output && command === "inspect") preflight(output, overwrite, files);
+
+  const items: Item[] = [];
+  let cancelled: Failure | undefined;
+  function cancel() {
+    cancelled = new Failure("cancelled", "Cancelled.", 130);
+    controller.abort(cancelled);
+  }
+  process.on("SIGINT", cancel);
+  process.on("SIGTERM", cancel);
+  try {
+    for (const [index, selected] of selections.entries()) {
+      await setImmediate();
+      if (cancelled) break;
+      let payload: object = {};
+      let failure: Failure | undefined;
+      try {
+        payload =
+          command === "inspect"
+            ? await inspect(options, version, selected)
+            : (await render({ ...options, output: paths[index] }, version, selected)).payload;
+      } catch (error) {
+        failure = error instanceof Failure ? error : new Failure("invalid-input", detail(error));
+      }
+      const { command: _command, ...result } = response(command, payload, failure);
+      items.push({ index, variantId: selected.cell.variantId, ...result });
+    }
+    const batch = aggregate(command, items, cancelled);
+    if (batch.ok && command === "inspect" && output) {
+      try {
+        install(output, JSON.stringify(batch) + "\n", overwrite, files);
+      } catch (error) {
+        if (error instanceof Failure) return aggregate(command, items, error);
+        throw error;
+      }
+    }
+    return batch;
+  } finally {
+    process.off("SIGINT", cancel);
+    process.off("SIGTERM", cancel);
+  }
+}
