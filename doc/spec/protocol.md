@@ -146,6 +146,11 @@ occurrence of each unordered pair. Reject queries that produce more than 200,000
 Both boolean results are false for an empty shape. If the available measurements cannot decide a pair, set its result
 field to `"needs-dom"`. Keep the results for the other pairs.
 
+For an ellipse or a single Bézier or arc segment, use the curve extrema in the coordinate system of the test line. When
+the line segment covers the full projection of the curve, the perpendicular extrema determine the gap and whether the
+curve crosses the line. A tangent has zero gap. For containment in a convex polygon, test the extrema against the inward
+side of each edge.
+
 For `pitch`, select one family of straight segments at a time. Expand a selected group or placement to its segments.
 Require at least two distinct supporting lines. Compare directions modulo 180° with a maximum spread of 0.001°. Use the
 longest segment's unit normal (first in document order on ties). Project segment midpoints onto that normal, sort the

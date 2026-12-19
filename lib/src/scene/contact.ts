@@ -1,9 +1,60 @@
-import type { Circle, Line, Point, Rect } from "../geometry/index.js";
+import type { Affine, Circle, Line, Point, Rect } from "../geometry/index.js";
 import { bounds, union, type Box } from "./bounds.js";
 
 type Outline = { edges: readonly Line[]; closed: boolean; evenodd?: boolean; compound?: boolean };
 type Disk = Circle & { inner?: number };
 export type Shape = Outline | Disk;
+export type Projection = (map: Affine) => Rect;
+
+function relative(curve: Projection, { from, to }: Line) {
+  const size = length(from, to);
+  const x = (to.x - from.x) / size,
+    y = (to.y - from.y) / size;
+  const box = curve([x, -y, y, x, -x * from.x - y * from.y, y * from.x - x * from.y]);
+  // Reprojection can put a tangent a few floating-point units across its supporting line.
+  const horizontal = Math.abs(from.x) + Math.abs(to.x),
+    vertical = Math.abs(from.y) + Math.abs(to.y);
+  const along = 8 * Number.EPSILON * (Math.abs(x) * horizontal + Math.abs(y) * vertical + size);
+  const error = 8 * Number.EPSILON * (Math.abs(y) * horizontal + Math.abs(x) * vertical + box.height);
+  return {
+    covered: box.x >= -along && box.x + box.width <= size + along,
+    min: Math.abs(box.y) <= error ? 0 : box.y,
+    max: Math.abs(box.y + box.height) <= error ? 0 : box.y + box.height,
+  };
+}
+
+export function curveGap(curve: Projection, shapes: readonly Shape[] | undefined): number | undefined {
+  const shape = shapes?.[0];
+  if (!shape || shapes.length !== 1 || !("edges" in shape) || shape.closed || shape.edges.length !== 1) return;
+  const line = shape.edges[0];
+  if (!line) return;
+  const { covered, min, max } = relative(curve, line);
+  // Only a spanning segment guarantees that the nearest normal lands on the segment.
+  if (!covered || (!min && !max)) return;
+  return Math.max(min, -max);
+}
+
+export function containsCurve(shape: Shape, curve: Projection): boolean | undefined {
+  if (!("edges" in shape) || !shape.closed || shape.compound || shape.edges.length ** 2 > 200000) return;
+  // A convex polygon is the intersection of its inward half-planes.
+  let inside = true;
+  const center = { x: 0, y: 0 };
+  for (const edge of shape.edges) {
+    center.x += edge.from.x / shape.edges.length;
+    center.y += edge.from.y / shape.edges.length;
+    let direction = 0;
+    for (const { from } of shape.edges) {
+      const sign = Math.sign(side(edge, from));
+      if (!sign) continue;
+      if (direction && direction !== sign) return;
+      direction = sign;
+    }
+    if (!direction) return;
+    const { min, max } = relative(curve, edge);
+    if (direction > 0 ? min < 0 : max > 0) inside = false;
+  }
+  return position(shape, center) > 0 ? inside : undefined;
+}
 
 export function polygon(points: readonly Point[]): Outline {
   return { closed: true, edges: points.map((from, i) => ({ from, to: points[(i + 1) % points.length] ?? from })) };

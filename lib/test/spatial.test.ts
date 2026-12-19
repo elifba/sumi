@@ -228,6 +228,72 @@ test("Ink distance respects hollow strokes, butt caps, hidden paint and unknown 
   assert.equal(scene.overlaps("#dot", "#arc")[0]?.overlaps, "needs-dom");
 });
 
+test("A spanning segment measures curve extrema, crossings and tangencies in its own frame", () => {
+  const scene = inspectScene(
+    SVG({
+      canvas: Canvas({ width: 40, height: 40 }),
+      children: [
+        element("g", {
+          transform: "translate(30 0) rotate(90) scale(2)",
+          children: [
+            element("path", { id: "arch", d: "M2 2Q6 10 10 2" }),
+            element("path", { id: "arc", d: "M2 2A4 3 0 0 0 10 2" }),
+            element("ellipse", { id: "oval", cx: 6, cy: 4, rx: 4, ry: 2 }),
+            element("path", { id: "above", d: "M12 8H0" }),
+            element("path", { id: "touch", d: "M0 6H12" }),
+            element("path", { id: "cross", d: "M0 4H12" }),
+            element("path", { id: "short", d: "M2 6H3" }),
+            element("rect", { id: "frame", x: 1, y: 1, width: 10, height: 5 }),
+          ],
+        }),
+        element("ellipse", { id: "tilted", cx: 10, cy: 10, rx: 5, ry: 3, transform: "rotate(45 10 10)" }),
+        element("polygon", { id: "diamond", points: "10,2 18,10 10,18 2,10" }),
+        element("polygon", { id: "narrow", points: "10,4 4,10 10,16 16,10" }),
+        element("polygon", { id: "notch", points: "0,0 20,0 20,20 10,10 0,20" }),
+        element("line", { id: "diagonal", x1: 0, y1: 10, x2: 20, y2: 30 }),
+      ],
+    }),
+  );
+  for (const id of ["#arch", "#oval"]) {
+    assert.equal(scene.distance(id, "#above")[0]?.distanceMm, 4);
+    assert.equal(scene.distance("#touch", id)[0]?.distanceMm, 0);
+    assert.equal(scene.overlaps(id, "#touch")[0]?.overlaps, false);
+    assert.equal(scene.overlaps("#cross", id)[0]?.overlaps, true);
+    assert.equal(scene.contains("#frame", id)[0]?.contains, true);
+  }
+  assert.equal(scene.distance("#arc", "#above")[0]?.distanceMm, 6);
+  assert.equal(scene.distance("#arch", "#short")[0]?.distanceMm, "needs-dom");
+  assert.equal(scene.contains("#diamond", "#tilted")[0]?.contains, true);
+  assert.equal(scene.contains("#narrow", "#tilted")[0]?.contains, false);
+  assert.equal(scene.contains("#notch", "#tilted")[0]?.contains, "needs-dom");
+  const gap = scene.distance("#diagonal", "#tilted")[0]?.distanceMm;
+  assert.ok(typeof gap === "number" && Math.abs(gap - (5 * Math.SQRT2 - 3)) < 1e-12);
+});
+
+test("Rotating a tangent preserves contact and a nearby gap before SVG rounding", () => {
+  for (const angle of [1, 37, 89, 128, 233, 357]) {
+    const scene = inspectScene(
+      SVG({
+        canvas: Canvas({ width: 200, height: 200 }),
+        children: element("g", {
+          transform: `translate(100 100) rotate(${angle})`,
+          children: [
+            element("path", { id: "arch", d: "M2 2Q6 10 10 2" }),
+            element("path", { id: "touch", d: "M0 6H12" }),
+            element("path", { id: "near", d: "M0 6.000000001H12" }),
+            element("rect", { id: "frame", x: 1, y: 1, width: 10, height: 5 }),
+          ],
+        }),
+      }),
+    );
+    assert.equal(scene.overlaps("#touch", "#arch")[0]?.overlaps, false);
+    assert.equal(scene.distance("#touch", "#arch")[0]?.distanceMm, 0);
+    assert.equal(scene.contains("#frame", "#arch")[0]?.contains, true);
+    const gap = scene.distance("#near", "#arch")[0]?.distanceMm;
+    assert.ok(typeof gap === "number" && Math.abs(gap - 1e-9) < 1e-12);
+  }
+});
+
 test("Straight paths distinguish crossings, shared endpoints and separate subpaths", () => {
   const scene = inspectScene(
     SVG({

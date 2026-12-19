@@ -29,11 +29,25 @@ import { appearance, inheritance, type Appearance } from "./paint.js";
 import { snapshot, type Placement } from "./snapshot.js";
 import { descriptors, type HandleDescriptor } from "./handle.js";
 import type { Fingerprints, SceneSnapshot } from "./schema.js";
-import { clipInk, contains, contours, distance, hasArea, overlaps, polygon, ink, type Shape } from "./contact.js";
+import {
+  clipInk,
+  contains,
+  containsCurve,
+  contours,
+  curveGap,
+  distance,
+  hasArea,
+  overlaps,
+  polygon,
+  ink,
+  type Shape,
+  type Projection,
+} from "./contact.js";
 import { bounds, union, type Box } from "./bounds.js";
 
 type Stroke = Line & { width?: number };
-type Parts = { lines: Stroke[]; geometry: Shape[] | undefined; ink: Shape[] | undefined };
+type Parts = { lines: Stroke[]; geometry: Shape[] | undefined; ink: Shape[] | undefined; projection?: Projection };
+
 type Selection = string | readonly string[];
 type Pair<T> = { a: string; b: string } & T;
 export type SceneNode = NodeMeta & {
@@ -72,6 +86,14 @@ export type Scene = Readonly<{
     basis?: "centerline" | "ink",
   ) => (number | null | "needs-dom")[];
 }>;
+
+function ellipseBounds({ center, rx, ry }: Ellipse, map: Affine): Rect {
+  const [a, b, c, d] = map;
+  const p = apply(map, center);
+  const dx = Math.hypot(a * rx, c * ry),
+    dy = Math.hypot(b * rx, d * ry);
+  return { x: p.x - dx, y: p.y - dy, width: 2 * dx, height: 2 * dy };
+}
 
 function strokeBounds({ from, to }: Line, width: number): Box {
   const box = bounds(from.x, from.y, to.x, to.y);
@@ -267,6 +289,8 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           if (index && !start && outlined) record.bboxKind.stroke = "unknown";
           if (!curve) segment(apply(map, from), apply(map, to));
           else {
+            if (node.path.segments.length === 1)
+              part.projection = (axes) => curveBounds(from, to, curve, compose(axes, map));
             const { x: left, y: top, width: w, height: h } = curveBounds(from, to, curve, map);
             record.geometryBboxMm = union(record.geometryBboxMm, { x: left, y: top, w, h });
             if (outlined) record.bboxKind.stroke = "unknown";
@@ -329,11 +353,12 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
             apply(map, { ...localCenter, y: localCenter.y + ry }),
           );
           if (!(rx > 0 && ry > 0)) return record;
-          ellipse = { center: localCenter, rx, ry };
-          const dx = Math.hypot(a * rx, c * ry),
-            dy = Math.hypot(b * rx, d * ry);
-          record.geometryBboxMm = { x: center.x - dx, y: center.y - dy, w: 2 * dx, h: 2 * dy };
-          if (uniform && rx === ry && dx > 0) shape = { center, radius: dx };
+          const oval = { center: localCenter, rx, ry };
+          ellipse = oval;
+          const box = ellipseBounds(oval, map);
+          record.geometryBboxMm = { x: box.x, y: box.y, w: box.width, h: box.height };
+          if (uniform && rx === ry && box.width > 0) shape = { center, radius: box.width / 2 };
+          else part.projection = (axes) => ellipseBounds(oval, compose(axes, map));
         }
         const box = record.geometryBboxMm;
         if (box && outlined && width > 0) {
@@ -440,6 +465,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     if (record.geometryBboxMm && Object.values(record.geometryBboxMm).some((v) => !Number.isFinite(v)))
       record.bboxKind.geometry = "unknown";
     if (record.bboxKind.geometry === "unknown") {
+      delete part.projection;
       part.geometry = undefined;
       record.geometryBboxMm = null;
       record.bboxKind.stroke = "unknown";
@@ -489,6 +515,12 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     }
     return result;
   }
+  function separation(first: SceneNode, second: SceneNode): number | undefined {
+    const a = parts.get(first),
+      b = parts.get(second);
+    if (a?.projection) return curveGap(a.projection, b?.geometry);
+    if (b?.projection) return curveGap(b.projection, a?.geometry);
+  }
   return {
     canvas: sheet,
     handles: descriptors(tree, root),
@@ -512,7 +544,10 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         const left = parts.get(first)?.[key],
           right = parts.get(second)?.[key];
         if (left?.length === 0 || right?.length === 0) return { distanceMm: null };
-        if (!left || !right) return { distanceMm: "needs-dom" as const };
+        if (!left || !right) {
+          const gap = basis === "centerline" ? separation(first, second) : undefined;
+          return { distanceMm: gap === undefined ? ("needs-dom" as const) : Math.max(0, gap) };
+        }
         let min = Infinity;
         for (const x of left) for (const y of right) min = Math.min(min, distance(x, y));
         return { distanceMm: Number.isFinite(min) ? min : ("needs-dom" as const) };
@@ -535,7 +570,11 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
             inner.y + inner.h > outer.y + outer.h)
         )
           return { contains: false };
-        if (!left || !right) return { contains: "needs-dom" as const };
+        if (!left || !right) {
+          const curve = parts.get(second)?.projection;
+          const covered = left?.length === 1 && left[0] && curve ? containsCurve(left[0], curve) : undefined;
+          return { contains: covered ?? ("needs-dom" as const) };
+        }
         for (const y of right) {
           if (left.some((x) => contains(x, y))) continue;
           if (left.length === 1) return { contains: false };
@@ -560,7 +599,10 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           (one.x + one.w < two.x || two.x + two.w < one.x || one.y + one.h < two.y || two.y + two.h < one.y)
         )
           return { overlaps: false };
-        if (!left || !right) return { overlaps: "needs-dom" as const };
+        if (!left || !right) {
+          const gap = separation(first, second);
+          return { overlaps: gap === undefined ? ("needs-dom" as const) : gap < 0 };
+        }
         return { overlaps: left.some((x) => right.some((y) => overlaps(x, y))) };
       });
     },
