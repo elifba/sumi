@@ -1,7 +1,7 @@
 import { decode, finite, flag, list, name, object, oneOf, text } from "../core/codec.js";
-import type { HandleData, VNode } from "../core/vnode.js";
+import type { Document, HandleData, VNode } from "../core/vnode.js";
 import type { Point } from "../geometry/index.js";
-import type { Schema, Values } from "./param.js";
+import { isNumeric, type Schema, type Values } from "./param.js";
 
 type NumericParamKey<P> = {
   [K in keyof P]-?: P[K] extends number ? (number extends P[K] ? K : never) : never;
@@ -46,7 +46,11 @@ function guideOf({ from, to, curve }: NonNullable<HandleData["guide"]>) {
   return Object.freeze({ ...edge, curve: Object.freeze({ ...value }) });
 }
 
-export function context<S extends Schema>(schema: S): RenderContext<S> {
+type Trial = (patch: Readonly<Record<string, number>>) => Document;
+type Binding = { vary: readonly string[]; trial: Trial } | { solve: (ptr: Point, start: Point) => unknown };
+export const bindings = new WeakMap<HandleData, Binding>();
+
+export function context<S extends Schema>(schema: S, params: Values<S>, trial: Trial): RenderContext<S> {
   function Handle({ id, at, label, guide, vary, solve }: HandleProps<Values<S>>): VNode {
     if (!name(id, "id") || (label !== undefined && !text(label, "label"))) throw new TypeError("Invalid Handle.");
     if (vary !== undefined) {
@@ -56,7 +60,7 @@ export function context<S extends Schema>(schema: S): RenderContext<S> {
         !keys.length ||
         keys.length > 2 ||
         new Set(keys).size !== keys.length ||
-        keys.some((key) => !Object.hasOwn(schema, key) || typeof schema[key]?.default !== "number")
+        keys.some((key) => !Object.hasOwn(schema, key) || !isNumeric(schema[key]))
       )
         throw new TypeError("Handle vary requires one or two distinct numeric Params.");
     } else if (typeof solve !== "function") throw new TypeError("Expected Handle vary or solve.");
@@ -66,6 +70,16 @@ export function context<S extends Schema>(schema: S): RenderContext<S> {
       ...(label !== undefined && { label }),
       ...(guide !== undefined && { guide: guideOf(guide) }),
     });
+    if (solve) {
+      bindings.set(data, {
+        solve(ptr, start) {
+          const delta = position({ x: ptr.x - start.x, y: ptr.y - start.y });
+          return solve(
+            Object.freeze({ ptr: position(ptr), start: Object.freeze({ ptr: position(start), params }), delta }),
+          );
+        },
+      });
+    } else bindings.set(data, { vary: Object.freeze([...vary]), trial });
     return Object.freeze({ kind: "handle", data });
   }
   return Object.freeze({ Handle });

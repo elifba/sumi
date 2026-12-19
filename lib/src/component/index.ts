@@ -1,5 +1,6 @@
 import type { RenderOptions } from "../core/extension.js";
 import { Canvas, convertUnit, type Unit } from "../canvas/index.js";
+import { sheets } from "../canvas/sheet.js";
 import type { Document, ElementNode } from "../core/vnode.js";
 import { element, imported } from "../core/vnode.js";
 import { authoredRoot } from "../core/style.js";
@@ -7,7 +8,6 @@ import type { Props } from "../core/vocabulary.js";
 import { hatch, type Line, type Point, type Rect, type Region } from "../geometry/index.js";
 export { Repeat } from "./repeat.js";
 
-const sheets = new WeakMap<ElementNode, Canvas>();
 type SVGProps = Omit<Props<"svg">, "width" | "height" | "viewBox" | "xmlns" | "x" | "y"> & { canvas: Canvas } & Pick<
     RenderOptions,
     "extensions"

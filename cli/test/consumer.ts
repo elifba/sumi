@@ -98,6 +98,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   assert.match(spread, /xmlns:xlink="http:\/\/www.w3.org\/1999\/xlink"/);
 
   const compilers = [join(local, "typescript/bin/tsc"), resolve(".local/var/js/node_modules/typescript/bin/tsc")];
+  const preview = { revision: "r1", status: "ok", params: { paper: "a6", landscape: false, position: "right" } };
   writeFileSync(
     join(cwd, "scope.ts"),
     'import "moyo";\n// @ts-expect-error The Prelude requires opt-in.\nvoid Canvas;',
@@ -126,6 +127,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     }
     const consumer = await import(pathToFileURL(join(cwd, jsx, "index.js")).href);
     assert.equal(consumer.svg, expected);
+    assert.deepEqual(consumer.preview, preview);
     assert.deepEqual(consumer.gaps, measured);
     assert.equal(consumer.copperplate, copperplate);
     assert.deepEqual(consumer.inventory, inventory);
@@ -358,6 +360,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
         const module = await import(url);
         return {
           svg: module.svg,
+          preview: module.preview,
           mounts: module.mounts(),
           variant: module.decodeVariant(variant),
           measurements: await module.measurements(),
@@ -376,6 +379,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       { url: "https://moyo.test/browser.js", input: sample, variant: savedVariant },
     );
     const keys = ["#left_rib", "#right_rib", "#copy"];
+    assert.deepEqual(rendered.preview, preview);
     assert.deepEqual(rendered.mounts, {
       samples: [
         { keys, fill: "rgb(255, 0, 0)", width: 5, isolated: true },

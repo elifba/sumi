@@ -240,6 +240,11 @@ Authors define parametric drawings with `drawing(...)` using canonical `param.*`
 `{ width, height, unit, name }` object. Preset names match exactly. Compare custom papers by all four fields. A custom
 paper remains distinct from a preset with the same size. Hydrate Paper before calling `render`.
 
+Numeric builders accept a default, an optional inclusive range, and an optional positive drag step. For example,
+`param.mm(2, [1, 5], 0.25)` lets a [Handle](protocol.md#handle-interaction) select values from 1 through 5 in increments
+of 0.25. Count steps from the lower bound or from zero if the range is absent. For `param.int`, use an integer step and
+start at the first integer in the range. The step only affects interactive edits.
+
 Use `param.bool(false)` for a boolean and `param.enum("left", ["left", "right"])` for a string choice. Each choice list
 must contain the default and have distinct entries. The `render` callback receives the inferred string union, boolean,
 and live `Paper` values. Pass serialized values to `drawing.render(overrides)`. Call

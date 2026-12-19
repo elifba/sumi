@@ -1,5 +1,7 @@
 import drawing from "./pacman.js";
 import sheet from "./copperplate.js";
+import label from "./label.js";
+import { solveHandle } from "moyo/matrix";
 import { exportSVG, preRender } from "moyo/core";
 import { canvasOf } from "moyo/component";
 import { hashes, inspectScene } from "moyo/scene";
@@ -9,6 +11,12 @@ export { decompile } from "moyo/derender";
 export { decodeVariant } from "moyo/wire";
 export { roundtrip, rejected } from "./imports.js";
 export const svg = exportSVG(drawing);
+export const preview = solveHandle(
+  { drawing: label, revision: "r1" },
+  "side",
+  { x: 100, y: 5 },
+  { ptrMm: { x: 5, y: 5 }, params: { paper: "a6", landscape: false, position: "left" } },
+);
 const document = sheet.render();
 const guide = preRender(document);
 export const copperplate = exportSVG(document);

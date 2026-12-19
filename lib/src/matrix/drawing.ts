@@ -29,7 +29,6 @@ export function withOverrides(document: Document, style: Profile): Document {
 export function drawing<S extends Schema>({ params, style, profiles = {}, render }: Definition<S>): Drawing<S> {
   for (const profile of Object.values(profiles)) validateProfile(profile);
   const fields = Object.freeze({ ...params });
-  const tools = context<S>(fields);
   const result: Drawing<S> = Object.freeze({
     params: fields,
     profiles: Object.freeze({ ...profiles }),
@@ -37,11 +36,12 @@ export function drawing<S extends Schema>({ params, style, profiles = {}, render
       if (profile !== undefined && !Object.hasOwn(profiles, profile))
         throw new TypeError(`Unknown Profile ${profile}.`);
       const values = parameters(fields, overrides);
-      return withStyles(
-        render(hydrate(fields, values), tools),
-        style,
-        profile === undefined ? undefined : profiles[profile],
-      );
+      const inputs = hydrate(fields, values);
+      const tools = context<S>(fields, values, (patch) => build(Object.freeze({ ...inputs, ...patch })));
+      function build(current: Inputs<S>): Document {
+        return withStyles(render(current, tools), style, profile === undefined ? undefined : profiles[profile]);
+      }
+      return build(inputs);
     },
   });
   definitions.add(result);

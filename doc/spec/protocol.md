@@ -406,6 +406,16 @@ fields as a [path segment](#scene-and-scenesnapshot). Keep these controls out of
   current minus initial pointer. The host retains solver functions. Ignore stale responses and cancel the gesture on
   revision change or missing Handle. Preview updates share the starting revision until commit.
 
+On the host, resolve the source identity to a loaded Drawing or Matrix. Pass `{ drawing, revision }` or
+`{ matrix, variantId, revision }` to `solveHandle` from `moyo/matrix`. Use a nonempty string for the revision. If the
+host selected a Profile, include `profile`. Supply all serialized Param values in `start.params`. The solver calls
+`solve` with these same values. A `vary` drag preserves the offset between the pointer and the grip.
+
+The result contains `revision`, `status`, and the complete `params`. On `ok`, use the new values for the preview. Pass
+the last valid preview as `target.params` on the next call so that the numerical solver starts near that solution. On
+`unchanged`, keep the previous values. On `cancelled`, stop the drag. The host compares revisions before it accepts a
+result.
+
 ## FeedbackPacket
 
 `FeedbackPacket` is the transport-agnostic payload emitted by `iris` workbenches, tablet inputs, and live file watchers

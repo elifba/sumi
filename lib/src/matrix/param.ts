@@ -4,7 +4,7 @@ import { customPaper } from "./schema.js";
 
 type PaperValue = keyof typeof Paper | Readonly<Decoded<typeof customPaper>>;
 type Range = readonly [number, number];
-type Numeric = Readonly<{ kind: "mm" | "deg" | "int" | "num"; default: number; range?: Range }>;
+export type Numeric = Readonly<{ kind: "mm" | "deg" | "int" | "num"; default: number; range?: Range; step?: number }>;
 type Choice<T extends string> = Readonly<{ kind: "enum"; default: T; choices: readonly T[] }>;
 type PaperParam = Readonly<{ kind: "paper"; default: PaperValue; choices?: readonly PaperValue[] }>;
 export type Param = Numeric | Choice<string> | PaperParam | Readonly<{ kind: "bool"; default: boolean }>;
@@ -54,11 +54,43 @@ function checked<T extends Param>(field: T): Readonly<T> {
   return Object.freeze(field);
 }
 
-function numeric(kind: Numeric["kind"]): (value: number, range?: Range) => Numeric {
-  return (value, range) => {
+export function clamp(value: number, field: Numeric): number {
+  if (!Number.isFinite(value)) throw new RangeError("Invalid Handle result.");
+  const [lo, hi] = field.range ?? [-Infinity, Infinity];
+  return Math.min(hi, Math.max(lo, value));
+}
+
+export function snap(value: number, field: Numeric): number {
+  const x = clamp(value, field);
+  const step = field.step ?? (field.kind === "int" ? 1 : undefined);
+  if (!step) return x;
+  const [lo, hi] = field.range ?? [-Infinity, Infinity];
+  const base = field.range ? (field.kind === "int" ? Math.ceil(lo) : lo) : 0;
+  const span = (hi - base) / step;
+  const offset = (x - base) / step;
+  // Decimal steps can put a half-step one or two floating-point units below the tie.
+  const tolerance = Math.min(1e-10, 2 * Number.EPSILON * Math.max(1, Math.abs(offset)));
+  const nearest = Math.round(offset + tolerance);
+  const index = Math.min(Math.floor(span + Number.EPSILON * span), nearest);
+  return clamp(base + index * step, field);
+}
+
+export function isNumeric(field: Param | undefined): field is Numeric {
+  return field?.kind === "int" || field?.kind === "deg" || field?.kind === "mm" || field?.kind === "num";
+}
+
+function numeric(kind: Numeric["kind"]): (value: number, range?: Range, step?: number) => Numeric {
+  return (value, range, step) => {
     if (range && (range.length !== 2 || !range.every(Number.isFinite) || range[0] > range[1]))
       throw new RangeError("Invalid Param range.");
-    return checked({ kind, default: value, ...(range && { range: Object.freeze([range[0], range[1]] as const) }) });
+    if (step !== undefined && (!Number.isFinite(step) || step <= 0 || (kind === "int" && !Number.isSafeInteger(step))))
+      throw new RangeError("Invalid Param step.");
+    return checked({
+      kind,
+      default: value,
+      ...(range && { range: Object.freeze([range[0], range[1]] as const) }),
+      ...(step !== undefined && { step }),
+    });
   };
 }
 
