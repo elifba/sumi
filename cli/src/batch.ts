@@ -93,7 +93,7 @@ export async function execute(command: "render" | "inspect" | "verify" | "diff",
     }
     let batch;
     try {
-      batch = aggregate(command, items, cancelled, cancelled ? [] : audit?.finish());
+      batch = aggregate(command, items, cancelled ?? audit?.removed, cancelled ? [] : audit?.finish());
     } catch (error) {
       if (error instanceof Failure) return aggregate(command, items, error);
       throw error;

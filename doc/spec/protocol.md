@@ -327,6 +327,9 @@ Call `diff(a, b, { locks: ["#frame"] })` from `moyo/audit` to check an element. 
 `{ snapshot, provenance }`. Use `null` for unavailable Provenance. The library throws `MissingBaseline` if side A cannot
 establish a requested Lock. An unguarded comparison accepts two snapshots without Provenance.
 
+Use `checkLocks(a, b, targets)` from `moyo/audit` to check only the protected targets. The result contains
+`lockViolations` and an `incomplete` flag. Missing measurements outside the protected subtrees do not affect this flag.
+
 The caller supplies `audit` with a `SceneSnapshot` and the corresponding `Provenance` as separate parts of the baseline.
 The snapshot contains ordered, full-precision document geometry, topology, placement keys, and resolved Style. The
 caller can also supply immutable inputs that reproduce both parts. A target string alone cannot establish a baseline.

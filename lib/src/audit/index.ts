@@ -1,7 +1,7 @@
 export { check, policy, composePolicies, isPolicy } from "./policy.js";
 export { verify, verifySet, type Report } from "./verify.js";
 export { decodeChecks } from "./saved.js";
-export { diff, MissingBaseline, type Side } from "./diff.js";
+export { diff, checkLocks, MissingBaseline, type Side } from "./diff.js";
 export { decodeDiff, type SemanticDiff, type LockViolation } from "./schema.js";
 export {
   builtin,

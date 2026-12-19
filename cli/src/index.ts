@@ -35,7 +35,7 @@ try {
       );
     if (command === "--help" || command === "verify")
       console.log(
-        `moyo verify ${input} ${flags} [--policy NAME_OR_FILE] [--checks FILE.json]... [--output FILE] [--overwrite] [--jsonl]`,
+        `moyo verify ${input} ${flags} [--policy NAME_OR_FILE] [--checks FILE.json]... [--baseline REF --lock TARGET...] [--output FILE] [--overwrite] [--jsonl]`,
       );
     if (command === "--help" || command === "derender")
       console.log("moyo derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite] [--jsonl]");

@@ -240,6 +240,8 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(check(binary, "render", "parallel.tsx", "--matrix"), batch);
     assert.equal(check(binary, "diff", "parallel.tsx", "--sequence"), sequence);
     assert.equal(JSON.parse(check(binary, "diff", "cell.json", "cell.json")).diff.mode, "variant");
+    const guarded = check(binary, "verify", "cell.json", "--baseline=parallel.tsx", "--lock=#band", "--lock", cellId);
+    assert.deepEqual(JSON.parse(guarded).lockViolations, []);
     assert.equal(JSON.parse(check(binary, "diff", "cell.json", "--baseline=parallel.tsx")).diff.verdict, "identical");
     assert.equal(JSON.parse(check(binary, "diff", "pacman.json", "pacman.tsx")).diff.verdict, "identical");
     assert.equal(check(binary, ...verifyArgs), verified);

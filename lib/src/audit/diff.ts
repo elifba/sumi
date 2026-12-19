@@ -141,10 +141,7 @@ function paint(node: SnapshotNode) {
   };
 }
 
-export function diff(previous: Side, next: Side, { mode = "baseline", locks = [] }: Options = {}): SemanticDiff {
-  const a = index(previous),
-    b = index(next);
-  const pairs = matches(a, b);
+function evaluate(a: Index, b: Index, pairs: Map<string, Match>, locks: readonly string[]) {
   const lockViolations: LockViolation[] = [];
   let incomplete = false;
   for (const target of new Set(locks)) {
@@ -152,6 +149,21 @@ export function diff(previous: Side, next: Side, { mode = "baseline", locks = []
     if (reason === "incomplete") incomplete = true;
     else if (reason) lockViolations.push({ target, reason });
   }
+  return { lockViolations, incomplete };
+}
+
+export function checkLocks(previous: Side, next: Side, locks: readonly string[]) {
+  const a = index(previous),
+    b = index(next);
+  return evaluate(a, b, matches(a, b), locks);
+}
+
+export function diff(previous: Side, next: Side, { mode = "baseline", locks = [] }: Options = {}): SemanticDiff {
+  const a = index(previous),
+    b = index(next);
+  const pairs = matches(a, b);
+  const { lockViolations, incomplete: partial } = evaluate(a, b, pairs, locks);
+  let incomplete = partial;
   const first = trimSize(previous.snapshot.canvas),
     last = trimSize(next.snapshot.canvas);
   const sizeDiff = !near(first.width, last.width) || !near(first.height, last.height);

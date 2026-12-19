@@ -73,8 +73,16 @@ export function parse(command: string, args: string[]): Options {
         invalid("Supply a second input, --baseline, or --sequence.");
       if (values.sequence && values.lock?.some((key) => !/^[/#]/.test(key)))
         throw new Failure("invalid-input", "Sequence Locks must select unscoped elements.");
-    } else if (values.sequence || values.baseline !== undefined || values.lock)
-      invalid("Use --sequence, --baseline and --lock with diff.");
+    } else {
+      if (values.sequence) invalid("Use --sequence with diff.");
+      if (command !== "verify" && (values.baseline !== undefined || values.lock))
+        invalid("Use --baseline and --lock with verify or diff.");
+      if (values.baseline !== undefined && !values.lock) invalid("Use --baseline with --lock on verify.");
+      if (values.lock && values.baseline === undefined)
+        throw new Failure("missing-baseline", "Supply a baseline for the Lock.");
+      if (values.matrix && values.lock?.some((key) => /^[/#]/.test(key)))
+        throw new Failure("invalid-input", "Specify a cell ID for each Matrix Lock.");
+    }
     if (
       values.baseline === "" ||
       values.baseline === "-" ||

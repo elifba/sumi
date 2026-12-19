@@ -15,6 +15,7 @@ import { load, source as readSource, type Sources } from "../loader/resolve.js";
 import { install, response } from "../output.js";
 import type { Options } from "../parse.js";
 import { prepare, type Selected } from "./render.js";
+import { guards } from "./lock.js";
 
 function invalid(error: unknown): never {
   if (error instanceof Failure) throw error;
@@ -57,6 +58,7 @@ export async function verification(options: Options, version: string, batch?: re
   const files: Sources = new Map();
   const checks = options.checks.flatMap((path) => saved(path, files));
   const single = batch ? undefined : await singleSource(options, version);
+  const locks = await guards(options, version, files, single?.provenance ?? null, batch);
   const extra = await requested(options.policy, files);
   const cells: CellInspection[] = [];
   function compose(declared?: Policy) {
@@ -81,6 +83,7 @@ export async function verification(options: Options, version: string, batch?: re
     const { params, style, profile } = source.selection;
     try {
       const scene = inspectScene(source.tree);
+      const evidence = locks.evaluate(scene, source.provenance, selected);
       const { uncertifiedChecks, ...report } = verify(
         { params, scene, style },
         { policy, checks: [...source.checks, ...checks] },
@@ -88,15 +91,20 @@ export async function verification(options: Options, version: string, batch?: re
       if (selected && uncertifiedChecks)
         cells.push({ variantId: selected.cell.variantId, params, style, profile, scene });
       const incomplete = !selected && uncertifiedChecks;
-      const failure = report.findings.some((f) => f.status === "fail")
-        ? new Failure("policy-failure", "A Check failed.", 4)
-        : incomplete
-          ? new Failure("incomplete-verification", "Whole-set Checks require all Matrix cells.", 3)
-          : report.findings.some((f) => f.status === "needs-dom")
-            ? new Failure("needs-dom", "A Check needs more measurements.", 3)
-            : undefined;
+      const failure = evidence?.lockViolations.length
+        ? new Failure("lock-violation", "A protected target changed.", 5)
+        : report.findings.some((f) => f.status === "fail")
+          ? new Failure("policy-failure", "A Check failed.", 4)
+          : incomplete
+            ? new Failure("incomplete-verification", "Whole-set Checks require all Matrix cells.", 3)
+            : evidence?.incomplete
+              ? new Failure("incomplete-verification", "A Lock needs more measurements.", 3)
+              : report.findings.some((f) => f.status === "needs-dom")
+                ? new Failure("needs-dom", "A Check needs more measurements.", 3)
+                : undefined;
       const payload = {
         ...report,
+        ...(evidence && { lockViolations: evidence.lockViolations }),
         ...(incomplete && { uncertifiedChecks: incomplete }),
         provenance: source.provenance,
       };
@@ -120,5 +128,5 @@ export async function verification(options: Options, version: string, batch?: re
       invalid(error);
     }
   }
-  return { run: evaluate, finish, files };
+  return { run: evaluate, finish, files, removed: locks.removed };
 }

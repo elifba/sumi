@@ -246,6 +246,10 @@ For a Lock on one document, use one baseline document. For a selected cell and a
 snapshot to multiple cells. If the reference cannot establish a requested Lock, return `missing-baseline`. If the
 reference establishes the Lock and the candidate lost its target, report `lock-violation` (exit `5`).
 
+For each document with active Locks, include `lockViolations` in the verification report. Use the same records as
+[Semantic Diff](protocol.md#semantic-diff). If a protected cell is absent from the candidate Matrix, report its ID in
+the batch diagnostics. Keep the candidate's expansion order and cell counts.
+
 `--fix` collects `safe: true` patches in Finding order, then suggestion order. Resolve conflicts by input owner under
 [Policy, Check, and Finding](protocol.md#policy-check-and-finding). Apply compatible patches together in memory. Require
 a complete final verification and all four repair invariants before returning or writing a repaired Variant. If

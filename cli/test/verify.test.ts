@@ -2,6 +2,64 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setup } from "./setup.ts";
 
+test("Verification checks only the protected geometry and keeps Lock failures ahead of Policy failures", (t) => {
+  const { run, read, write } = setup(t);
+  write(
+    "card.tsx",
+    `export default drawing({params:{x:param.mm(5)},render({x}){return <SVG canvas={Canvas(Paper.a6)}>
+    <rect id="tab" x={x} y={5} width={4} height={3}/><text>Label</text>
+  </SVG>}});`,
+  );
+  assert.equal(run("inspect", "card.tsx", "snapshot", "--output=a.json").status, 0);
+  const args = ["verify", "card.tsx", "--baseline=a.json", "--lock=#tab"];
+  const same = run(...args, "--set=x=5.01");
+  assert.equal(same.status, 0, same.stderr);
+  const changed = run(...args, "--set=x=6", "--policy=plotter", "--output=report.json");
+  assert.equal(changed.status, 5, changed.stderr);
+  assert.equal(changed.stdout, read("report.json"));
+  const { lockViolations, findings } = JSON.parse(changed.stdout);
+  assert.deepEqual(lockViolations, [{ target: "#tab", reason: "moved" }]);
+  assert.equal(findings.at(-1).status, "fail");
+  assert.equal(run(...args, "--output=a.json", "--overwrite").status, 6);
+  assert.match(run("verify", "card.tsx", "--lock=#tab").stderr, /missing-baseline/);
+  assert.match(run("verify", "card.tsx", "--baseline=a.json").stderr, /invalid-flag/);
+  const data = JSON.parse(read("a.json"));
+  write("a.json", JSON.stringify({ ...data, provenance: null }));
+  assert.match(run(...args).stderr, /missing-baseline/);
+  write("a.json", JSON.stringify({ ...data, snapshot: { ...data.snapshot, inputsSha256: undefined } }));
+  assert.match(run(...args).stderr, /invalid-input/);
+});
+
+function cards(ids: string[]) {
+  return `import drawing from "./label.js";
+    export default matrix({drawing,axes:{position:${JSON.stringify(ids)}},variantId:({position})=>position});`;
+}
+
+test("Matrix Locks follow original IDs through reordering and distinguish absent reference and candidate targets", (t) => {
+  const { run, read, write } = setup(t);
+  write("base.ts", cards(["left", "right"]));
+  write("cards.ts", cards(["right", "left"]));
+  const args = ["verify", "cards.ts", "--matrix", "--baseline=base.ts"];
+  const same = run(...args, "--lock=left", "--lock=right#mark");
+  assert.equal(same.status, 0, same.stderr);
+  assert.equal(JSON.parse(same.stdout).items[0].variantId, "right");
+  assert.equal(run(...args, "--lock=#mark").status, 2);
+  assert.match(run(...args, "--lock=right#absent").stderr, /missing-baseline/);
+  assert.match(run(...args, "--lock=absent").stderr, /missing-baseline/);
+  assert.equal(run("verify", "cards.ts", "--variant=left", "--baseline=base.ts", "--lock=#mark").status, 0);
+  assert.equal(run("inspect", "cards.ts", "--variant=left", "snapshot", "--output=left.json").status, 0);
+  assert.equal(run("verify", "cards.ts", "--matrix", "--baseline=left.json", "--lock=left").status, 2);
+  write("cards.ts", cards(["left"]));
+  const removed = run(...args, "--lock=right", "--output=missing.json", "--jsonl");
+  assert.equal(removed.status, 5, removed.stderr);
+  assert.equal(JSON.parse(read("missing.json")).diagnostics[0].code, "lock-violation");
+  write("other.tsx", read("label.tsx").replace('id="mark"', 'id="dot"'));
+  write("cards.ts", cards(["left"]).replace("label.js", "other.js"));
+  const changed = run(...args, "--lock=left#mark");
+  assert.equal(changed.status, 5, changed.stderr);
+  assert.deepEqual(JSON.parse(changed.stdout).items[0].lockViolations, [{ target: "left#mark", reason: "removed" }]);
+});
+
 test("Matrix verification separates per-cell and whole-set results in JSON and JSON Lines", (t) => {
   const { run, read, write } = setup(t);
   const args = ["verify", "pair.tsx", "--matrix"];
