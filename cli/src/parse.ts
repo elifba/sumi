@@ -10,6 +10,7 @@ export type Options = {
   params: Readonly<Record<string, string>>;
   profile: string | undefined;
   proof: boolean;
+  format: "svg" | "png";
   query: string | undefined;
   variantId?: string;
   matrix: boolean;
@@ -160,18 +161,17 @@ export function parse(command: string, args: string[]): Options {
     const inferred =
       (command === "render" || command === "run") && ["svg", "png", "pdf"].includes(extension) ? extension : undefined;
     const format = values.format ?? inferred ?? "svg";
-    if (!["svg", "png", "pdf"].includes(format) || (inferred && format !== inferred))
+    if ((format !== "svg" && format !== "png" && format !== "pdf") || (inferred && format !== inferred))
       invalid("Invalid or conflicting format.");
     if (values.save) output = input.slice(0, input.length - suffix.length) + "." + format;
     const precision = values.precision;
     if (precision !== undefined && (!/^\d+$/.test(precision) || Number(precision) > 100))
       invalid("Precision must be an integer from 0 to 100.");
-    if (format !== "svg") {
-      if (!output) invalid("Specify an output for PNG or PDF.");
-      throw new Failure("backend-unavailable", `No ${format} encoder is available.`, 6);
-    }
+    if (format !== "svg" && !output) invalid("Specify an output for PNG or PDF.");
+    if (format === "pdf") throw new Failure("backend-unavailable", "No PDF encoder is available.", 6);
     return {
       input,
+      format,
       checks: values.checks ?? [],
       ...(values.policy !== undefined && { policy: values.policy }),
       matrix: values.matrix ?? false,

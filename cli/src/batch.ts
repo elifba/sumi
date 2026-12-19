@@ -9,7 +9,7 @@ import { load, type Sources } from "./loader/resolve.js";
 import { aggregate, install, preflight, response, type Item } from "./output.js";
 import type { Options } from "./parse.js";
 
-function destinations(dir: string, selections: Selected[], overwrite: boolean, files: Sources): string[] {
+function destinations(dir: string, selections: Selected[], { overwrite, format }: Options, files: Sources): string[] {
   try {
     if (!statSync(dir).isDirectory()) throw new Failure("output-error", "Expected an output directory.", 6);
     const names = new Set<string>();
@@ -21,7 +21,7 @@ function destinations(dir: string, selections: Selected[], overwrite: boolean, f
       if (encoded.endsWith(".") || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/.test(key) || names.has(key))
         throw new Failure("output-collision", "Invalid or conflicting output name for " + variantId + ".", 6);
       names.add(key);
-      const file = encoded + ".svg";
+      const file = encoded + "." + format;
       // Node and Bun do not expose pathconf. Use the portable fallback from the CLI contract.
       if (file.length > 255)
         throw new Failure("output-error", `${variantId} needs ${file.length} bytes. The limit is 255.`, 6);
@@ -52,7 +52,7 @@ export async function execute(command: "render" | "inspect" | "verify" | "diff",
   } catch (error) {
     throw new Failure("invalid-input", detail(error));
   }
-  const paths = output && command === "render" ? destinations(output, selections, overwrite, files) : [];
+  const paths = output && command === "render" ? destinations(output, selections, options, files) : [];
   const audit =
     command === "verify"
       ? await (await import("./command/verify.js")).verification(options, version, selections)

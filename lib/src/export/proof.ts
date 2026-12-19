@@ -1,5 +1,5 @@
-import { convertUnit, type Canvas } from "../canvas/index.js";
-import { decimal, element, renderSVG, revise, type PreRender } from "../core/index.js";
+import { convertUnit, type Canvas } from "moyo/canvas";
+import { decimal, element, renderSVG, revise, type PreRender } from "moyo/core";
 import { label } from "./tag.js";
 
 type Box = Readonly<{ x: number; y: number; w: number; h: number }>;
@@ -89,7 +89,8 @@ export function exportProof(review: PreRender, canvas: Canvas & Placement, ink: 
       ],
     });
     const marked = revise(original, { children: [...original.children, group] });
-    const result = renderSVG([...review.prolog, marked], { precision });
+    const document = [...review.prolog, marked];
+    const result = renderSVG(document, { precision });
     const marks = result.root.children.at(-1);
     if (
       marks?.kind !== "element" ||
@@ -102,7 +103,7 @@ export function exportProof(review: PreRender, canvas: Canvas & Placement, ink: 
       )
     )
       throw new TypeError("Drawing styles override the Proof marks.");
-    return { svg: result.svg, markers, localToMm, mmToLocal, mmToPDF, pdfToMm };
+    return { document, svg: result.svg, markers, localToMm, mmToLocal, mmToPDF, pdfToMm };
   }
   throw new RangeError("Insufficient clear space for Proof marks.");
 }

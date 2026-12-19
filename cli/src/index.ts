@@ -55,11 +55,11 @@ try {
       );
     if (command === "--help" || command === "render")
       console.log(
-        `moyo render ${input} ${flags} [--proof] [--precision N] [--format svg] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,
+        `moyo render ${input} ${flags} [--proof] [--precision N] [--format svg|png|pdf] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,
       );
     if (command === "--help" || command === "run")
       console.log(
-        `moyo run (INPUT [--variant ID] | --variant FILE.json) ${flags} [--precision N] [--format svg] [--output FILE | --save] [--overwrite]`,
+        `moyo run (INPUT [--variant ID] | --variant FILE.json) ${flags} [--precision N] [--format svg|png|pdf] [--output FILE | --save] [--overwrite]`,
       );
   } else if (command === "mcp") {
     if (args.length) throw new Failure("invalid-flag", "mcp does not accept arguments.");

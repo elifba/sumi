@@ -238,8 +238,8 @@ async function registration(clean: Prepared, override: string | undefined) {
       .flatMap((node) => (node.bboxKind.ink === "unknown" ? [null] : (node.inkBboxMm ?? [])));
     const result = exportProof(review.tree, scene.canvas, ink, tag);
     if (!result) return null;
-    const { svg, ...placement } = result;
-    return { svg, proof: { profile, printedStyleHash, tag, ...placement } };
+    const { document, svg, ...placement } = result;
+    return { document, svg, proof: { profile, printedStyleHash, tag, ...placement } };
   } catch (error) {
     throw new Failure("validation-error", detail(error));
   }
@@ -262,14 +262,28 @@ export async function render(
   const svg = result?.svg ?? clean.tree.svg;
   const { output, overwrite } = options;
   selected?.signal.throwIfAborted();
-  if (output) install(output, svg, overwrite, files);
+  let content: string | Uint8Array = svg;
+  if (options.format === "png") {
+    const { exportPNG, BackendUnavailable } = await import("moyo/export");
+    const { prolog, original, precision } = clean.tree;
+    try {
+      content = await exportPNG(result?.document ?? [...prolog, original], { precision });
+    } catch (error) {
+      if (error instanceof BackendUnavailable) throw new Failure("backend-unavailable", detail(error), 6);
+      if (error instanceof RangeError || error instanceof TypeError)
+        throw new Failure("validation-error", detail(error));
+      throw new Failure("output-error", detail(error), 6);
+    }
+    selected?.signal.throwIfAborted();
+  }
+  if (output) install(output, content, overwrite, files);
   return {
     svg,
     payload: {
       complete: true,
       provenance,
       ...(result && { proof: result.proof }),
-      ...(output ? { output, bytes: Buffer.byteLength(svg) } : { svg }),
+      ...(output ? { output, bytes: Buffer.byteLength(content) } : { svg }),
     },
   };
 }

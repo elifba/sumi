@@ -50,7 +50,7 @@ export function preflight(path: string, overwrite: boolean, files: Sources): voi
   }
 }
 
-export function install(path: string, content: string, overwrite: boolean, files: Sources): void {
+export function install(path: string, content: string | Uint8Array, overwrite: boolean, files: Sources): void {
   preflight(path, overwrite, files);
   try {
     const temp = mkdtempSync(join(dirname(path), ".moyo-"));

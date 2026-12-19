@@ -249,6 +249,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   assert.equal(JSON.parse(historical).diff.sizeDiff, true);
   assert.match(scope, /<g id="local"\/>/);
   assert.match(scope, /<circle cx="14"/);
+  let face: Buffer | undefined;
   for (const binary of [cli, standalone]) {
     const samples = Array.from({ length: 10 }, () => {
       const start = performance.now();
@@ -260,6 +261,20 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     const median = ((samples[4] ?? 0) + (samples[5] ?? 0)) / 2;
     t.diagnostic((binary === cli ? "Node" : "Bun") + " cold run median over 10 processes " + median.toFixed(2) + " ms");
     await session(binary, isolated);
+    const png = spawnSync(binary, ["render", "pacman.tsx", "--output=face.png", "--overwrite"], {
+      cwd: isolated,
+      encoding: "utf8",
+    });
+    if (png.status === 0) {
+      const bytes = readFileSync(join(isolated, "face.png"));
+      assert.equal(JSON.parse(png.stdout).bytes, bytes.length);
+      if (face) assert.deepEqual(bytes, face);
+      face = bytes;
+    } else {
+      assert.equal(png.status, 6, png.stderr);
+      assert.equal(JSON.parse(png.stdout).diagnostics[0].code, "backend-unavailable");
+      assert.ok(spawnSync("rsvg-convert", ["--version"]).error);
+    }
     assert.equal(check(binary, "diff", "repo/scope.tsx", "--baseline=git:HEAD"), historical);
     assert.equal(check(binary, "run", "scope.tsx"), scope);
     assert.equal(check(binary, "inspect", "pen.tsx", "matrix"), matrix);
@@ -420,9 +435,27 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     );
     await page.goto("https://moyo.test/");
     const rendered = await page.evaluate(
-      async ({ url, input, variant, messages }) => {
+      async ({ url, input, variant, messages, raster }) => {
         const module = await import(url);
+        const canvas = document.createElement("canvas");
+        async function pixels(bytes: Uint8Array<ArrayBuffer>) {
+          const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+          canvas.width = bitmap.width;
+          canvas.height = bitmap.height;
+          const context = canvas.getContext("2d");
+          if (!context) throw Error("No 2D context.");
+          context.drawImage(bitmap, 0, 0);
+          bitmap.close();
+          return [
+            canvas.width,
+            canvas.height,
+            ...context.getImageData(50, 45, 1, 1).data,
+            context.getImageData(80, 23, 1, 1).data[3],
+          ];
+        }
         return {
+          browserPNG: await pixels(await module.face()),
+          hostPNG: raster && (await pixels(new Uint8Array(raster))),
           svg: module.svg,
           preview: module.preview,
           mounts: module.mounts(),
@@ -446,8 +479,16 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
           guideHashes: await module.guideHashes,
         };
       },
-      { url: "https://moyo.test/browser.js", input: sample, variant: savedVariant, messages: packets },
+      {
+        url: "https://moyo.test/browser.js",
+        input: sample,
+        variant: savedVariant,
+        messages: packets,
+        raster: face && Array.from(face),
+      },
     );
+    assert.deepEqual(rendered.browserPNG, [180, 90, 128, 0, 128, 255, 0]);
+    if (face) assert.deepEqual(rendered.hostPNG, rendered.browserPNG);
     assert.deepEqual(rendered.packets, packets);
     const keys = ["#left_rib", "#right_rib", "#copy"];
     assert.deepEqual(rendered.preview, preview);
