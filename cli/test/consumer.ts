@@ -13,6 +13,7 @@ import { roundtrip, sample, unsafe } from "../../lib/test/consumer/imports.ts";
 import pkg from "#manifest" with { type: "json" };
 import { repository } from "./setup.ts";
 import { session } from "./mcp.ts";
+import { packets } from "../../lib/test/packets.ts";
 
 test("The packed consumer renders the same SVG across hosts and isolates browser mounts", async (t) => {
   mkdirSync(".local/tmp", { recursive: true });
@@ -128,6 +129,9 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       execFileSync(tsc, ["-p", "tsconfig.json"], { cwd, stdio: "inherit" });
     }
     const consumer = await import(pathToFileURL(join(cwd, jsx, "index.js")).href);
+    for (const packet of packets.slice(0, 3)) assert.deepEqual(consumer.decodeFeedback(packet), packet);
+    for (const packet of packets.slice(3, 5)) assert.deepEqual(consumer.decodeOverlay(packet), packet);
+    assert.deepEqual(consumer.decodeAttention(packets[5]), packets[5]);
     assert.equal(consumer.svg, expected);
     assert.deepEqual(consumer.preview, preview);
     assert.deepEqual(consumer.gaps, measured);
@@ -407,13 +411,18 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     );
     await page.goto("https://moyo.test/");
     const rendered = await page.evaluate(
-      async ({ url, input, variant }) => {
+      async ({ url, input, variant, messages }) => {
         const module = await import(url);
         return {
           svg: module.svg,
           preview: module.preview,
           mounts: module.mounts(),
           variant: module.decodeVariant(variant),
+          packets: [
+            ...messages.slice(0, 3).map((value: unknown) => module.decodeFeedback(value)),
+            ...messages.slice(3, 5).map((value: unknown) => module.decodeOverlay(value)),
+            module.decodeAttention(messages[5]),
+          ],
           measurements: await module.measurements(),
           gaps: module.gaps,
           imported: module.roundtrip(input),
@@ -428,8 +437,9 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
           guideHashes: await module.guideHashes,
         };
       },
-      { url: "https://moyo.test/browser.js", input: sample, variant: savedVariant },
+      { url: "https://moyo.test/browser.js", input: sample, variant: savedVariant, messages: packets },
     );
+    assert.deepEqual(rendered.packets, packets);
     const keys = ["#left_rib", "#right_rib", "#copy"];
     assert.deepEqual(rendered.preview, preview);
     assert.deepEqual(rendered.mounts, {

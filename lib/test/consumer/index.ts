@@ -10,7 +10,7 @@ import { decodeScene, decodeDiff, type SceneSnapshot, type SemanticDiff } from "
 
 export { decompile } from "moyo/derender";
 export { exportProof } from "moyo/export";
-export { decodeVariant } from "moyo/wire";
+export { decodeVariant, decodeFeedback, decodeOverlay, decodeAttention } from "moyo/wire";
 export { roundtrip, rejected } from "./imports.js";
 export const svg = exportSVG(drawing);
 export const preview = solveHandle(

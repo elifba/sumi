@@ -470,6 +470,10 @@ result.
 
 ## FeedbackPacket
 
+Use `decodeFeedback(value)` from `moyo/wire`. For a blank sheet, supply `canvas` and omit `target`. For a Review, supply
+the active target. A nested Variant must identify that same Drawing or Matrix cell. In a Diff, supply both targets in
+`diffIntent`. A nested attention update must match the revision, surface and target on the indicated side.
+
 `FeedbackPacket` is the transport-agnostic payload emitted by `iris` workbenches, tablet inputs, and live file watchers
 (`Derender`). Blank `Draft` packets are valid without an active `Drawing`:
 
@@ -497,7 +501,22 @@ infer a new target from a source line alone.
 watch folders. Client ingestion stays outside Moyo core protocol dependencies. Local bridges pass file references
 instead of inline image blobs, and offline packets mark unavailable image references explicitly.
 
+Use the following forms for optional entries. The exported `FeedbackPacket` type lists their fields.
+
+- A stroke contains `points` and an optional `intent`. A sample has `xMm`, `yMm`, optional `pressure` from 0 to 1, and
+  optional `tiltDeg`. Each Draft shape has `kind` set to `line`, `rect`, or `circle`. For Underlay calibration, use
+  `pairs` of `{ sourcePx, targetMm }` or a row-major nine-number `homography`.
+- A Review can contain `strokes`, `captures` with `{ ref, tag }`, `regions` with optional `hits`, `pins`, and
+  `constraints` with `{ status, check }`. Use the saved Check format for each `check` and measurement `checkProposal`.
+- A Matrix scope can include `axes` with `{ name, values }` and `rules` with `{ id, before, after }`. Optional `words`
+  entries carry `text` and a `kind` of `same`, `add`, or `remove`.
+- Each directive carries `kind`. Use `prompt` or `voice` with `text`, or `pin` with `item` and `ref`.
+
 ## Agent visual overlay (`OverlayPacket`)
+
+Use `decodeOverlay(value, active?)` from `moyo/wire`. Supply the host's current `{ surface, revision, target?, side? }`
+to reject stale or misdirected messages. Each primitive has a unique `id` within the packet. Use `[x, y]` for points and
+`{ x, y, w, h }` for `bboxMm`.
 
 Communication across the canvas is bi-directional. Moyo defines `OverlayPacket` so agents emit ephemeral `Overlay`
 primitives in trim-relative document millimeters without changing TSX source, exported SVG, `geometryHash`, or
@@ -523,7 +542,17 @@ If a required Lock or Check fails on a batch Apply, commit none of the cells. Fo
 to improve or clear. For a design alternative without a Finding, require the other three safety conditions. Apply never
 edits source. Hosts expose `iris.overlay` operations to push, update, toggle, or clear an entry by ID.
 
+Use `approvalKey(packet, candidateId, active)` to bind a host decision to one editable ghost. Add the current `preview`
+identifier to the active scope. For a Matrix, also supply `matrix: { kind, variantIds, scopeVariants }` from the host.
+Include every cell ID in `variantIds` and only approved IDs in `scopeVariants`. The function checks the affected cells,
+including shared assembly Params. It returns a canonical comparison string. Store it only on explicit approval. Before
+Apply, recompute it and require an exact match. The host still runs all safety checks.
+
 ## Live attention stream (`LiveAttention`)
+
+Use `decodeAttention(value, active?)` with the same active scope as `decodeOverlay`. A Diff update names one `side` and
+its `target`. Supply `cycle` as `{ index, hits }` with a zero-based index. Each ordered `selections` entry has a `kind`
+of `pick`, `region`, `measure`, or `lock`. Use `{ kind, ref }` for `deskStream`.
 
 When a voice or computer-use agent assists the user live, companion workbenches (such as `iris`) stream compact deictic
 context (`LiveAttention`) without screenshots. Updates scope to the active `surface`, `revision`, and target:

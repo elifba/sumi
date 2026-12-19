@@ -18,9 +18,11 @@ import type { Affine } from "../geometry/index.js";
 
 const point = object({ x: finite, y: finite });
 const positive: Guard<number> = (value, path): value is number => finite(value, path) && value > 0;
-const size: Guard<number> = (value, path): value is number => finite(value, path) && value >= 0;
+export const size: Guard<number> = (value, path): value is number => finite(value, path) && value >= 0;
 const rect = object({ x: finite, y: finite, width: positive, height: positive });
-export const box = nullable(object({ x: finite, y: finite, w: size, h: size }));
+export const bounds = object({ x: finite, y: finite, w: size, h: size });
+export const box = nullable(bounds);
+export const source = object({ fileName: name, lineNumber: index, columnNumber: index });
 const kind = oneOf("analytic", "dom", "unknown");
 const six = list(finite, 6);
 const affine: Guard<Affine> = (value, path): value is Affine => six(value, path);
@@ -86,7 +88,7 @@ const node = object(
     fillable: fill,
     strokeWidthLocked: flag,
     strokeWidthParam: name,
-    source: object({ fileName: name, lineNumber: index, columnNumber: index }),
+    source,
     segments: list(segment),
     text,
     strokeWidthMm: size,
