@@ -19,7 +19,16 @@ try {
       JSON.stringify({
         version: pkg.version,
         runtime: process.versions.bun ? "bun" : "node",
-        contracts: ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1", "moyo.checks/1", "moyo.diff/1"],
+        contracts: [
+          "moyo.scene/1",
+          "moyo.baseline/1",
+          "moyo.variant/1",
+          "moyo.checks/1",
+          "moyo.diff/1",
+          "moyo.feedback/1",
+          "moyo.overlay/1",
+          "moyo.attention/1",
+        ],
         dependencies: pkg.dependencies,
       }),
     );

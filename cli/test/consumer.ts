@@ -294,7 +294,16 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(readFileSync(join(isolated, "label.svg"), "utf8"), check(binary, "run", "label.tsx"));
     assert.equal(check(binary, ...labelArgs), labelReport);
     const contracts = JSON.parse(check(binary, "--version")).contracts;
-    for (const version of ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1", "moyo.checks/1", "moyo.diff/1"])
+    for (const version of [
+      "moyo.scene/1",
+      "moyo.baseline/1",
+      "moyo.variant/1",
+      "moyo.checks/1",
+      "moyo.diff/1",
+      "moyo.feedback/1",
+      "moyo.overlay/1",
+      "moyo.attention/1",
+    ])
       assert.ok(contracts.includes(version));
     assert.equal(check(binary, "render", "--variant", "pacman.json"), baseline);
     const inline = check(binary, "inspect", "pacman.tsx", "snapshot");
