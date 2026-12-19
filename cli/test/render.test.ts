@@ -146,7 +146,39 @@ test("Copperplate exposes the frame binding, distinct row placements and typed o
   assert.equal(red.svg, original.svg.replace("stroke: blue;", "stroke: red;"));
 });
 
-test("Invalid Params and ambiguous pitch queries stop before installation", (t) => {
+test("Pair queries on reopened SVG report occurrence keys, physical gaps and incomplete evidence", (t) => {
+  const { run, write, read } = setup(t);
+  write(
+    "pair.svg",
+    `<svg width="40mm" height="20mm" viewBox="0 0 20 10">
+    <rect id="frame" width="20" height="10"/>
+    <g stroke="black" stroke-width="1">
+      <circle id="a.left" class="dot" cx="3" cy="5" r="3"/>
+      <circle id="b" class="dot" cx="12" cy="5" r="3"/>
+    </g>
+    <text id="name">Label</text>
+  </svg>`,
+  );
+  function inspect(query: string) {
+    const result = run("inspect", "pair.svg", query, "--output", "result.json", "--overwrite");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, read("result.json"));
+    return JSON.parse(result.stdout).result;
+  }
+  const pair = { a: "#a.left", b: "#b" };
+  assert.deepEqual(inspect("distance(#a.left, #b)"), [{ ...pair, distanceMm: 6 }]);
+  assert.deepEqual(inspect("distance(#a.left,#b,ink)"), [{ ...pair, distanceMm: 4 }]);
+  assert.deepEqual(inspect("overlaps(.dot)"), [{ ...pair, overlaps: false }]);
+  assert.deepEqual(inspect("overlaps(#frame,#b)"), [{ a: "#frame", b: "#b", overlaps: true }]);
+  assert.deepEqual(inspect("contains(#frame,.dot)"), [
+    { a: "#frame", b: "#a.left", contains: true },
+    { a: "#frame", b: "#b", contains: true },
+  ]);
+  assert.deepEqual(inspect("distance(#name,#b)"), [{ a: "#name", b: "#b", distanceMm: "needs-dom" }]);
+  assert.deepEqual(inspect("contains(#absent,#b)"), []);
+});
+
+test("Invalid Params and predicate queries stop before installation", (t) => {
   const { run, read, write } = setup(t);
   write("result.json", "original");
   for (const args of [
@@ -158,6 +190,12 @@ test("Invalid Params and ambiguous pitch queries stop before installation", (t) 
     ["pitch(#Squares)"],
     ["pitch(pitch(#frame))"],
     ["pitch(#frame,box)"],
+    ["distance(#frame)"],
+    ["distance(#frame,#Squares,stroke)"],
+    ["contains(#missing,ink)"],
+    ["contains(#frame,#Squares,ink)"],
+    ["overlaps(#frame,)"],
+    ["overlaps(#frame,#Squares,#frame)"],
     ["aligned(.major, z)"],
     ["aligned(.major, x, 1e309)"],
     ["aligned(.major, y, 0x10)"],

@@ -11,6 +11,16 @@ function queryScene(scene: Scene, query: string): unknown {
   const [selector, second, third] = args;
   if (!selector || args.length > 3 || args.includes("")) throw new TypeError("Invalid predicate arguments.");
   switch (call[1]) {
+    case "distance":
+      if (second && (third === undefined || third === "centerline" || third === "ink"))
+        return scene.distance(selector, second, third);
+      break;
+    case "contains":
+      if (second && third === undefined) return scene.contains(selector, second);
+      break;
+    case "overlaps":
+      if (third === undefined) return scene.overlaps(selector, second);
+      break;
     case "pitch":
       if (third === undefined && (second === undefined || second === "centerline" || second === "ink"))
         return scene.pitch(selector, second);

@@ -67,6 +67,10 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
   assert.equal(guideSVG, copperplate);
   const baseline = check(cli, "render", "pacman.tsx");
   const result = JSON.parse(baseline);
+  const query = "distance(#dot-1,#dot-2)";
+  const measured = JSON.parse(check(cli, "inspect", "pacman.tsx", query)).result;
+  assert.equal(measured.length, 1);
+  assert.ok(Math.abs(measured[0].distanceMm - (6 * 25.4) / 96) < 1e-12);
   assert.equal(result.svg, expected);
   assert.equal(result.complete, true);
   const spread = check(cli, "run", "spread.tsx");
@@ -98,6 +102,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     }
     const consumer = await import(pathToFileURL(join(cwd, jsx, "index.js")).href);
     assert.equal(consumer.svg, expected);
+    assert.deepEqual(consumer.gaps, measured);
     assert.equal(consumer.copperplate, copperplate);
     assert.deepEqual(await consumer.guideHashes, guideHashes);
     const { geometryHash, styleHash } = result.provenance;
@@ -133,6 +138,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     'import value from "./data.svg"; import {SVG, Canvas} from "moyo"; export default <SVG canvas={Canvas({width:value,height:1})} />;',
   );
   for (const binary of [cli, standalone]) {
+    assert.deepEqual(JSON.parse(check(binary, "inspect", "pacman.tsx", query)).result, measured);
     assert.equal(JSON.parse(check(binary, "derender", "sample.svg")).tsx, source);
     assert.equal(JSON.parse(check(binary, "derender", "sample.svg", "--target", "#ZIGZ")).tsx, target);
     const stdin = execFileSync(binary, ["derender", "-"], { cwd: isolated, encoding: "utf8", input: sample });
@@ -188,6 +194,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
         const module = await import(url);
         return {
           svg: module.svg,
+          gaps: module.gaps,
           imported: module.roundtrip(input),
           source: module.decompile(input),
           target: module.decompile(input, { target: "#ZIGZ" }),
@@ -207,6 +214,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
       unsafe.map(() => true),
     );
     assert.equal(rendered.svg, expected);
+    assert.deepEqual(rendered.gaps, measured);
     assert.equal(rendered.copperplate, copperplate);
     assert.deepEqual(rendered.guideHashes, guideHashes);
     const { geometryHash, styleHash } = result.provenance;
