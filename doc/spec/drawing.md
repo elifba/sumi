@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Drawing specification
@@ -468,8 +468,10 @@ Moyo separates document primitives, pure sheet builders, TSX drawing components,
   expands child subtrees eagerly in place using `core`'s iteration boundary hooks. `Tile` emits `<use>` placements
   referencing a definition and assigns positional classes (`tile-row-first`, `tile-row-last`, `tile-col-first`,
   `tile-col-last`, index classes) to separate primary patterns from repeats. Emit rows first and columns within each
-  row. Number classes from one (`tile-row-1`, `tile-col-1`). A single position is both first and last. Let authors
-  supply an ID per placement for prepared controls. Without one, keep the placement anonymous.
+  row. Start at `(x, y)`, both zero by default. Advance by `dx` per column and `dy` per row. Keep each placement a
+  direct child of the same parent when several tiles start at different positions. Number classes from one
+  (`tile-row-1`, `tile-col-1`). A single position is both first and last. Let authors supply an ID per placement for
+  prepared controls. Without one, keep the placement anonymous.
 - **`Extension` and `Dialect` (`core` contract, `extension` built-ins):** `core` defines the stateless `Extension` and
   `Dialect` interfaces and hook runner (staying pure W3C SVG with zero global registry), while `extension`
   (`lib/src/extension/`, exposed via `moyo/extension`) provides the built-in `Dialect` implementations (`inkscape()` and

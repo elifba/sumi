@@ -210,6 +210,21 @@ test("Clipped fragments on the same carrier count once in either direction", () 
   assert.throws(() => pitch([{ from: { x: 1, y: 1 }, to: { x: 1, y: 1 } }]), /direction/);
 });
 
+test("Offset tiles keep direct placements and restart row and column classes", () => {
+  const tiles = Tile({ href: "#arch", x: -1, y: 60, rows: 2, cols: 2, dx: 29.734, dy: 30 });
+  assert.deepEqual(
+    tiles.map(({ attrs }) => [attrs.x, attrs.y]),
+    [
+      [-1, 60],
+      [28.734, 60],
+      [-1, 90],
+      [28.734, 90],
+    ],
+  );
+  assert.deepEqual(tiles[0]?.attrs.class, ["tile-row-1", "tile-row-first", "tile-col-1", "tile-col-first"]);
+  assert.throws(() => Tile({ href: "#arch", y: Infinity }), RangeError);
+});
+
 test("Placement keys, coordinates and pitch use full precision in millimeters", () => {
   const sheet = Canvas({ width: 6, height: 4, unit: "cm", origin: "center" });
   const path = jsx("path", { d: "M0,0h2 m-2 .61234L2 .61234", stroke: "black", "stroke-width": 0.04 });

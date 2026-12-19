@@ -85,6 +85,8 @@ export function Hatch({ box, region, angle, step, origin, limit, ...props }: Hat
 
 type TileProps = {
   href: string;
+  x?: number;
+  y?: number;
   rows?: number;
   cols?: number;
   dx?: number;
@@ -95,15 +97,24 @@ function classes(axis: string, index: number, total: number): string[] {
   const prefix = `tile-${axis}-`;
   return [prefix + index, ...(index === 1 ? [prefix + "first"] : []), ...(index === total ? [prefix + "last"] : [])];
 }
-export function Tile({ href, rows = 1, cols = 1, dx = 0, dy = 0, id }: TileProps): readonly ElementNode[] {
+export function Tile({
+  href,
+  x = 0,
+  y = 0,
+  rows = 1,
+  cols = 1,
+  dx = 0,
+  dy = 0,
+  id,
+}: TileProps): readonly ElementNode[] {
   if (
     !Number.isSafeInteger(rows) ||
     !Number.isSafeInteger(cols) ||
     rows <= 0 ||
     cols <= 0 ||
     !Number.isSafeInteger(rows * cols) ||
-    !Number.isFinite(dx) ||
-    !Number.isFinite(dy)
+    !Number.isFinite(x + (cols - 1) * dx) ||
+    !Number.isFinite(y + (rows - 1) * dy)
   )
     throw new RangeError("Invalid tile dimensions.");
   return Object.freeze(
@@ -114,8 +125,8 @@ export function Tile({ href, rows = 1, cols = 1, dx = 0, dy = 0, id }: TileProps
         href,
         id: id?.(row, col),
         class: [...classes("row", row, rows), ...classes("col", col, cols)],
-        x: col === 1 ? undefined : (col - 1) * dx,
-        y: row === 1 ? undefined : (row - 1) * dy,
+        x: col === 1 && x === 0 ? undefined : x + (col - 1) * dx,
+        y: row === 1 && y === 0 ? undefined : y + (row - 1) * dy,
       });
     }),
   );
