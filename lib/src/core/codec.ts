@@ -47,6 +47,18 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 type Fields = Readonly<Record<string, Guard<unknown>>>;
+export function dictionary<T>(check: Guard<T>): Guard<Readonly<Record<string, T>>> {
+  return (value, path): value is Readonly<Record<string, T>> => {
+    if (!record(value)) return false;
+    for (const key of Reflect.ownKeys(value)) {
+      const property = Object.getOwnPropertyDescriptor(value, key);
+      if (!name(key, path) || !property?.enumerable || !("value" in property)) return false;
+      decode(check, property.value, path + "." + key);
+    }
+    return true;
+  };
+}
+
 type Values<T extends Fields> = { [K in keyof T]: Decoded<T[K]> };
 export function object<R extends Fields, O extends Fields = Record<never, never>>(
   required: R,

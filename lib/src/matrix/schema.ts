@@ -1,0 +1,95 @@
+import {
+  decode,
+  dictionary,
+  digest,
+  finite,
+  flag,
+  index,
+  list,
+  name,
+  nullable,
+  object,
+  oneOf,
+  text,
+  type Decoded,
+  type Guard,
+} from "../core/codec.js";
+import { declarations } from "../core/style.js";
+import { tagName } from "../core/vocabulary.js";
+
+const path: Guard<string> = (value, key): value is string =>
+  name(value, key) && !/^(?:\/|[a-zA-Z]:\/)/.test(value) && !value.includes("\0") && !value.includes("\\");
+const variantId: Guard<string> = (value, key): value is string => name(value, key) && !/[\s#/]/.test(value);
+const precision: Guard<number> = (value, key): value is number => index(value, key) && value <= 100;
+const positive: Guard<number> = (value, key): value is number => finite(value, key) && value > 0;
+export const customPaper = object({
+  width: positive,
+  height: positive,
+  unit: oneOf("mm", "cm", "in", "pt", "px"),
+  name,
+});
+const parameter: Guard<number | boolean | string | Decoded<typeof customPaper>> = (
+  value,
+  key,
+): value is number | boolean | string | Decoded<typeof customPaper> =>
+  finite(value, key) || flag(value, key) || name(value, key) || customPaper(value, key);
+const pattern = oneOf("solid", "dashed", "dotted");
+const lengths = list(finite);
+type Dash = Decoded<typeof pattern> | readonly number[];
+const dash: Guard<Dash> = (value, key): value is Dash => pattern(value, key) || lengths(value, key);
+const paint = object(
+  {},
+  {
+    fill: text,
+    stroke: text,
+    fillOpacity: finite,
+    strokeOpacity: finite,
+    strokeWidth: finite,
+    strokeLinecap: oneOf("butt", "round", "square"),
+    strokeLinejoin: oneOf("miter", "round", "bevel"),
+    dash,
+    opacity: finite,
+    visible: flag,
+  },
+);
+
+const drawing = { drawing: path };
+const cell = { matrix: path, variantId };
+const evidence = { inputsSha256: digest, geometryHash: digest, styleHash: digest, moyoVersion: name };
+const source = { sourceSha256: digest };
+const drawingProvenance = object({ ...drawing, ...evidence }, source);
+const cellProvenance = object({ ...cell, ...evidence, renderOrderIndex: index }, source);
+export type Provenance = Decoded<typeof drawingProvenance> | Decoded<typeof cellProvenance>;
+
+function fromMatrix(value: unknown): boolean {
+  return typeof value === "object" && value !== null && Object.hasOwn(value, "matrix");
+}
+export function decodeProvenance(value: unknown): Provenance {
+  return fromMatrix(value) ? decode(cellProvenance, value) : decode(drawingProvenance, value);
+}
+
+const fields = {
+  schemaVersion: oneOf("moyo.variant/1"),
+  precision,
+  params: dictionary(parameter),
+  profile: nullable(name),
+  style: dictionary(paint),
+};
+const single = object({ ...fields, ...drawing, provenance: drawingProvenance });
+const member = object({ ...fields, ...cell, provenance: cellProvenance });
+export type Variant = Decoded<typeof single> | Decoded<typeof member>;
+
+export function decodeVariant(value: unknown): Variant {
+  const result = fromMatrix(value) ? decode(member, value) : decode(single, value);
+  if (
+    "matrix" in result
+      ? result.matrix !== result.provenance.matrix || result.variantId !== result.provenance.variantId
+      : result.drawing !== result.provenance.drawing
+  )
+    throw new TypeError("Variant and Provenance sources differ.");
+  for (const [selector, block] of Object.entries(result.style)) {
+    if (!tagName(selector) && !/^[.#][a-zA-Z_][\w-]*$/.test(selector)) throw new TypeError("Invalid Variant selector.");
+    declarations(block, result.precision);
+  }
+  return result;
+}

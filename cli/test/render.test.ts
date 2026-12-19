@@ -103,6 +103,9 @@ test("A saved baseline pairs the same render and rebases only the drawing path",
   assert.equal(output.bytes, Buffer.byteLength(read(file)));
   assert.equal(output.snapshot, undefined);
   const saved = decodeBaseline(JSON.parse(read(file)));
+  const { sourceSha256: _source, ...noSource } = saved.snapshot;
+  const { sourceSha256: _digest, ...noDigest } = provenance;
+  assert.throws(() => decodeBaseline({ ...saved, snapshot: noSource, provenance: noDigest }), /sourceSha256/);
   assert.deepEqual(saved, {
     schemaVersion: "moyo.baseline/1",
     snapshot,

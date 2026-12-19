@@ -1,8 +1,8 @@
 import { Paper } from "../canvas/index.js";
-import { decode, finite, list, name, object, oneOf, type Decoded, type Guard } from "../core/codec.js";
+import { decode, finite, list, name, object, type Decoded, type Guard } from "../core/codec.js";
+import { customPaper } from "./schema.js";
 
-const custom = object({ width: finite, height: finite, unit: oneOf("mm", "cm", "in", "pt", "px"), name });
-type PaperValue = keyof typeof Paper | Readonly<Decoded<typeof custom>>;
+type PaperValue = keyof typeof Paper | Readonly<Decoded<typeof customPaper>>;
 type Range = readonly [number, number];
 type Numeric = Readonly<{ kind: "mm" | "deg" | "int" | "num"; default: number; range?: Range }>;
 type Choice<T extends string> = Readonly<{ kind: "enum"; default: T; choices: readonly T[] }>;
@@ -24,7 +24,7 @@ function serialize(sheet: Paper): PaperValue {
 }
 
 function isPaper(value: unknown, path: string): value is PaperValue {
-  return typeof value === "string" ? preset(value) : custom(value, path) && value.width > 0 && value.height > 0;
+  return typeof value === "string" ? preset(value) : customPaper(value, path);
 }
 
 function same(a: PaperValue, b: PaperValue): boolean {

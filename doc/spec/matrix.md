@@ -94,6 +94,11 @@ selected. Do not select the first declared Profile implicitly. Resolve source pa
 Browser hosts supply an equivalent base and resolver. Hosts authorize code and resources before loading them. A Variant
 carries data only. It cannot archive source, dependencies, or Paper methods.
 
+Use `decodeVariant(value)` from `moyo/matrix` or `moyo/wire` to validate the record before loading the source. Use
+`decodeProvenance(value)` from `moyo/matrix` for a separate Provenance record. The decoders check the recorded identity,
+precision, digest format, and data types where applicable. The source schema determines the allowed Param names, ranges,
+choices, and Profiles during replay.
+
 ### Replay
 
 1. Resolve the default entry. For a Matrix, identify the original cell after exclusion and before Rules.

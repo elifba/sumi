@@ -10,11 +10,11 @@ import {
   hashes,
   type PreRender,
   type Param,
+  type Provenance,
 } from "moyo";
 import { Failure, detail } from "../error.js";
 import { load, type Sources } from "../loader/resolve.js";
 import { install } from "../output.js";
-import type { Provenance } from "../baseline.js";
 import type { Options } from "../parse.js";
 
 function local(base: string, path: string): string {

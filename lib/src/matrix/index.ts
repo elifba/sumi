@@ -1,6 +1,7 @@
 import { validateProfile, withStyles, type Profile, type Rules, type Document } from "../core/index.js";
 import { hydrate, parameters, type Schema, type Inputs, type Values } from "./param.js";
 export { param, parameters, type Param } from "./param.js";
+export { decodeVariant, decodeProvenance, type Variant, type Provenance } from "./schema.js";
 
 type Definition<S extends Schema> = {
   params: S;
