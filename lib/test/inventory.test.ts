@@ -222,6 +222,62 @@ test("Bézier and elliptical dashes share a bounded error allowance with the cut
   assert.equal(uncertain.laser.openCount, 1);
 });
 
+test("A clipped cubic preserves the hidden dash phase and its original direction", () => {
+  const crop = element("defs", {
+    children: element("clipPath", { id: "crop", children: element("rect", { width: 0.5, height: 1 }) }),
+  });
+  const style = { stroke: "black", fill: "none", "clip-path": "url(#crop)", "stroke-dasharray": [0.6, 1] };
+  const forward = element("path", { ...style, d: "M0 0C0 1 1 1 1 0" });
+  const reverse = element("path", { ...style, d: "M1 0C1 1 0 1 0 0" });
+  const { plotter, laser } = inspectScene(SVG({ canvas, children: [crop, forward, reverse] })).inventory();
+  // The forward pass paints 0.6 mm. Only the last 0.4 mm of the reverse pass is visible.
+  assert.equal(laser.openCount, 2);
+  assert.equal(laser.duplicateSegments, 1);
+  assert.ok(typeof laser.cutLengthMm === "number" && Math.abs(laser.cutLengthMm - 2) <= 0.001);
+  assert.equal(plotter.passes, 2);
+  assert.ok(typeof plotter.penDownMm === "number" && Math.abs(plotter.penDownMm - 1) <= 0.001);
+  const boundary = element("path", { ...style, d: "M1 0C1 1 0 1 0 0", "stroke-dasharray": [1, 10] });
+  const uncertain = inspectScene(SVG({ canvas, children: [crop, boundary] })).inventory();
+  assert.equal(uncertain.plotter.passes, "incomplete");
+  assert.ok(typeof uncertain.plotter.penDownMm === "number" && uncertain.plotter.penDownMm < 0.001);
+  assert.equal(uncertain.laser.openCount, 1);
+});
+
+test("A strip through an ellipse preserves two arcs and omits an isolated tangent", () => {
+  const crop = element("defs", {
+    children: element("clipPath", { id: "crop", children: element("rect", { x: 7, width: 6, height: 20 }) }),
+  });
+  const { plotter, laser } = inspectScene(
+    SVG({
+      canvas,
+      children: [
+        crop,
+        element("g", {
+          stroke: "black",
+          fill: "none",
+          "clip-path": "url(#crop)",
+          children: [
+            element("ellipse", { cx: 10, cy: 10, rx: 6, ry: 3 }),
+            element("ellipse", { cx: 19, cy: 10, rx: 6, ry: 3 }),
+          ],
+        }),
+      ],
+    }),
+  ).inventory();
+  assert.equal(laser.openCount, 2);
+  assert.equal(laser.duplicateSegments, 0);
+  assert.equal(plotter.passes, 2);
+  assert.equal(plotter.penDownMm, laser.cutLengthMm);
+  assert.ok(typeof plotter.penUpMm === "number" && Math.abs(plotter.penUpMm - 3 * Math.sqrt(3)) < 1e-10);
+  const step = Math.PI / (3 * 10000);
+  let length = 0;
+  for (let i = 0; i < 10000; i++) {
+    const t = Math.PI / 3 + (i + 0.5) * step;
+    length += 2 * step * Math.hypot(6 * Math.sin(t), 3 * Math.cos(t));
+  }
+  assert.ok(typeof laser.cutLengthMm === "number" && Math.abs(laser.cutLengthMm - length) <= 0.001);
+});
+
 test("Plotting keeps the dash phase through corners, resets at moves and clips after dashing", () => {
   const tree = SVG({
     canvas,

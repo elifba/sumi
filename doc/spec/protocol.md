@@ -188,8 +188,10 @@ metric incomplete. Print uses visible ink after clipping and styling.
 On circular arcs, measure plotted dashes along the arc and pen-up travel along each chord. For rectangular clips, split
 runs where they cross the boundary. Keep the original traversal order and count repeated cuts in either direction. Test
 the centerline and the painted extent separately. For other curves, bound the length deficit and the position error at
-dash boundaries during subdivision. If the remaining error can hide another dash at the end of a subpath, report
-incomplete pass counts, lifts, and pen-up travel. Retain the pen-down length when it meets the tolerance.
+dash boundaries during subdivision. Split Béziers and elliptical arcs at clip intersections. Include the hidden
+intervals when advancing the dash pattern. Divide the original segment's error allowance among its intervals. If the
+remaining error can change the pass count at a clip boundary or the end of a subpath, report incomplete pass counts,
+lifts, and pen-up travel. Retain the pen-down length when it meets the tolerance.
 
 To respect agent context windows, `inspect` supports three token-budgeted tiers: concise `brief` (~300 tokens default,
 reporting canvas box, anchors summary, node counts, `bboxKind` summary, and unresolved targets), `anchors` (summarizing

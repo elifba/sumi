@@ -9,24 +9,24 @@ function cubic(a: number, b: number, c: number, d: number, t: number): number {
   return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
 }
 
-function range(a: number, b: number, c: number, d: number): [number, number] {
-  const values = [a, d];
+export function extrema(a: number, b: number, c: number, d: number): number[] {
   const scale = Math.max(Math.abs(b - a), Math.abs(c - b), Math.abs(d - c));
-  if (!scale) return [a, a];
+  if (!scale) return [];
   const r = (b - a) / scale;
   const middle = (c - b) / scale;
   const p = r - 2 * middle + (d - c) / scale;
   const q = 2 * (middle - r);
   const discriminant = q * q - 4 * p * r;
-  if (discriminant <= 0) return [Math.min(a, d), Math.max(a, d)];
+  if (discriminant <= 0) return [];
   // Recover the smaller root from the product to avoid cancellation near a quadratic.
   const delta = Math.sqrt(discriminant);
   const k = -(q + (q < 0 ? -delta : delta)) / 2;
-  for (const t of p === 0 ? [-r / q] : [k / p, r / k]) {
-    if (t > 0 && t < 1) {
-      values.push(cubic(a, b, c, d, t));
-    }
-  }
+  return (p === 0 ? [-r / q] : [k / p, r / k]).filter((t) => t > 0 && t < 1);
+}
+
+function range(a: number, b: number, c: number, d: number): [number, number] {
+  const values = [a, d];
+  for (const t of extrema(a, b, c, d)) values.push(cubic(a, b, c, d, t));
   return [Math.min(...values), Math.max(...values)];
 }
 
@@ -216,6 +216,17 @@ function measure(
     );
   }
   const { start, span, u, v } = arcGeometry(from, to, curve, map);
+  return arcLength(start, span, u, v, tolerance, trace);
+}
+
+export function arcLength(
+  start: number,
+  span: number,
+  u: Point,
+  v: Point,
+  tolerance: number,
+  trace?: Trace,
+): number | null {
   function speed(angle: number): number {
     const c = Math.cos(angle),
       s = Math.sin(angle);
@@ -243,5 +254,5 @@ function measure(
     const right = lengthAt(a + half, half, error / 2, remaining - 1);
     return right === null ? null : left + right;
   }
-  return lengthAt(start, span, tolerance, depth);
+  return lengthAt(start, span, tolerance, 16);
 }
