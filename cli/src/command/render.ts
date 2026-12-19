@@ -56,7 +56,14 @@ export async function prepare(
   options: Options,
   moyoVersion: string,
   selected?: Selected,
-): Promise<{ tree: PreRender & { svg: string }; provenance: Provenance; files: Sources }> {
+): Promise<{
+  tree: PreRender & { svg: string };
+  provenance: Provenance;
+  files: Sources;
+  selection: Selection;
+  checks: Cell["checks"];
+  policy: Cell["policy"];
+}> {
   const { input, output } = options;
   const records: Sources = new Map();
   const saved = /\.json$/i.test(input) ? readVariant(input, records) : undefined;
@@ -124,7 +131,14 @@ export async function prepare(
         ...(await hashes(tree, canvasOf(tree.original))),
         moyoVersion,
       };
-      return { tree, provenance, files: saved ? new Map([...files, ...records]) : files };
+      return {
+        tree,
+        provenance,
+        files: saved ? new Map([...files, ...records]) : files,
+        selection: { params, profile, style },
+        policy: cell?.policy,
+        checks: cell?.checks ?? (isParametric(definition) ? definition.checks : []),
+      };
     } catch (error) {
       throw new Failure("validation-error", detail(error));
     }

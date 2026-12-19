@@ -15,6 +15,7 @@ import {
 import { dirname, join } from "node:path";
 import { Failure, detail } from "./error.js";
 import type { Sources } from "./loader/resolve.js";
+import type { Finding } from "moyo/matrix";
 
 function script(path: string): boolean {
   if (/\.(?:tsx?|m?js)$/i.test(path)) return true;
@@ -94,15 +95,27 @@ export function diagnostic(code: string, message: string): void {
 }
 
 export type Item = Omit<ReturnType<typeof response>, "command"> & { index: number; variantId: string };
-export function aggregate(command: string, items: Item[], error?: Failure) {
+export function aggregate(command: string, items: Item[], error?: Failure, setFindings: readonly Finding[] = []) {
   const failed = items.filter((item) => !item.ok).length;
-  const exitCode = error?.exitCode ?? (items.some((item) => item.exitCode === 2) ? 2 : failed ? 6 : 0);
+  const setFailed = setFindings.filter((item) => item.status === "fail").length;
+  const setIncomplete = setFindings.filter((item) => item.status === "needs-dom").length;
+  if (!error && setFailed) error = new Failure("policy-failure", "A whole-set Check failed.", 4);
+  if (!error && setIncomplete)
+    error = new Failure("incomplete-verification", "A whole-set Check needs more measurements.", 3);
+  const exitCode =
+    [130, 2, 6, 4, 3].find((code) => error?.exitCode === code || items.some((item) => item.exitCode === code)) ?? 0;
   return {
     ...response(command, {}, error),
     ok: exitCode === 0,
     exitCode,
     items,
-    summary: { succeeded: items.length - failed, failed, exitCode },
+    ...(command === "verify" && { setFindings }),
+    summary: {
+      succeeded: items.length - failed,
+      failed,
+      exitCode,
+      ...(command === "verify" && { setFailed, setIncomplete }),
+    },
   };
 }
 
@@ -114,6 +127,15 @@ export function reportBatch(batch: ReturnType<typeof aggregate>, jsonl: boolean)
       console.log(JSON.stringify({ type: "summary", ...summary }));
     } else {
       for (const item of items) console.log(JSON.stringify({ type: item.ok ? "result" : "error", command, ...item }));
+      if (batch.setFindings?.length)
+        console.log(
+          JSON.stringify({
+            type: "set",
+            command,
+            exitCode: summary.setFailed ? 4 : summary.setIncomplete ? 3 : 0,
+            setFindings: batch.setFindings,
+          }),
+        );
       console.log(JSON.stringify({ type: "summary", ...summary, diagnostics }));
     }
   } else {

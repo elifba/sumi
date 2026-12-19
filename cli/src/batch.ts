@@ -35,7 +35,7 @@ function destinations(dir: string, selections: Selected[], overwrite: boolean, f
   }
 }
 
-export async function execute(command: "render" | "inspect", options: Options, version: string) {
+export async function execute(command: "render" | "inspect" | "verify", options: Options, version: string) {
   const { input, output, overwrite } = options;
   const files: Sources = new Map();
   const definition = await load(input, files);
@@ -53,7 +53,12 @@ export async function execute(command: "render" | "inspect", options: Options, v
     throw new Failure("invalid-input", detail(error));
   }
   const paths = output && command === "render" ? destinations(output, selections, overwrite, files) : [];
-  if (output && command === "inspect") preflight(output, overwrite, files);
+  const audit =
+    command === "verify"
+      ? await (await import("./command/verify.js")).verification(options, version, selections)
+      : undefined;
+  const sources = audit ? new Map([...files, ...audit.files]) : files;
+  if (output && command !== "render") preflight(output, overwrite, sources);
 
   const items: Item[] = [];
   let cancelled: Failure | undefined;
@@ -70,22 +75,27 @@ export async function execute(command: "render" | "inspect", options: Options, v
       let payload: object = {};
       let failure: Failure | undefined;
       try {
-        payload =
-          command === "inspect"
-            ? await inspect(options, version, selected)
-            : (await render({ ...options, output: paths[index] }, version, selected)).payload;
+        if (audit) ({ payload, failure } = await audit.run(selected));
+        else if (command === "inspect") payload = await inspect(options, version, selected);
+        else payload = (await render({ ...options, output: paths[index] }, version, selected)).payload;
       } catch (error) {
         failure = error instanceof Failure ? error : new Failure("invalid-input", detail(error));
       }
       const { command: _command, ...result } = response(command, payload, failure);
       items.push({ index, variantId: selected.cell.variantId, ...result });
     }
-    const batch = aggregate(command, items, cancelled);
-    if (batch.ok && command === "inspect" && output) {
+    let batch;
+    try {
+      batch = aggregate(command, items, cancelled, cancelled ? [] : audit?.finish());
+    } catch (error) {
+      if (error instanceof Failure) return aggregate(command, items, error);
+      throw error;
+    }
+    if (output && ((batch.ok && command === "inspect") || (audit && [0, 3, 4].includes(batch.exitCode)))) {
       try {
-        install(output, JSON.stringify(batch) + "\n", overwrite, files);
+        install(output, JSON.stringify(batch) + "\n", overwrite, sources);
       } catch (error) {
-        if (error instanceof Failure) return aggregate(command, items, error);
+        if (error instanceof Failure) return aggregate(command, items, error, batch.setFindings);
         throw error;
       }
     }

@@ -23,7 +23,7 @@ type Builder = {
   ): void;
   onLoad(
     options: { filter: RegExp },
-    load: (args: { path: string }) => { loader: "tsx" | "ts" | "js"; contents: string } | undefined,
+    load: (args: { path: string }) => { loader: "tsx" | "ts" | "js" | "json"; contents: string } | undefined,
   ): void;
 };
 type Loader = "ts" | "tsx";
@@ -63,31 +63,36 @@ const modules = {
   "moyo/wire": wire,
 };
 
+// Bun keeps hooks for the lifetime of the process. Each entry owns its source fingerprints.
+const locals = new Map<string, Sources>();
+Bun.plugin({
+  name: "moyo",
+  setup(build) {
+    for (const [name, exports] of Object.entries(modules)) build.module(name, () => ({ loader: "object", exports }));
+    build.onResolve({ filter: /^(?:\.\.?\/|\/|file:)/ }, ({ path, importer }) => {
+      const files = locals.get(importer);
+      if (!files) return;
+      const file = resolve(path.startsWith("file:") ? fileURLToPath(path) : absolute(dirname(importer), path));
+      locals.set(file, files);
+      return { path: file };
+    });
+    build.onLoad({ filter: /.*/ }, ({ path }) => {
+      const files = locals.get(path);
+      if (!files) return;
+      const code = source(path, files);
+      const ext = extname(path).toLowerCase();
+      if (ext === ".ts") return { loader: "ts", contents: imports(code, "ts") };
+      if (ext === ".js" || ext === ".mjs") return { loader: "js", contents: code };
+      if (ext === ".json") return { loader: "json", contents: code };
+      if (ext && ext !== ".tsx") return;
+      return {
+        loader: "tsx",
+        contents: "/** @jsxImportSource moyo */" + imports(code.replace(/^#![^\n]*/, ""), "tsx"),
+      };
+    });
+  },
+});
 export async function drawing(entry: string, files: Sources): Promise<unknown> {
-  const locals = new Set([entry]);
-  Bun.plugin({
-    name: "moyo",
-    setup(build) {
-      for (const [name, exports] of Object.entries(modules)) build.module(name, () => ({ loader: "object", exports }));
-      build.onResolve({ filter: /^(?:\.\.?\/|\/|file:)/ }, ({ path, importer }) => {
-        if (!locals.has(importer)) return;
-        const file = resolve(path.startsWith("file:") ? fileURLToPath(path) : absolute(dirname(importer), path));
-        locals.add(file);
-        return { path: file };
-      });
-      build.onLoad({ filter: /.*/ }, ({ path }) => {
-        if (!locals.has(path)) return;
-        const code = source(path, files);
-        const ext = extname(path).toLowerCase();
-        if (ext === ".ts") return { loader: "ts", contents: imports(code, "ts") };
-        if (ext === ".js" || ext === ".mjs") return { loader: "js", contents: code };
-        if (ext && ext !== ".tsx") return;
-        return {
-          loader: "tsx",
-          contents: "/** @jsxImportSource moyo */" + imports(code.replace(/^#![^\n]*/, ""), "tsx"),
-        };
-      });
-    },
-  });
+  locals.set(entry, files);
   return (await import(pathToFileURL(entry).href)).default;
 }

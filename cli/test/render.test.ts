@@ -1,40 +1,14 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-  cpSync,
-  linkSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { resolve, join } from "node:path";
-import { test, type TestContext } from "node:test";
+import { linkSync, mkdirSync, readdirSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
 import { decompile } from "moyo/derender";
 import { sample } from "../../lib/test/consumer/imports.ts";
-import pkg from "#manifest" with { type: "json" };
+import { setup } from "./setup.ts";
 import { decodeBaseline } from "../src/baseline.ts";
 import { hash } from "moyo";
 import { decodeVariant } from "moyo/wire";
-
-function setup(t: TestContext) {
-  mkdirSync(".local/tmp", { recursive: true });
-  const cwd = mkdtempSync(".local/tmp/render.");
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  cpSync("lib/test/consumer", cwd, { recursive: true });
-  const read = (name: string) => readFileSync(join(cwd, name), "utf8");
-  const write = (name: string, text: string) => writeFileSync(join(cwd, name), text);
-  function run(...args: string[]) {
-    const result = spawnSync(resolve(pkg.bin.moyo), args, { cwd, encoding: "utf8" });
-    assert.ifError(result.error);
-    return result;
-  }
-  return { cwd, read, write, run };
-}
 
 const sha = (content: string) => createHash("sha256").update(content).digest("hex");
 

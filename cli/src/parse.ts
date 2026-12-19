@@ -12,6 +12,8 @@ export type Options = {
   query: string | undefined;
   variantId?: string;
   matrix: boolean;
+  checks: readonly string[];
+  policy?: string;
   target?: string;
   keep?: "ids";
 };
@@ -21,8 +23,8 @@ function invalid(message: string): never {
 }
 
 export function parse(command: string, args: string[]): Options {
-  if (!["run", "render", "inspect", "derender"].includes(command))
-    invalid("Expected run, render, inspect or derender.");
+  if (!["run", "render", "inspect", "verify", "derender"].includes(command))
+    invalid("Expected run, render, inspect, verify or derender.");
   try {
     const { values, positionals, tokens } = parseArgs({
       args,
@@ -38,6 +40,8 @@ export function parse(command: string, args: string[]): Options {
         set: { type: "string", multiple: true },
         variant: { type: "string" },
         matrix: { type: "boolean" },
+        policy: { type: "string" },
+        checks: { type: "string", multiple: true },
         profile: { type: "string" },
         target: { type: "string" },
         keep: { type: "string" },
@@ -46,10 +50,20 @@ export function parse(command: string, args: string[]): Options {
     const seen = new Set<string>();
     for (const token of tokens)
       if (token.kind === "option") {
-        if (token.name !== "set" && seen.has(token.name)) invalid(`Duplicate --${token.name}.`);
+        if (token.name !== "set" && token.name !== "checks" && seen.has(token.name))
+          invalid(`Duplicate --${token.name}.`);
         seen.add(token.name);
       }
     const [operand, query] = positionals;
+    if (command !== "verify" && (values.policy !== undefined || values.checks))
+      invalid("Use --checks and --policy with verify.");
+    if (
+      values.policy !== undefined &&
+      !["print", "plotter", "laser"].includes(values.policy) &&
+      !/\.(ts|js)$/.test(values.policy)
+    )
+      invalid("Expected a built-in Policy or a .ts or .js file.");
+    if (values.checks?.some((path) => !/\.json$/i.test(path))) invalid("Expected a JSON Check file.");
     if (values.matrix) {
       if (command === "run" || command === "derender" || values.variant !== undefined || query === "matrix")
         invalid("Unsupported --matrix combination.");
@@ -74,8 +88,11 @@ export function parse(command: string, args: string[]): Options {
         throw new Failure("invalid-input", "Expected an SVG file or standard input.");
     } else if (values.target !== undefined || values.keep !== undefined)
       invalid("Use --target and --keep with derender.");
-    if (command === "inspect" && (values.format !== undefined || values.precision !== undefined))
-      invalid("Unsupported inspect flag.");
+    if (
+      (command === "inspect" || command === "verify") &&
+      (values.format !== undefined || values.precision !== undefined)
+    )
+      invalid("Unsupported " + command + " flag.");
     const params = new Map<string, string>();
     for (const entry of values.set ?? []) {
       const split = entry.indexOf("=");
@@ -109,6 +126,8 @@ export function parse(command: string, args: string[]): Options {
     }
     return {
       input,
+      checks: values.checks ?? [],
+      ...(values.policy !== undefined && { policy: values.policy }),
       matrix: values.matrix ?? false,
       ...(operand && values.variant !== undefined && { variantId: values.variant }),
       params: Object.fromEntries(params),

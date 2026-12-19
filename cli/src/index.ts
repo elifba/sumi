@@ -6,17 +6,18 @@ import { aggregate, diagnostic, report, reportBatch } from "./output.js";
 
 const [command = "", ...args] = process.argv.slice(2);
 const end = args.indexOf("--");
-const machine = ["render", "inspect", "derender"].includes(command);
+const machine = ["render", "inspect", "verify", "derender"].includes(command);
 const jsonl = machine && args.slice(0, end < 0 ? args.length : end).includes("--jsonl");
 const batch =
-  (command === "inspect" || command === "render") && args.slice(0, end < 0 ? args.length : end).includes("--matrix");
+  (command === "inspect" || command === "render" || command === "verify") &&
+  args.slice(0, end < 0 ? args.length : end).includes("--matrix");
 try {
   if (command === "--version" && !args.length) {
     console.log(
       JSON.stringify({
         version: pkg.version,
         runtime: process.versions.bun ? "bun" : "node",
-        contracts: ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1"],
+        contracts: ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1", "moyo.checks/1"],
         dependencies: pkg.dependencies,
       }),
     );
@@ -26,6 +27,10 @@ try {
   ) {
     const flags = "[--set NAME=VALUE] [--profile NAME]";
     const input = "(INPUT [--variant ID | --matrix] | --variant FILE.json)";
+    if (command === "--help" || command === "verify")
+      console.log(
+        `moyo verify ${input} ${flags} [--policy NAME_OR_FILE] [--checks FILE.json]... [--output FILE] [--overwrite] [--jsonl]`,
+      );
     if (command === "--help" || command === "derender")
       console.log("moyo derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite] [--jsonl]");
     if (command === "--help" || command === "inspect")
@@ -42,9 +47,17 @@ try {
       );
   } else {
     const options = parse(command, args);
-    if (options.matrix && (command === "render" || command === "inspect")) {
+    if (options.matrix && (command === "render" || command === "inspect" || command === "verify")) {
       const { execute } = await import("./batch.js");
       reportBatch(await execute(command, options, pkg.version), jsonl);
+    } else if (command === "verify") {
+      const { verification } = await import("./command/verify.js");
+      const { payload, failure } = await (await verification(options, pkg.version)).run();
+      report(command, jsonl, payload, failure);
+      if (failure) {
+        process.exitCode = failure.exitCode;
+        if (!jsonl) diagnostic(failure.code, failure.message);
+      }
     } else if (command === "derender") {
       const { derender } = await import("./command/derender.js");
       report(command, jsonl, await derender(options));

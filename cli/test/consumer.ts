@@ -179,6 +179,17 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const cellArgs = ["render", "parallel.tsx", "--variant", cellId];
   const cellReport = check(cli, ...cellArgs);
   const batch = check(cli, "render", "parallel.tsx", "--matrix");
+  writeFileSync(
+    join(isolated, "press.ts"),
+    'import "./dots.js"; import {builtin} from "moyo/audit"; export default builtin.laser;',
+  );
+  const verifyArgs = ["verify", "pair.tsx", "--matrix", "--set=width=9", "--policy=press.ts"];
+  writeFileSync(
+    join(isolated, "empty.ts"),
+    'import "./dots.js"; import {policy} from "moyo/audit"; export default policy([]);',
+  );
+  const verified = check(cli, ...verifyArgs);
+  assert.equal(JSON.parse(verified).setFindings[0].status, "pass");
   const cell = decodeVariant({
     schemaVersion: "moyo.variant/1",
     matrix: "parallel.tsx",
@@ -224,7 +235,13 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(check(binary, "inspect", "pen.tsx", "matrix"), matrix);
     assert.equal(check(binary, ...cellArgs), cellReport);
     assert.equal(check(binary, "render", "parallel.tsx", "--matrix"), batch);
+    assert.equal(check(binary, ...verifyArgs), verified);
+    assert.deepEqual(
+      JSON.parse(check(binary, "verify", "pacman.tsx", "--policy=empty.ts")).provenance,
+      result.provenance,
+    );
     assert.equal(check(binary, "render", "cell.json"), cellReport);
+    assert.deepEqual(JSON.parse(check(binary, "verify", "cell.json")).provenance, cell.provenance);
     assert.equal(check(binary, "run", "implicit.tsx", ...labelArgs.slice(2)), JSON.parse(labelReport).svg);
     rmSync(join(isolated, "label.svg"), { force: true });
     assert.equal(check(binary, "run", "label", "--save"), "");
@@ -240,7 +257,8 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(readFileSync(join(isolated, "label.svg"), "utf8"), check(binary, "run", "label.tsx"));
     assert.equal(check(binary, ...labelArgs), labelReport);
     const contracts = JSON.parse(check(binary, "--version")).contracts;
-    for (const version of ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1"]) assert.ok(contracts.includes(version));
+    for (const version of ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1", "moyo.checks/1"])
+      assert.ok(contracts.includes(version));
     assert.equal(check(binary, "render", "--variant", "pacman.json"), baseline);
     const inline = check(binary, "inspect", "pacman.tsx", "snapshot");
     assert.equal(check(binary, "inspect", "pacman.tsx", "snapshot"), inline);
