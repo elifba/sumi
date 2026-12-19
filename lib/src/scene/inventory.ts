@@ -33,6 +33,7 @@ export type Inventory = Readonly<{
 }>;
 
 export type Mark = {
+  stableKey: string;
   path: Occurrence["path"];
   map: Affine;
   scale: number | undefined;

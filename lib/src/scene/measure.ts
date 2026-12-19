@@ -40,6 +40,12 @@ export type Scene = Readonly<{
   handles: readonly HandleDescriptor[];
   nodes: readonly SceneNode[];
   inventory: () => Inventory;
+  ink: () => readonly Readonly<{
+    stableKey: string;
+    filled: boolean;
+    clipped: boolean;
+    strokeWidthMm?: number | null;
+  }>[];
   snapshot: (fingerprints?: Fingerprints) => SceneSnapshot;
   select: (selector: Selection) => SceneNode[];
   distance: (a: string, b: string, basis?: "centerline" | "ink") => Pair<{ distanceMm: number | null | "needs-dom" }>[];
@@ -321,6 +327,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           (!lines.length || hasArea(node.path?.segments ?? lines));
         if ((filled || width > 0) && (record.geometryBboxMm || record.bboxKind.geometry === "unknown"))
           marks.push({
+            stableKey,
             path: node.path,
             map,
             scale: uniform ? scale : undefined,
@@ -406,6 +413,14 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     nodes,
     select,
     inventory: () => inventory(marks, document, clearance(document.inkBboxMm, canvas.trim)),
+    ink: () =>
+      marks.map(({ stableKey, filled, clip, width, scale, painted }) => ({
+        stableKey,
+        filled,
+        clipped: !!clip,
+        ...(painted &&
+          width > 0 && { strokeWidthMm: scale === undefined || clip || !Number.isFinite(width) ? null : width }),
+      })),
     distance(a, b, basis = "centerline") {
       if (basis !== "centerline" && basis !== "ink") throw new TypeError("Expected centerline or ink.");
       const key = basis === "ink" ? "ink" : "geometry";

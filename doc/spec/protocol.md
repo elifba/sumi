@@ -282,6 +282,19 @@ requires containment and zero duplicate segments. Device-specific thresholds req
 Report the effective Checks, thresholds, and any `relaxedFrom` override or disabled baseline check provenance with each
 run so silent threshold relaxation cannot hide a regression.
 
+Import the builders from `moyo/audit`. Use `withinCanvas(box)` for ink clearance to a sheet box. It defaults to `bleed`.
+Use `noFill()` for visible fills and `duplicateSegments(max)` for cuts. The default maximum is zero. `minStroke(mm)`,
+`maxStroke(mm)`, and `minMargin(mm)` use physical widths and the signed ink margin to trim. `maxTravel(mm)` limits
+pen-up travel. `noOverlap(a, b)` uses the Scene geometry predicate. Omit `b` to compare the members of one selection.
+
+`hierarchy(primary, secondary, ratio)` compares the narrowest primary stroke with the widest secondary stroke. Supply
+selectors for stroked marks. `minContrast(ratio, background)` compares the relative luminance of each print swatch with
+the specified background. It accepts opaque three- or six-digit hexadecimal sRGB colors, `black`, and `white`. Other
+swatches require more evidence. This Check compares the palette before compositing.
+
+Use `composePolicies(...policies)` to combine requirements. Built-in Checks with the same definition and thresholds can
+share an ID. For custom Checks, use the same callback and declaration to share an ID.
+
 Every `Finding` includes a stable `id` across runs, `title`, `status` (`pass`, `warn`, `fail`, `needs-dom`), `measured`
 with units, `targets`, and plain `detail`. `targets` holds `stableKey[]`, `variantId[]`, or `<variantId><stableKey>`
 entries. Optional `suggest` patches use `[{ label, patch: { params?, profile?, style? }, safe }]`. Verification reports

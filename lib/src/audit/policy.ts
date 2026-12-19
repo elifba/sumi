@@ -1,6 +1,20 @@
 import { canonical, name } from "../core/codec.js";
 import type { Changes, Check, Declaration, Policy, SceneCheck } from "../matrix/check.js";
 
+const policies = new WeakSet<object>();
+const definitions = new WeakMap<SceneCheck["run"], string>();
+
+export function isPolicy(value: unknown): value is Policy {
+  return !!value && typeof value === "object" && policies.has(value);
+}
+
+// Built-in factories create a fresh closure even when their thresholds are identical.
+export function standard(input: SceneCheck): SceneCheck {
+  const entry = check(input);
+  definitions.set(entry.run, canonical(declaration(entry)));
+  return entry;
+}
+
 export function declaration({ id, scope, title, thresholds }: Check): Declaration {
   return { id, scope, title, ...(thresholds && { thresholds }) };
 }
@@ -47,24 +61,33 @@ function create(checks: readonly Check[], history: Policy["relaxedFrom"]): Polic
     }
     return create([...next.values()], records);
   }
-  return Object.freeze({ checks: active, relaxedFrom, extend });
+  const result = Object.freeze({ checks: active, relaxedFrom, extend });
+  policies.add(result);
+  return result;
 }
 
 export function policy(checks: readonly Check[]): Policy {
   return create([], []).extend({ add: checks });
 }
 
-export function composePolicies(...policies: readonly Policy[]): Policy {
+export function composePolicies(...sources: readonly Policy[]): Policy {
   const checks = new Map<string, Check>();
-  const records = [];
-  for (const source of policies) {
-    if (!Array.isArray(source.checks) || !Array.isArray(source.relaxedFrom) || typeof source.extend !== "function")
-      throw new TypeError("Expected a Policy.");
+  const records: Policy["relaxedFrom"][number][] = [];
+  for (const source of sources) {
+    if (!isPolicy(source)) throw new TypeError("Expected a Policy.");
     for (const entry of source.checks) {
       const item = check(entry);
       const old = checks.get(item.id);
-      if (old && (old.run !== item.run || canonical(declaration(old)) !== canonical(declaration(item))))
-        throw new TypeError("Conflicting Check " + item.id + ".");
+      if (old) {
+        const key = canonical(declaration(item));
+        const same =
+          old.run === item.run ||
+          (old.scope === "scene" &&
+            item.scope === "scene" &&
+            definitions.get(old.run) === key &&
+            definitions.get(item.run) === key);
+        if (!same || canonical(declaration(old)) !== key) throw new TypeError("Conflicting Check " + item.id + ".");
+      }
       checks.set(item.id, item);
     }
     records.push(...source.relaxedFrom);

@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Canvas, SVG, element, inspectScene, type Child } from "moyo";
+import {
+  builtin,
+  composePolicies,
+  duplicateSegments,
+  hierarchy,
+  maxStroke,
+  maxTravel,
+  minContrast,
+  minMargin,
+  minStroke,
+  noOverlap,
+  policy,
+  verify,
+  withinCanvas,
+} from "moyo/audit";
+
+function input(children: Child) {
+  return {
+    params: {},
+    style: {},
+    scene: inspectScene(SVG({ canvas: Canvas({ width: 50, height: 30, bleed: 1, origin: "paper" }), children })),
+  };
+}
+const line = (id: string, y: number, width: number) =>
+  element("line", { id, x1: 5, x2: 15, y1: y, y2: y, stroke: "black", "stroke-width": width });
+
+test("Built-in Policies share containment and distinguish fill from repeated cuts", () => {
+  const combined = composePolicies(
+    builtin.print,
+    builtin.plotter,
+    builtin.laser,
+    policy([withinCanvas(), duplicateSegments()]),
+  );
+  const drawing = input([element("circle", { id: "dot", cx: 1, cy: 5, r: 2 }), line("one", 10, 1), line("two", 10, 1)]);
+  const { findings } = verify(drawing, { policy: combined });
+  assert.deepEqual(
+    findings.map(({ checkId, status }) => [checkId, status]),
+    [
+      ["withinCanvas", "pass"],
+      ["noFill", "fail"],
+      ["duplicateSegments", "fail"],
+    ],
+  );
+  assert.deepEqual(findings[1]?.targets, ["#dot"]);
+  assert.equal(findings[2]?.measured.value, 1);
+  assert.throws(() => composePolicies(builtin.laser, policy([duplicateSegments(1)])), /Conflicting/);
+  const strict = builtin.print.extend({ override: [withinCanvas("trim")] });
+  assert.equal(verify(drawing, { policy: strict }).findings[0]?.status, "fail");
+  const text = input(element("text", { children: "text" }));
+  assert.equal(verify(text, { policy: builtin.print }).findings[0]?.status, "needs-dom");
+});
+
+test("Explicit limits use millimeters, pen-up distance, swatch contrast and stroke hierarchy", () => {
+  const drawing = input([line("heavy", 5, 2), line("light", 10, 0.5)]);
+  const limits = policy([
+    minStroke(0.5),
+    maxStroke(1.9),
+    minMargin(4),
+    maxTravel(11),
+    minContrast(21, "white"),
+    hierarchy("#heavy", "#light", 4),
+    noOverlap("#heavy", "#light"),
+  ]);
+  const { findings } = verify(drawing, { policy: limits });
+  assert.deepEqual(
+    findings.map((item) => item.status),
+    ["pass", "fail", "pass", "fail", "pass", "pass", "pass"],
+  );
+  assert.deepEqual(
+    findings.map((item) => item.measured.value),
+    [0.5, 2, 4, Math.sqrt(125), 21, 4, 0],
+  );
+  assert.throws(() => minStroke(NaN));
+  assert.throws(() => duplicateSegments(-1));
+  assert.throws(() => maxTravel(-1));
+});
