@@ -47,6 +47,15 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 type Fields = Readonly<Record<string, Guard<unknown>>>;
+export function tagged<T extends Fields>(key: string, variants: T): Guard<Decoded<T[keyof T]>> {
+  return (value, path): value is Decoded<T[keyof T]> => {
+    if (!record(value)) return false;
+    const tag: unknown = Object.getOwnPropertyDescriptor(value, key)?.value;
+    if (typeof tag !== "string" || !Object.hasOwn(variants, tag)) return false;
+    return variants[tag]?.(value, path) ?? false;
+  };
+}
+
 export function dictionary<T>(check: Guard<T>): Guard<Readonly<Record<string, T>>> {
   return (value, path): value is Readonly<Record<string, T>> => {
     if (!record(value)) return false;

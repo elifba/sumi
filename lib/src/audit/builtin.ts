@@ -1,6 +1,6 @@
 import type { Result, SceneCheck } from "../matrix/check.js";
 import type { Scene } from "../scene/index.js";
-import { matches } from "../scene/measure.js";
+import { matches } from "../scene/selector.js";
 import { standard, policy } from "./policy.js";
 
 function report(

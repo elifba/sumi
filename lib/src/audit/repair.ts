@@ -1,3 +1,4 @@
+import { combine } from "../matrix/patch.js";
 import { canonical } from "../core/codec.js";
 import type { Check, Finding, Patch } from "../matrix/check.js";
 import type { Provenance } from "../matrix/schema.js";
@@ -17,47 +18,16 @@ type Suggestion = NonNullable<Finding["suggest"]>[number];
 type Candidate = { index: number; finding: Finding; suggestion: Suggestion };
 
 function writes(cells: Review["cells"], candidates: readonly Candidate[], shared: boolean) {
-  const values = new Map<string, string>();
-  const patches = new Map<string, Patch>();
-  function assign(id: string, patch: Patch) {
-    function put(key: string[], value: string) {
-      const field = JSON.stringify([id, ...key]);
-      if (values.has(field) && values.get(field) !== value)
-        throw new Error("Conflicting writes to " + key.join(".") + ".");
-      values.set(field, value);
-    }
-    const previous = patches.get(id);
-    const merged = { ...previous };
-    if (patch.params) {
-      for (const [key, value] of Object.entries(patch.params)) put(["params", key], canonical(value));
-      merged.params = { ...previous?.params, ...patch.params };
-    }
-    if (patch.profile !== undefined) {
-      put(["profile"], canonical(patch.profile));
-      merged.profile = patch.profile;
-    }
-    if (patch.style) {
-      const style = { ...previous?.style };
-      for (const [selector, block] of Object.entries(patch.style)) {
-        for (const [property, value] of Object.entries(block)) put(["style", selector, property], canonical(value));
-        style[selector] = { ...style[selector], ...block };
-      }
-      merged.style = style;
-    }
-    patches.set(id, merged);
-  }
-  for (const { index, finding, suggestion } of candidates) {
-    const { params, ...local } = suggestion.patch;
-    if (shared && params) for (const cell of cells) assign(cell.id, { params });
-    if (!Object.keys(local).length && (shared || !params)) continue;
+  const edits = candidates.map(({ index, finding, suggestion }) => {
     const owner = cells[index];
     const ids = owner ? [owner.id] : Array.from(new Set(finding.targets.map((target) => target.split(/[#/]/, 1)[0])));
-    const id = ids[0];
-    if (ids.length !== 1 || id === undefined || (!owner && !cells.some((cell) => cell.id === id)))
-      throw new Error("A local repair needs one target cell.");
-    assign(id, shared ? local : suggestion.patch);
-  }
-  return patches;
+    return { variantId: ids.length === 1 ? ids[0] : undefined, patch: suggestion.patch };
+  });
+  return combine(
+    cells.map((cell) => cell.id),
+    edits,
+    shared,
+  );
 }
 
 function covered(original: readonly Finding[], results: readonly Finding[]) {

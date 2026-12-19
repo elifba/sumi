@@ -1,3 +1,4 @@
+import { matches } from "./selector.js";
 import { convertUnit, type Canvas } from "../canvas/index.js";
 import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js";
 import { clipBox, coordinates, local, descend, viewport, type SceneCanvas, type Viewport } from "./transform.js";
@@ -67,16 +68,6 @@ function strokeBounds({ from, to }: Line, width: number): Box {
   const dx = box.h * scale,
     dy = box.w * scale;
   return { x: box.x - dx, y: box.y - dy, w: box.w + 2 * dx, h: box.h + 2 * dy };
-}
-
-export function matches(selector: string): (node: SceneNode) => boolean {
-  if (/^\.[\w-]+$/.test(selector)) return (node) => node.class?.split(/\s+/).includes(selector.slice(1)) ?? false;
-  if (/^#[\w.*-]+$/.test(selector)) {
-    const pattern = new RegExp("^" + selector.slice(1).replaceAll(".", "\\.").replaceAll("*", ".*") + "$");
-    return (node) => node.id !== undefined && pattern.test(node.id);
-  }
-  if (/^(?:#[\w.-]+)?(?:\/#?[\w.-]+(?:\[\d+\])?)+$/.test(selector)) return (node) => node.stableKey === selector;
-  throw new TypeError("Invalid selector.");
 }
 
 function centers(nodes: SceneNode[], axis: "x" | "y"): number[] | "needs-dom" {

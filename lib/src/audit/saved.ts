@@ -1,48 +1,9 @@
-import { decode, finite, index, list, name, object, oneOf, type Decoded, type Guard } from "../core/codec.js";
+import { decode, list, object, oneOf } from "../core/codec.js";
 import type { Result, SceneCheck } from "../matrix/check.js";
 import type { Scene } from "../scene/index.js";
-import { matches } from "../scene/measure.js";
+import { constraint, minimum, type Saved } from "./constraint.js";
 
-const fixed = object({ kind: oneOf("fixed"), keys: list(name) });
-const group = object({ kind: oneOf("group"), selector: name }, { minCount: index });
-type Targets = Decoded<typeof fixed> | Decoded<typeof group>;
-const selection: Guard<Targets> = (value, path): value is Targets =>
-  typeof value === "object" && value !== null && "kind" in value && value.kind === "fixed"
-    ? fixed(value, path)
-    : group(value, path);
-const fields = { id: name, title: name, targets: selection };
-const toleranceMm: Guard<number> = (value, path): value is number => finite(value, path) && value >= 0;
-const pitch = object({
-  ...fields,
-  relation: oneOf("perpendicularPitch"),
-  basis: oneOf("centerline", "ink"),
-  nominalMm: finite,
-  toleranceMm,
-});
-const spacing = object({ ...fields, relation: oneOf("equalSpacing"), axis: oneOf("x", "y"), toleranceMm });
-const clearance = object({
-  ...fields,
-  relation: oneOf("minInkClearance"),
-  basis: oneOf("ink"),
-  box: oneOf("inner", "trim", "bleed"),
-  minMm: finite,
-});
-type Saved = Decoded<typeof pitch> | Decoded<typeof spacing> | Decoded<typeof clearance>;
-const saved: Guard<Saved> = (value, path): value is Saved => {
-  if (typeof value !== "object" || value === null || !("relation" in value)) return false;
-  switch (value.relation) {
-    case "perpendicularPitch":
-      return pitch(value, path) && value.nominalMm > 0;
-    case "equalSpacing":
-      return spacing(value, path);
-    case "minInkClearance":
-      return clearance(value, path);
-    default:
-      return false;
-  }
-};
-const file = object({ schemaVersion: oneOf("moyo.checks/1"), checks: list(saved) });
-const minimum = { perpendicularPitch: 2, equalSpacing: 3, minInkClearance: 1 };
+const file = object({ schemaVersion: oneOf("moyo.checks/1"), checks: list(constraint) });
 
 export function decodeChecks(value: unknown): readonly SceneCheck[] {
   const { checks } = decode(file, value);
@@ -51,14 +12,6 @@ export function decodeChecks(value: unknown): readonly SceneCheck[] {
     const { id, title, targets, ...criteria } = entry;
     if (ids.has(id)) throw new TypeError("Duplicate Check " + id + ".");
     ids.add(id);
-    const count = minimum[entry.relation];
-    if (targets.kind === "fixed") {
-      if (new Set(targets.keys).size !== targets.keys.length || targets.keys.length < count)
-        throw new TypeError("Expected distinct keys for " + id + ".");
-    } else {
-      matches(targets.selector);
-      if ((targets.minCount ?? count) < count) throw new TypeError("Invalid minCount for " + id + ".");
-    }
     const spec = {
       ...entry,
       targets: targets.kind === "fixed" ? { ...targets, keys: [...targets.keys] } : { ...targets },
