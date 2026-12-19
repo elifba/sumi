@@ -39,12 +39,14 @@ export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometr
       if (
         (!Object.hasOwn(presentation, key) || (key === "stroke-width" && node.meta.strokeWidthLocked)) &&
         !key.includes(":") &&
-        !["class", "id", "href", "xlink:href", "mask", "xmlns", "style", "role"].includes(key)
+        !["class", "id", "href", "xlink:href", "mask", "clip-path", "xmlns", "style", "role"].includes(key)
       )
         geometry[key] = value;
     }
     const colors = appearance(node, parent);
     const paint = { ...colors };
+    delete paint.mask;
+    delete paint["clip-path"];
     for (const key of ["font-family", "font-size", "font-weight", "letter-spacing", "text-anchor"]) {
       const value = colors[key];
       if ((tag === "text" || tag === "tspan") && value !== undefined) geometry[key] = value;
@@ -54,7 +56,7 @@ export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometr
     const children: JSONValue[] = [];
     for (const child of node.children) {
       if (child.kind === "element") {
-        if (!["defs", "title", "desc", "metadata", "style", "mask", "symbol"].includes(child.tag))
+        if (!["defs", "title", "desc", "metadata", "style", "mask", "clipPath", "symbol"].includes(child.tag))
           children.push(project(child, colors));
       } else if ((tag === "text" || tag === "tspan") && (child.kind === "text" || child.kind === "cdata"))
         children.push(child.text);
@@ -64,8 +66,10 @@ export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometr
       const target = ids.get(reference.slice(1));
       if (target) children.push(project(target, colors));
     }
-    if (attrs.mask) {
-      const target = ids.get(attrs.mask.slice(5, -1));
+    for (const key of ["mask", "clip-path"]) {
+      const ref = node.css[key] ?? attrs[key];
+      if (!ref || ref === "none") continue;
+      const target = ids.get(ref.slice(5, -1));
       if (target) children.push(project(target, inherited.get(target) ?? {}));
     }
     return [tag, geometry, children];

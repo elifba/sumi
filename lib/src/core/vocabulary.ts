@@ -24,7 +24,16 @@ export const presentation = Object.freeze({
   "shape-rendering": "string",
 } as const);
 
-const common = { mask: "string", id: "string", class: "class", "xml:space": "string", ...presentation } as const;
+const common = {
+  mask: "string",
+  "clip-path": "string",
+  transform: "string",
+  role: "string",
+  id: "string",
+  class: "class",
+  "xml:space": "string",
+  ...presentation,
+} as const;
 const box = { x: "length", y: "length", width: "length", height: "length" } as const;
 const viewport = { ...box, viewBox: "list", preserveAspectRatio: "string" } as const;
 
@@ -37,6 +46,7 @@ export const vocabulary = {
   symbol: viewport,
   title: {},
   desc: {},
+  clipPath: { clipPathUnits: "string" },
   mask: { ...box, maskUnits: "string", maskContentUnits: "string" },
   rect: { ...box, rx: "length", ry: "length" },
   circle: { cx: "length", cy: "length", r: "length" },

@@ -1,4 +1,5 @@
 import { dialects, type RenderOptions } from "./extension.js";
+import { transforms, type Transform } from "./transform.js";
 import { decimal, length, list } from "./number.js";
 import { declarations, isGeometric, paint, type Rule } from "./style.js";
 import { parsePath, type PathData } from "./path.js";
@@ -11,6 +12,7 @@ export type Occurrence = {
   tag: string;
   original: ElementNode;
   path?: PathData;
+  transforms?: readonly Transform[];
   strokeWidth?: number;
   css: Record<string, string>;
   attrs: Record<string, string>;
@@ -92,8 +94,8 @@ function format(tag: Tag, key: string, value: unknown, scope: string[], precisio
     if (!value.startsWith("#")) throw new TypeError("Expected a local reference.");
     return "#" + resolve(value.slice(1), scope);
   }
-  if (key === "mask") {
-    if (!value.startsWith("url(#") || !value.endsWith(")")) throw new TypeError("Expected a mask reference.");
+  if (key === "mask" || key === "clip-path") {
+    if (!value.startsWith("url(#") || !value.endsWith(")")) throw new TypeError(`Expected a local ${key} reference.`);
     return "url(#" + resolve(value.slice(5, -1), scope) + ")";
   }
   if (
@@ -109,7 +111,7 @@ function accepts(tag: string, child: string): boolean {
   if (tag === "title" || tag === "desc") return false;
   if (child === "title" || child === "desc") return true;
   if (tag === "text" || tag === "tspan") return child === "tspan";
-  return child !== "tspan" && ["svg", "g", "defs", "symbol", "mask"].includes(tag);
+  return child !== "tspan" && ["svg", "g", "defs", "symbol", "mask", "clipPath"].includes(tag);
 }
 
 function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
@@ -137,22 +139,25 @@ function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
     for (const child of children) {
       if (child.kind !== "element") continue;
       follow(child);
-      if (!["defs", "mask", "symbol"].includes(child.tag) && child.meta.fillable !== undefined)
+      if (!["defs", "mask", "symbol", "clipPath"].includes(child.tag) && child.meta.fillable !== undefined)
         fills.add(child.meta.fillable);
     }
     const href = attrs.href ?? attrs["xlink:href"];
     if (tag === "use" && !href) throw new TypeError("Missing use reference.");
+    const mask = (node.css.mask ?? attrs.mask)?.slice(4, -1);
+    const clip = (node.css["clip-path"] ?? attrs["clip-path"])?.slice(4, -1);
     for (const ref of new Set([
       attrs.href,
       attrs["xlink:href"],
-      attrs.mask?.slice(4, -1),
+      mask,
+      clip,
       ...(imported.get(node.original)?.references ?? []),
     ])) {
       if (!ref) continue;
       const target = ids.get(ref.slice(1));
       if (!target) throw new TypeError(`Unresolved reference ${ref}.`);
-      if (attrs.mask && target.tag !== "mask" && ref === attrs.mask.slice(4, -1))
-        throw new TypeError("Expected a mask.");
+      if (ref === mask && target.tag !== "mask") throw new TypeError("Expected a mask.");
+      if (ref === clip && target.tag !== "clipPath") throw new TypeError("Expected a clipPath.");
       follow(target);
       if (ref === href && target.meta.strokeWidthLocked) inheritLock(node, target.meta);
       if (ref === href && target.meta.fillable !== undefined) fills.add(target.meta.fillable);
@@ -261,11 +266,16 @@ function normalize(
       throw new TypeError(`Unsupported SVG element <${tag}>.`);
     const attrs: Record<string, string> = {};
     let data: PathData | undefined;
+    let operations: readonly Transform[] | undefined;
     const stroke = node.attrs["stroke-width"];
     const bound = isGeometric(stroke) ? stroke : undefined;
     for (const [key, value] of Object.entries(node.attrs)) {
       if (!external && key === "xlink:href" && !xlink) throw new TypeError("Declare xmlns:xlink on the root.");
-      if (external && key !== "d") {
+      if (key === "transform" || (external && key === "gradientTransform")) {
+        const parsed = transforms(value, precision);
+        attrs[key] = parsed.text;
+        if (key === "transform") operations = parsed.operations;
+      } else if (external && key !== "d") {
         if (typeof value !== "string") throw new TypeError("Invalid imported attribute.");
         const kind = tagName(tag) ? attribute(tag, key) : undefined;
         if (
@@ -276,8 +286,6 @@ function normalize(
         )
           attrs[key] = format(tag, key, value, scope, precision);
         else if (kind === "number" && value !== "inherit") attrs[key] = decimal(Number(value), precision);
-        else if (key === "transform" || key === "gradientTransform")
-          attrs[key] = value.replace(/\(([^()]*)\)/g, (_match, values: string) => "(" + list(values, precision) + ")");
         else attrs[key] = xml(value);
       } else if (grammar.attributes.has(key) || !tagName(tag)) {
         if (!grammar.attributes.has(key) || typeof value !== "string")
@@ -297,6 +305,7 @@ function normalize(
       tag,
       original: node,
       ...(data && { path: data }),
+      ...(operations && { transforms: operations }),
       ...(bound ? { strokeWidth: bound.width } : typeof stroke === "number" ? { strokeWidth: stroke } : {}),
       css: { ...external?.css },
       attrs,

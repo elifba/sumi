@@ -97,32 +97,7 @@ function check(tag: string, key: string, value: string, refs: Set<string>, bindi
   )
     return;
   if ((tag === "style" && key === "type" && value === "text/css") || (tag === "svg" && key === "version")) return;
-  if (key === "transform" || (tag.endsWith("Gradient") && key === "gradientTransform")) {
-    const transforms = value.matchAll(/([A-Za-z]+)\s*\(([^()]*)\)/g);
-    const arities: Record<string, number[]> = {
-      translate: [1, 2],
-      scale: [1, 2],
-      rotate: [1, 3],
-      skewX: [1],
-      skewY: [1],
-      matrix: [6],
-    };
-    let index = 0;
-    for (const entry of transforms) {
-      const args = entry[2]?.trim().split(/\s*,\s*|\s+/) ?? [];
-      const fn = entry[1] ?? "";
-      if (
-        !/^\s*,?\s*$/.test(value.slice(index, entry.index)) ||
-        !Object.hasOwn(arities, fn) ||
-        !arities[fn]?.includes(args.length) ||
-        !args.every((x) => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(x) && Number.isFinite(Number(x)))
-      )
-        throw new TypeError("Invalid SVG transform.");
-      index = entry.index + entry[0].length;
-    }
-    if (!index || value.slice(index).trim()) throw new TypeError("Invalid SVG transform.");
-    return;
-  }
+  if (tag.endsWith("Gradient") && key === "gradientTransform") return;
   if (
     tag.endsWith("Gradient") &&
     ["x1", "y1", "x2", "y2", "cx", "cy", "r", "fx", "fy", "gradientUnits", "spreadMethod"].includes(key)
@@ -136,6 +111,7 @@ function check(tag: string, key: string, value: string, refs: Set<string>, bindi
     kind !== "paint" &&
     ![
       "mask",
+      "clip-path",
       "display",
       "visibility",
       "fill-rule",

@@ -123,7 +123,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       for (const child of node.children)
         if (
           child.kind === "element" &&
-          !["title", "desc", "metadata", "style", "symbol", "mask", "defs"].includes(child.tag)
+          !["title", "desc", "metadata", "style", "symbol", "mask", "clipPath", "defs"].includes(child.tag)
         )
           include(visit(child, prefix, tx, ty, paint, hidden));
     } else {
@@ -183,7 +183,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       record.strokeBboxMm = null;
       record.bboxKind.ink = "unknown";
     }
-    if (attrs.mask) record.bboxKind.ink = "unknown";
+    if (attrs.mask || attrs["clip-path"] || node.css.mask || node.css["clip-path"]) record.bboxKind.ink = "unknown";
     if (record.bboxKind.ink === "unknown") record.inkBboxMm = null;
     return record;
   }
