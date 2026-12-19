@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { decompile, evaluate, extract } from "moyo/derender";
 import { exportSVG } from "moyo/core";
+import { decodeScene } from "moyo/wire";
 import { roundtrip, sample, unsafe } from "../../lib/test/consumer/imports.ts";
 import pkg from "#manifest" with { type: "json" };
 
@@ -69,6 +70,11 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
   const guideHashes = { geometryHash: provenance.geometryHash, styleHash: provenance.styleHash };
   assert.equal(guideSVG, copperplate);
   const baseline = check(cli, "render", "pacman.tsx");
+  const reference = JSON.parse(check(cli, "inspect", "pacman.tsx", "snapshot"));
+  const nodes = decodeScene(reference.snapshot).nodes;
+  const lines = readFileSync(join(cwd, "dots.tsx"), "utf8").split("\n");
+  const lineNumber = 1 + lines.findIndex((line) => line.includes('id="dot-2"'));
+  assert.equal(nodes.find((n) => n.stableKey === "#dot-2")?.source?.lineNumber, lineNumber);
   const result = JSON.parse(baseline);
   const query = "distance(#dot-1,#dot-2)";
   const measured = JSON.parse(check(cli, "inspect", "pacman.tsx", query)).result;
@@ -114,8 +120,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     const { geometryHash, styleHash } = result.provenance;
     assert.deepEqual(await consumer.digests, { geometryHash, styleHash });
     if (jsx === "react-jsxdev") {
-      const lines = readFileSync(join(cwd, "dots.tsx"), "utf8").split("\n");
-      assert.equal(consumer.location.lineNumber, 1 + lines.findIndex((line) => line.includes('id="dot-2"')));
+      assert.equal(consumer.location.lineNumber, lineNumber);
       assert.equal(consumer.location.fileName, join(cwd, "dots.tsx"));
     } else assert.equal(consumer.location, undefined);
   }
@@ -144,6 +149,25 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     'import value from "./data.svg"; import {SVG, Canvas} from "moyo"; export default <SVG canvas={Canvas({width:value,height:1})} />;',
   );
   for (const binary of [cli, standalone]) {
+    const contracts = JSON.parse(check(binary, "--version")).contracts;
+    for (const version of ["moyo.scene/1", "moyo.baseline/1"]) assert.ok(contracts.includes(version));
+    const inline = check(binary, "inspect", "pacman.tsx", "snapshot");
+    assert.equal(check(binary, "inspect", "pacman.tsx", "snapshot"), inline);
+    const current = JSON.parse(inline);
+    const snapshot = decodeScene(current.snapshot);
+    // The JSX transformer can omit source locations. Compare every location that it supplies.
+    const expectedNodes = nodes.map(({ source: location, ...node }, i) =>
+      snapshot.nodes[i]?.source ? { ...node, source: location } : node,
+    );
+    assert.deepEqual(current, { ...reference, snapshot: { ...reference.snapshot, nodes: expectedNodes } });
+    const installed = check(binary, "inspect", "pacman.tsx", "snapshot", "--output", "saved.json", "--overwrite");
+    const saved = readFileSync(join(isolated, "saved.json"), "utf8");
+    assert.equal(JSON.parse(installed).bytes, Buffer.byteLength(saved));
+    assert.deepEqual(JSON.parse(saved), {
+      schemaVersion: "moyo.baseline/1",
+      snapshot,
+      provenance: current.provenance,
+    });
     assert.equal(check(binary, "inspect", "copperplate.tsx", "inventory"), report);
     assert.deepEqual(JSON.parse(check(binary, "inspect", "pacman.tsx", query)).result, measured);
     assert.equal(JSON.parse(check(binary, "derender", "sample.svg")).tsx, source);

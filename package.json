@@ -12,6 +12,7 @@
   ],
   "type": "module",
   "imports": {
+    "#codec": "./.local/var/js/build/lib/core/codec.js",
     "#manifest": "./package.json"
   },
   "exports": {

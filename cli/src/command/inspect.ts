@@ -1,4 +1,6 @@
-import { inspectScene, type Scene } from "moyo";
+import { basename } from "node:path";
+import { hash, inspectScene, type Scene } from "moyo";
+import { decodeBaseline } from "../baseline.js";
 import { prepare } from "./render.js";
 import { detail, Failure } from "../error.js";
 import { install, response } from "../output.js";
@@ -51,6 +53,22 @@ export async function inspect(options: Options, moyoVersion: string): Promise<ob
     : await prepare(options, moyoVersion);
   const { query = "brief", output, overwrite } = options;
   const scene = inspectScene(tree);
+  if (query === "snapshot") {
+    const fingerprints = provenance ?? {
+      sourceSha256: await hash(Array.from(files, ([file, digest]) => [basename(file), digest])),
+    };
+    try {
+      const snapshot = scene.snapshot(fingerprints);
+      if (!output) return { snapshot, provenance };
+      const data = decodeBaseline({ schemaVersion: "moyo.baseline/1", snapshot, provenance });
+      const json = JSON.stringify(data) + "\n";
+      install(output, json, overwrite, files);
+      return { output, bytes: Buffer.byteLength(json) };
+    } catch (error) {
+      if (error instanceof Failure) throw error;
+      throw new Failure("invalid-input", detail(error));
+    }
+  }
   const { canvas, nodes } = scene;
   let result: unknown;
   try {

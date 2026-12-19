@@ -11,6 +11,7 @@ import * as component from "moyo/component";
 import * as derender from "moyo/derender";
 import * as extension from "moyo/extension";
 import * as scene from "moyo/scene";
+import * as wire from "moyo/wire";
 import { resolve, source, type Sources } from "./resolve.js";
 
 type Builder = {
@@ -38,6 +39,7 @@ const modules = {
   "moyo/derender": derender,
   "moyo/extension": extension,
   "moyo/scene": scene,
+  "moyo/wire": wire,
 };
 
 export async function drawing(entry: string, files: Sources): Promise<unknown> {

@@ -17,6 +17,7 @@ import { test, type TestContext } from "node:test";
 import { decompile } from "moyo/derender";
 import { sample } from "../../lib/test/consumer/imports.ts";
 import pkg from "#manifest" with { type: "json" };
+import { decodeBaseline } from "../src/baseline.ts";
 
 function setup(t: TestContext) {
   mkdirSync(".local/tmp", { recursive: true });
@@ -54,6 +55,72 @@ test("render and run agree byte for byte and fingerprint the original files", (t
   assert.notEqual(changed.provenance.sourceSha256, result.provenance.sourceSha256);
   assert.equal(changed.provenance.geometryHash, result.provenance.geometryHash);
   assert.match(run("run", "spread.tsx").stdout, /<use id="copy" xlink:href="#dot"\/>/);
+});
+
+test("A saved baseline pairs the same render and rebases only the drawing path", (t) => {
+  const { cwd, run, read } = setup(t);
+  mkdirSync(join(cwd, "saved"));
+  const file = "saved/sheet.json";
+  const args = ["inspect", "copperplate.tsx", "snapshot", "--set=slant=58"];
+  const inline = run(...args);
+  assert.equal(inline.status, 0, inline.stderr);
+  const { snapshot, provenance } = JSON.parse(inline.stdout);
+  assert.equal(snapshot.sourceSha256, provenance.sourceSha256);
+  assert.equal(snapshot.inputsSha256, provenance.inputsSha256);
+  assert.equal(provenance.drawing, "copperplate.tsx");
+  assert.notEqual(
+    snapshot.inputsSha256,
+    JSON.parse(run("inspect", "copperplate.tsx", "snapshot").stdout).snapshot.inputsSha256,
+  );
+  const installed = run(...args, "--output", file);
+  assert.equal(installed.status, 0, installed.stderr);
+  const output = JSON.parse(installed.stdout);
+  assert.equal(output.output, file);
+  assert.equal(output.bytes, Buffer.byteLength(read(file)));
+  assert.equal(output.snapshot, undefined);
+  const saved = decodeBaseline(JSON.parse(read(file)));
+  assert.deepEqual(saved, {
+    schemaVersion: "moyo.baseline/1",
+    snapshot,
+    provenance: { ...provenance, drawing: "../copperplate.tsx" },
+  });
+  assert.equal(run(...args, "--output", file).status, 6);
+  assert.equal(run(...args, "--output", "copperplate.tsx", "--overwrite").status, 6);
+  for (const key of ["sourceSha256", "inputsSha256"]) {
+    for (const field of ["snapshot", "provenance"] as const) {
+      const changed = { ...saved[field], [key]: "f".repeat(64) };
+      assert.throws(() => decodeBaseline({ ...saved, [field]: changed }), TypeError);
+      assert.throws(
+        () =>
+          decodeBaseline({ ...saved, [field]: Object.fromEntries(Object.entries(changed).filter(([k]) => k !== key)) }),
+        TypeError,
+      );
+    }
+  }
+  assert.throws(() => decodeBaseline({ ...saved, unexpected: {} }), /Unknown field/);
+  assert.throws(() => decodeBaseline({ ...saved, provenance: { ...provenance, geometryHash: "short" } }), TypeError);
+});
+
+test("Reopened SVG snapshots record the source bytes without TSX provenance", (t) => {
+  const { run, read } = setup(t);
+  const args = ["inspect", "pacman.svg", "snapshot"];
+  const response = run(...args, "--jsonl");
+  assert.equal(response.status, 0, response.stderr);
+  const [item, summary] = response.stdout
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.equal(item.type, "result");
+  assert.equal(summary.succeeded, 1);
+  assert.equal(item.provenance, null);
+  assert.equal(item.snapshot.sourceSha256, sha(JSON.stringify([["pacman.svg", sha(read("pacman.svg"))]])));
+  assert.equal(item.snapshot.nodes[0].origin, "derendered");
+  assert.equal(run(...args, "--output", "saved.json").status, 0);
+  assert.deepEqual(decodeBaseline(JSON.parse(read("saved.json"))), {
+    schemaVersion: "moyo.baseline/1",
+    snapshot: item.snapshot,
+    provenance: null,
+  });
 });
 
 test("One pitch edit changes only the two displaced dots", (t) => {

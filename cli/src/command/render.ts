@@ -4,6 +4,7 @@ import { canvasOf, isDrawing, isParametric, parameters, renderSVG, hash, hashes,
 import { Failure, detail } from "../error.js";
 import { load, type Sources } from "../loader/resolve.js";
 import { install } from "../output.js";
+import type { Provenance } from "../baseline.js";
 import type { Options } from "../parse.js";
 
 function local(base: string, path: string): string {
@@ -13,7 +14,7 @@ function local(base: string, path: string): string {
 export async function prepare(
   { input, output, precision, params: overrides, profile }: Options,
   moyoVersion: string,
-): Promise<{ tree: PreRender & { svg: string }; provenance: Record<string, string>; files: Sources }> {
+): Promise<{ tree: PreRender & { svg: string }; provenance: Provenance; files: Sources }> {
   const files: Sources = new Map();
   const definition = await load(input, files);
   let drawing: unknown = definition;
