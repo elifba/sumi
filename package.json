@@ -24,13 +24,14 @@
     "./scene": "./.local/var/js/build/lib/scene/index.js"
   },
   "scripts": {
-    "build": "tsc && tsc -p tsconfig.cli.json && chmod +x .local/var/js/build/cli/index.js",
+    "setup": "node cli/setup.ts",
+    "build": ".local/var/js/node_modules/typescript/bin/tsc && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.cli.json && chmod +x .local/var/js/build/cli/index.js",
     "pack": "npm run build && node cli/pack.ts",
     "benchmark": "npm run pack && node --test cli/test/consumer.ts",
-    "test": "npm run build && tsc -p tsconfig.test.json && node --test lib/test/*.test.ts cli/test/*.test.ts",
-    "format": "oxfmt .",
-    "format:check": "oxfmt --check .",
-    "lint": "oxlint ."
+    "test": "npm run build && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.test.json && node --test lib/test/*.test.ts cli/test/*.test.ts",
+    "format": ".local/var/js/node_modules/oxfmt/bin/oxfmt .",
+    "format:check": ".local/var/js/node_modules/oxfmt/bin/oxfmt --check .",
+    "lint": ".local/var/js/node_modules/oxlint/bin/oxlint ."
   },
   "dependencies": {
     "oxc-transform": "^0.163.0",

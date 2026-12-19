@@ -115,9 +115,9 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 Target Node 26+ ESM and TypeScript 7 strict mode with `"jsx": "react-jsx"`, `"jsxImportSource": "moyo"`, and erasable
 TypeScript syntax. Keep emitted `.d.ts` declarations compatible with both TypeScript 7 and TypeScript 6 consumers. In
 the Phase 1 packed consumer check, type-check the unpacked `moyo` `.d.ts` surface under both TypeScript 7 and TypeScript
-6 in an isolated consumer directory so `../iris` (`svelte-check`) consumes `moyo/*` exports cleanly without colliding on
-root `node_modules/.bin/tsc`. Use `oxfmt` for formatting (including Markdown) and `oxlint` for linting. Do not add
-competing formatters or linters.
+6 in an isolated consumer directory so `../iris` (`svelte-check`) consumes `moyo/*` exports cleanly without replacing
+the project compiler. Use `oxfmt` for formatting (including Markdown) and `oxlint` for linting. Do not add competing
+formatters or linters.
 
 Run headless unit and integration suites with `node --test`. Run `moyo/dom`, `needs-dom`, and multi-mount isolation
 tests (Shadow DOM or `<iframe>`) in Playwright. Build standalone CLI releases with
@@ -141,6 +141,9 @@ This repository follows `lfhs` under `.local/`.
 - `.local/bin/`: Author-owned local helper scripts.
 - `.local/var/doc/`: Archived working documents, including the Phase 0 review.
 - `.local/var/js/`: Build output, coverage reports, and packed npm archives.
+- `.local/var/js/node_modules/`: Run `npm run setup` on a fresh checkout and after dependency changes. It installs the
+  locked dependencies here without symlinks. Use the package scripts for builds, tests, and checks. Running `npm ci` or
+  `npm install` at the repository root creates a second dependency tree.
 - `.local/var/rust/`: Local build output for the optional Rust/Wasm export prototype.
 - `.local/tmp/playwright-cli/`: Automatic `playwright-cli` output.
 - `.local/tmp/`: Disposable scratch files, parity test outputs, and standalone binary smoke tests.

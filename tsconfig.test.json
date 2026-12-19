@@ -3,9 +3,11 @@
   "compilerOptions": {
     "lib": ["ES2024", "DOM"],
     "types": ["node"],
+    "typeRoots": ["./.local/var/js/node_modules/@types"],
+    "paths": { "playwright": ["./.local/var/js/node_modules/playwright/index.d.ts"] },
     "rootDir": ".",
     "noEmit": true,
     "resolveJsonModule": true
   },
-  "include": ["lib/test", "cli/test", "cli/pack.ts"]
+  "include": ["lib/test", "cli/test", "cli/pack.ts", "cli/setup.ts"]
 }

@@ -5,16 +5,17 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { chromium } from "playwright";
+import { createRequire } from "node:module";
 import pkg from "#manifest" with { type: "json" };
 
 test("The packed headless consumer renders the same SVG on Node, Bun and Chromium", async (t) => {
   mkdirSync(".local/tmp", { recursive: true });
-  const cwd = mkdtempSync(resolve(".local/tmp/consumer."));
+  const cwd = mkdtempSync(resolve(".local/var/js/consumer."));
+  const scratch = mkdtempSync(resolve(".local/tmp/compile."));
   // The standalone process must not see the project's package or node_modules.
   const isolated = mkdtempSync(join(tmpdir(), "moyo."));
   t.after(() => {
-    for (const dir of [cwd, isolated]) rmSync(dir, { recursive: true, force: true });
+    for (const dir of [cwd, isolated, scratch]) rmSync(dir, { recursive: true, force: true });
   });
   const fixtures = "lib/test/consumer";
   for (const dir of [cwd, isolated]) cpSync(fixtures, dir, { recursive: true });
@@ -23,11 +24,20 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
   writeFileSync(join(cwd, "package.json"), '{"type":"module","private":true}');
   execFileSync(
     "npm",
-    ["install", "--prefer-offline", "--ignore-scripts", "--no-audit", "--no-fund", archive, "typescript@6.0.3"],
+    [
+      "install",
+      "--no-bin-links",
+      "--prefer-offline",
+      "--ignore-scripts",
+      "--no-audit",
+      "--no-fund",
+      archive,
+      "typescript@6.0.3",
+    ],
     { cwd },
   );
-  const local = join(cwd, "node_modules/.bin");
-  const cli = join(local, "moyo");
+  const local = join(cwd, "node_modules");
+  const cli = join(local, "moyo/cli/index.js");
   const packed = readFileSync(join(cwd, "node_modules/moyo/package.json"), "utf8");
   assert.doesNotMatch(packed, /\.local\//);
 
@@ -61,7 +71,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
         include: ["*.tsx", "*.ts"],
       }),
     );
-    for (const tsc of [join(local, "tsc"), resolve("node_modules/.bin/tsc")]) {
+    for (const tsc of [join(local, "typescript/bin/tsc"), resolve(".local/var/js/node_modules/typescript/bin/tsc")]) {
       execFileSync(tsc, ["-p", "tsconfig.json"], { cwd, stdio: "inherit" });
     }
     const consumer = await import(pathToFileURL(join(cwd, jsx, "index.js")).href);
@@ -89,7 +99,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
       standalone,
       cli,
     ],
-    { cwd },
+    { cwd: scratch },
   );
   const bad = readFileSync(join(isolated, "spread.tsx"), "utf8").replace("r={3}", 'stroke-wdith="2"');
   writeFileSync(join(isolated, "bad.tsx"), bad);
@@ -117,6 +127,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     assert.equal(invalid.status, 2);
     assert.equal(JSON.parse(invalid.stdout).diagnostics[0].code, "ambiguous-import");
   }
+  const { chromium }: typeof import("playwright") = createRequire(resolve(pkg.bin.moyo))("playwright");
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();

@@ -2,6 +2,8 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "types": ["node"],
+    "typeRoots": ["./.local/var/js/node_modules/@types"],
+    "paths": { "oxc-transform": ["./.local/var/js/node_modules/oxc-transform/index.d.ts"] },
     "rootDir": "cli/src",
     "outDir": ".local/var/js/build/cli",
     "resolveJsonModule": true,

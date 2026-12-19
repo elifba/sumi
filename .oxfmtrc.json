@@ -1,5 +1,5 @@
 {
-  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "$schema": "./.local/var/js/node_modules/oxfmt/configuration_schema.json",
   "printWidth": 120,
   "proseWrap": "always",
   "ignorePatterns": ["**/.local", "**/node_modules"]
