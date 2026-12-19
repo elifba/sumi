@@ -19,7 +19,7 @@ import { tagName } from "../core/vocabulary.js";
 
 const path: Guard<string> = (value, key): value is string =>
   name(value, key) && !/^(?:\/|[a-zA-Z]:\/)/.test(value) && !value.includes("\0") && !value.includes("\\");
-const variantId: Guard<string> = (value, key): value is string => name(value, key) && !/[\s#/]/.test(value);
+export const variantId: Guard<string> = (value, key): value is string => name(value, key) && !/[\s#/]/.test(value);
 const precision: Guard<number> = (value, key): value is number => index(value, key) && value <= 100;
 const positive: Guard<number> = (value, key): value is number => finite(value, key) && value > 0;
 export const customPaper = object({
@@ -28,7 +28,7 @@ export const customPaper = object({
   unit: oneOf("mm", "cm", "in", "pt", "px"),
   name,
 });
-const parameter: Guard<number | boolean | string | Decoded<typeof customPaper>> = (
+export const parameter: Guard<number | boolean | string | Decoded<typeof customPaper>> = (
   value,
   key,
 ): value is number | boolean | string | Decoded<typeof customPaper> =>
@@ -68,6 +68,7 @@ export function decodeProvenance(value: unknown): Provenance {
   return fromMatrix(value) ? decode(cellProvenance, value) : decode(drawingProvenance, value);
 }
 
+export const patch = object({}, { params: dictionary(parameter), profile: nullable(name), style: dictionary(paint) });
 const fields = {
   schemaVersion: oneOf("moyo.variant/1"),
   precision,
@@ -87,9 +88,13 @@ export function decodeVariant(value: unknown): Variant {
       : result.drawing !== result.provenance.drawing
   )
     throw new TypeError("Variant and Provenance sources differ.");
-  for (const [selector, block] of Object.entries(result.style)) {
-    if (!tagName(selector) && !/^[.#][a-zA-Z_][\w-]*$/.test(selector)) throw new TypeError("Invalid Variant selector.");
-    declarations(block, result.precision);
-  }
+  validateStyle(result.style, result.precision);
   return result;
+}
+
+export function validateStyle(style: Variant["style"], digits: number): void {
+  for (const [selector, block] of Object.entries(style)) {
+    if (!tagName(selector) && !/^[.#][a-zA-Z_][\w-]*$/.test(selector)) throw new TypeError("Invalid Variant selector.");
+    declarations(block, digits);
+  }
 }

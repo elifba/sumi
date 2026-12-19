@@ -165,6 +165,18 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   );
   const labelArgs = ["render", "label.tsx", "--set=paper=a4", "--set=landscape=true", "--set=position=right"];
   const labelReport = check(cli, ...labelArgs);
+  const matrix = check(cli, "inspect", "parallel.tsx", "matrix");
+  const { cells, rules, axes } = JSON.parse(matrix).result;
+  assert.equal(cells.length, 22);
+  assert.deepEqual(
+    rules[0].targets,
+    cells.slice(0, 12).map((cell: { variantId: string }) => cell.variantId),
+  );
+  assert.deepEqual(axes.nib.candidates, [2]);
+  writeFileSync(
+    join(isolated, "pen.tsx"),
+    readFileSync(join(isolated, "parallel.tsx"), "utf8").replace(/^import .*\n/, ""),
+  );
   assert.match(JSON.parse(labelReport).svg, /cx="292"/);
   const implicit = readFileSync(join(isolated, "label.tsx"), "utf8").replace(/^import .*\n/, "");
   writeFileSync(join(isolated, "implicit.tsx"), implicit);
@@ -192,6 +204,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   assert.match(scope, /<circle cx="14"/);
   for (const binary of [cli, standalone]) {
     assert.equal(check(binary, "run", "scope.tsx"), scope);
+    assert.equal(check(binary, "inspect", "pen.tsx", "matrix"), matrix);
     assert.equal(check(binary, "run", "implicit.tsx", ...labelArgs.slice(2)), JSON.parse(labelReport).svg);
     rmSync(join(isolated, "label.svg"), { force: true });
     assert.equal(check(binary, "run", "label", "--save"), "");

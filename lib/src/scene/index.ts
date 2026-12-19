@@ -1,18 +1,9 @@
+import { canonical, type JSONValue } from "../core/codec.js";
 import type { Canvas } from "../canvas/index.js";
 import { decimal, presentation, type Occurrence, type PreRender } from "../core/index.js";
 
 declare const crypto: { subtle: { digest(name: string, data: Uint8Array): Promise<ArrayBuffer> } };
 declare const TextEncoder: new () => { encode(text: string): Uint8Array };
-
-type JSONValue = string | number | boolean | null | readonly JSONValue[] | { readonly [key: string]: JSONValue };
-
-function canonical(value: JSONValue): string {
-  if (typeof value === "number" && !Number.isFinite(value)) throw new TypeError("Expected a finite number.");
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
-  const pairs = Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return "{" + pairs.map(([key, item]) => JSON.stringify(key) + ":" + canonical(item)).join(",") + "}";
-}
 
 export async function hash(value: JSONValue): Promise<string> {
   const data = new TextEncoder().encode(canonical(value));

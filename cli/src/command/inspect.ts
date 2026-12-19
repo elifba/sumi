@@ -1,5 +1,6 @@
 import { basename } from "node:path";
-import { hash, inspectScene, type Scene } from "moyo";
+import { hash, inspectScene, isMatrix, type Scene } from "moyo";
+import { load, type Sources } from "../loader/resolve.js";
 import { decodeBaseline } from "../baseline.js";
 import { prepare } from "./render.js";
 import { detail, Failure } from "../error.js";
@@ -48,10 +49,31 @@ function queryScene(scene: Scene, query: string): unknown {
 }
 
 export async function inspect(options: Options, moyoVersion: string): Promise<object> {
+  const { query = "brief", output, overwrite } = options;
+  function report(result: unknown, sources: Sources) {
+    const payload = { result };
+    if (output) install(output, JSON.stringify(response("inspect", payload)) + "\n", overwrite, sources);
+    return payload;
+  }
+  if (query === "matrix") {
+    const files: Sources = new Map();
+    const definition = await load(options.input, files);
+    if (!isMatrix(definition)) throw new Failure("invalid-input", "Expected a Matrix.");
+    try {
+      const { cells, ...metadata } = definition.expand();
+      const result = {
+        ...metadata,
+        cells: cells.map(({ variantId, renderOrderIndex, row }) => ({ variantId, renderOrderIndex, row })),
+      };
+      return report(result, files);
+    } catch (error) {
+      if (error instanceof Failure) throw error;
+      throw new Failure("invalid-input", detail(error));
+    }
+  }
   const { tree, provenance, files } = /\.svg$/i.test(options.input)
     ? await (await import("./derender.js")).reopen(options)
     : await prepare(options, moyoVersion);
-  const { query = "brief", output, overwrite } = options;
   const scene = inspectScene(tree);
   if (query === "snapshot") {
     const fingerprints = provenance ?? {
@@ -102,7 +124,5 @@ export async function inspect(options: Options, moyoVersion: string): Promise<ob
   } catch (error) {
     throw new Failure("invalid-query", detail(error));
   }
-  const payload = { result };
-  if (output) install(output, JSON.stringify(response("inspect", payload)) + "\n", overwrite, files);
-  return payload;
+  return report(result, files);
 }

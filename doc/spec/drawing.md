@@ -73,6 +73,7 @@ arguments take precedence in their scopes.
 - Use `Canvas`, `Paper`, `Margin`, `Grid`, and `Ruler` for the sheet and layout.
 - Use `SVG`, `Layer`, `Path`, `Hatch`, `Repeat`, `Tile`, `Style`, `XMLDecl`, `CDATA`, and `def` for content.
 - Use `place`, `inset`, and `geometric` for geometry and `drawing` and `param` for parametric inputs.
+- Use `matrix`, `axis`, and `rule` for [Matrix expansion](matrix.md#matrix-expansion-models).
 
 For editor support and type checks, install `moyo` and give the Drawing directory its own `tsconfig.json`.
 

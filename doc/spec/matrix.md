@@ -166,6 +166,11 @@ rejects conflicting `drawing`, `drawings`, and `render` fields:
 A single `Matrix` engine normalizes inferred `kind` once and supports all three models without forcing assemblies or
 collections into artificial grids.
 
+Call `matrix(options).expand(limit)` to read `kind`, `limit`, `axes`, `rules`, `cells`, and the optional
+`sharedSummary`. The default limit is 10,000 candidates before exclusion. Expansion computes identities and Rule targets
+without calling the render functions. Each cell has a `variantId`, a zero-based `renderOrderIndex`, and the original
+`row`. Use `cell.resolve()` to apply the matched Rules and `cell.render(selection)` to render the resulting selection.
+
 **Cell identity.** A lone drawing or part key identifies a cell without selectable axes. Otherwise use
 `encodeURIComponent(JSON.stringify([key, ...pairs]))`, where `key` is the drawing or part key or `null`. Each pair
 contains the axis name and serialized value in declaration order. Canonicalize object keys as above. Compute this ID
@@ -198,7 +203,8 @@ act as axes.
 A `Matrix` supports two transformation hooks alongside pure expansion:
 
 - **`Rule`:** Authoring logic declared via `rule(id, { title?, intent, when?, apply })` that adapts `params`, `profile`,
-  or `style` for matching subsets. `apply` returns `{ params?, profile?, style? }`.
+  or `style` for matching subsets. `apply` returns `{ params?, profile?, style? }`. Use `rules: (rule) => [...]` to
+  infer callback types from the Drawing. A list of previously defined Rules is also valid.
 - **`exclude`:** One predicate or an array of predicates that prune invalid combinations before rendering (inspired by
   `kata` `Variants.exclude`).
 
@@ -308,7 +314,7 @@ import ParallelPen from "./parallel-pen.js";
 export default matrix({
   drawing: ParallelPen,
   axes: { nib: [3.0, 3.8, 4.5, 6.0], paper: ["a4", "a5", "a6"], profile: ["outlined", "filled"] },
-  rules: [
+  rules: (rule) => [
     rule("thin-nib-clearance", {
       title: "Thin nibs",
       intent: "Lift slant spacing to 2.2x nib at 80 deg for 3.8 mm and thinner nibs.",

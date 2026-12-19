@@ -47,6 +47,8 @@ export function parse(command: string, args: string[]): Options {
         seen.add(token.name);
       }
     const [operand, query] = positionals;
+    if (command === "inspect" && query === "matrix" && (values.set || values.profile !== undefined))
+      invalid("Matrix metadata does not accept overrides.");
     if (values.variant !== undefined) {
       if (command === "derender" || query === "matrix") invalid("Unsupported --variant flag.");
       if (operand || !/\.json$/i.test(values.variant))

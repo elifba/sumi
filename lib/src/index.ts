@@ -32,6 +32,9 @@ export const prelude = Object.freeze([
   "place",
   "drawing",
   "param",
+  "matrix",
+  "axis",
+  "rule",
 ] as const satisfies readonly (keyof typeof import("./index.js"))[]);
 
 export function inspectScene(input: Document | PreRender, canvas?: Canvas): Scene {

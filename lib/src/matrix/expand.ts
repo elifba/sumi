@@ -1,0 +1,255 @@
+import { canonical, decode, dictionary, list, name, type Decoded } from "../core/codec.js";
+import { withStyles, type Document, type Profile } from "../core/index.js";
+import { drawing, isParametric, type Drawing } from "./drawing.js";
+import { parameters, type Inputs, type Schema, type Values } from "./param.js";
+import { parameter, patch, validateStyle, variantId } from "./schema.js";
+
+type Value = Decoded<typeof parameter>;
+type Row = Readonly<Record<string, Value | null>> & { readonly profile: string | null };
+type Params = Readonly<Record<string, Value>>;
+type Patch = Decoded<typeof patch>;
+type Selection = Readonly<{ params: Params; profile: string | null; style: Profile }>;
+type Choices<T> = readonly T[] | Readonly<{ values: readonly T[]; candidates: readonly T[] }>;
+export type Axis = Readonly<{ origin: "values" | "computed"; values: readonly Value[]; candidates?: readonly Value[] }>;
+export function axis<const T extends Value>(values: readonly T[], { candidates }: { candidates: readonly T[] }) {
+  return Object.freeze({ values: Object.freeze([...values]), candidates: Object.freeze([...candidates]) });
+}
+
+export type Rule<R = Row> = Readonly<{
+  id: string;
+  title?: string;
+  intent: string;
+  when?: Partial<R> | ((row: R) => boolean);
+  apply: (row: R) => Patch;
+}>;
+export function rule<R>(id: string, spec: Omit<Rule<R>, "id">): Rule<R> {
+  if (!name(id, "id") || !name(spec.intent, "intent")) throw new TypeError("Expected a Rule ID and intent.");
+  return Object.freeze({ ...spec, id });
+}
+
+type Options<R, D extends Params> = {
+  axes?: Readonly<Record<string, Choices<Value>>>;
+  sharedSummary?: string;
+  derive?: (row: R) => D;
+  exclude?: ((row: R & D) => boolean) | readonly ((row: R & D) => boolean)[];
+  variantId?: (row: R & D) => string;
+  rules?:
+    | readonly Rule<R & D>[]
+    | ((rule: (id: string, spec: Omit<Rule<R & D>, "id">) => Rule<R & D>) => readonly Rule<R & D>[]);
+};
+type Single<S extends Schema> = { kind?: "cartesian"; drawings?: never } & (
+  | { drawing: Drawing<S>; params?: never; render?: never }
+  | { drawing?: never; params: S; render: (params: Inputs<S>) => Document }
+);
+type Group<S extends Schema> = { drawing?: never; render?: never } & (
+  | { kind?: "collection"; params?: never; drawings: Record<string, Drawing> }
+  | { kind: "assembly"; params: S; drawings: Record<string, (params: Inputs<S>) => Document> }
+);
+type ChoicesRow<S extends Schema> = Values<S> & { readonly profile: string | null };
+type Kind = "cartesian" | "collection" | "assembly";
+export type Cell = Readonly<{
+  variantId: string;
+  renderOrderIndex: number;
+  row: Row;
+  schema: Schema;
+  resolve: (edits?: Patch, saved?: Selection) => Selection;
+  render: (selection: Selection) => Document;
+}>;
+type Expansion = Readonly<{
+  kind: Kind;
+  limit: number;
+  axes: Readonly<Record<string, Axis>>;
+  sharedSummary?: string;
+  rules: readonly { id: string; title?: string; intent: string; targets: string[] }[];
+  cells: readonly Cell[];
+}>;
+export type Matrix = Readonly<{ kind: Kind; expand: (limit?: number) => Expansion }>;
+const matrices = new WeakSet<object>();
+export function isMatrix(value: unknown): value is Matrix {
+  return typeof value === "object" && value !== null && matrices.has(value);
+}
+
+export function matrix<S extends Schema, D extends Params = {}>(
+  config: Single<S> & Options<ChoicesRow<NoInfer<S>>, D>,
+): Matrix;
+export function matrix<S extends Schema, D extends Params = {}>(
+  config: Group<S> & { kind: "assembly" } & Options<ChoicesRow<NoInfer<S>>, D>,
+): Matrix;
+export function matrix<D extends Params = {}>(
+  config: Group<Schema> & { kind?: "collection" } & Options<Row, D>,
+): Matrix;
+export function matrix(config: (Single<Schema> | Group<Schema>) & Options<Row, {}>): Matrix {
+  if ([config.drawing, config.render, config.drawings].filter((v) => v !== undefined).length !== 1)
+    throw new TypeError("Expected one Matrix source.");
+  const kind = config.kind ?? (config.drawings ? "collection" : "cartesian");
+  if (config.drawings ? kind === "cartesian" : kind !== "cartesian") throw new TypeError("Invalid Matrix kind.");
+  const sources: [string | null, Drawing][] = [];
+  if (config.drawings) {
+    for (const [key, value] of Object.entries(config.drawings)) {
+      if (!name(key, "key")) throw new TypeError("Expected a drawing or part key.");
+      if (config.kind === "assembly" && typeof value === "function")
+        sources.push([key, drawing({ params: config.params, render: value })]);
+      else if (kind === "collection" && isParametric(value)) sources.push([key, value]);
+      else throw new TypeError("Invalid Matrix drawing.");
+    }
+  } else if (config.render) sources.push([null, drawing({ params: config.params, render: config.render })]);
+  else if (isParametric(config.drawing)) sources.push([null, config.drawing]);
+  if (!sources.length) throw new TypeError("Expected at least one Drawing.");
+  const result: Matrix = Object.freeze({ kind, expand: (limit = 10000) => expand(kind, sources, config, limit) });
+  matrices.add(result);
+  return result;
+}
+
+function unique(values: readonly Value[]): Value[] {
+  return [...new Map(values.map((value) => [canonical(value), value])).values()];
+}
+
+function expand(kind: Kind, sources: [string | null, Drawing][], config: Options<Row, {}>, limit: number): Expansion {
+  const axes: Record<string, Axis> = Object.create(null);
+  const keyName = kind === "assembly" ? "part" : "drawing";
+  const reserved = ["drawing", "part", "profile"];
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError("Invalid cell limit.");
+  let count = sources.length;
+  const entries = Object.entries(config.axes ?? {}).map(([key, choices]) => {
+    const { values, candidates } = "candidates" in choices ? choices : { values: choices, candidates: undefined };
+    if (!values.length) throw new TypeError("Empty axis " + key + ".");
+    count *= values.length;
+    return { key, values, candidates };
+  });
+  if (count > limit) throw new RangeError("Matrix exceeds the cell limit of " + limit + ".");
+  for (const [, item] of sources)
+    if (reserved.some((key) => Object.hasOwn(item.params, key))) throw new TypeError("Reserved Matrix Param.");
+  if (kind !== "cartesian") axes[keyName] = { origin: "computed", values: sources.flatMap(([key]) => key ?? []) };
+  for (const { key, values, candidates } of entries) {
+    if (!name(key, "axis") || key === "drawing" || key === "part") throw new TypeError("Invalid Matrix axis.");
+    const choices = decode(list(parameter), values);
+    const field = sources[0]?.[1].params[key];
+    const hints = candidates ?? (field?.kind === "enum" || field?.kind === "paper" ? field.choices : undefined) ?? [];
+    const selected = new Set(choices.map(canonical));
+    const extra = unique(decode(list(parameter), hints)).filter((v) => !selected.has(canonical(v)));
+    for (const [, item] of sources) {
+      for (const value of [...choices, ...extra]) {
+        if (key === "profile") {
+          if (typeof value !== "string" || !Object.hasOwn(item.profiles, value))
+            throw new TypeError("Invalid Matrix Profile.");
+        } else parameters(item.params, { [key]: value });
+      }
+    }
+    axes[key] = { origin: "values", values, ...(extra.length && { candidates: extra }) };
+  }
+
+  const rules = typeof config.rules === "function" ? config.rules(rule) : (config.rules ?? []);
+  if (new Set(rules.map(({ id }) => id)).size !== rules.length) throw new TypeError("Duplicate Rule ID.");
+  const reports = rules.map(({ id, title, intent }) => ({
+    id,
+    ...(title && { title }),
+    intent,
+    targets: new Array<string>(),
+  }));
+  const exclude = config.exclude;
+  const filters = typeof exclude === "function" ? [exclude] : (exclude ?? []);
+  const excluded = (row: Row) => filters.some((fn) => fn(row));
+  const cells: Cell[] = [];
+  const ids = new Set<string>();
+  const computed = new Map<string, Value[]>();
+  for (const [key, item] of sources) {
+    function derive(params: Params, profile: string | null): Row {
+      if (profile !== null && !Object.hasOwn(item.profiles, profile)) throw new TypeError("Unknown Matrix Profile.");
+      const row = Object.freeze({ ...params, profile, ...(key !== null && { [keyName]: key }) });
+      if (!config.derive) return row;
+      const fields = decode(dictionary(parameter), config.derive(row));
+      for (const field of Object.keys(fields))
+        if (reserved.includes(field) || Object.hasOwn(params, field))
+          throw new TypeError("Conflicting axis " + field + ".");
+      return Object.freeze({ ...row, ...fields });
+    }
+    for (let i = 0; i < count / sources.length; i++) {
+      let stride = count / sources.length;
+      const pairs = entries.map(({ key: axisName, values }) => {
+        stride /= values.length;
+        const value = values[Math.floor(i / stride) % values.length];
+        if (value === undefined) throw new TypeError("Invalid axis value.");
+        return [axisName, value] as const;
+      });
+      const { profile = null, ...selected } = Object.fromEntries(pairs);
+      if (profile !== null && typeof profile !== "string") throw new TypeError("Invalid Profile.");
+      const params = parameters(item.params, selected);
+      const row = derive(params, profile);
+      if (excluded(row)) continue;
+      const id = config.variantId
+        ? config.variantId(row)
+        : key !== null && !entries.length
+          ? key
+          : encodeURIComponent(canonical([key, ...pairs]));
+      if (!variantId(id, "variantId") || ids.has(id)) throw new TypeError("Invalid or duplicate variantId.");
+      ids.add(id);
+      for (const [field, value] of Object.entries(row)) {
+        if (value === null || reserved.includes(field) || Object.hasOwn(params, field)) continue;
+        const values = computed.get(field) ?? [];
+        values.push(value);
+        computed.set(field, values);
+      }
+      const matches = rules.filter(({ when }, index) => {
+        const match =
+          !when ||
+          (typeof when === "function"
+            ? when(row)
+            : Object.entries(when).every(
+                ([k, v]) =>
+                  Object.hasOwn(row, k) &&
+                  row[k] !== undefined &&
+                  v !== undefined &&
+                  canonical(row[k]) === canonical(v),
+              ));
+        if (match) reports[index]?.targets.push(id);
+        return match;
+      });
+      cells.push({
+        variantId: id,
+        renderOrderIndex: cells.length,
+        row,
+        schema: item.params,
+        resolve(edits, saved) {
+          let current = row;
+          let effective: Selection = { params, profile, style: {} };
+          function apply(change: Patch) {
+            decode(patch, change);
+            const style = { ...effective.style };
+            if (change.style) {
+              validateStyle(change.style, 100);
+              for (const [selector, block] of Object.entries(change.style))
+                style[selector] = { ...style[selector], ...block };
+            }
+            const values = parameters(item.params, { ...effective.params, ...change.params });
+            const next = change.profile === undefined ? effective.profile : change.profile;
+            current = derive(values, next);
+            effective = { params: values, profile: next, style };
+          }
+          if (saved) {
+            if (Object.keys(saved.params).length !== Object.keys(params).length)
+              throw new TypeError("Expected all saved Params.");
+            apply(saved);
+          } else for (const entry of matches) apply(entry.apply(current));
+          if (edits) apply(edits);
+          if (excluded(current)) throw new TypeError("Excluded Matrix cell.");
+          return effective;
+        },
+        render({ params: values, profile: selectedProfile, style }) {
+          const result = item.render(values, selectedProfile ?? undefined);
+          const sorted = Object.entries(style).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+          return sorted.length ? withStyles(result, undefined, Object.fromEntries(sorted)) : result;
+        },
+      });
+    }
+  }
+  if (!cells.length) throw new TypeError("All Matrix cells are excluded.");
+  for (const [field, values] of computed) axes[field] = { origin: "computed", values: unique(values) };
+  return {
+    kind,
+    limit,
+    axes,
+    rules: reports,
+    cells,
+    ...(config.sharedSummary && { sharedSummary: config.sharedSummary }),
+  };
+}

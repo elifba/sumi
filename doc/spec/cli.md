@@ -173,6 +173,10 @@ available).
 For a single document, `inspect INPUT meta` includes the [coordinate transforms](drawing.md#canvas-paper-and-margin) in
 `canvas`. The `brief` summary includes the unit, origin, and positioned boxes.
 
+`inspect INPUT matrix` reports the Matrix `kind`, pre-exclusion cell `limit`, `axes`, `rules` with their `targets`, and
+`cells` in expansion order. Each cell lists the original `row`, `variantId`, and `renderOrderIndex`. Include
+`sharedSummary` when supplied. This query does not run Rule patches or render a Drawing.
+
 `inspect INPUT inventory` returns the [physical inventory](protocol.md#spatial-predicates-and-physical-inventory) from
 `Scene.inventory()`. An `"incomplete"` measurement does not change the exit code.
 
