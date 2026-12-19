@@ -113,6 +113,7 @@ test("The thin decoder rejects malformed evidence at each schema boundary", () =
   const bad = [
     { ...valid, schemaVersion: "moyo.scene/2" },
     { ...valid, inputsSha256: "1234" },
+    { ...valid, previewPNG: "data:image/svg+xml,<svg/>" },
     { ...valid, sourceSha256: undefined },
     { ...valid, nodes: [] },
     { ...valid, extra: 1 },

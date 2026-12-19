@@ -88,6 +88,10 @@ precision and a mount that disconnects while fonts load. The local SVG bounds of
 `localToMm`. Browser zoom and the host's CSS transform do not enter that map. A rotated or skewed local box can exceed
 the transformed glyph bounds. The node and dependent groups record `conservative: true` in this case.
 
+To include a preview, add `preview: exportPNG` from `moyo/export` to the third argument. The snapshot then carries
+`previewPNG` as base64 without a data URL prefix. The preview uses the Drawing and its render options. It excludes host
+CSS, zoom, and overlays. Discard the result if the mount disconnects during encoding.
+
 For plain filled text, the DOM ink box uses the SVG text cell bounds. Keep stroke extents and dependent ink unknown when
 the browser cannot measure the outline. Keep affected ink unknown for unsupported clips, masks, and filters. The browser
 can measure a `use` placement without identifying its individual painted descendants.

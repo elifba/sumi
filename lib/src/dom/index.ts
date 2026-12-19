@@ -13,6 +13,7 @@ export type Mount = Readonly<{
   root: SVGSVGElement;
   meta: WeakMap<SVGElement, NodeMeta>;
   tree: PreRender;
+  extensions?: NonNullable<RenderOptions["extensions"]>;
 }>;
 
 const mounted = new WeakMap<HTMLElement, SVGSVGElement>();
@@ -54,5 +55,5 @@ export function mountVNode(input: Document, host: HTMLElement, options?: RenderO
   if (previous && previous.parentNode === host.shadowRoot) previous.replaceWith(root);
   else host.attachShadow({ mode: "open" }).append(root);
   mounted.set(host, root);
-  return { root, meta, tree };
+  return { root, meta, tree, ...(options?.extensions && { extensions: options.extensions }) };
 }

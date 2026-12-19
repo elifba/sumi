@@ -508,8 +508,13 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(rendered.measurements.hidden, "unknown");
     assert.deepEqual(after, before);
     assert.ok(stale && mismatch);
+    assert.ok(rendered.measurements.disconnected);
     const enriched = decodeScene(snapshot);
     assert.equal(enriched.sourceSha256, "f".repeat(64));
+    assert.ok(enriched.previewPNG);
+    const previewBytes = Buffer.from(enriched.previewPNG, "base64");
+    assert.equal(previewBytes.readUInt32BE(16), 756);
+    assert.equal(previewBytes.readUInt32BE(20), 378);
     const byId = (id: string) => enriched.nodes.find((node) => node.id === id);
     assert.ok(label.w > 0 && label.h > 0);
     for (const id of ["label", "group"]) {

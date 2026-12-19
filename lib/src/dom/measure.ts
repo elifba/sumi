@@ -1,4 +1,5 @@
 import { project, union } from "#bounds";
+import type { Document, RenderOptions } from "moyo/core";
 import { decodeScene, type Fingerprints, type Scene, type SceneSnapshot, type SnapshotNode } from "moyo/scene";
 import type { Mount } from "./index.js";
 
@@ -14,8 +15,11 @@ function combine(node: SnapshotNode, children: SnapshotNode[]): void {
 
 export async function enrichWithDOM(
   scene: Scene,
-  { root, meta, tree }: Mount,
-  fingerprints?: Fingerprints,
+  { root, meta, tree, extensions }: Mount,
+  {
+    preview,
+    ...fingerprints
+  }: Fingerprints & { preview?: (input: Document, options: RenderOptions) => Promise<Uint8Array> } = {},
 ): Promise<SceneSnapshot> {
   if (!scene.isFor(tree)) throw new TypeError("Expected the mounted Scene.");
   // Force layout so that the browser requests the selected fonts before we wait.
@@ -78,6 +82,19 @@ export async function enrichWithDOM(
       node.inkBboxMm = { ...node.geometryBboxMm };
       bboxKind.ink = "dom";
     } else if (!group.length) bboxKind.ink = "analytic";
+  }
+  if (preview) {
+    const bytes = await preview([...tree.prolog, tree.original], {
+      precision: tree.precision,
+      ...(extensions && { extensions }),
+    });
+    const reader = new FileReader();
+    snapshot.previewPNG = await new Promise<string>((resolve, reject) => {
+      reader.addEventListener("load", () => resolve(String(reader.result).split(",")[1] ?? ""));
+      reader.addEventListener("error", () => reject(reader.error));
+      reader.readAsDataURL(new Blob([new Uint8Array(bytes)], { type: "image/png" }));
+    });
+    if (!root.isConnected) throw new TypeError("Expected a connected SVG mount.");
   }
   return decodeScene(snapshot);
 }

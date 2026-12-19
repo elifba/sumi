@@ -2,6 +2,7 @@ import { Canvas, SVG, Style, XMLDecl, element, inspectScene } from "moyo";
 import { enrichWithDOM, mountVNode } from "moyo/dom";
 import { evaluate } from "moyo/derender";
 import { decodeScene } from "moyo/wire";
+import { exportPNG } from "moyo/export";
 
 function host() {
   return document.body.appendChild(document.createElement("div"));
@@ -32,7 +33,7 @@ export async function measurements() {
   filtered.style.filter = "blur(2px)";
   const scene = inspectScene(mount.tree);
   const before = scene.clearance("#label");
-  const snapshot = await enrichWithDOM(scene, mount, { sourceSha256: "f".repeat(64) });
+  const snapshot = await enrichWithDOM(scene, mount, { sourceSha256: "f".repeat(64), preview: exportPNG });
   target.style.display = "none";
   const hidden = await enrichWithDOM(scene, mount);
   target.style.display = "block";
@@ -43,14 +44,25 @@ export async function measurements() {
     () => false,
     (error) => error instanceof TypeError,
   );
-  const measuring = enrichWithDOM(scene, mount);
-  mountVNode(input, target);
+  const pending = enrichWithDOM(scene, mount);
+  const replacement = mountVNode(input, target);
+  const disconnected = await pending.then(
+    () => false,
+    (error) => error instanceof TypeError,
+  );
+  const measuring = enrichWithDOM(scene, replacement, {
+    preview: (document, options) => {
+      mountVNode(input, target);
+      return exportPNG(document, options);
+    },
+  });
   const stale = await measuring.then(
     () => false,
     (error) => error instanceof TypeError,
   );
   return {
     before,
+    disconnected,
     hidden: hidden.nodes.find((node) => node.id === "label")?.bboxKind.geometry,
     after: scene.clearance("#label"),
     stale,

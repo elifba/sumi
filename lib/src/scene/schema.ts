@@ -95,11 +95,17 @@ const node = object(
     conservative: oneOf(true),
   },
 );
+const png: Guard<string> = (value, path): value is string =>
+  text(value, path) &&
+  value.length % 4 === 0 &&
+  value.length >= 60 &&
+  /^iVBORw0KGgoAAAANSUhEUg[A-Za-z0-9+/]+={0,2}$/.test(value);
 const snapshot = object(
   { schemaVersion: oneOf("moyo.scene/1"), canvas, nodes: list(node) },
   {
     sourceSha256: digest,
     inputsSha256: digest,
+    previewPNG: png,
   },
 );
 export type SceneSnapshot = Decoded<typeof snapshot>;
