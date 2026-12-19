@@ -61,6 +61,9 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     return execFileSync(binary, args, { cwd: isolated, encoding: "utf8" });
   }
   const guide = check(cli, "render", "copperplate.tsx");
+  const report = check(cli, "inspect", "copperplate.tsx", "inventory");
+  const inventory = JSON.parse(report).result;
+  assert.equal(inventory.laser.duplicateSegments, 7);
   const copperplate = readFileSync(join(cwd, "copperplate.svg"), "utf8");
   const { svg: guideSVG, provenance } = JSON.parse(guide);
   const guideHashes = { geometryHash: provenance.geometryHash, styleHash: provenance.styleHash };
@@ -104,6 +107,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     assert.equal(consumer.svg, expected);
     assert.deepEqual(consumer.gaps, measured);
     assert.equal(consumer.copperplate, copperplate);
+    assert.deepEqual(consumer.inventory, inventory);
     assert.deepEqual(await consumer.guideHashes, guideHashes);
     const { geometryHash, styleHash } = result.provenance;
     assert.deepEqual(await consumer.digests, { geometryHash, styleHash });
@@ -138,6 +142,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     'import value from "./data.svg"; import {SVG, Canvas} from "moyo"; export default <SVG canvas={Canvas({width:value,height:1})} />;',
   );
   for (const binary of [cli, standalone]) {
+    assert.equal(check(binary, "inspect", "copperplate.tsx", "inventory"), report);
     assert.deepEqual(JSON.parse(check(binary, "inspect", "pacman.tsx", query)).result, measured);
     assert.equal(JSON.parse(check(binary, "derender", "sample.svg")).tsx, source);
     assert.equal(JSON.parse(check(binary, "derender", "sample.svg", "--target", "#ZIGZ")).tsx, target);
@@ -201,6 +206,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
           rejected: module.rejected(),
           hashes: await module.digests,
           copperplate: module.copperplate,
+          inventory: module.inventory,
           guideHashes: await module.guideHashes,
         };
       },
@@ -216,6 +222,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     assert.equal(rendered.svg, expected);
     assert.deepEqual(rendered.gaps, measured);
     assert.equal(rendered.copperplate, copperplate);
+    assert.deepEqual(rendered.inventory, inventory);
     assert.deepEqual(rendered.guideHashes, guideHashes);
     const { geometryHash, styleHash } = result.provenance;
     assert.deepEqual(rendered.hashes, { geometryHash, styleHash });

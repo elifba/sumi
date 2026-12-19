@@ -55,6 +55,9 @@ export async function inspect(options: Options, moyoVersion: string): Promise<ob
   let result: unknown;
   try {
     switch (query) {
+      case "inventory":
+        result = scene.inventory();
+        break;
       case "meta":
         result = { canvas, provenance };
         break;

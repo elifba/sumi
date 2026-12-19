@@ -128,6 +128,19 @@ test("Copperplate exposes the frame binding, distinct row placements and typed o
   assert.equal(inspect("aligned(#slant-row-*, x, 1e-6)"), true);
   assert.deepEqual(inspect("spacing(#slant-row-*,y)"), [30]);
   assert.deepEqual(inspect("clearance(#frame,trim,ink)", "--set=frameWidth=0.8"), [0]);
+  const { plotter, laser, print } = inspect("inventory");
+  assert.equal(plotter.passes, 65);
+  assert.equal(plotter.penLifts, 64);
+  assert.equal(laser.openCount, 64);
+  assert.equal(laser.closedCount, 1);
+  assert.equal(laser.duplicateSegments, 7);
+  assert.equal(plotter.penDownMm, laser.cutLengthMm);
+  assert.equal(print.minStrokeMm, 0.12);
+  assert.ok(Math.abs(print.minMarginMm + 0.2) < 1e-10);
+  assert.deepEqual(print.swatches, ["white", "green", "magenta", "blue"]);
+  const filled = inspect("inventory", "--profile", "filled");
+  assert.deepEqual(filled.laser, laser);
+  assert.deepEqual(filled.print.swatches, [...print.swatches, "#dbeafe"]);
   const file = run("inspect", input, "#frame", "--output", "frame.json");
   assert.equal(file.stdout, read("frame.json"));
   const original = JSON.parse(run("render", input).stdout);
@@ -175,6 +188,12 @@ test("Pair queries on reopened SVG report occurrence keys, physical gaps and inc
     { a: "#frame", b: "#b", contains: true },
   ]);
   assert.deepEqual(inspect("distance(#name,#b)"), [{ a: "#name", b: "#b", distanceMm: "needs-dom" }]);
+  const { plotter, laser, print } = inspect("inventory");
+  assert.equal(plotter.passes, 2);
+  assert.equal(laser.closedCount, 2);
+  assert.ok(Math.abs(laser.cutLengthMm - 24 * Math.PI) < 1e-10);
+  assert.equal(print.minStrokeMm, 2);
+  assert.equal(print.inkBoundsMm, "incomplete");
   assert.deepEqual(inspect("contains(#absent,#b)"), []);
 });
 

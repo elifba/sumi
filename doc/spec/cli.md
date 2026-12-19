@@ -169,6 +169,9 @@ available).
 For a single document, `inspect INPUT meta` includes the [coordinate transforms](drawing.md#canvas-paper-and-margin) in
 `canvas`. The `brief` summary includes the unit, origin, and positioned boxes.
 
+`inspect INPUT inventory` returns the [physical inventory](protocol.md#spatial-predicates-and-physical-inventory) from
+`Scene.inventory()`. An `"incomplete"` measurement does not change the exit code.
+
 On a single document, `inspect INPUT snapshot` emits `snapshot` (`moyo.scene/1`) and `provenance` from the same render.
 Use `provenance: null` for an external `.svg` or incomplete render. With `--output FILE.json`, write only
 `{"schemaVersion":"moyo.baseline/1","snapshot":...,"provenance":...}` to the file. Report `output` and `bytes` on stdout

@@ -11,6 +11,7 @@ const document = sheet.render();
 const guide = preRender(document);
 export const copperplate = exportSVG(document);
 export const guideHashes = hashes(guide, canvasOf(guide.original));
+export const inventory = inspectScene(guide, canvasOf(guide.original)).inventory();
 const tree = preRender(drawing);
 export const digests = hashes(tree, canvasOf(tree.original));
 export const gaps = inspectScene(tree, canvasOf(tree.original)).distance("#dot-1", "#dot-2");
