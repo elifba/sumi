@@ -1,12 +1,15 @@
 import { decimal } from "./number.js";
 
-type Segment = readonly [number, number, number, number];
+type Point = { x: number; y: number };
+type Curve =
+  | { kind: "bezier"; first: Point; last: Point }
+  | { kind: "arc"; rx: number; ry: number; angle: number; large: boolean; sweep: boolean };
+type Segment = { from: Point; to: Point; curve?: Curve };
 export type PathData = Readonly<{ text: string; segments: readonly Segment[]; closed: boolean }>;
 
-// shortcut: accept straight subpaths until curve evaluation is available in geometry.
 export function parsePath(value: unknown, precision: number): PathData {
   if (typeof value !== "string") throw new TypeError("Expected SVG path data.");
-  const tokens = value.match(/[MmLlHhVvZz]|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[^\s]/g) ?? [];
+  const tokens = value.match(/[MmLlHhVvCcSsQqTtAaZz]|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[^\s]/g) ?? [];
   if (!/^[Mm]$/.test(tokens[0] ?? "")) throw new TypeError("Start a path with a move.");
   let index = 0,
     x = 0,
@@ -18,11 +21,17 @@ export function parsePath(value: unknown, precision: number): PathData {
     closed = true;
   const output: string[] = [];
   const segments: Segment[] = [];
-  function operand(): number {
+  let cubic: Point | undefined, quadratic: Point | undefined;
+  function operand(flag = false): number {
     let token = tokens[index++];
     if (token === ",") {
       if (!Number.isFinite(Number(tokens[index - 2]))) throw new TypeError("Misplaced path separator.");
       token = tokens[index++];
+    }
+    if (flag) {
+      if (!token || !/^[01]/.test(token)) throw new TypeError("Invalid arc flag.");
+      if (token.length > 1) tokens[--index] = token.slice(1);
+      token = token.slice(0, 1);
     }
     const n = Number(token);
     output.push(decimal(n, precision));
@@ -30,7 +39,7 @@ export function parsePath(value: unknown, precision: number): PathData {
   }
   while (index < tokens.length) {
     const token = tokens[index];
-    if (token && /^[MmLlHhVvZz]$/.test(token)) {
+    if (token && /^[MmLlHhVvCcSsQqTtAaZz]$/.test(token)) {
       command = token;
       output.push(command);
       index++;
@@ -38,13 +47,35 @@ export function parsePath(value: unknown, precision: number): PathData {
     if (!command) throw new TypeError("Missing path command.");
     const kind = command.toUpperCase();
     const relative = kind !== command;
+    const from = { x, y };
+    const previousCubic: Point | undefined = cubic;
+    const previousQuadratic: Point | undefined = quadratic;
+    cubic = quadratic = undefined;
     if (kind === "Z") {
-      segments.push([x, y, startX, startY]);
+      segments.push({ from, to: { x: startX, y: startY } });
       x = startX;
       y = startY;
       open = false;
       command = "";
       continue;
+    }
+    const point = () => ({ x: operand() + (relative ? x : 0), y: operand() + (relative ? y : 0) });
+    const reflect = (control?: Point) => (control ? { x: 2 * x - control.x, y: 2 * y - control.y } : from);
+    let curve: Curve | undefined;
+    if (kind === "C" || kind === "S") {
+      const first = kind === "S" ? reflect(previousCubic) : point();
+      cubic = point();
+      curve = { kind: "bezier", first, last: cubic };
+    } else if (kind === "Q" || kind === "T") {
+      quadratic = kind === "T" ? reflect(previousQuadratic) : point();
+    } else if (kind === "A") {
+      const rx = operand(),
+        ry = operand(),
+        angle = operand(),
+        large = Boolean(operand(true)),
+        sweep = Boolean(operand(true));
+      if (rx < 0 || ry < 0) throw new RangeError("Negative arc radius.");
+      if (rx && ry) curve = { kind: "arc", rx, ry, angle, large, sweep };
     }
     const nextX = kind === "V" ? x : operand() + (relative ? x : 0);
     const nextY = kind === "H" ? y : operand() + (relative ? y : 0);
@@ -54,7 +85,20 @@ export function parsePath(value: unknown, precision: number): PathData {
       startX = nextX;
       startY = nextY;
       command = relative ? "l" : "L";
-    } else segments.push([x, y, nextX, nextY]);
+    } else {
+      const to = { x: nextX, y: nextY };
+      if (quadratic) {
+        const { x: cx, y: cy } = quadratic;
+        const control = (p: Point) => ({ x: p.x + ((cx - p.x) * 2) / 3, y: p.y + ((cy - p.y) * 2) / 3 });
+        curve = { kind: "bezier", first: control(from), last: control(to) };
+      }
+      if (
+        curve?.kind === "bezier" &&
+        ![curve.first.x, curve.first.y, curve.last.x, curve.last.y].every(Number.isFinite)
+      )
+        throw new RangeError("Invalid curve coordinate.");
+      if (curve?.kind !== "arc" || x !== nextX || y !== nextY) segments.push({ from, to, ...(curve && { curve }) });
+    }
     x = nextX;
     y = nextY;
     open = true;

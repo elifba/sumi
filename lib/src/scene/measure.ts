@@ -1,6 +1,6 @@
 import { convertUnit, type Canvas } from "../canvas/index.js";
 import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js";
-import { pitch, type Line } from "../geometry/index.js";
+import { curveBounds, pitch, type Line } from "../geometry/index.js";
 import { appearance } from "./paint.js";
 
 type Box = Readonly<{ x: number; y: number; w: number; h: number }>;
@@ -125,7 +125,19 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           include(visit(child, prefix, tx, ty, paint, hidden));
     } else {
       if (tag === "path" && node.path) {
-        for (const [a, b, c, d] of node.path.segments) segment(tx + a * mm, ty + b * mm, tx + c * mm, ty + d * mm);
+        for (const { from, to, curve } of node.path.segments) {
+          if (!curve) segment(tx + from.x * mm, ty + from.y * mm, tx + to.x * mm, ty + to.y * mm);
+          else {
+            const box = curveBounds(from, to, curve);
+            record.geometryBboxMm = union(record.geometryBboxMm, {
+              x: tx + box.x * mm,
+              y: ty + box.y * mm,
+              w: box.width * mm,
+              h: box.height * mm,
+            });
+            if (outlined) record.bboxKind.stroke = "unknown";
+          }
+        }
         if (node.path.segments.length > 1 && outlined) record.bboxKind.stroke = "unknown";
       } else if (tag === "line") segment(x("x1"), y("y1"), x("x2"), y("y2"));
       else if (tag === "rect" || tag === "circle" || tag === "ellipse") {
