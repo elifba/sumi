@@ -26,6 +26,7 @@ export type Occurrence = {
   viewBox?: readonly number[];
   transforms?: readonly Transform[];
   strokeWidth?: number;
+  dash?: readonly number[];
   css: Record<string, string>;
   attrs: Record<string, string>;
   children: (Leaf | Occurrence)[];
@@ -195,7 +196,7 @@ function cascade(root: Occurrence, rules: Rule[]): void {
   function visit(node: Occurrence, parent?: NodeMeta): void {
     if (parent?.strokeWidthLocked && node.attrs["stroke-width"] === undefined) inheritLock(node, parent);
     const classes = node.attrs.class?.split(/\s+/) ?? [];
-    for (const { selector, strokeWidth, declarations: values } of sorted) {
+    for (const { selector, strokeWidth, dash, declarations: values } of sorted) {
       if (
         selector === "*" ||
         selector === node.tag ||
@@ -205,6 +206,8 @@ function cascade(root: Occurrence, rules: Rule[]): void {
         if (node.meta.strokeWidthLocked && values["stroke-width"] !== undefined)
           throw new TypeError(`Cannot override the geometric stroke width on ${node.meta.stableKey}.`);
         if (strokeWidth !== undefined) node.strokeWidth = strokeWidth;
+        if (dash) node.dash = dash;
+        else if (values["stroke-dasharray"] !== undefined) delete node.dash;
         Object.assign(node.css, values);
       }
     }
@@ -284,7 +287,7 @@ function normalize(
     if (!external && !tagName(tag) && !grammar.elements.has(tag))
       throw new TypeError(`Unsupported SVG element <${tag}>.`);
     const attrs: Record<string, string> = {};
-    const lists: Pick<Occurrence, "points" | "viewBox"> = {};
+    const lists: Pick<Occurrence, "points" | "viewBox" | "dash"> = {};
     let data: PathData | undefined;
     let operations: readonly Transform[] | undefined;
     const stroke = node.attrs["stroke-width"];
@@ -295,10 +298,18 @@ function normalize(
         const parsed = transforms(value, precision);
         attrs[key] = parsed.text;
         if (key === "transform") operations = parsed.operations;
-      } else if ((key === "viewBox" || key === "points") && tagName(tag) && attribute(tag, key) === "list") {
+      } else if (
+        (key === "viewBox" || key === "points" || (key === "stroke-dasharray" && value !== "none")) &&
+        tagName(tag) &&
+        attribute(tag, key) === "list"
+      ) {
         const { text, values } = list(value, precision);
-        if (key === "viewBox" ? values.length !== 4 : values.length % 2) throw new TypeError(`Invalid ${key}.`);
-        lists[key] = values;
+        if (key === "stroke-dasharray") {
+          if (external?.css[key] === undefined) lists.dash = values;
+        } else {
+          if (key === "viewBox" ? values.length !== 4 : values.length % 2) throw new TypeError(`Invalid ${key}.`);
+          lists[key] = values;
+        }
         attrs[key] = text;
       } else if (external && key !== "d") {
         if (typeof value !== "string") throw new TypeError("Invalid imported attribute.");
@@ -383,6 +394,7 @@ function normalize(
             selector,
             declarations: declarations(block, precision),
             ...(block.strokeWidth !== undefined && { strokeWidth: block.strokeWidth }),
+            ...(Array.isArray(block.dash) && { dash: block.dash }),
           });
         }
       } else if (child.kind === "element") {

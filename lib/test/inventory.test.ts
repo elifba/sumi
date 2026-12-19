@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Canvas, SVG, convertUnit, element, inspectScene, withStyles } from "moyo";
+import { Canvas, SVG, convertUnit, element, inspectScene, renderSVG, withStyles } from "moyo";
 
 const canvas = Canvas({ width: 40, height: 30 });
 
@@ -90,6 +90,29 @@ test("A fractional dash period ends in a gap without an extra pass or ink at the
   assert.equal(scene.distance("#dash", "#empty", "ink")[0]?.distanceMm, null);
 });
 
+test("Dash measurements use the winning full-precision pattern even at zero SVG precision", () => {
+  const drawing = SVG({
+    canvas,
+    children: element("g", {
+      id: "group",
+      stroke: "black",
+      "stroke-dasharray": [0.125, 2],
+      children: element("line", { id: "mark", x2: 1 }),
+    }),
+  });
+  const styled = withStyles(drawing, { "#group": { dash: [0.375, 2] } });
+  const solid = withStyles(styled, { "#mark": { dash: "solid" } });
+  for (const [input, length] of [
+    [drawing, 0.125],
+    [styled, 0.375],
+    [solid, 1],
+  ] as const) {
+    const tree = renderSVG(input, { precision: 0 });
+    assert.equal(inspectScene(tree).inventory().plotter.penDownMm, length);
+    assert.match(tree.svg, /stroke-dasharray="0 2"/);
+  }
+});
+
 test("A dashed circle follows the arc with the pen down and the chord with the pen up", () => {
   const { plotter, laser, print } = inspectScene(
     SVG({
@@ -110,7 +133,31 @@ test("A dashed circle follows the arc with the pen down and the chord with the p
   assert.ok(typeof plotter.penUpMm === "number" && Math.abs(plotter.penUpMm - 12 * 8 * Math.sin(1 / 8)) < 1e-10);
   assert.equal(laser.closedCount, 1);
   assert.equal(laser.cutLengthMm, 8 * Math.PI);
-  assert.equal(print.inkBoundsMm, "incomplete");
+  assert.notEqual(print.inkBoundsMm, "incomplete");
+});
+
+test("A reflected quarter circle uses the ends of the painted sector for print clearance", () => {
+  const scene = inspectScene(
+    SVG({
+      canvas,
+      children: [
+        element("circle", {
+          id: "rim",
+          r: 4,
+          transform: "translate(10 10) scale(-1 1)",
+          stroke: "navy",
+          fill: "none",
+          "stroke-width": 2,
+          "stroke-dasharray": [2 * Math.PI, 30],
+        }),
+        element("circle", { id: "dot", cx: 13, cy: 10, r: 1 }),
+      ],
+    }),
+  );
+  const [rim] = scene.select("#rim");
+  assert.deepEqual(rim?.inkBboxMm, { x: 5, y: 10, w: 5, h: 5 });
+  assert.deepEqual(scene.clearance("#rim", "trim", "ink"), [5]);
+  assert.equal(scene.distance("#rim", "#dot", "ink")[0]?.distanceMm, "needs-dom");
 });
 
 test("Dashes preserve arc length, transformed endpoints and phase across a following line", () => {

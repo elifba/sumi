@@ -8,6 +8,8 @@ import {
   translate,
   curveBounds,
   pitch,
+  type Affine,
+  type Circle,
   type Ellipse,
   type Line,
   type Point,
@@ -70,6 +72,46 @@ function strokeBounds({ from, to }: Line, width: number): Box {
   return { x: box.x - dx, y: box.y - dy, w: box.w + 2 * dx, h: box.h + 2 * dy };
 }
 
+function circleDashes(
+  { center, radius }: Circle,
+  map: Affine,
+  width: number,
+  pattern: readonly number[],
+  scale: number,
+  budget: { remaining: number },
+): Box | null | undefined {
+  if (width > 2 * radius) return;
+  const [a, b, c, d] = map;
+  const turn = 2 * Math.PI;
+  const axis = { from: { x: 0, y: 0 }, to: { x: turn * radius, y: 0 } };
+  const strokes = dashed({ edges: [axis], closed: true }, pattern, scale, budget);
+  if (!strokes) return;
+  const start = Math.atan2(b, a);
+  const direction = a * d - b * c < 0 ? -1 : 1;
+  let box: Box | null = null;
+  function include(angle: number) {
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle);
+    const x = center.x + radius * dx,
+      y = center.y + radius * dy;
+    const u = (width * dx) / 2,
+      v = (width * dy) / 2;
+    box = union(box, bounds(x - u, y - v, x + u, y + v));
+  }
+  // The extremes of each butt-capped sector occur at its ends or a cardinal direction.
+  for (const run of strokes.runs)
+    for (const edge of run.edges) {
+      const first = start + (direction * edge.from.x) / radius;
+      const last = start + (direction * edge.to.x) / radius;
+      include(first);
+      include(last);
+      const quarter = Math.PI / 2;
+      for (let i = Math.ceil(Math.min(first, last) / quarter); i <= Math.max(first, last) / quarter; i++)
+        include(i * quarter);
+    }
+  return box;
+}
+
 function centers(nodes: SceneNode[], axis: "x" | "y"): number[] | "needs-dom" {
   if (axis !== "x" && axis !== "y") throw new TypeError("Expected axis x or y.");
   if (nodes.length === 1) throw new RangeError("Select at least two occurrences.");
@@ -111,6 +153,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     const uniform = scale === Math.hypot(c, d) && a * c + b * d === 0;
     const paint = appearance(node, parent);
     if (node.strokeWidth !== undefined) paint["stroke-width"] = String(node.strokeWidth);
+    if (node.dash) paint["stroke-dasharray"] = node.dash.join(" ");
     hidden ||= paint.display === "none" || paint.opacity === "0";
     const mask = node.css.mask ?? attrs.mask,
       clip = node.css["clip-path"] ?? attrs["clip-path"];
@@ -306,6 +349,10 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       if (!painted) {
         record.strokeBboxMm = null;
         record.bboxKind.stroke = "analytic";
+      } else if (pattern.length && shape && "center" in shape && butt && record.bboxKind.stroke === "analytic") {
+        const box = circleDashes(shape, map, width, pattern, scale, dashBudget);
+        if (box === undefined) record.bboxKind.stroke = "unknown";
+        else record.strokeBboxMm = box;
       } else if (pattern.length && record.bboxKind.stroke === "analytic") {
         const runs =
           lines.length === 1 ? dashed({ edges: lines, closed: false }, pattern, scale, dashBudget)?.runs : undefined;
@@ -342,7 +389,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         if (record.inkBboxMm && !clipped && record.bboxKind.stroke === "analytic") {
           part.ink = stroke
             ? ink(stroke, false, width, false)
-            : shape && !(filled && compound) && !(tag === "rect" && width > 0 && !miter)
+            : shape && !(pattern.length && painted) && !(filled && compound) && !(tag === "rect" && width > 0 && !miter)
               ? ink(shape, filled, painted ? width : 0, tag === "rect")
               : undefined;
         }

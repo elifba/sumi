@@ -56,7 +56,12 @@ export function withStyles(document: Document, style?: Rules, profile?: Profile)
   roots.set(copy, authoredRoot(root));
   return "kind" in document ? copy : Object.freeze([...nodes.slice(0, -1), copy]);
 }
-export type Rule = Readonly<{ selector: string; strokeWidth?: number; declarations: Readonly<Record<string, string>> }>;
+export type Rule = Readonly<{
+  selector: string;
+  strokeWidth?: number;
+  dash?: readonly number[];
+  declarations: Readonly<Record<string, string>>;
+}>;
 const appearance = {
   fill: "fill",
   stroke: "stroke",
