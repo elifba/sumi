@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { extname } from "node:path";
+import { extname, sep } from "node:path";
 import { createHash } from "node:crypto";
 import { Failure, detail } from "../error.js";
 
@@ -7,9 +7,20 @@ export type Sources = Map<string, string>;
 // The ESM cache skips load hooks when a second entry imports an existing module.
 const imports = new Map<string, Set<string>>();
 const digests: Sources = new Map();
+const roots = new Map<string, string>();
+
+export function inside(path: string, root: string) {
+  if (!path.startsWith(root + sep) || !existsSync(path) || !realpathSync(path).startsWith(root + sep))
+    throw new Failure("module-load-error", "A historical module is missing or outside the revision.");
+}
 
 export function dependency(parent: string, path: string): string {
   const file = resolve(path);
+  const root = roots.get(parent);
+  if (root) {
+    inside(file, root);
+    roots.set(file, root);
+  }
   const edges = imports.get(parent) ?? new Set<string>();
   edges.add(file);
   imports.set(parent, edges);
@@ -42,12 +53,16 @@ function resolve(path: string): string {
   return ts;
 }
 
-export async function load(input: string, files: Sources): Promise<unknown> {
+export async function load(input: string, files: Sources, root?: string): Promise<unknown> {
   const extension = extname(input).toLowerCase();
   if (input === "-" || (extension && ![".ts", ".tsx", ".js", ".mjs"].includes(extension)))
     throw new Failure("invalid-input", "Expected a Drawing module.");
   try {
     const entry = realpathSync(input);
+    if (root) {
+      inside(entry, root);
+      roots.set(entry, root);
+    }
     if (/\.(svg|json)$/i.test(entry)) throw new Failure("invalid-input", "Expected a Drawing module.");
     if (!extension && !/^#![^\r\n]*\bmoyo\b/.test(source(entry, files)))
       throw new Failure("invalid-input", "Expected a Moyo shebang.");

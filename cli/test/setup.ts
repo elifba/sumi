@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import type { TestContext } from "node:test";
@@ -18,4 +18,34 @@ export function setup(t: TestContext) {
     return result;
   }
   return { cwd, read, write, run };
+}
+
+export function repository(cwd: string, format: string) {
+  mkdirSync(cwd);
+  function git(...args: string[]) {
+    return execFileSync(
+      "git",
+      [
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "user.name=Moyo",
+        "-c",
+        "user.email=moyo@example.org",
+        ...args,
+      ],
+      { cwd, encoding: "utf8" },
+    );
+  }
+  git("init", "-q", "--object-format=" + format);
+  function commit() {
+    git("add", ".");
+    git("commit", "-qm", "test: record the reference drawing");
+  }
+  function state() {
+    return { index: readFileSync(join(cwd, ".git/index")), worktrees: git("worktree", "list", "--porcelain") };
+  }
+  return { commit, state };
 }

@@ -58,7 +58,7 @@ export async function verification(options: Options, version: string, batch?: re
   const files: Sources = new Map();
   const checks = options.checks.flatMap((path) => saved(path, files));
   const single = batch ? undefined : await singleSource(options, version);
-  const locks = await guards(options, version, files, single?.provenance ?? null, batch);
+  const locks = await guards(options, version, files, single, batch);
   const extra = await requested(options.policy, files);
   const cells: CellInspection[] = [];
   function compose(declared?: Policy) {

@@ -11,6 +11,7 @@ import { exportSVG } from "moyo/core";
 import { decodeScene, decodeVariant } from "moyo/wire";
 import { roundtrip, sample, unsafe } from "../../lib/test/consumer/imports.ts";
 import pkg from "#manifest" with { type: "json" };
+import { repository } from "./setup.ts";
 
 test("The packed consumer renders the same SVG across hosts and isolates browser mounts", async (t) => {
   mkdirSync(".local/tmp", { recursive: true });
@@ -231,9 +232,18 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   `,
   );
   const scope = check(cli, "run", "scope.tsx");
+  const repo = join(isolated, "repo");
+  const { commit } = repository(repo, "sha256");
+  cpSync(join(isolated, "scope.tsx"), join(repo, "scope.tsx"));
+  cpSync(join(isolated, "size.ts"), join(repo, "size.ts"));
+  commit();
+  writeFileSync(join(repo, "size.ts"), "export const sheet: Canvas = Canvas(Paper.a4);");
+  const historical = check(cli, "diff", "repo/scope.tsx", "--baseline=git:HEAD");
+  assert.equal(JSON.parse(historical).diff.sizeDiff, true);
   assert.match(scope, /<g id="local"\/>/);
   assert.match(scope, /<circle cx="14"/);
   for (const binary of [cli, standalone]) {
+    assert.equal(check(binary, "diff", "repo/scope.tsx", "--baseline=git:HEAD"), historical);
     assert.equal(check(binary, "run", "scope.tsx"), scope);
     assert.equal(check(binary, "inspect", "pen.tsx", "matrix"), matrix);
     assert.equal(check(binary, ...cellArgs), cellReport);

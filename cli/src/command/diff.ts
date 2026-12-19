@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { inspectScene, type PreRender, type Provenance } from "moyo";
+import { dirname, resolve } from "node:path";
+import { inspectScene, type PreRender, type Provenance, type Variant } from "moyo";
 import { diff, MissingBaseline, type Side, type SemanticDiff } from "moyo/audit";
 import { decodeScene } from "moyo/wire";
 import { decodeBaseline } from "../baseline.js";
@@ -10,42 +11,58 @@ import type { Options } from "../parse.js";
 import { readJSON, variant } from "../variant.js";
 import { prepare, type Selected } from "./render.js";
 
-function side({ tree, provenance }: { tree: PreRender; provenance: Provenance | null }): Side {
-  return { snapshot: inspectScene(tree).snapshot(provenance ?? {}), provenance };
+type Current = { provenance: Provenance | null; saved?: Variant };
+function side({ tree, provenance, saved }: Current & { tree: PreRender }): Side & Current {
+  return { snapshot: inspectScene(tree).snapshot(provenance ?? {}), provenance, ...(saved && { saved }) };
 }
 
-export async function reference(
+export async function baseline<T>(
   options: Options,
-  version: string,
   files: Sources,
-  current: Provenance | null,
-): Promise<Side> {
-  const input = options.baseline;
-  if (!input || !existsSync(input)) throw new Failure("missing-baseline", "Cannot find the reference document.");
-  const { variantId: _id, ...rest } = options;
-  const base = { ...rest, input, profile: undefined, params: {}, output: undefined };
-  let saved;
-  if (/\.json$/i.test(input)) {
-    const data = readJSON(input, files);
-    try {
-      if (data && typeof data === "object" && "schemaVersion" in data) {
-        if (data.schemaVersion === "moyo.baseline/1") return decodeBaseline(data);
-        if (data.schemaVersion === "moyo.scene/1") return { snapshot: decodeScene(data), provenance: null };
-      }
-      saved = variant(data);
-    } catch (error) {
-      if (error instanceof Failure) throw error;
-      throw new Failure("invalid-input", detail(error));
-    }
+  saved: Variant | undefined,
+  read: (input: string, files: Sources, root?: string) => Promise<T>,
+) {
+  const path = options.baseline;
+  if (path?.startsWith("git:")) {
+    const { revision } = await import("../loader/git.js");
+    const entry = saved
+      ? resolve(dirname(options.input), "matrix" in saved ? saved.matrix : saved.drawing)
+      : options.input;
+    return revision(entry, path.slice(4), (file, root) => read(file, new Map(), root));
   }
-  const source = /\.svg$/i.test(input)
-    ? await (await import("./derender.js")).reopen(base)
-    : await prepare(base, version, undefined, {
-        ...(current && "matrix" in current && { cellId: current.variantId }),
-        ...(saved && { saved }),
-      });
-  for (const [path, digest] of source.files) files.set(path, digest);
-  return side(source);
+  if (!path || !existsSync(path)) throw new Failure("missing-baseline", "Cannot find the reference document.");
+  return read(path, files);
+}
+
+export async function reference(options: Options, version: string, files: Sources, current: Current): Promise<Side> {
+  return baseline(options, files, current.saved, async (input, sources, root) => {
+    const { variantId: _id, ...rest } = options;
+    const base = { ...rest, input, profile: undefined, params: {}, output: undefined };
+    if (root && !current.provenance) return side(await (await import("./derender.js")).reopen(base));
+    let saved = root ? current.saved : undefined;
+    if (/\.json$/i.test(input)) {
+      const data = readJSON(input, sources);
+      try {
+        if (data && typeof data === "object" && "schemaVersion" in data) {
+          if (data.schemaVersion === "moyo.baseline/1") return decodeBaseline(data);
+          if (data.schemaVersion === "moyo.scene/1") return { snapshot: decodeScene(data), provenance: null };
+        }
+        saved = variant(data);
+      } catch (error) {
+        if (error instanceof Failure) throw error;
+        throw new Failure("invalid-input", detail(error));
+      }
+    }
+    const source = /\.svg$/i.test(input)
+      ? await (await import("./derender.js")).reopen(base)
+      : await prepare(base, version, undefined, {
+          ...(current.provenance && "matrix" in current.provenance && { cellId: current.provenance.variantId }),
+          ...(saved && { saved }),
+          ...(root && { root }),
+        });
+    for (const [path, digest] of source.files) sources.set(path, digest);
+    return side(source);
+  });
 }
 
 function compare(a: Side, b: Side, mode: SemanticDiff["mode"], locks: readonly string[]) {
@@ -74,7 +91,7 @@ export async function run(options: Options, version: string) {
     return side(source);
   }
   const b = await read(options.second ?? options.input);
-  const a = options.second ? await read(options.input) : await reference(options, version, files, b.provenance);
+  const a = options.second ? await read(options.input) : await reference(options, version, files, b);
   const left = a.provenance,
     right = b.provenance;
   const mode = options.baseline
