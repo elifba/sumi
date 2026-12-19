@@ -21,6 +21,8 @@ export type Occurrence = {
   tag: string;
   original: ElementNode;
   path?: PathData;
+  points?: readonly number[];
+  viewBox?: readonly number[];
   transforms?: readonly Transform[];
   strokeWidth?: number;
   css: Record<string, string>;
@@ -87,12 +89,7 @@ function format(tag: Tag, key: string, value: unknown, scope: string[], precisio
       throw new RangeError(`Negative ${key}.`);
     return text;
   }
-  if (kind === "list") {
-    const text = list(value, precision);
-    const count = text.split(/[ ,]/).length;
-    if ((key === "viewBox" && count !== 4) || (key === "points" && count % 2)) throw new TypeError(`Invalid ${key}.`);
-    return text;
-  }
+  if (kind === "list") return list(value, precision).text;
   if (kind === "number" && typeof value === "number") return decimal(value, precision);
   if (kind === "class" && Array.isArray(value))
     value = value.filter((item) => item !== false && item != null).join(" ");
@@ -283,6 +280,7 @@ function normalize(
     if (!external && !tagName(tag) && !grammar.elements.has(tag))
       throw new TypeError(`Unsupported SVG element <${tag}>.`);
     const attrs: Record<string, string> = {};
+    const lists: Pick<Occurrence, "points" | "viewBox"> = {};
     let data: PathData | undefined;
     let operations: readonly Transform[] | undefined;
     const stroke = node.attrs["stroke-width"];
@@ -293,6 +291,11 @@ function normalize(
         const parsed = transforms(value, precision);
         attrs[key] = parsed.text;
         if (key === "transform") operations = parsed.operations;
+      } else if ((key === "viewBox" || key === "points") && tagName(tag) && attribute(tag, key) === "list") {
+        const { text, values } = list(value, precision);
+        if (key === "viewBox" ? values.length !== 4 : values.length % 2) throw new TypeError(`Invalid ${key}.`);
+        lists[key] = values;
+        attrs[key] = text;
       } else if (external && key !== "d") {
         if (typeof value !== "string") throw new TypeError("Invalid imported attribute.");
         const kind = tagName(tag) ? attribute(tag, key) : undefined;
@@ -322,6 +325,7 @@ function normalize(
       kind: "element",
       tag,
       original: node,
+      ...lists,
       ...(data && { path: data }),
       ...(operations && { transforms: operations }),
       ...(bound ? { strokeWidth: bound.width } : typeof stroke === "number" ? { strokeWidth: stroke } : {}),

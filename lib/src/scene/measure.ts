@@ -141,6 +141,20 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           }
         }
         if (node.path.segments.length > 1 && outlined) record.bboxKind.stroke = "unknown";
+      } else if (tag === "polygon" || tag === "polyline") {
+        const points = node.points ?? [];
+        let first: Point | undefined, previous: Point | undefined;
+        for (let i = 0; i < points.length; i += 2) {
+          const px = points[i],
+            py = points[i + 1];
+          if (px === undefined || py === undefined) throw new TypeError("Expected coordinate pairs.");
+          const point = { x: px, y: py };
+          first ??= point;
+          if (previous) segment(previous, point);
+          previous = point;
+        }
+        if (tag === "polygon" && first && previous) segment(previous, first);
+        if (outlined && lines.length > 1) record.bboxKind.stroke = "unknown";
       } else if (tag === "line") segment({ x: x("x1"), y: y("y1") }, { x: x("x2"), y: y("y2") });
       else if (tag === "rect" || tag === "circle" || tag === "ellipse") {
         if (tag === "rect") {

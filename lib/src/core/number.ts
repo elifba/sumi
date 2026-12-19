@@ -23,7 +23,7 @@ export function length(value: unknown, precision: number): string {
   return decimal(Number(match[1]), precision) + (match[2] ?? "");
 }
 
-export function list(value: unknown, precision: number): string {
+export function list(value: unknown, precision: number): { text: string; values: readonly number[] } {
   const values = Array.isArray(value) ? value.filter((v) => v != null && v !== false) : [value];
   const text = values
     .map((v) => {
@@ -32,13 +32,17 @@ export function list(value: unknown, precision: number): string {
     })
     .join(" ")
     .trim();
-  return text
+  const numbers: number[] = [];
+  const formatted = text
     .split(/(\s*,\s*|\s+)/)
     .map((part, i) => {
       if (i % 2) return part.includes(",") ? "," : " ";
       if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(part))
         throw new TypeError("Invalid SVG number list.");
-      return decimal(Number(part), precision);
+      const number = Number(part);
+      numbers.push(number);
+      return decimal(number, precision);
     })
     .join("");
+  return { text: formatted, values: Object.freeze(numbers) };
 }

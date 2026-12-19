@@ -24,8 +24,7 @@ export function transforms(value: unknown, precision: number): { text: string; o
     if (!match?.[1] || !match[2] || !Object.hasOwn(arities, match[1])) throw new TypeError("Invalid SVG transform.");
     const name = match[1],
       args = match[2].trim();
-    const text = list(args, precision);
-    const values = args.split(/[\s,]+/).map(Number);
+    const { text, values } = list(args, precision);
     if (!arities[name]?.includes(values.length)) throw new TypeError(`Invalid ${name} arguments.`);
     parts.push(name + "(" + text + ")");
     operations.push({ name, values });

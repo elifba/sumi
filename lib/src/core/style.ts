@@ -150,7 +150,7 @@ function css(key: string, value: unknown, precision: number): string {
       if (value === "dotted") return "1 2";
       if (value === "dashed") return "4 2";
       if (Array.isArray(value) && value.every((n) => Number.isFinite(n) && n >= 0) && value.some((n) => n > 0))
-        return list(value, precision);
+        return list(value, precision).text;
       break;
     default:
       if (typeof value === "number" && value >= 0 && (key === "strokeWidth" || value <= 1))

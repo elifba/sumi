@@ -73,6 +73,34 @@ test("Transform syntax and rounding agree across authored and external shapes", 
   assert.match(renderSVG(doc).svg, /translate\(0.5556 2\) rotate\(90\)/);
 });
 
+test("Polygon and polyline measurements use the original coordinate pairs under transforms", () => {
+  const tree = renderSVG(
+    SVG({
+      canvas,
+      children: element("polygon", {
+        id: "shape",
+        points: [1.00004, 2, null, false, "4,2", 1.00004, 8],
+        transform: "scale(1000)",
+      }),
+    }),
+    { precision: 4 },
+  );
+  assert.match(tree.svg, /points="1 2 4,2 1 8"/);
+  const shape = inspectScene(tree).select("#shape")[0];
+  assert.equal(shape?.geometryBboxMm?.x, 1.00004 * 1000);
+  assert.equal(shape?.geometryBboxMm?.h, 6000);
+  assert.deepEqual(shape?.inkBboxMm, shape?.geometryBboxMm);
+  const lines = inspectScene(
+    evaluate(`<svg width="20mm" height="10mm" viewBox="0 0 20 10">
+    <polyline class="rule" points="1,2 4,2 10,2" stroke="red"/>
+    <polyline class="rule" points="1,5 4,5 10,5" stroke="red"/>
+  </svg>`),
+  );
+  assert.deepEqual(lines.nodes[0]?.geometryBboxMm, { x: 1, y: 2, w: 9, h: 3 });
+  assert.deepEqual(lines.pitch(".rule"), [3]);
+  assert.throws(() => evaluate('<svg><polygon points="1,2 3"/></svg>'));
+});
+
 test("Nested viewports resolve percentages in their own viewBox before alignment", () => {
   const scene = inspectScene(
     evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 200 100">

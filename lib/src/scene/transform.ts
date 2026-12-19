@@ -81,13 +81,8 @@ export function nested(node: Occurrence, parent: Viewport, base: Affine, use?: O
 
 function frame(node: Occurrence, width: number, height: number, unit: number): Viewport {
   if (width <= 0 || height <= 0) throw new RangeError("Expected positive viewport dimensions.");
-  const value = node.original.attrs.viewBox;
-  if (value === undefined) return { map: [unit, 0, 0, unit, 0, 0], width: width / unit, height: height / unit };
-  const box = Array.isArray(value) ? value.filter((v) => v != null && v !== false).join(" ") : String(value);
-  const [x = 0, y = 0, w = 0, h = 0] = box
-    .trim()
-    .split(/[\s,]+/)
-    .map(Number);
+  if (!node.viewBox) return { map: [unit, 0, 0, unit, 0, 0], width: width / unit, height: height / unit };
+  const [x = 0, y = 0, w = 0, h = 0] = node.viewBox;
   if (w <= 0 || h <= 0) throw new RangeError("Expected positive viewport dimensions.");
   const sx = width / w,
     sy = height / h;
