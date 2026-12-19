@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { canvasOf, exportSVG, preRender, element, SVG, Canvas, inspectScene } from "moyo";
-import { evaluate, sanitize } from "moyo/derender";
+import { evaluate, extract, include, sanitize } from "moyo/derender";
 import { sample, unsafe, roundtrip } from "./consumer/imports.ts";
 
 test("The static SVG filter checks markup, expanded references and styles before output", () => {
@@ -33,4 +33,33 @@ test("Descriptive RDF is inert and namespace-bound", () => {
     '<svg xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><rdf:RDF><rdf:Description rdf:about="https://example.test/"><dc:title>Ink</dc:title></rdf:Description></rdf:RDF></metadata></svg>';
   assert.match(roundtrip(data), /<dc:title>Ink<\/dc:title>/);
   assert.throws(() => evaluate(data.replace("dc:title", "script")));
+});
+
+test("Extraction retains one shared shape, literal IDs and the target's own visibility", () => {
+  const selected = extract(evaluate(sample), "#ZIGZ");
+  const tree = preRender(selected);
+  assert.equal(tree.ids.get("ZIGS")?.children.length, 2);
+  assert.equal(inspectScene(tree).select("#ENTR").length, 4);
+  assert.equal(tree.ids.get("ENTR")?.css.fill, "red");
+  assert.equal(tree.ids.get("ZIGZ")?.attrs.transform, "translate(0 1)");
+  assert.doesNotMatch(exportSVG(selected), /display:none/);
+  assert.equal(preRender(include(sample, "#Draw")).ids.get("Draw")?.css.display, "none");
+  assert.equal(preRender(include(sample, "#ZIGZ.first")).ids.size, 3);
+  assert.throws(() => extract(evaluate(sample), "#missing"), /Unknown/);
+  const piece = include(sample, "#ZIGZ");
+  assert.throws(
+    () => exportSVG(SVG({ canvas: Canvas({ width: 10, height: 10 }), children: [piece, piece] })),
+    /Duplicate/,
+  );
+});
+
+test("An inherited paint server retains its transitive dependencies and the source viewport", () => {
+  const xml =
+    '<svg width="40" height="30"><defs><linearGradient id="a"><stop offset="0" stop-color="red"/></linearGradient><linearGradient id="b" href="#a"/></defs><g fill="url(#b)" xmlns:_="urn:p"><rect id="x" _:width="1.0" width="1"/></g><circle id="other"/></svg>';
+  const tree = preRender(include(xml, "#x"));
+  assert.deepEqual([...tree.ids.keys()], ["a", "b", "x"]);
+  assert.equal(tree.ids.get("x")?.attrs.fill, "url(#b)");
+  assert.equal(tree.ids.get("x")?.attrs["xmlns:_"], "urn:p");
+  assert.equal(tree.root.attrs.width, "40");
+  assert.equal(tree.root.attrs.height, "30");
 });

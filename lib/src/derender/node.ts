@@ -1,6 +1,11 @@
 import { SaxesParser } from "saxes";
-import type { Document } from "../core/index.js";
+import { fragment } from "./extract.js";
+import type { Document, ElementNode } from "../core/index.js";
 import { read } from "./read.js";
+export { extract } from "./extract.js";
+export function include(xml: string, target?: string): ElementNode {
+  return fragment(evaluate(xml), target);
+}
 export { sanitize } from "./sanitize.js";
 
 export function evaluate(input: string): Document {

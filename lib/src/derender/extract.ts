@@ -1,0 +1,103 @@
+import {
+  element,
+  preRender,
+  presentation,
+  type Document,
+  type ElementNode,
+  type Occurrence,
+  type VNode,
+} from "../core/index.js";
+import { imported } from "../core/vnode.js";
+import { sanitize } from "./sanitize.js";
+
+export function references(node: ElementNode): string[] {
+  const refs = (imported.get(node)?.references ?? []).map((ref) => ref.slice(1));
+  for (const key of ["aria-labelledby", "aria-describedby"]) {
+    const value = node.attrs[key];
+    if (typeof value === "string") refs.push(...value.split(/\s+/).filter(Boolean));
+  }
+  return refs;
+}
+
+export function extract(document: Document, target: string): Document {
+  const verified = sanitize(document);
+  const { root, ids, prolog } = preRender(verified);
+  const selected = target.startsWith("#") && ids.get(target.slice(1));
+  if (!selected) throw new TypeError(`Unknown SVG target ${target}.`);
+  if (selected === root) return verified;
+  const parents = new Map<Occurrence, Occurrence>();
+  function index(node: Occurrence): void {
+    for (const child of node.children)
+      if (child.kind === "element") {
+        parents.set(child, node);
+        index(child);
+      }
+  }
+  index(root);
+  function inherited(node: Occurrence): Record<string, unknown> {
+    const attrs: Record<string, unknown> = {};
+    for (let parent = parents.get(node); parent; parent = parents.get(parent)) {
+      for (const [key, value] of Object.entries({ ...parent.original.attrs, ...parent.css })) {
+        if (Object.hasOwn(attrs, key) || ["visibility", "display", "opacity", "overflow"].includes(key)) continue;
+        if (Object.hasOwn(presentation, key) || (key.startsWith("xmlns:") && parent !== root)) attrs[key] = value;
+      }
+    }
+    return attrs;
+  }
+  const needed = new Set<Occurrence>();
+  const pending = [selected];
+  for (const node of pending) {
+    if (needed.has(node)) continue;
+    needed.add(node);
+    for (const child of node.children) if (child.kind === "element") pending.push(child);
+    const refs = references(node.original);
+    if (!needed.has(parents.get(node) ?? root)) {
+      const paint = inherited(node);
+      for (const key of ["fill", "stroke"]) {
+        const value = node.css[key] ?? node.original.attrs[key] ?? paint[key];
+        if (typeof value === "string" && value.startsWith("url(#")) refs.push(value.slice(5, -1));
+      }
+    }
+    for (const id of refs) {
+      const dep = ids.get(id);
+      if (!dep) throw new TypeError(`Unknown SVG dependency #${id}.`);
+      pending.push(dep);
+    }
+  }
+  function copy(node: Occurrence, top: boolean): ElementNode {
+    const attrs: Record<string, unknown> = { ...(top && inherited(node)), ...node.original.attrs };
+    // Materialize the matched rules because ancestor selectors no longer have their context.
+    if (Object.keys(node.css).length)
+      attrs.style = Object.entries(node.css)
+        .map(([name, value]) => name + ":" + value)
+        .join(";");
+    const children: VNode[] = [];
+    for (const child of node.children) {
+      if (child.kind !== "element") children.push(child);
+      else if (child.tag !== "style") children.push(copy(child, false));
+    }
+    return element(node.tag, { ...attrs, children });
+  }
+  const dependencies: ElementNode[] = [];
+  for (const node of ids.values()) {
+    const parent = parents.get(node);
+    if (node !== selected && needed.has(node) && !(parent && needed.has(parent))) dependencies.push(copy(node, true));
+  }
+  const children = [
+    ...(dependencies.length ? [element("defs", { children: dependencies })] : []),
+    copy(selected, true),
+  ];
+  const attrs: Record<string, unknown> = { ...root.original.attrs };
+  for (const key of Object.keys(presentation)) delete attrs[key];
+  delete attrs.style;
+  delete attrs.display;
+  delete attrs.visibility;
+  return sanitize([...prolog, element("svg", { ...attrs, children })]);
+}
+
+export function fragment(document: Document, target?: string): ElementNode {
+  const result = target === undefined ? document : extract(document, target);
+  const root = "kind" in result ? result : result.at(-1);
+  if (root?.kind !== "element") throw new TypeError("Expected an SVG document.");
+  return root;
+}
