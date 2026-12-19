@@ -356,7 +356,9 @@ facing spreads, and content sizing:
   `scene` measures geometry bounds by default (or explicit ink bounds) in a known coordinate space, resolves missing
   viewports or font metrics before fitting, and propagates `needs-dom` when required measurements remain unknown. Keep
   explicit ink-fitted sheets fixed across later `Profile` changes, and reject empty or zero-area bounds. The root `moyo`
-  facade composes measurement and `Canvas.fit` into a single-call helper on a `VNode` tree.
+  facade exposes `fitCanvas(document, options)`. It returns `{ status: "ok", canvas, transform }` or
+  `{ status: "needs-dom" }`. Apply the affine `transform` to the original content once. Set `basis: "ink"` to include
+  visible stroke extents. For percentage dimensions, supply `viewport: { width, height, unit }`.
 - **Imported viewports and host metadata:** Unitless imported SVG viewports (such as `width="180" height="90"`) convert
   as CSS `px` at 96 DPI instead of assuming millimeters. Active `unit`, `origin`, `viewBox`, positioned `boxes`, and
   optional studio `medium` hints (`"paper"`, `"transparent"`, `"wood"`, `"acrylic"`, `"dark"`) flow through

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Canvas, Margin, Paper } from "moyo/canvas";
-import { SVG, apply, compose, exportSVG, inspectScene, inverse, rotate, type Point } from "moyo";
+import { SVG, apply, compose, element, exportSVG, fitCanvas, inspectScene, inverse, rotate, type Point } from "moyo";
 import { evaluate } from "moyo/derender";
 
 test("Paper presets and local sizes are immutable and keep their units", () => {
@@ -98,4 +98,31 @@ test("Imported viewport mappings include letterboxing and invert consistently", 
   const point = { x: 3, y: 11 };
   close(apply(inverse(matrix), apply(matrix, point)), point);
   assert.throws(() => inverse([1, 2, 2, 4, 0, 0]), RangeError);
+});
+
+test("Fitting a Drawing converts its measured bounds and maps the original content into the new sheet", () => {
+  const document = SVG({
+    canvas: Canvas({ width: 10, height: 6, unit: "cm", origin: "center" }),
+    children: element("rect", { x: -3, y: -1, width: 4, height: 2, stroke: "blue", "stroke-width": 0.4 }),
+  });
+  const fit = fitCanvas(document, { padding: [1, 2, 3, 4], origin: "paper" });
+  assert.equal(fit.status, "ok");
+  assert.deepEqual(fit.canvas.trim, { x: 0, y: 0, width: 46, height: 24 });
+  close(apply(fit.transform, { x: -3, y: -1 }), { x: 4, y: 1 });
+  const ink = fitCanvas(document, { basis: "ink", unit: "cm" });
+  assert.equal(ink.status, "ok");
+  assert.equal(ink.canvas.trim.width, 4.4);
+  close(apply(ink.transform, { x: -3, y: -1 }), { x: 0.2, y: 0.2 });
+});
+
+test("A host resolves percentages while missing font metrics and empty content stay distinct", () => {
+  const source = evaluate('<svg width="50%" height="25%" viewBox="0 0 10 5"><rect width="10" height="5"/></svg>');
+  assert.equal(fitCanvas(source).status, "needs-dom");
+  const fit = fitCanvas(source, { viewport: { width: 200, height: 200, unit: "mm" } });
+  assert.equal(fit.status, "ok");
+  assert.deepEqual(fit.canvas.inner, { x: 0, y: 0, width: 100, height: 50 });
+  const canvas = Canvas(Paper.a6);
+  assert.equal(fitCanvas(SVG({ canvas, children: element("text", { children: "Ink" }) })).status, "needs-dom");
+  assert.throws(() => fitCanvas(SVG({ canvas })), /empty/);
+  assert.throws(() => fitCanvas(SVG({ canvas, children: element("line", { x2: 10 }) })), RangeError);
 });

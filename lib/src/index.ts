@@ -1,7 +1,8 @@
 import { preRender, type Document, type PreRender } from "./core/index.js";
-import { canvasOf } from "./component/index.js";
+import { canvasOf, type HostViewport } from "./component/index.js";
 import { inspectScene as measure, type Scene } from "./scene/index.js";
-import type { Canvas } from "./canvas/index.js";
+import { Canvas, convertUnit, type FitOptions } from "./canvas/index.js";
+import { compose, type Affine } from "./geometry/index.js";
 
 export * from "./core/index.js";
 export * from "./geometry/index.js";
@@ -13,4 +14,36 @@ export * from "./scene/index.js";
 export function inspectScene(input: Document | PreRender, canvas?: Canvas): Scene {
   const tree = "root" in input ? input : preRender(input);
   return measure(tree, canvas ?? canvasOf(tree.original));
+}
+
+type FitResult = { status: "ok"; canvas: Canvas; transform: Affine } | { status: "needs-dom" };
+
+export function fitCanvas(
+  input: Document | PreRender,
+  {
+    basis = "geometry",
+    viewport,
+    ...options
+  }: FitOptions & { basis?: "geometry" | "ink"; viewport?: HostViewport } = {},
+): FitResult {
+  const tree = "root" in input ? input : preRender(input);
+  const { width, height } = tree.root.attrs;
+  if (!viewport && (width?.endsWith("%") || height?.endsWith("%"))) return { status: "needs-dom" };
+  const scene = measure(tree, canvasOf(tree.original, viewport));
+  const root = scene.nodes[0];
+  if (!root || root.bboxKind[basis] === "unknown") return { status: "needs-dom" };
+  const bounds = basis === "ink" ? root.inkBboxMm : root.geometryBboxMm;
+  if (!bounds) throw new RangeError("Cannot fit empty content.");
+  const scale = convertUnit(1, "mm", options.unit ?? "mm");
+  const { canvas, translation } = Canvas.fit(
+    {
+      x: bounds.x * scale,
+      y: bounds.y * scale,
+      width: bounds.w * scale,
+      height: bounds.h * scale,
+    },
+    options,
+  );
+  const transform = compose([scale, 0, 0, scale, translation.x, translation.y], scene.canvas.localToMm);
+  return { status: "ok", canvas, transform };
 }

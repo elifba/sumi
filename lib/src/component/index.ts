@@ -30,18 +30,24 @@ export function SVG({ canvas, extensions, ...props }: SVGProps): ElementNode {
   return node;
 }
 
-const size = (value: unknown, fallback: number): [number, Unit] => {
-  if (value === undefined) return [fallback, "px"];
-  if (typeof value !== "string" || value.endsWith("%")) throw new TypeError("A host viewport is required.");
+export type HostViewport = Readonly<{ width: number; height: number; unit: Unit }>;
+
+function size(value: unknown, axis: "width" | "height", host?: HostViewport): [number, Unit] {
+  if (value === undefined) return host ? [host[axis], host.unit] : [axis === "width" ? 300 : 150, "px"];
+  if (typeof value !== "string") throw new TypeError("Invalid SVG length.");
+  if (value.endsWith("%")) {
+    if (!host) throw new TypeError("A host viewport is required.");
+    return [(parseFloat(value) / 100) * host[axis], host.unit];
+  }
   const unit = value.slice(-2);
   return [parseFloat(value), unit === "mm" || unit === "cm" || unit === "in" || unit === "pt" ? unit : "px"];
-};
+}
 
-export function canvasOf(root: ElementNode): Canvas {
+export function canvasOf(root: ElementNode, host?: HostViewport): Canvas {
   const canvas = sheets.get(authoredRoot(root));
   if (!canvas && imported.has(root)) {
-    const [width, unit] = size(root.attrs.width, 300);
-    const [height, other] = size(root.attrs.height, 150);
+    const [width, unit] = size(root.attrs.width, "width", host);
+    const [height, other] = size(root.attrs.height, "height", host);
     return Canvas({ width, height: convertUnit(height, other, unit), unit });
   }
   if (!canvas) throw new TypeError("Expected an SVG component.");
