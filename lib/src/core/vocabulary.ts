@@ -14,6 +14,12 @@ export const presentation = Object.freeze({
   opacity: "number",
   display: "string",
   visibility: "string",
+  overflow: "string",
+  "font-family": "string",
+  "font-size": "length",
+  "font-weight": "string",
+  "letter-spacing": "length",
+  "text-anchor": "string",
   "fill-rule": "string",
   "shape-rendering": "string",
 } as const);

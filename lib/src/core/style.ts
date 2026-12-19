@@ -24,18 +24,27 @@ type Paint = Readonly<{
   opacity: number;
   visible: boolean;
 }>;
-export type Rules = Readonly<Record<string, Partial<Paint>>>;
+type Layout = {
+  fontFamily: string;
+  fontSize: number | string;
+  fontWeight: number | "normal" | "bold";
+  letterSpacing: number | string;
+  textAnchor: "start" | "middle" | "end";
+  overflow: "visible" | "hidden" | "scroll" | "auto";
+};
+export type Profile = Readonly<Record<string, Partial<Paint>>>;
+export type Rules = Readonly<Record<string, Partial<Paint & Layout>>>;
 const roots = new WeakMap<ElementNode, ElementNode>();
 export function authoredRoot(node: ElementNode): ElementNode {
   return roots.get(node) ?? node;
 }
 
-export function withStyles(document: Document, style?: Rules, profile?: Rules): Document {
+export function withStyles(document: Document, style?: Rules, profile?: Profile): Document {
   if (!style && !profile) return document;
   const nodes = "kind" in document ? [document] : document;
   const root = nodes.at(-1);
   if (root?.kind !== "element" || root.tag !== "svg") throw new TypeError("Expected a Drawing root.");
-  if (profile && Object.hasOwn(profile, "*")) throw new TypeError("A Profile cannot use a universal selector.");
+  if (profile) validateProfile(profile);
   const children = Object.freeze([
     ...(style ? [Style({ rules: style })] : []),
     ...root.children,
@@ -48,7 +57,7 @@ export function withStyles(document: Document, style?: Rules, profile?: Rules): 
   return "kind" in document ? copy : Object.freeze([...nodes.slice(0, -1), copy]);
 }
 export type Rule = Readonly<{ selector: string; strokeWidth?: number; declarations: Readonly<Record<string, string>> }>;
-const properties = {
+const appearance = {
   fill: "fill",
   stroke: "stroke",
   fillOpacity: "fill-opacity",
@@ -60,6 +69,23 @@ const properties = {
   opacity: "opacity",
   visible: "display",
 } satisfies Record<keyof Paint, string>;
+const properties = {
+  ...appearance,
+  fontFamily: "font-family",
+  fontSize: "font-size",
+  fontWeight: "font-weight",
+  letterSpacing: "letter-spacing",
+  textAnchor: "text-anchor",
+  overflow: "overflow",
+} satisfies Record<keyof (Paint & Layout), string>;
+
+export function validateProfile(profile: Profile): void {
+  for (const [selector, block] of Object.entries(profile)) {
+    if (selector === "*") throw new TypeError("A Profile cannot use a universal selector.");
+    for (const name of Object.keys(block))
+      if (!Object.hasOwn(appearance, name)) throw new TypeError(`Invalid Profile property ${name}.`);
+  }
+}
 
 export function Style({ rules }: { rules: Rules }): VNode {
   const blocks = Object.entries(rules).map(([selector, props]) => {
@@ -81,6 +107,32 @@ export function paint(value: unknown): string {
 
 function css(key: string, value: unknown, precision: number): string {
   switch (key) {
+    case "fontFamily":
+      if (typeof value !== "string" || !value || value.trim() !== value || /[\p{Cc};{},"'\\]/u.test(value)) break;
+      return ["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"].includes(value)
+        ? value
+        : `"${value}"`;
+    case "fontSize":
+    case "letterSpacing": {
+      if (
+        typeof value !== "number" &&
+        (typeof value !== "string" || !/^(?:0|-?\d+(?:\.\d+)?(?:px|pt|mm|cm|in))$/.test(value))
+      )
+        break;
+      if (key === "fontSize" && (typeof value === "number" ? value < 0 : value.startsWith("-"))) break;
+      const number = decimal(typeof value === "number" ? value : parseFloat(value), precision);
+      return number === "0" ? number : number + (typeof value === "number" ? "px" : value.slice(-2));
+    }
+    case "fontWeight":
+      if (value === "normal" || value === "bold") return value;
+      if (typeof value === "number" && value >= 1 && value <= 1000) return decimal(value, precision);
+      break;
+    case "textAnchor":
+      if (value === "start" || value === "middle" || value === "end") return value;
+      break;
+    case "overflow":
+      if (value === "visible" || value === "hidden" || value === "auto" || value === "scroll") return value;
+      break;
     case "visible":
       if (typeof value === "boolean") return value ? "inline" : "none";
       break;
@@ -107,7 +159,7 @@ function css(key: string, value: unknown, precision: number): string {
   throw new TypeError(`Invalid ${key} value.`);
 }
 
-export function declarations(block: Partial<Paint>, precision: number): Record<string, string> {
+export function declarations(block: Partial<Paint & Layout>, precision: number): Record<string, string> {
   const names: Readonly<Record<string, string>> = properties;
   const result: Record<string, string> = {};
   for (const [key, value] of Object.entries(block)) {

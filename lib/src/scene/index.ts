@@ -44,7 +44,13 @@ export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometr
         geometry[key] = value;
     }
     const colors = appearance(node, parent);
-    styles.push(colors);
+    const paint = { ...colors };
+    for (const key of ["font-family", "font-size", "font-weight", "letter-spacing", "text-anchor"]) {
+      const value = colors[key];
+      if ((tag === "text" || tag === "tspan") && value !== undefined) geometry[key] = value;
+      delete paint[key];
+    }
+    styles.push(paint);
     const children: JSONValue[] = [];
     for (const child of node.children) {
       if (child.kind === "element") {

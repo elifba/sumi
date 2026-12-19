@@ -1,4 +1,4 @@
-import { withStyles, type Rules, type Document } from "../core/index.js";
+import { validateProfile, withStyles, type Profile, type Rules, type Document } from "../core/index.js";
 
 type Kind = "mm" | "deg" | "int" | "num";
 type Range = readonly [number, number];
@@ -8,7 +8,7 @@ type Values<S extends Schema> = Readonly<{ [K in keyof S]: number }>;
 type Definition<S extends Schema> = {
   params: S;
   style?: Rules;
-  profiles?: Readonly<Record<string, Rules>>;
+  profiles?: Readonly<Record<string, Profile>>;
   render: (values: Values<S>) => Document;
 };
 
@@ -45,7 +45,7 @@ export const param = Object.freeze({
 
 export type Drawing<S extends Schema = Schema> = Readonly<{
   params: S;
-  profiles: Readonly<Record<string, Rules>>;
+  profiles: Readonly<Record<string, Profile>>;
   render: (params?: Partial<Values<S>>, profile?: string) => Document;
 }>;
 const definitions = new WeakSet<object>();
@@ -72,6 +72,7 @@ export function parameters(
 }
 
 export function drawing<S extends Schema>({ params, style, profiles = {}, render }: Definition<S>): Drawing<S> {
+  for (const profile of Object.values(profiles)) validateProfile(profile);
   const fields = Object.freeze({ ...params });
   const result: Drawing<S> = Object.freeze({
     params: fields,
