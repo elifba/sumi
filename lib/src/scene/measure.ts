@@ -1,16 +1,7 @@
-import { convertUnit, type Canvas } from "../canvas/index.js";
+import type { Canvas } from "../canvas/index.js";
 import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js";
-import { coordinates, transform, viewport, type SceneCanvas } from "./transform.js";
-import {
-  apply,
-  compose,
-  translate,
-  curveBounds,
-  pitch,
-  type Affine,
-  type Line,
-  type Point,
-} from "../geometry/index.js";
+import { coordinates, local, nested, transform, viewport, type SceneCanvas, type Viewport } from "./transform.js";
+import { apply, compose, translate, curveBounds, pitch, type Line, type Point } from "../geometry/index.js";
 import { appearance } from "./paint.js";
 
 type Box = Readonly<{ x: number; y: number; w: number; h: number }>;
@@ -41,16 +32,6 @@ function union(a: Box | null, b: Box | null): Box | null {
   return bounds(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x + a.w, b.x + b.w), Math.max(a.y + a.h, b.y + b.h));
 }
 
-function local(value: unknown, span: number): number {
-  if (typeof value === "number") return value;
-  const text = String(value);
-  if (text.endsWith("%")) return (parseFloat(text) * span) / 100;
-  const unit = text.slice(-2);
-  if (unit === "px" || unit === "in" || unit === "mm" || unit === "cm" || unit === "pt")
-    return convertUnit(parseFloat(text), unit, "px");
-  return Number(text);
-}
-
 function matches(selector: string): (node: SceneNode) => boolean {
   if (/^\.[\w-]+$/.test(selector)) return (node) => node.class?.split(/\s+/).includes(selector.slice(1)) ?? false;
   if (/^#[\w.*-]+$/.test(selector)) {
@@ -63,18 +44,22 @@ function matches(selector: string): (node: SceneNode) => boolean {
 
 export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene {
   const tree = "root" in input ? input : preRender(input);
-  const view = viewport(tree.root, canvas);
+  const root = viewport(tree.root, canvas);
   const nodes: SceneNode[] = [];
   const strokes = new Map<SceneNode, Stroke[]>();
   function visit(
     node: Occurrence,
     prefix: string,
-    base: Affine,
+    parentView: Viewport,
     parent: Record<string, string>,
     hidden = false,
+    use?: Occurrence,
   ): SceneNode {
     const { tag, attrs, original } = node;
-    const map = transform(base, node);
+    const base = transform(parentView.map, node);
+    const frame = node !== tree.root && (tag === "svg" || tag === "symbol");
+    const view = frame ? nested(node, parentView, base, use) : { ...parentView, map: base };
+    const { map } = view;
     const [a, b, c, d] = map;
     const scale = Math.hypot(a, b);
     const uniform = scale === Math.hypot(c, d) && a * c + b * d === 0;
@@ -134,14 +119,17 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     }
     if (tag === "use" && href) {
       const target = tree.ids.get(href.slice(1));
-      if (target) include(visit(target, stableKey + "/", compose(map, translate(x("x"), y("y"))), paint, hidden));
+      if (target) {
+        const placement = { ...view, map: compose(map, translate(x("x"), y("y"))) };
+        include(visit(target, stableKey + "/", placement, paint, hidden, node));
+      }
     } else if (tag === "svg" || tag === "g" || tag === "symbol") {
       for (const child of node.children)
         if (
           child.kind === "element" &&
           !["title", "desc", "metadata", "style", "symbol", "mask", "clipPath", "defs"].includes(child.tag)
         )
-          include(visit(child, prefix, map, paint, hidden));
+          include(visit(child, prefix, view, paint, hidden));
     } else {
       if (tag === "path" && node.path) {
         for (const { from, to, curve } of node.path.segments) {
@@ -193,7 +181,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         record.inkBboxMm = union(record.strokeBboxMm, filled ? record.geometryBboxMm : null);
       }
     }
-    if (tag === "svg" && node !== tree.root) record.bboxKind.geometry = "unknown";
+    if (frame && paint.overflow !== "visible") record.bboxKind.ink = "unknown";
     if (record.geometryBboxMm && Object.values(record.geometryBboxMm).some((v) => !Number.isFinite(v)))
       record.bboxKind.geometry = "unknown";
     if (record.bboxKind.geometry === "unknown") {
@@ -208,12 +196,12 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     if (record.bboxKind.ink === "unknown") record.inkBboxMm = null;
     return record;
   }
-  visit(tree.root, "", view.map, {});
+  visit(tree.root, "", root, {});
   function select(selector: string): SceneNode[] {
     return nodes.filter(matches(selector));
   }
   return {
-    canvas: coordinates(canvas, view.map),
+    canvas: coordinates(canvas, root.map),
     nodes,
     select,
     pitch(selector, basis = "centerline") {

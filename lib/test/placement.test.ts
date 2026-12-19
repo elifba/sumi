@@ -73,6 +73,42 @@ test("Transform syntax and rounding agree across authored and external shapes", 
   assert.match(renderSVG(doc).svg, /translate\(0.5556 2\) rotate\(90\)/);
 });
 
+test("Nested viewports resolve percentages in their own viewBox before alignment", () => {
+  const scene = inspectScene(
+    evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 200 100">
+    <g transform="translate(2 3)">
+      <svg x="10%" y="5%" width="50%" height="40" viewBox="5 -5 20 20" preserveAspectRatio="xMaxYMid meet">
+        <rect id="inner" x="5" y="-5" width="50%" height="25%"/>
+      </svg>
+    </g>
+  </svg>`),
+  );
+  assert.deepEqual(scene.select("#inner")[0]?.geometryBboxMm, { x: 82, y: 8, w: 20, h: 10 });
+  assert.equal(scene.nodes[0]?.bboxKind.geometry, "analytic");
+  assert.equal(scene.nodes[0]?.bboxKind.ink, "unknown");
+});
+
+test("Each use sizes its symbol viewport independently", () => {
+  const scene = inspectScene(
+    evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 200 100">
+    <defs>
+      <symbol id="tile" viewBox="0 0 10 5" preserveAspectRatio="none">
+        <rect id="cell" x="2" y="1" width="3" height="3"/>
+      </symbol>
+    </defs>
+    <use href="#tile" x="90" y="10" width="20" height="20"/>
+    <use href="#tile" y="30" width="40" height="10"/>
+  </svg>`),
+  );
+  assert.deepEqual(
+    scene.select("#cell").map((node) => node.geometryBboxMm),
+    [
+      { x: 94, y: 14, w: 6, h: 12 },
+      { x: 8, y: 32, w: 12, h: 6 },
+    ],
+  );
+});
+
 test("Viewports, ancestor transforms and use offsets compose before measuring curves", () => {
   const svg = evaluate(
     '<svg width="200mm" height="100mm" viewBox="0 0 50 50"><defs><path id="a" d="M0 0 Q5 8 10 0"/></defs><g transform="translate(5,2) rotate(90)"><use href="#a" x="3"/></g></svg>',
