@@ -1,5 +1,5 @@
 import { convertUnit, type Canvas } from "../canvas/index.js";
-import { compose, rotate, translate, type Affine } from "../geometry/index.js";
+import { compose, inverse, rotate, translate, type Affine } from "../geometry/index.js";
 import type { Occurrence } from "../core/index.js";
 
 function operation(name: string, [a = 0, b, c = 0, d = 0, e = 0, f = 0]: readonly number[]): Affine {
@@ -28,6 +28,29 @@ export function transform(parent: Affine, node: Occurrence): Affine {
 }
 
 export type Viewport = { map: Affine; width: number; height: number };
+export type SceneCanvas = Canvas &
+  Readonly<{
+    localToMm: Affine;
+    mmToLocal: Affine;
+    mmToPDF: Affine;
+    pdfToMm: Affine;
+  }>;
+
+export function coordinates(canvas: Canvas, localToMm: Affine): SceneCanvas {
+  const { trim, bleed, unit } = canvas;
+  const points = convertUnit(1, "mm", "pt");
+  const left = convertUnit(trim.x - bleed.x, unit, "pt");
+  const bottom = convertUnit(bleed.y - trim.y + bleed.height, unit, "pt");
+  const mmToPDF: Affine = [points, 0, 0, -points, left, bottom];
+  return Object.freeze({
+    ...canvas,
+    localToMm: Object.freeze(localToMm),
+    mmToLocal: Object.freeze(inverse(localToMm)),
+    mmToPDF: Object.freeze(mmToPDF),
+    pdfToMm: Object.freeze(inverse(mmToPDF)),
+  });
+}
+
 export function viewport(root: Occurrence, canvas: Canvas): Viewport {
   const mm = convertUnit(1, canvas.unit, "mm");
   const { width, height } = canvas.bleed;

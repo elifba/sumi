@@ -331,7 +331,8 @@ facing spreads, and content sizing:
   `portrait()` and `landscape()` leave squares and matching orientations unchanged. `.with(...)` returns a new value.
 - **`Paper` type and presets:** `Paper` acts as both TypeScript type and value with zero global mutable registry.
   Authors use read-only presets (`Paper.a4`, `Paper.a5`, `Paper.a6`, `Paper.us`, `Paper.business`, `Paper.icon64`) or
-  create local sizes via `Paper({ width, height, unit, name })`.
+  create local sizes via `Paper({ width, height, unit, name })`. Pass a size to `Canvas(Paper.a4)` or add layout options
+  with `Canvas({ ...Paper.a4, margin: [5, 10] })`.
 - **Positioned boxes (`inner`, `trim`, `bleed`):** `Canvas` exposes `inner`, `trim`, and `bleed` as positioned `Rect`
   values in active units. After conversion to PDF points, they supply the PDF `ArtBox` (`inner`), `TrimBox` (`trim`),
   and `MediaBox` (`bleed`). On `<SVG canvas={canvas}>`, use the bleed box for the viewport and `viewBox`. Emit its width
@@ -348,7 +349,8 @@ facing spreads, and content sizing:
   values stay in millimeters until the author converts them. Protocol points ending in `Mm` measure millimeters from
   `trim`'s top-left corner (`x` right, `y` down). Every `Scene` publishes forward and inverse transforms between local
   coordinates, document millimeters, and PDF points (bottom-left origin relative to `MediaBox`). Architectural `scale`
-  stays in Phase 2 (`scale = 1` default).
+  stays in Phase 2 (`scale = 1` default). Use `apply(matrix, point)` with the `Scene.canvas` matrices `localToMm`,
+  `mmToLocal`, `mmToPDF`, and `pdfToMm`. Local coordinates use the root SVG user space.
 - **Content-fit sizing (`Canvas.fit`):** `Canvas.fit(bounds, { padding: 0, unit: "mm", origin: "inner" })` computes a
   fitted `Canvas` from a measured `Rect` (`bounds`), translation, and nonnegative padding margins with zero SVG parsing.
   `scene` measures geometry bounds by default (or explicit ink bounds) in a known coordinate space, resolves missing

@@ -166,6 +166,9 @@ routed directly to `matrix` without calling `inspectScene`), `inventory` (plotte
 millimeters), and `snapshot` (full-precision `SceneSnapshot` `moyo.scene/1` paired with its `Provenance` when
 available).
 
+For a single document, `inspect INPUT meta` includes the [coordinate transforms](drawing.md#canvas-paper-and-margin) in
+`canvas`. The `brief` summary includes the unit, origin, and positioned boxes.
+
 On a single document, `inspect INPUT snapshot` emits `snapshot` (`moyo.scene/1`) and `provenance` from the same render.
 Use `provenance: null` for an external `.svg` or incomplete render. With `--output FILE.json`, write only
 `{"schemaVersion":"moyo.baseline/1","snapshot":...,"provenance":...}` to the file. Report `output` and `bytes` on stdout

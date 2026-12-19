@@ -23,6 +23,13 @@ export function translate(x: number, y: number): Affine {
   return [1, 0, 0, 1, x, y];
 }
 
+export function inverse([a, b, c, d, e, f]: Affine): Affine {
+  const det = a * d - b * c;
+  const result: Affine = [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+  if (!Number.isFinite(det) || !result.every(Number.isFinite)) throw new RangeError("Cannot invert transformation.");
+  return result;
+}
+
 export function rotate(angle: number, x = 0, y = 0): Affine {
   const radians = ((angle % 360) * Math.PI) / 180;
   const cos = angle % 180 === 90 || angle % 180 === -90 ? 0 : Math.cos(radians);

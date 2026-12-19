@@ -1,6 +1,6 @@
 import { convertUnit, type Canvas } from "../canvas/index.js";
 import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js";
-import { transform, viewport } from "./transform.js";
+import { coordinates, transform, viewport, type SceneCanvas } from "./transform.js";
 import {
   apply,
   compose,
@@ -26,6 +26,7 @@ export type SceneNode = NodeMeta & {
   bboxKind: Record<"geometry" | "stroke" | "ink", "analytic" | "unknown">;
 };
 export type Scene = Readonly<{
+  canvas: SceneCanvas;
   nodes: readonly SceneNode[];
   select: (selector: string) => SceneNode[];
   pitch: (selector: string, basis?: "centerline" | "ink") => number[];
@@ -212,6 +213,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     return nodes.filter(matches(selector));
   }
   return {
+    canvas: coordinates(canvas, view.map),
     nodes,
     select,
     pitch(selector, basis = "centerline") {

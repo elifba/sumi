@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Canvas, Margin, Paper } from "moyo/canvas";
-import { SVG, exportSVG } from "moyo";
+import { SVG, apply, compose, exportSVG, inspectScene, inverse, rotate, type Point } from "moyo";
+import { evaluate } from "moyo/derender";
 
 test("Paper presets and local sizes are immutable and keep their units", () => {
   assert.ok(Object.isFrozen(Paper) && Object.isFrozen(Paper.a4));
@@ -62,4 +63,39 @@ test("A fitted sheet translates the content into its padded inner box", () => {
   assert.deepEqual(Canvas.fit(bounds, { padding: 5 }).translation, { x: 7, y: -9 });
   assert.throws(() => Canvas.fit({ ...bounds, width: 0 }, { padding: 1 }));
   assert.throws(() => Canvas.fit({ ...bounds, y: NaN }));
+});
+
+function close(actual: Point, expected: Point): void {
+  assert.ok(Math.hypot(actual.x - expected.x, actual.y - expected.y) < 1e-10, JSON.stringify(actual));
+}
+
+test("A Scene maps local coordinates through trim millimeters to PDF points in all five units", () => {
+  const units = { mm: 25.4, cm: 2.54, in: 1, pt: 72, px: 96 };
+  for (const unit of ["mm", "cm", "in", "pt", "px"] as const) {
+    const scale = units[unit] / 25.4;
+    const sheet = Canvas({
+      width: 100 * scale,
+      height: 60 * scale,
+      margin: [5, 8, 7, 10].map((n) => n * scale),
+      bleed: [1, 2, 3, 4].map((n) => n * scale),
+      unit,
+    });
+    const { localToMm, mmToLocal, mmToPDF, pdfToMm } = inspectScene(SVG({ canvas: sheet })).canvas;
+    const zero = apply(localToMm, { x: 0, y: 0 });
+    close(zero, { x: 10, y: 5 });
+    close(apply(mmToPDF, zero), { x: (14 * 72) / 25.4, y: (58 * 72) / 25.4 });
+    const point = { x: 8.25 * scale, y: -3.125 * scale };
+    const pdf = apply(compose(mmToPDF, localToMm), point);
+    close(apply(compose(mmToLocal, pdfToMm), pdf), point);
+  }
+});
+
+test("Imported viewport mappings include letterboxing and invert consistently", () => {
+  const { canvas } = inspectScene(evaluate('<svg width="200mm" height="100mm" viewBox="5 -3 50 50"/>'));
+  close(apply(canvas.localToMm, { x: 5, y: -3 }), { x: 50, y: 0 });
+  close(apply(canvas.mmToLocal, { x: 150, y: 100 }), { x: 55, y: 47 });
+  const matrix = rotate(37, 5, -2);
+  const point = { x: 3, y: 11 };
+  close(apply(inverse(matrix), apply(matrix, point)), point);
+  assert.throws(() => inverse([1, 2, 2, 4, 0, 0]), RangeError);
 });

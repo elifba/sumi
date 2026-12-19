@@ -21,6 +21,7 @@ export async function hash(value: JSONValue): Promise<string> {
 }
 
 export { inspectScene, type Scene, type SceneNode } from "./measure.js";
+export type { SceneCanvas } from "./transform.js";
 import { appearance, type Appearance } from "./paint.js";
 export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometryHash: string; styleHash: string }> {
   const { precision, ids } = tree;

@@ -234,6 +234,8 @@ test("derender preserves library bytes on stdout and disk and never replaces an 
   const meta = JSON.parse(run("inspect", "page.SVG", "meta").stdout);
   assert.equal(meta.result.provenance, null);
   assert.equal(meta.result.canvas.unit, "mm");
+  assert.deepEqual(meta.result.canvas.localToMm, [1, 0, 0, 1, 0, 0]);
+  assert.equal(meta.result.canvas.mmToPDF[3], -72 / 25.4);
   assert.equal(run("inspect", "page.SVG", "--set", "x=1").status, 2);
   assert.equal(run("render", "page.SVG").status, 2);
 });
