@@ -1,12 +1,17 @@
 import { decimal, length, list } from "./number.js";
-import { declarations, paint, type Rule } from "./style.js";
+import { declarations, isGeometric, paint, type Rule } from "./style.js";
+import { parsePath, type PathData } from "./path.js";
 import { attribute, tagName, type Tag } from "./vocabulary.js";
-import { sources, type Document, type ElementNode, type NodeMeta, type VNode } from "./vnode.js";
+import { sources, iterations, type Document, type ElementNode, type NodeMeta, type VNode } from "./vnode.js";
 
 type Leaf = Extract<VNode, { text: string }>;
 export type Occurrence = {
   kind: "element";
   tag: Tag;
+  original: ElementNode;
+  path?: PathData;
+  strokeWidth?: number;
+  css: Record<string, string>;
   attrs: Record<string, string>;
   children: (Leaf | Occurrence)[];
   meta: NodeMeta;
@@ -30,7 +35,18 @@ function resolve(name: string, scope: string[]): string {
       if (--index < 0) throw new TypeError("ID scope escapes the document.");
     }
   if (!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(name)) throw new TypeError(`Invalid ID ${name}.`);
-  return relative && index ? scope[index - 1] + "_" + name : name;
+  const prefix = relative && index ? scope[index - 1] : undefined;
+  if (!prefix) return name;
+  return prefix.startsWith("-") ? name + prefix : prefix + "_" + name;
+}
+
+function childScope(node: VNode, parent: string[]): string[] {
+  let scope = parent;
+  for (const { id, key } of iterations.get(node) ?? []) {
+    const prefix = id === undefined ? (scope.at(-1) ?? "") : resolve(id, scope);
+    scope = [...scope, prefix + "-" + key];
+  }
+  return scope;
 }
 
 function xml(text: string): string {
@@ -103,6 +119,7 @@ function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
     active.add(node);
     const { tag, attrs, children } = node;
     const fills = new Set<boolean | "mixed">();
+    if (node.path) fills.add(node.path.closed);
     if (["rect", "circle", "ellipse", "polygon"].includes(tag)) fills.add(true);
     if (["line", "polyline"].includes(tag)) fills.add(false);
     for (const child of children) {
@@ -120,12 +137,47 @@ function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
       if (attrs.mask && target.tag !== "mask" && ref === attrs.mask.slice(4, -1))
         throw new TypeError("Expected a mask.");
       visit(target);
+      if (ref === href && target.meta.strokeWidthLocked) inheritLock(node, target.meta);
       if (ref === href && target.meta.fillable !== undefined) fills.add(target.meta.fillable);
     }
     const [fillable] = fills;
     if (fillable !== undefined) node.meta = { ...node.meta, fillable: fills.size > 1 ? "mixed" : fillable };
     active.delete(node);
     done.add(node);
+  }
+  visit(root);
+}
+
+function inheritLock(node: Occurrence, parent: NodeMeta): void {
+  node.meta = {
+    ...node.meta,
+    strokeWidthLocked: true,
+    ...(parent.strokeWidthParam && { strokeWidthParam: parent.strokeWidthParam }),
+  };
+}
+
+function specificity({ selector }: Rule): number {
+  return selector.startsWith("#") ? 3 : selector.startsWith(".") ? 2 : selector === "*" ? 0 : 1;
+}
+function cascade(root: Occurrence, rules: Rule[]): void {
+  const sorted = rules.toSorted((a, b) => specificity(a) - specificity(b));
+  function visit(node: Occurrence, parent?: NodeMeta): void {
+    if (parent?.strokeWidthLocked && node.attrs["stroke-width"] === undefined) inheritLock(node, parent);
+    const classes = node.attrs.class?.split(/\s+/) ?? [];
+    for (const { selector, strokeWidth, declarations: values } of sorted) {
+      if (
+        selector === "*" ||
+        selector === node.tag ||
+        (selector.startsWith(".") && classes.includes(selector.slice(1))) ||
+        (node.attrs.id && selector === "#" + node.attrs.id)
+      ) {
+        if (node.meta.strokeWidthLocked && values["stroke-width"] !== undefined)
+          throw new TypeError(`Cannot override the geometric stroke width on ${node.meta.stableKey}.`);
+        if (strokeWidth !== undefined) node.strokeWidth = strokeWidth;
+        Object.assign(node.css, values);
+      }
+    }
+    for (const child of node.children) if (child.kind === "element") visit(child, node.meta);
   }
   visit(root);
 }
@@ -148,9 +200,15 @@ export function preRender(document: Document, { precision = 4 }: { precision?: n
     const { tag } = node;
     if (!tagName(tag)) throw new TypeError(`Unsupported SVG element <${tag}>.`);
     const attrs: Record<string, string> = {};
+    let data: PathData | undefined;
+    const stroke = node.attrs["stroke-width"];
+    const bound = isGeometric(stroke) ? stroke : undefined;
     for (const [key, value] of Object.entries(node.attrs)) {
       if (key === "xlink:href" && !xlink) throw new TypeError("Declare xmlns:xlink on the root.");
-      attrs[key] = format(tag, key, value, scope, precision);
+      if (tag === "path" && key === "d") {
+        data = parsePath(value, precision);
+        attrs.d = data.text;
+      } else attrs[key] = format(tag, key, key === "stroke-width" && bound ? bound.width : value, scope, precision);
     }
     const { id } = attrs;
     const stableKey = id ? "#" + id : path;
@@ -159,9 +217,19 @@ export function preRender(document: Document, { precision = 4 }: { precision?: n
     const result: Occurrence = {
       kind: "element",
       tag,
+      original: node,
+      ...(data && { path: data }),
+      ...(bound ? { strokeWidth: bound.width } : typeof stroke === "number" ? { strokeWidth: stroke } : {}),
+      css: {},
       attrs,
       children: [],
-      meta: { stableKey, origin: "authored", ...(source && { source }) },
+      meta: {
+        stableKey,
+        origin: "authored",
+        ...(source && { source }),
+        ...(bound && { strokeWidthLocked: true }),
+        ...(bound?.param && { strokeWidthParam: bound.param }),
+      },
     };
     if (id) {
       if (ids.has(id)) throw new TypeError(`Duplicate ID ${id}.`);
@@ -175,17 +243,25 @@ export function preRender(document: Document, { precision = 4 }: { precision?: n
       if (child.kind === "style") {
         if (!accepts(tag, "style")) throw new TypeError(`Cannot put Style in <${tag}>.`);
         for (let [selector, block] of Object.entries(child.attrs)) {
-          if (selector.startsWith("#")) selector = "#" + resolve(selector.slice(1), scope);
+          if (selector.startsWith("#")) selector = "#" + resolve(selector.slice(1), childScope(child, scope));
           else if (selector !== "*" && !tagName(selector) && !/^\.[A-Za-z_][\w-]*$/.test(selector))
             throw new TypeError(`Unsupported selector ${selector}.`);
-          rules.push({ selector, declarations: declarations(block, precision) });
+          rules.push({
+            selector,
+            declarations: declarations(block, precision),
+            ...(block.strokeWidth !== undefined && { strokeWidth: block.strokeWidth }),
+          });
         }
       } else if (child.kind === "element") {
         if (!accepts(tag, child.tag)) throw new TypeError(`Cannot put <${child.tag}> in <${tag}>.`);
         const index = seen.get(child.tag) ?? 0;
         seen.set(child.tag, index + 1);
         result.children.push(
-          visit(child, scope, stableKey + "/" + child.tag + (counts.get(child.tag) === 1 ? "" : `[${index}]`)),
+          visit(
+            child,
+            childScope(child, scope),
+            stableKey + "/" + child.tag + (counts.get(child.tag) === 1 ? "" : `[${index}]`),
+          ),
         );
       } else {
         if (
@@ -200,5 +276,6 @@ export function preRender(document: Document, { precision = 4 }: { precision?: n
   }
   const root = visit(original, [], "/svg");
   checkReferences(root, ids);
+  cascade(root, rules);
   return { precision, prolog, original, root, ids, rules };
 }

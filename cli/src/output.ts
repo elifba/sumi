@@ -31,7 +31,7 @@ function script(path: string): boolean {
   }
 }
 
-export function install(path: string, svg: string, overwrite: boolean, files: Sources): void {
+export function install(path: string, content: string, overwrite: boolean, files: Sources): void {
   try {
     const dest = lstatSync(path, { throwIfNoEntry: false });
     if (dest) {
@@ -46,7 +46,7 @@ export function install(path: string, svg: string, overwrite: boolean, files: So
     const temp = mkdtempSync(join(dirname(path), ".moyo-"));
     try {
       const artifact = join(temp, "artifact");
-      writeFileSync(artifact, svg, { flush: true });
+      writeFileSync(artifact, content, { flush: true });
       if (overwrite) renameSync(artifact, path);
       else linkSync(artifact, path);
     } finally {
@@ -59,10 +59,19 @@ export function install(path: string, svg: string, overwrite: boolean, files: So
   }
 }
 
-export function report(jsonl: boolean, payload: object, error?: Failure): void {
+export function response(
+  command: string,
+  payload: object,
+  error?: Failure,
+): { ok: boolean; command: string; exitCode: number; diagnostics: { code: string; detail: string }[] } {
   const exitCode = error?.exitCode ?? 0;
   const diagnostics = error ? [{ code: error.code, detail: error.message }] : [];
-  const result = { ok: !error, command: "render", exitCode, diagnostics, ...payload };
+  return { ok: !error, command, exitCode, diagnostics, ...payload };
+}
+
+export function report(command: string, jsonl: boolean, payload: object, error?: Failure): void {
+  const result = response(command, payload, error);
+  const { exitCode } = result;
   if (jsonl) {
     console.log(JSON.stringify({ type: error ? "error" : "result", ...result }));
     console.log(JSON.stringify({ type: "summary", succeeded: error ? 0 : 1, failed: error ? 1 : 0, exitCode }));

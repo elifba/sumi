@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { dirname, relative, sep } from "node:path";
-import { canvasOf, isDrawing, renderSVG, hash, hashes } from "moyo";
+import { canvasOf, isDrawing, isParametric, parameters, renderSVG, hash, hashes, type PreRender } from "moyo";
 import { Failure, detail } from "../error.js";
 import { load, type Sources } from "../loader/resolve.js";
 import { install } from "../output.js";
@@ -10,13 +10,24 @@ function local(base: string, path: string): string {
   return relative(base, path).split(sep).join("/");
 }
 
-export async function render(
-  { input, output, overwrite, precision }: Options,
+export async function prepare(
+  { input, output, precision, params: overrides, profile }: Options,
   moyoVersion: string,
-): Promise<{ svg: string; payload: object }> {
+): Promise<{ tree: PreRender & { svg: string }; provenance: Record<string, string>; files: Sources }> {
   const files: Sources = new Map();
-  const drawing = await load(input, files);
-  if (!isDrawing(drawing)) throw new Failure("invalid-input", "Expected a static SVG Drawing as the default export.");
+  const definition = await load(input, files);
+  let drawing: unknown = definition;
+  let params: Readonly<Record<string, number>> = {};
+  if (isParametric(definition)) {
+    try {
+      params = parameters(definition.params, overrides);
+      drawing = definition.render(params, profile);
+    } catch (error) {
+      throw new Failure("invalid-input", detail(error));
+    }
+  } else if (profile !== undefined || Object.keys(overrides).length)
+    throw new Failure("invalid-input", "This Drawing has no Params or Profiles.");
+  if (!isDrawing(drawing)) throw new Failure("invalid-input", "Expected an SVG Drawing.");
   const entry = realpathSync(input);
   let base = process.cwd();
   if (output) {
@@ -33,18 +44,27 @@ export async function render(
     const provenance = {
       drawing: local(base, entry),
       sourceSha256: await hash(paths),
-      inputsSha256: await hash([null, {}, null, {}, precision]),
+      inputsSha256: await hash([null, params, profile ?? null, {}, precision]),
       ...(await hashes(tree, canvasOf(tree.original))),
       moyoVersion,
     };
-    const { svg } = tree;
-    if (output) install(output, svg, overwrite, files);
-    return {
-      svg,
-      payload: { complete: true, provenance, ...(output ? { output, bytes: Buffer.byteLength(svg) } : { svg }) },
-    };
+    return { tree, provenance, files };
   } catch (error) {
     if (error instanceof Failure) throw error;
     throw new Failure("validation-error", detail(error));
   }
+}
+
+export async function render(options: Options, moyoVersion: string): Promise<{ svg: string; payload: object }> {
+  const {
+    tree: { svg },
+    provenance,
+    files,
+  } = await prepare(options, moyoVersion);
+  const { output, overwrite } = options;
+  if (output) install(output, svg, overwrite, files);
+  return {
+    svg,
+    payload: { complete: true, provenance, ...(output ? { output, bytes: Buffer.byteLength(svg) } : { svg }) },
+  };
 }

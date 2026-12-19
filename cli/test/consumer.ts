@@ -44,6 +44,11 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
   function check(binary: string, ...args: string[]): string {
     return execFileSync(binary, args, { cwd: isolated, encoding: "utf8" });
   }
+  const guide = check(cli, "render", "copperplate.tsx");
+  const copperplate = readFileSync(join(cwd, "copperplate.svg"), "utf8");
+  const { svg: guideSVG, provenance } = JSON.parse(guide);
+  const guideHashes = { geometryHash: provenance.geometryHash, styleHash: provenance.styleHash };
+  assert.equal(guideSVG, copperplate);
   const baseline = check(cli, "render", "pacman.tsx");
   const result = JSON.parse(baseline);
   assert.equal(result.svg, expected);
@@ -76,6 +81,8 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     }
     const consumer = await import(pathToFileURL(join(cwd, jsx, "index.js")).href);
     assert.equal(consumer.svg, expected);
+    assert.equal(consumer.copperplate, copperplate);
+    assert.deepEqual(await consumer.guideHashes, guideHashes);
     const { geometryHash, styleHash } = result.provenance;
     assert.deepEqual(await consumer.digests, { geometryHash, styleHash });
     if (jsx === "react-jsxdev") {
@@ -110,6 +117,22 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
   );
   for (const binary of [cli, standalone]) {
     assert.equal(check(binary, "render", "pacman.tsx"), baseline);
+    assert.equal(check(binary, "render", "copperplate.tsx"), guide);
+    assert.equal(check(binary, "run", "copperplate.tsx"), copperplate);
+    for (const angle of [55, 60, 58])
+      for (const row of [1, 2]) {
+        const output = check(
+          binary,
+          "inspect",
+          "copperplate.tsx",
+          `pitch(#slant-row-${row})`,
+          "--set",
+          `slant=${angle}`,
+        );
+        const { result: gaps } = JSON.parse(output);
+        assert.equal(gaps.length, 14);
+        for (const gap of gaps) assert.ok(Math.abs(gap - 6) < 0.01);
+      }
     assert.equal(check(binary, "run", "pacman.tsx"), expected);
     assert.equal(check(binary, "run", "spread.tsx"), spread);
     const invalid = spawnSync(binary, ["render", "bad.tsx"], { cwd: isolated, encoding: "utf8" });
@@ -139,9 +162,16 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     await page.goto("https://moyo.test/");
     const rendered = await page.evaluate(async (url) => {
       const module = await import(url);
-      return { svg: module.svg, hashes: await module.digests };
+      return {
+        svg: module.svg,
+        hashes: await module.digests,
+        copperplate: module.copperplate,
+        guideHashes: await module.guideHashes,
+      };
     }, "https://moyo.test/browser.js");
     assert.equal(rendered.svg, expected);
+    assert.equal(rendered.copperplate, copperplate);
+    assert.deepEqual(rendered.guideHashes, guideHashes);
     const { geometryHash, styleHash } = result.provenance;
     assert.deepEqual(rendered.hashes, { geometryHash, styleHash });
   } finally {

@@ -25,6 +25,19 @@ export type Child = VNode | readonly Child[] | string | number | boolean | null 
 export type Component<P> = (props: P) => Document;
 export const sources = new WeakMap<VNode, Source>();
 
+type Iteration = Readonly<{ id: string | undefined; key: string }>;
+export const iterations = new WeakMap<VNode, readonly Iteration[]>();
+
+export function iteration(children: Child, id: string | undefined, key: string): readonly VNode[] {
+  return Fragment({ children }).map((node) => {
+    const copy = Object.freeze({ ...node });
+    const source = sources.get(node);
+    if (source) sources.set(copy, source);
+    iterations.set(copy, [{ id, key }, ...(iterations.get(node) ?? [])]);
+    return copy;
+  });
+}
+
 export declare namespace JSX {
   type Element = Document;
   type IntrinsicElements = { [K in Tag]: Props<K> };

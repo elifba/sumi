@@ -4,6 +4,8 @@ import * as moyo from "moyo";
 import * as runtime from "moyo/jsx-runtime";
 import * as dev from "moyo/jsx-dev-runtime";
 import * as core from "moyo/core";
+import * as geometry from "moyo/geometry";
+import * as matrix from "moyo/matrix";
 import * as canvas from "moyo/canvas";
 import * as component from "moyo/component";
 import * as scene from "moyo/scene";
@@ -27,6 +29,8 @@ const modules = {
   "moyo/jsx-runtime": runtime,
   "moyo/jsx-dev-runtime": dev,
   "moyo/core": core,
+  "moyo/geometry": geometry,
+  "moyo/matrix": matrix,
   "moyo/canvas": canvas,
   "moyo/component": component,
   "moyo/scene": scene,

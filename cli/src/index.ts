@@ -6,7 +6,8 @@ import { report } from "./output.js";
 
 const [command = "", ...args] = process.argv.slice(2);
 const end = args.indexOf("--");
-const jsonl = command === "render" && args.slice(0, end < 0 ? args.length : end).includes("--jsonl");
+const machine = command === "render" || command === "inspect";
+const jsonl = machine && args.slice(0, end < 0 ? args.length : end).includes("--jsonl");
 try {
   if (command === "--version" && !args.length) {
     console.log(
@@ -19,22 +20,30 @@ try {
     );
   } else if (
     (command === "--help" && !args.length) ||
-    (["run", "render"].includes(command) && args.length === 1 && args[0] === "--help")
+    (["run", "render", "inspect"].includes(command) && args.length === 1 && args[0] === "--help")
   ) {
-    if (command !== "run")
-      console.log("moyo render INPUT [--precision N] [--format svg] [--output FILE] [--overwrite] [--jsonl]");
-    if (command !== "render")
-      console.log("moyo run INPUT [--precision N] [--format svg] [--output FILE | --save] [--overwrite]");
+    const flags = "[--set NAME=NUMBER] [--profile NAME]";
+    if (command === "--help" || command === "inspect")
+      console.log(`moyo inspect INPUT [QUERY] ${flags} [--output FILE] [--overwrite] [--jsonl]`);
+    if (command === "--help" || command === "render")
+      console.log(`moyo render INPUT ${flags} [--precision N] [--format svg] [--output FILE] [--overwrite] [--jsonl]`);
+    if (command === "--help" || command === "run")
+      console.log(`moyo run INPUT ${flags} [--precision N] [--format svg] [--output FILE | --save] [--overwrite]`);
   } else {
     const options = parse(command, args);
-    const { render } = await import("./command/render.js");
-    const { svg, payload } = await render(options, pkg.version);
-    if (command === "render") report(jsonl, payload);
-    else if (!options.output) process.stdout.write(svg);
+    if (command === "inspect") {
+      const { inspect } = await import("./command/inspect.js");
+      report(command, jsonl, await inspect(options, pkg.version));
+    } else {
+      const { render } = await import("./command/render.js");
+      const { svg, payload } = await render(options, pkg.version);
+      if (command === "render") report(command, jsonl, payload);
+      else if (!options.output) process.stdout.write(svg);
+    }
   }
 } catch (error) {
   const failure = error instanceof Failure ? error : new Failure("module-load-error", detail(error));
-  if (command === "render") report(jsonl, {}, failure);
+  if (machine) report(command, jsonl, {}, failure);
   if (!jsonl)
     console.error(
       failure.code +

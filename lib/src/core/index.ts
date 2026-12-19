@@ -11,7 +11,7 @@ export {
   type NodeMeta,
   type VNode,
 } from "./vnode.js";
-export { Style, type Rules } from "./style.js";
+export { Style, geometric, withStyles, type Rules } from "./style.js";
 export { preRender, type Occurrence, type PreRender } from "./normalize.js";
 export { exportSVG, renderSVG } from "./format.js";
 export { presentation } from "./vocabulary.js";

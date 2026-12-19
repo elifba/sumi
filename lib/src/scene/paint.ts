@@ -1,0 +1,8 @@
+import { presentation, type Occurrence } from "../core/index.js";
+export type Appearance = Record<string, string>;
+export function appearance(node: Occurrence, parent: Appearance): Appearance {
+  const { display: _display, opacity: _opacity, ...inherited } = parent;
+  const result: Appearance = inherited;
+  for (const [key, value] of Object.entries(node.attrs)) if (Object.hasOwn(presentation, key)) result[key] = value;
+  return Object.assign(result, node.css);
+}

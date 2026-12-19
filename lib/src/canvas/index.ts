@@ -1,5 +1,6 @@
+import type { Rect } from "../geometry/index.js";
+export { Grid, Ruler } from "./grid.js";
 export type Unit = "mm" | "cm" | "in" | "pt" | "px";
-type Rect = Readonly<{ x: number; y: number; width: number; height: number }>;
 type Sides = number | readonly number[];
 type Origin = "inner" | "paper" | "center" | readonly [number, number];
 export type Canvas = Readonly<{

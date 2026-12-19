@@ -100,6 +100,66 @@ test("A local alias cannot load SVG data as executable code", (t) => {
   assert.equal(JSON.parse(result.stdout).diagnostics[0].code, "invalid-input");
 });
 
+test("Copperplate exposes the frame binding, distinct row placements and typed overrides", (t) => {
+  const { run, read, write } = setup(t);
+  const input = "copperplate.tsx";
+  function inspect(query: string, ...args: string[]) {
+    const report = run("inspect", input, query, ...args);
+    assert.equal(report.status, 0, report.stderr);
+    const parsed = JSON.parse(report.stdout);
+    assert.equal(parsed.command, "inspect");
+    return parsed.result;
+  }
+  const [frame] = inspect("#frame", "--set=frameWidth=0.8");
+  assert.deepEqual(frame.geometryBboxMm, { x: 0.4, y: 0.4, w: 89.2, h: 59.2 });
+  assert.deepEqual(frame.strokeBboxMm, { x: 0, y: 0, w: 90, h: 60 });
+  assert.equal(frame.strokeWidthLocked, true);
+  assert.equal(frame.strokeWidthParam, "frameWidth");
+  assert.equal(inspect(".slant").length, 30);
+  assert.equal(inspect("#Squares/path[0]")[0].tag, "path");
+  assert.equal(inspect("#slant-row-2/#slant-row/path[0]")[0].tag, "path");
+  assert.deepEqual(inspect("#missing"), []);
+  assert.equal(inspect("#slant-row-*").length, 2);
+  const gaps = inspect("pitch(#slant-row-1, ink)");
+  assert.equal(gaps.length, 14);
+  for (const gap of gaps) assert.ok(Math.abs(gap - 5.88) < 1e-8);
+  const file = run("inspect", input, "#frame", "--output", "frame.json");
+  assert.equal(file.stdout, read("frame.json"));
+  const original = JSON.parse(run("render", input).stdout);
+  assert.equal(original.svg, read("copperplate.svg"));
+  const changed = JSON.parse(run("render", input, "--set", "slant=58", "--set", "frameWidth=0.8").stdout);
+  assert.notEqual(changed.provenance.geometryHash, original.provenance.geometryHash);
+  assert.notEqual(changed.provenance.inputsSha256, original.provenance.inputsSha256);
+  assert.equal(changed.provenance.sourceSha256, original.provenance.sourceSha256);
+  const profiled = JSON.parse(run("render", input, "--profile", "filled").stdout);
+  assert.equal(profiled.provenance.geometryHash, original.provenance.geometryHash);
+  assert.notEqual(profiled.provenance.styleHash, original.provenance.styleHash);
+  write(input, read(input).replace('".frame": { stroke: "blue" }', '".frame": { stroke: "red" }'));
+  const red = JSON.parse(run("render", input).stdout);
+  assert.equal(red.provenance.geometryHash, original.provenance.geometryHash);
+  assert.notEqual(red.provenance.styleHash, original.provenance.styleHash);
+  assert.equal(red.svg, original.svg.replace("stroke: blue;", "stroke: red;"));
+});
+
+test("Invalid Params and ambiguous pitch queries stop before installation", (t) => {
+  const { run, read, write } = setup(t);
+  write("result.json", "original");
+  for (const args of [
+    ["--set", "slant=70"],
+    ["--set", "cols=10.5"],
+    ["--set", "unknown=1"],
+    ["--profile", "missing"],
+    ["--set", "slant=60", "--set", "slant=58"],
+    ["pitch(#Squares)"],
+    ["pitch(pitch(#frame))"],
+    ["pitch(#frame,box)"],
+  ]) {
+    const failed = run("inspect", "copperplate.tsx", ...args, "--output", "result.json", "--overwrite");
+    assert.equal(failed.status, 2, failed.stdout);
+    assert.equal(read("result.json"), "original");
+  }
+});
+
 test("Bad modules, arguments, and validation have deterministic diagnostics", (t) => {
   const { run, write, read } = setup(t);
   write("bad.tsx", read("spread.tsx").replace("r={3}", 'stroke-wdith="2"'));

@@ -1,4 +1,5 @@
 import type { Child } from "./vnode.js";
+import type { Geometric } from "./style.js";
 
 export const presentation = Object.freeze({
   fill: "paint",
@@ -14,6 +15,7 @@ export const presentation = Object.freeze({
   display: "string",
   visibility: "string",
   "fill-rule": "string",
+  "shape-rendering": "string",
 } as const);
 
 const common = { mask: "string", id: "string", class: "class", "xml:space": "string", ...presentation } as const;
@@ -34,6 +36,7 @@ export const vocabulary = {
   circle: { cx: "length", cy: "length", r: "length" },
   ellipse: { cx: "length", cy: "length", rx: "length", ry: "length" },
   line: { x1: "length", y1: "length", x2: "length", y2: "length" },
+  path: { d: "path" },
   polygon: { points: "list" },
   polyline: { points: "list" },
   use: { ...box, href: "string", "xlink:href": "string" },
@@ -51,7 +54,9 @@ type Value<K> = K extends "number"
 type Attributes<T extends Tag> = typeof common &
   (typeof vocabulary)[T] &
   (T extends "svg" ? Record<`xmlns:${string}`, "string"> : unknown);
-export type Props<T extends Tag> = { readonly [K in keyof Attributes<T>]?: Value<Attributes<T>[K]> } & {
+export type Props<T extends Tag> = {
+  readonly [K in keyof Attributes<T>]?: Value<Attributes<T>[K]> | (K extends "stroke-width" ? Geometric : never);
+} & {
   readonly key?: string | number;
   readonly children?: Child;
 };

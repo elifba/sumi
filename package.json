@@ -19,6 +19,8 @@
     "./jsx-runtime": "./.local/var/js/build/lib/core/jsx/runtime.js",
     "./jsx-dev-runtime": "./.local/var/js/build/lib/core/jsx/dev.js",
     "./core": "./.local/var/js/build/lib/core/index.js",
+    "./geometry": "./.local/var/js/build/lib/geometry/index.js",
+    "./matrix": "./.local/var/js/build/lib/matrix/index.js",
     "./canvas": "./.local/var/js/build/lib/canvas/index.js",
     "./component": "./.local/var/js/build/lib/component/index.js",
     "./scene": "./.local/var/js/build/lib/scene/index.js"

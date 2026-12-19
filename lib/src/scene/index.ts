@@ -20,36 +20,15 @@ export async function hash(value: JSONValue): Promise<string> {
   return Array.from(new Uint8Array(result), (n) => n.toString(16).padStart(2, "0")).join("");
 }
 
-type Appearance = Record<string, string>;
-function appearance(node: Occurrence, parent: Appearance, rules: PreRender["rules"]): Appearance {
-  const { display: _display, opacity: _opacity, ...inherited } = parent;
-  const result: Appearance = inherited;
-  for (const [key, value] of Object.entries(node.attrs)) if (Object.hasOwn(presentation, key)) result[key] = value;
-  const classes = node.attrs.class?.split(/\s+/) ?? [];
-  for (const { selector, declarations } of rules) {
-    if (
-      selector === "*" ||
-      selector === node.tag ||
-      (selector.startsWith(".") && classes.includes(selector.slice(1))) ||
-      (node.attrs.id && selector === "#" + node.attrs.id)
-    )
-      Object.assign(result, declarations);
-  }
-  return result;
-}
-
-function specificity(selector: string): number {
-  return selector.startsWith("#") ? 3 : selector.startsWith(".") ? 2 : selector === "*" ? 0 : 1;
-}
-
+export { inspectScene, type Scene, type SceneNode } from "./measure.js";
+import { appearance, type Appearance } from "./paint.js";
 export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometryHash: string; styleHash: string }> {
   const { precision, ids } = tree;
-  const rules = tree.rules.toSorted((a, b) => specificity(a.selector) - specificity(b.selector));
   const styles: Appearance[] = [];
   const inherited = new Map<Occurrence, Appearance>();
   function collect(node: Occurrence, parent: Appearance): void {
     inherited.set(node, parent);
-    const colors = appearance(node, parent, rules);
+    const colors = appearance(node, parent);
     for (const child of node.children) if (child.kind === "element") collect(child, colors);
   }
   collect(tree.root, {});
@@ -58,13 +37,13 @@ export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometr
     const geometry: Record<string, string> = {};
     for (const [key, value] of Object.entries(attrs)) {
       if (
-        !Object.hasOwn(presentation, key) &&
+        (!Object.hasOwn(presentation, key) || (key === "stroke-width" && node.meta.strokeWidthLocked)) &&
         !key.startsWith("xmlns:") &&
         !["class", "id", "href", "xlink:href", "mask", "xmlns"].includes(key)
       )
         geometry[key] = value;
     }
-    const colors = appearance(node, parent, rules);
+    const colors = appearance(node, parent);
     styles.push(colors);
     const children: JSONValue[] = [];
     for (const child of node.children) {
