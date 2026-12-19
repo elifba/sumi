@@ -1,6 +1,7 @@
 import { convertUnit, type Canvas } from "../canvas/index.js";
-import { apply, compose, inverse, rotate, translate, type Affine, type Rect } from "../geometry/index.js";
+import { compose, inverse, rotate, translate, type Affine, type Rect } from "../geometry/index.js";
 import type { Occurrence } from "../core/index.js";
+import { project } from "./bounds.js";
 
 function operation(name: string, [a = 0, b, c = 0, d = 0, e = 0, f = 0]: readonly number[]): Affine {
   switch (name) {
@@ -27,11 +28,27 @@ function transform(parent: Affine, node: Occurrence): Affine {
   return result;
 }
 
-export type Viewport = { map: Affine; width: number; height: number };
+export type Viewport = { map: Affine; width: number; height: number; window?: Rect | true };
 
 export function descend(node: Occurrence, parent: Viewport, isFrame: boolean, use?: Occurrence): Viewport {
   const map = transform(parent.map, node);
-  return isFrame ? nested(node, parent, map, use) : { ...parent, map };
+  return isFrame ? nested(node, parent, map, use) : { width: parent.width, height: parent.height, map };
+}
+
+function rectangle(map: Affine, rect: Rect): Rect | true {
+  if ((map[0] || map[3]) && (map[1] || map[2])) return true;
+  const { x, y, w, h } = project(map, rect);
+  return { x, y, width: w, height: h };
+}
+
+export function intersect(parent: Rect | boolean, box: Rect | true): Rect | true {
+  if (!parent) return box;
+  if (parent === true || box === true) return true;
+  const x = Math.max(parent.x, box.x),
+    y = Math.max(parent.y, box.y);
+  const right = Math.min(parent.x + parent.width, box.x + box.width);
+  const bottom = Math.min(parent.y + parent.height, box.y + box.height);
+  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
 }
 
 export function clipBox(clip: Occurrence | undefined, view: Viewport, parent: Rect | boolean): Rect | true {
@@ -57,20 +74,13 @@ export function clipBox(clip: Occurrence | undefined, view: Viewport, parent: Re
   )
     return true;
   const map = transform(transform(view.map, clip), child);
-  if (map[1] || map[2]) return true;
   const attrs = child.original.attrs;
   const x = local(attrs.x ?? 0, view.width),
     y = local(attrs.y ?? 0, view.height);
   const width = local(attrs.width ?? 0, view.width),
     height = local(attrs.height ?? 0, view.height);
   if (!(width > 0 && height > 0)) return true;
-  const p = apply(map, { x, y }),
-    q = apply(map, { x: x + width, y: y + height });
-  const left = Math.max(Math.min(p.x, q.x), parent ? parent.x : -Infinity);
-  const top = Math.max(Math.min(p.y, q.y), parent ? parent.y : -Infinity);
-  const right = Math.min(Math.max(p.x, q.x), parent ? parent.x + parent.width : Infinity);
-  const bottom = Math.min(Math.max(p.y, q.y), parent ? parent.y + parent.height : Infinity);
-  return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  return intersect(parent, rectangle(map, { x, y, width, height }));
 }
 export type SceneCanvas = Canvas &
   Readonly<{
@@ -124,7 +134,11 @@ function nested(node: Occurrence, parent: Viewport, base: Affine, use?: Occurren
   const width = local(use?.original.attrs.width ?? attrs.width ?? "100%", parent.width);
   const height = local(use?.original.attrs.height ?? attrs.height ?? "100%", parent.height);
   const view = frame(node, width, height, 1);
-  return { ...view, map: compose(compose(base, translate(x, y)), view.map) };
+  return {
+    ...view,
+    map: compose(compose(base, translate(x, y)), view.map),
+    window: rectangle(base, { x, y, width, height }),
+  };
 }
 
 function frame(node: Occurrence, width: number, height: number, unit: number): Viewport {

@@ -115,7 +115,26 @@ test("Nested viewports resolve percentages in their own viewBox before alignment
   );
   assert.deepEqual(scene.select("#inner")[0]?.geometryBboxMm, { x: 82, y: 8, w: 20, h: 10 });
   assert.equal(scene.nodes[0]?.bboxKind.geometry, "analytic");
-  assert.equal(scene.nodes[0]?.bboxKind.ink, "unknown");
+  assert.deepEqual(scene.nodes[0]?.inkBboxMm, { x: 82, y: 8, w: 20, h: 10 });
+});
+
+test("A nested viewport clips before viewBox alignment unless overflow is visible", () => {
+  const scene = inspectScene(
+    evaluate(`<svg width="100mm" height="100mm" viewBox="0 0 100 100">
+      <g transform="translate(2 3) scale(2)">
+        <svg x="5" y="6" width="20" height="10" viewBox="0 0 10 10">
+          <rect id="cropped" x="-7" y="-1" width="24" height="14"/>
+        </svg>
+        <svg x="5" y="6" width="20" height="10" viewBox="0 0 10 10" overflow="visible">
+          <rect id="full" x="-7" y="-1" width="24" height="14"/>
+        </svg>
+      </g>
+    </svg>`),
+  );
+  const full = { x: 8, y: 13, w: 48, h: 28 };
+  assert.deepEqual(scene.select("#full")[0]?.inkBboxMm, full);
+  assert.deepEqual(scene.select("#cropped")[0]?.geometryBboxMm, full);
+  assert.deepEqual(scene.select("#cropped")[0]?.inkBboxMm, { x: 12, y: 15, w: 40, h: 20 });
 });
 
 test("Each use sizes its symbol viewport independently", () => {
@@ -137,6 +156,7 @@ test("Each use sizes its symbol viewport independently", () => {
       { x: 8, y: 32, w: 12, h: 6 },
     ],
   );
+  assert.deepEqual(scene.inventory().print.inkBoundsMm, { x: 8, y: 14, w: 92, h: 24 });
 });
 
 test("Viewports, ancestor transforms and use offsets compose before measuring curves", () => {

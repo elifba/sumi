@@ -1,7 +1,16 @@
 import { matches } from "./selector.js";
 import { convertUnit, type Canvas } from "../canvas/index.js";
 import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js";
-import { clipBox, coordinates, local, descend, viewport, type SceneCanvas, type Viewport } from "./transform.js";
+import {
+  clipBox,
+  coordinates,
+  local,
+  descend,
+  intersect,
+  viewport,
+  type SceneCanvas,
+  type Viewport,
+} from "./transform.js";
 import {
   apply,
   compose,
@@ -157,7 +166,8 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     hidden ||= paint.display === "none" || paint.opacity === "0";
     const mask = node.css.mask ?? attrs.mask,
       clip = node.css["clip-path"] ?? attrs["clip-path"];
-    if ((frame && paint.overflow !== "visible") || (mask && mask !== "none")) clipped = true;
+    if (view.window && paint.overflow !== "visible") clipped = intersect(clipped, view.window);
+    if (mask && mask !== "none") clipped = true;
     if (clip && clip !== "none") clipped = clipBox(tree.ids.get(clip.slice(5, -1)), view, clipped);
     const stableKey = prefix + node.meta.stableKey;
     const href = attrs.href ?? attrs["xlink:href"];
