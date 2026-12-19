@@ -12,6 +12,7 @@ import { decodeScene, decodeVariant } from "moyo/wire";
 import { roundtrip, sample, unsafe } from "../../lib/test/consumer/imports.ts";
 import pkg from "#manifest" with { type: "json" };
 import { repository } from "./setup.ts";
+import { session } from "./mcp.ts";
 
 test("The packed consumer renders the same SVG across hosts and isolates browser mounts", async (t) => {
   mkdirSync(".local/tmp", { recursive: true });
@@ -245,6 +246,16 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   assert.match(scope, /<g id="local"\/>/);
   assert.match(scope, /<circle cx="14"/);
   for (const binary of [cli, standalone]) {
+    const samples = Array.from({ length: 10 }, () => {
+      const start = performance.now();
+      const svg = check(binary, "run", "pacman.tsx");
+      const elapsed = performance.now() - start;
+      assert.equal(svg, expected);
+      return elapsed;
+    }).toSorted((a, b) => a - b);
+    const median = ((samples[4] ?? 0) + (samples[5] ?? 0)) / 2;
+    t.diagnostic((binary === cli ? "Node" : "Bun") + " cold run median over 10 processes " + median.toFixed(2) + " ms");
+    await session(binary, isolated);
     assert.equal(check(binary, "diff", "repo/scope.tsx", "--baseline=git:HEAD"), historical);
     assert.equal(check(binary, "run", "scope.tsx"), scope);
     assert.equal(check(binary, "inspect", "pen.tsx", "matrix"), matrix);

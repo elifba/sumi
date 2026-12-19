@@ -550,6 +550,13 @@ settings at runtime. Preserve the library's SVG and TSX strings through JSON, JS
 
 `moyo mcp` exposes exactly five tools: `render`, `inspect`, `verify`, `diff`, and `derender`. It omits `run` and `mcp`.
 
+The adapter supports the
+[MCP 2025-11-25 lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) and accepts clients
+that request `2025-06-18`. Send one JSON-RPC message per line. Use `initialize`, then `notifications/initialized`,
+`tools/list`, and `tools/call`. The adapter also answers `ping`. Each tool call runs in a fresh CLI process with a
+separate standard input. Read the CLI response from `structuredContent`. The text content contains the same JSON object.
+A nonzero CLI exit code sets `isError` to `true`.
+
 Each tool schema maps CLI flags 1:1 to JSON properties, with these stdio transport exceptions:
 
 - Single-word flags keep their exact lowercase names. Repeatable `--set` maps to a `set` object, repeatable `--lock`

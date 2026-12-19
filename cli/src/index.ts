@@ -25,9 +25,10 @@ try {
     );
   } else if (
     (command === "--help" && !args.length) ||
-    ((command === "run" || machine) && args.length === 1 && args[0] === "--help")
+    ((command === "run" || command === "mcp" || machine) && args.length === 1 && args[0] === "--help")
   ) {
     const flags = "[--set NAME=VALUE] [--profile NAME]";
+    if (command === "--help" || command === "mcp") console.log("moyo mcp");
     const input = "(INPUT [--variant ID | --matrix] | --variant FILE.json)";
     if (command === "--help" || command === "diff")
       console.log(
@@ -51,6 +52,10 @@ try {
       console.log(
         `moyo run (INPUT [--variant ID] | --variant FILE.json) ${flags} [--precision N] [--format svg] [--output FILE | --save] [--overwrite]`,
       );
+  } else if (command === "mcp") {
+    if (args.length) throw new Failure("invalid-flag", "mcp does not accept arguments.");
+    const { serve } = await import("./command/mcp.js");
+    await serve(pkg.version);
   } else {
     const options = parse(command, args);
     if (
