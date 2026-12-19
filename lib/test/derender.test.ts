@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { canvasOf, exportSVG, preRender, element, SVG, Canvas, inspectScene } from "moyo";
-import { evaluate, extract, include, sanitize } from "moyo/derender";
+import { Derender, SVG as Markup, decompile, evaluate, extract, include, sanitize } from "moyo/derender";
 import { sample, unsafe, roundtrip } from "./consumer/imports.ts";
 
 test("The static SVG filter checks markup, expanded references and styles before output", () => {
@@ -62,4 +62,16 @@ test("An inherited paint server retains its transitive dependencies and the sour
   assert.equal(tree.ids.get("x")?.attrs["xmlns:_"], "urn:p");
   assert.equal(tree.root.attrs.width, "40");
   assert.equal(tree.root.attrs.height, "30");
+});
+
+test("TSX keeps reachable editor IDs and screens constructed nodes again", () => {
+  const svg =
+    '<svg><style>#g1 {fill:red;}</style><g id="g1" aria-labelledby="text2"><text id="text2">A</text><path id="path3" d="M1 1"/><path id="path4" d="M2 2"/><use href="#path4"/></g></svg>';
+  const source = decompile(svg);
+  for (const id of ["g1", "text2", "path4"]) assert.ok(source.includes('id={"' + id + '"}'));
+  assert.doesNotMatch(source, /path3/);
+  assert.match(decompile(svg, { keep: "ids" }), /path3/);
+  assert.match(decompile(svg, { target: "#path3" }), /path3/);
+  assert.throws(() => Derender({ children: Markup.svg({ onload: "alert(1)" }) }), /Event/);
+  assert.throws(() => decompile("<svg><script/></svg>"));
 });

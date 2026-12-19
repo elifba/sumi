@@ -4,6 +4,7 @@ import { exportSVG, preRender } from "moyo/core";
 import { canvasOf } from "moyo/component";
 import { hashes } from "moyo/scene";
 
+export { decompile } from "moyo/derender";
 export { roundtrip, rejected } from "./imports.js";
 export const svg = exportSVG(drawing);
 const document = sheet.render();

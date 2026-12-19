@@ -10,6 +10,7 @@ export const sample = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
   <g id="ZIGS"><use href="#ENTR"/><use href="#ENTR" x="1"/></g>
   <g id="ZIGZ" transform="translate(0 1)"><use id="ZIGZ.first" href="#ZIGS"/><use href="#ZIGS" x="2"/></g>
 </g>
+<text aria-label="&quot;} {invalid()}">{invalid()} &lt;script&gt;</text>
 <text>A &amp; B <tspan> <![CDATA[<&>]]> </tspan> C</text>
 </svg>`;
 export const unsafe = [

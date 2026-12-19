@@ -6,6 +6,8 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { decompile, evaluate, extract } from "moyo/derender";
+import { exportSVG } from "moyo/core";
 import { roundtrip, sample, unsafe } from "../../lib/test/consumer/imports.ts";
 import pkg from "#manifest" with { type: "json" };
 
@@ -20,6 +22,18 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
   });
   const fixtures = "lib/test/consumer";
   for (const dir of [cwd, isolated]) cpSync(fixtures, dir, { recursive: true });
+  const source = decompile(sample);
+  const target = decompile(sample, { target: "#ZIGZ" });
+  for (const dir of [cwd, isolated]) {
+    writeFileSync(join(dir, "imported.tsx"), source);
+    writeFileSync(join(dir, "target.tsx"), target);
+  }
+  execFileSync(resolve(".local/var/js/node_modules/oxfmt/bin/oxfmt"), [
+    "--no-ignore",
+    "--check",
+    join(cwd, "imported.tsx"),
+    join(cwd, "target.tsx"),
+  ]);
   const expected = readFileSync(join(cwd, "pacman.svg"), "utf8");
   const archive = resolve(`.local/var/js/pkg/moyo-${pkg.version}.tgz`);
   writeFileSync(join(cwd, "package.json"), '{"type":"module","private":true}');
@@ -118,6 +132,8 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     'import value from "./data.svg"; import {SVG, Canvas} from "moyo"; export default <SVG canvas={Canvas({width:value,height:1})} />;',
   );
   for (const binary of [cli, standalone]) {
+    assert.equal(check(binary, "run", "imported.tsx"), roundtrip(sample));
+    assert.equal(check(binary, "run", "target.tsx"), exportSVG(extract(evaluate(sample), "#ZIGZ")));
     assert.equal(check(binary, "render", "pacman.tsx"), baseline);
     assert.equal(check(binary, "render", "copperplate.tsx"), guide);
     assert.equal(check(binary, "run", "copperplate.tsx"), copperplate);
@@ -168,6 +184,8 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
         return {
           svg: module.svg,
           imported: module.roundtrip(input),
+          source: module.decompile(input),
+          target: module.decompile(input, { target: "#ZIGZ" }),
           rejected: module.rejected(),
           hashes: await module.digests,
           copperplate: module.copperplate,
@@ -177,6 +195,8 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
       { url: "https://moyo.test/browser.js", input: sample },
     );
     assert.equal(rendered.imported, roundtrip(sample));
+    assert.equal(rendered.source, source);
+    assert.equal(rendered.target, target);
     assert.deepEqual(
       rendered.rejected,
       unsafe.map(() => true),

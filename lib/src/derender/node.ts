@@ -1,12 +1,11 @@
 import { SaxesParser } from "saxes";
-import { fragment } from "./extract.js";
-import type { Document, ElementNode } from "../core/index.js";
-import { read } from "./read.js";
+import type { Document } from "../core/index.js";
+import { read, operations } from "./read.js";
+
 export { extract } from "./extract.js";
-export function include(xml: string, target?: string): ElementNode {
-  return fragment(evaluate(xml), target);
-}
 export { sanitize } from "./sanitize.js";
+export { Derender, SVG, XML } from "./source.js";
+export const { include, decompile } = operations(evaluate);
 
 export function evaluate(input: string): Document {
   return read(input, (xml, reader) => {

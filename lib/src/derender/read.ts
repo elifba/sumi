@@ -1,4 +1,7 @@
 import { CDATA, Comment, XMLDecl, type Document, type VNode } from "../core/index.js";
+import { fragment } from "./extract.js";
+import { source, type Options } from "./source.js";
+import type { ElementNode } from "../core/index.js";
 import { sanitize } from "./sanitize.js";
 
 type Parent = { tag: string; attrs: Record<string, string>; children: VNode[] };
@@ -9,6 +12,16 @@ export type Reader = {
   comment: (text: string) => void;
   cdata: (text: string) => void;
 };
+
+export function operations(evaluate: (input: string) => Document) {
+  function include(xml: string, target?: string): ElementNode {
+    return fragment(evaluate(xml), target);
+  }
+  function decompile(input: string | Document, options?: Options): string {
+    return source(typeof input === "string" ? evaluate(input) : sanitize(input), options);
+  }
+  return { include, decompile };
+}
 
 export function read(input: string, parse: (xml: string, reader: Reader) => void): Document {
   if (typeof input !== "string" || input.length > 4_194_304) throw new RangeError("SVG input limit exceeded.");
