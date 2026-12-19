@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 # Dictionary
@@ -29,8 +29,8 @@ Validation rule, lint rule
 **Dialect** A specialized `Extension` that adds XML namespaces, permitted element or attribute grammar, and optional
 root metadata (such as `inkscape` or `rdf`) to pure W3C SVG.
 
-**Drawing** A loadable TSX source file exporting one default entry, either static (`<SVG />`) or parametric
-(`drawing(...)`). Authors share ordinary named `Component` items and helpers alongside it. _Avoid_: Template, sheet
+**Drawing** A loadable module with one default entry, either a static SVG document or a parametric `drawing(...)`
+definition. Authors can share named Components and helpers in the same module. _Avoid_: Template, sheet
 
 **Extension** A stateless document pipeline hook passed explicitly to `core` (such as a post-normalize transform, lint
 pass, or XML `Dialect`) with zero global registry. _Avoid_: Mixture, plugin
@@ -68,8 +68,8 @@ changing `geometryHash`. _Avoid_: Skin, theme
 **Proof** A printable `Drawing` or `Variant` output (`render --proof`) stamped with four corner fiducials and a compact
 `Provenance` tag for physical review or real-pen testing. _Avoid_: Proof sheet, test printout
 
-**Provenance** A record of the source, engine version, and full geometry and Style digests for one render. The source
-identifies a Drawing or a Matrix cell. A compact Proof tag carries lookup hints.
+**Provenance** A record of the source, engine version, full geometry and Style digests, and available input fingerprints
+for one render of a Drawing or Matrix cell.
 
 **Rule** Authored customization logic inside a `Matrix` that adapts `params`, `Profile`, or `Style` for matching
 `Variant` subsets with human-readable `intent` text. _Avoid_: Check, policy rule
@@ -85,5 +85,5 @@ the corresponding Provenance together form a Lock baseline.
 **Style** An appearance-only layer (fill, stroke, non-geometric stroke width, dash pattern, opacity, and visibility)
 that can alter `styleHash` without altering `geometryHash`. _Avoid_: Paint, skin
 
-**Variant** One concrete realization of a `Drawing` (`schemaVersion`, `drawing` or `matrix` plus `variantId`, effective
-`params`, `Profile`, `Style` overrides, and `Provenance`) for single-pass replay. _Avoid_: Recipe, preset, item
+**Variant** One render of a Drawing or Matrix cell with its effective Params, Profile, Style overrides, serialization
+precision, and Provenance for replay. _Avoid_: Recipe, preset, item

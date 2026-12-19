@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 # Matrix specification
@@ -13,6 +13,8 @@ live in the [Protocol specification](protocol.md).
 - [Ownership and boundaries](#ownership-and-boundaries)
 - [Parametric Drawing contract](#parametric-drawing-contract)
 - [Variant and Provenance](#variant-and-provenance)
+- [Replay](#replay)
+- [Input fingerprints](#input-fingerprints)
 - [Canonical hashes](#canonical-hashes)
 - [Matrix expansion models](#matrix-expansion-models)
 - [Axes](#axes)
@@ -50,9 +52,10 @@ value determines whether it belongs in `Params` or `Style`.
 - **Coordinates use `Params` (`geometryHash`):** Values that enter coordinate math belong in `Params` (such as `cols`,
   `rows`, `unit`, `slant`, `material` kerf offsets, or `frameWidth` in `inset(grid.box, frameWidth / 2)`). When a
   `Param` controls geometric inset math, `Style` overrides cannot alter that element's stroke weight.
-- **Appearance uses `Style` or `Profile` (`styleHash`):** Values outside coordinate math belong in `Style` or `Profile`.
-  Examples include `stroke`, `fill`, `dash`, `opacity`, `visible`, and non-geometric stroke weights (`.angle`, `.minor`,
-  `.major`).
+- **Appearance uses `Style` or `Profile` (`styleHash`).** Editable overrides include `stroke`, `fill`, `dash`,
+  `opacity`, `visible`, and non-geometric stroke weights. The [authored rules](drawing.md#typed-style-and-hoisting) also
+  accept typography and layout declarations. Keep those declarations in the source. Font metrics and text positioning
+  contribute to geometry.
 
 Companion tools apply `Profile` switches (`outlined` versus `filled`) and local `Style` overrides with zero re-layout
 and zero change to `geometryHash`. Because a `Profile` can change visible ink bounds or hide guides, `scene` and `audit`
@@ -62,9 +65,10 @@ reuse cached geometry and refresh affected print checks and inventory.
 
 A Variant captures one render. Exactly one source shape occurs at the top level and repeats unchanged in `provenance`. A
 standalone source uses `{ drawing }`. A cell uses `{ matrix, variantId }`, including cells with anonymous render
-functions. Reject conflicting or mismatched identities. Store effective `params`, `style`, `profile` (a name or `null`),
-and serialization `precision`. The following shape uses illustrative digests. Only a renderer can supply the actual
-values.
+functions. Reject conflicting or mismatched identities. Store all effective `params`, the selected `profile` (a name or
+`null`), the merged appearance overrides in `style`, and serialization `precision`. Keep the Profile's own rules out of
+`style` so a Profile switch can replace them. In this example `inputsSha256` covers the values shown below. The source
+and output digests are illustrative.
 
 ```json
 {
@@ -76,6 +80,8 @@ values.
   "style": { ".minor": { "strokeWidth": 0.16, "opacity": 0.6 }, ".frame": { "stroke": "#1e40af" } },
   "provenance": {
     "drawing": "copperplate.tsx",
+    "sourceSha256": "8a48ea9f5ceb1b6bb2596568b48c3f6c55ed7c6de2b169b44d19bb696ae079b3",
+    "inputsSha256": "e2f93c0bd5e325ea1e55af1101c72b8c73f3b4761e63db7bce2681384f490f05",
     "geometryHash": "f5aa22ca91d0e841c3b7a4f2d1980c4e5b73a2f16c8d9401a3f28e7b11c059ab",
     "styleHash": "ff79292f4a83b120e7c4d95210a63b8f24d1e7c9580ab31f7c2e41d90b3872cd",
     "moyoVersion": "0.1.0"
@@ -83,17 +89,39 @@ values.
 }
 ```
 
-Static drawings use `params: {}` and `profile: null`. Resolve source paths relative to the Variant file. Browser hosts
-supply an equivalent base and resolver. Hosts authorize code and resources before loading them. A Variant carries data
-only. It cannot archive source, dependencies, or Paper methods.
+Static drawings use `params: {}` and `profile: null`. For a parametric Drawing, use `profile: null` until a Profile is
+selected. Do not select the first declared Profile implicitly. Resolve source paths relative to the Variant file.
+Browser hosts supply an equivalent base and resolver. Hosts authorize code and resources before loading them. A Variant
+carries data only. It cannot archive source, dependencies, or Paper methods.
 
-**Replay** resolves the default entry and locates a cell by its original ID after exclusion. Decode the saved effective
-inputs against the current schema and render once. Skip Rule application. Recompute derived values from the effective
-inputs for inspection. Compare both canonical digests and available input or source fingerprints (`sourceSha256`,
-`inputsSha256`, `renderOrderIndex`) at the saved precision before applying new overrides. Report unsupported versions,
-missing cells, invalid values, order shifts, and digest or fingerprint mismatches separately. A changed source with
-identical projections requires a separate source fingerprint to detect. A deliberate edit produces new Provenance. Never
-compare the edited output against the old digests as a replay test.
+### Replay
+
+1. Resolve the default entry. For a Matrix, identify the original cell after exclusion and before Rules.
+2. Decode the saved effective inputs against the current schema. Skip Rule application. Recompute derived values and
+   enforce the final [exclusion check](#rules-and-exclusions).
+3. Render once at the saved precision. Compare both digests, the engine version, and each recorded fingerprint and cell
+   index. Report missing cells, invalid inputs, unavailable evidence, order changes, and source, input, version or
+   output drift separately. Equal output digests alone cannot establish that the source is unchanged.
+4. Reuse that result for an unmodified replay. Only after successful replay, apply requested edits and produce new
+   Provenance. Compare the original render with the saved digests, never the edited result.
+
+### Input fingerprints
+
+Use the [canonical JSON encoding](#canonical-hashes) and SHA-256 for both fingerprints. Encode the following values
+directly, without the projection wrapper or SVG rounding.
+
+- `sourceSha256` covers a list of `[path, digest]` pairs for the entry, its transitive local imports and the resources
+  the host resolves for the render. Include each path once. Use the SHA-256 of each file's original bytes. Use POSIX
+  paths relative to the entry directory and sort by path in UTF-16 code unit order. A host with virtual sources supplies
+  equivalent logical paths and bytes. Exclude the output path and temporary checkout root.
+- `inputsSha256` covers `[variantId, params, profile, style, precision]` with the effective serialized inputs and `null`
+  for a standalone Drawing's absent cell ID. Keep full numeric precision. A Param edit smaller than the rounding
+  increment can leave the output digests unchanged.
+
+Record both fingerprints in the SceneSnapshot and its Provenance when available. For a Matrix cell also record the
+zero-based `renderOrderIndex` in Provenance after exclusion. The index follows expansion order even when a host renders
+cells in another order. If a host lacks the source bytes, omit the source fingerprint and report the gap. The
+[CLI baseline](cli.md#inspect) requires both fingerprints for a non-null pair.
 
 ### Canonical hashes
 
@@ -113,16 +141,11 @@ lookup key.
 - Style contains the ordered resolved appearance records for those occurrences, including visibility, inherited paint,
   and referenced paint servers. A class change matters only through its effects. A geometry edit can also change Style.
   Compare matching occurrences independently of the document digests.
-- Both projections omit source locations, Handles, Overlays, Proof marks, comments, and descriptive RDF. Track
-  normalized source inputs (`sourceSha256`, effective `inputsSha256`) and cell `renderOrderIndex` alongside output
-  hashes in `Provenance` so equal projections never mask source drift or reordered cells. A pure ID rename can change
-  anchors without changing either digest. Preserve the anchor delta in the diff.
+- Both projections omit source locations, Handles, Overlays, Proof marks, comments, and descriptive RDF. A pure ID
+  rename can change anchors without changing either digest. Preserve the anchor delta in the diff.
 
 Compare artifact bytes separately. Pin sources, dependencies, resources, precision, engine, and extensions for exact SVG
 replay. Host PNG and PDF tests compare dimensions, content, and rendered pixels with fixture-specific tolerances.
-
-A batch `Manifest` wrapper over multiple `Variant` records stays deferred until a concrete consumer needs matrix locks.
-Single-`Variant` behavior remains unchanged.
 
 ## Matrix expansion models
 
@@ -188,8 +211,8 @@ the callbacks from the Param builders and literal axis choices.
 5. Run matched `apply` callbacks in order against the current row. Later patches replace individual Params or the
    Profile name and merge Style by selector and property. Apply explicit cell overrides next and CLI overrides last.
    Reserve `--profile` for the review appearance when [rendering a Proof](drawing.md#proof-registration). Recompute
-   derived fields after each change. Keep the original ID and matches. Reject a final row that violates an exclusion.
-   Replay uses the saved effective values in place of this step.
+   derived fields after each change. Keep the original ID and matches. On [replay](#replay), substitute the saved
+   effective values for the Rule results. Reject any final row that violates an exclusion, including after edits.
 6. Hydrate the render inputs, render each cell, and compute Provenance. Then `audit` evaluates local Checks, per-cell
    Policy, and whole-set Checks. A standalone replay cannot certify a whole-set Check without its peers.
 
@@ -235,6 +258,7 @@ export default drawing({
       <SVG canvas={canvas}>
         <Guides cols={cols} rows={rows} slant={slant} step={step} unit={unit} />
         <rect
+          id="frame"
           class="frame"
           {...inset(canvas.inner, frameWidth / 2)}
           stroke-width={geometric(frameWidth, "frameWidth")}

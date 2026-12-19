@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 # Drawing specification
@@ -75,15 +75,17 @@ The `jsx` and `jsxs` runtime functions evaluate function components eagerly. The
 omitted booleans or `null` or `undefined`, text, and numeric `0` (preserving `0`). An explicit `kind` field keeps
 meta-nodes and XML nodes separate from namespaced SVG elements, and solver callbacks stay out of serializable trees.
 
-The `<SVG>` component associates a runtime descriptor with its root `VNode`. When a module exports that node as its
-default entry, the [CLI loader](cli.md#invocation-and-input-kinds) can identify a static `Drawing` without a
-`drawing(...)` wrapper. Keep the descriptor out of SVG attributes and serialized output.
+The `<SVG>` component associates a runtime descriptor with its root `VNode`. The
+[CLI loader](cli.md#invocation-and-input-kinds) recognizes a static Drawing by this descriptor, either on the default
+export itself or on the single root of a document fragment. The [Derender](#derender) constructor uses the same
+descriptor for a reconstructed document. Keep the descriptor out of SVG attributes and serialized output.
 
 ```ts
 export type NodeMeta = {
   readonly stableKey: string;
   readonly fillable?: boolean | "mixed";
   readonly strokeWidthLocked?: boolean;
+  readonly strokeWidthParam?: string;
   readonly origin: "authored" | "derendered";
   readonly source?: { readonly fileName: string; readonly lineNumber: number; readonly columnNumber: number };
 };
@@ -103,15 +105,17 @@ export type VNode =
 resolves scopes, hoists styles and `def(...)` entries, and builds a separate occurrence `NodeMeta` table. Reusing one
 `<path id="./rib" />` under `left` and `right` yields two distinct occurrences without mutating shared authored nodes.
 
-In development builds (`"jsx": "react-jsxdev"`), `jsxDEV` (`core/jsx/dev.ts`) records exact source file and line
-numbers. Raw XML uses explicit nodes (`<Comment>`, `<CDATA>`, `<XMLDecl>`) instead of JSX comments that compilers drop.
-`<XMLDecl>` and pre-root `<Comment>` nodes precede the single `<svg>` root. A declaration can occur only once, first. A
-document fragment can carry this sequence. Runtime-only bindings, including solver functions, stay in a side table.
+In development builds (`"jsx": "react-jsxdev"`), `jsxDEV` (`core/jsx/dev.ts`) records exact source file and line numbers
+when the transformer supplies them. Raw XML uses explicit nodes (`<Comment>`, `<CDATA>`, `<XMLDecl>`). A document
+fragment contains an optional initial `<XMLDecl>`, zero or more `<Comment>` nodes, and one `<svg>` root, in that order.
+Validate the entire sequence before consuming the root. Only the root enters the Scene and the DOM mount. Runtime-only
+bindings, including solver functions, stay in a side table.
 
 Static strings and conditional arrays work for `class` and `points` attributes to keep source readable. JSX `key` stays
 distinct from SVG `id` and `<Repeat keys={...}>`. The automatic runtimes consume a separate JSX key without emitting it.
 The root `moyo` entry also exports `createElement` for the spread-before-key emit path. It normalizes children and
-removes the JSX key under the same rules. If the transformer omits source information, leave `source` absent.
+removes the JSX key under the same rules. Consume the development arguments `__source` and `__self` before SVG
+validation. Retain only the source location in `NodeMeta`. If the transformer omits it, leave `source` absent.
 
 **Multi-mount browser isolation:** `mountVNode` (`moyo/dom`) stores per-occurrence `NodeMeta` in
 `WeakMap<SVGElement, NodeMeta>` per mount. When a host shows multiple SVGs at once (such as `Matrix` cards or `Diff`
@@ -220,10 +224,10 @@ All public serialization, mount, and export paths invoke `PreRender` (`lib/src/c
 
 ## Typed Style and hoisting
 
-Authoring APIs never accept raw CSS strings. TSX element attributes and emitted CSS use exact W3C SVG spelling
-(`stroke-width`, `stroke-dasharray`, `fill-opacity`, `viewBox`, `inkscape:label`). Typed `Style` rule objects
-(`drawing.style`, `<Style rules={...} />`, `drawing.profiles`, `Rule` `style`, and `Variant.style`) use camelCase keys
-that `moyo` compiles to concrete CSS without `var(...)`:
+Authoring APIs never accept raw CSS strings. Use SVG spelling for element attributes and CSS properties (`stroke-width`,
+`stroke-dasharray`, `fill-opacity`, `viewBox`). Use a [Dialect](#components-and-extensions) for namespaced extensions
+such as `inkscape:label`. Typed `Style` rule objects (`drawing.style`, `<Style rules={...} />`, `drawing.profiles`,
+`Rule` `style`, and `Variant.style`) use camelCase keys that `moyo` compiles to concrete CSS without `var(...)`:
 
 - `fill` maps to `fill`
 - `fillOpacity` maps to `fill-opacity`
@@ -280,10 +284,11 @@ each block's declaration order. Never coalesce repeated selectors across interve
 `dashed` to `4 2`, and `dotted` to `1 2` in active units. Reject empty, all-zero, negative, or nonfinite dash lists.
 
 Keep external stylesheets and inline declarations in their original context. For authored content, emit `drawing.style`,
-then typed blocks in document order, then the selected Profile and effective Variant overrides. This is source order.
-Resolve CSS inheritance, importance, specificity, presentation attributes, and inline styles before computing
-appearance. If a higher-priority declaration blocks a requested edit, report the conflict. Do not report an ineffective
-edit as applied.
+then typed blocks in document order, then the selected Profile and effective Variant overrides. Preserve authored
+selector order. For the final merged `Variant.style` map only, emit selectors in ascending UTF-16 code unit order so
+JSON key order cannot change the cascade on replay. Resolve CSS inheritance, importance, specificity, presentation
+attributes, and inline styles before computing appearance. If a higher-priority declaration blocks a requested edit,
+report the conflict. Do not report an ineffective edit as applied.
 
 Only Derender accepts external CSS. Resolve geometry properties such as `r`, `width`, and `d` before computing geometry.
 If supported static processing cannot determine a property, mark dependent measurements unresolved. Exclude such output
@@ -329,8 +334,9 @@ facing spreads, and content sizing:
   create local sizes via `Paper({ width, height, unit, name })`.
 - **Positioned boxes (`inner`, `trim`, `bleed`):** `Canvas` exposes `inner`, `trim`, and `bleed` as positioned `Rect`
   values in active units. After conversion to PDF points, they supply the PDF `ArtBox` (`inner`), `TrimBox` (`trim`),
-  and `MediaBox` (`bleed`). When `bleed` equals zero, `bleed` matches `trim`. When `bleed` exceeds zero, `exportSVG`
-  sets the SVG viewport and `viewBox` to `bleed`.
+  and `MediaBox` (`bleed`). On `<SVG canvas={canvas}>`, use the bleed box for the viewport and `viewBox`. Emit its width
+  and height with the active unit and its `x y width height` as unitless `viewBox` values. With zero bleed, this box
+  equals `trim`, including the offset from `origin`.
 - **First-class `origin`:** `Canvas` stores `origin` to set the top-left coordinate of `trim`. Allowed values are
   `"inner"` (default, `(-left, -top)` so `inner` starts at `(0, 0)`), `"paper"` (`(0, 0)`), `"center"`
   (`(-width / 2, -height / 2)`), or `[ox, oy]`.
@@ -425,21 +431,27 @@ same `VNode` representation without `eval`. It exports callable lowercase functi
 
 - **Secure static mode (`Evaluate` and `Include`):** Parse XML in strict mode (`saxes` in CLI, `DOMParser` in browser
   hosts) using W3C SVG2 secure static mode through a shared `sanitize` filter as the baseline. The import layer rejects
-  scripts, event attributes, external resources, DTDs, custom XML entities, animation, foreign content, and nodes after
-  the root. Reject DTDs before parsing. Apply one policy to both parser outputs, including namespaces, inline CSS,
-  stylesheets, and nested references. Permit only local fragment resource links. Reject unsupported CSS that cannot be
-  screened safely. Limit input size, depth, nodes, path work, and expansion. Report cycles and limit failures before
-  mount, code generation, or export.
+  scripts, event attributes, external resources, DTDs, custom XML entities, animation, foreign content outside the
+  permitted metadata, and nodes after the root. Reject DTDs before parsing. Apply one policy to both parser outputs,
+  including namespaces, inline CSS, stylesheets, and nested references. Permit only local fragment resource links.
+  Reject unsupported CSS that cannot be screened safely. Limit input size, depth, nodes, path work, and expansion.
+  Report cycles and limit failures before mount, code generation, or export.
 - **Preservation.** Retain namespace bindings, private attributes such as `_:width`, comments, CDATA, the XML
   declaration, artboard dimensions, allowed CSS, and external IDs. Read the declaration from source before DOM
-  conversion. Preserve mixed text order and whitespace. Compare parsed semantics across hosts.
+  conversion. Preserve mixed text order and whitespace. Compare parsed semantics across hosts. Keep screened,
+  namespace-bound editor data such as `sodipodi:nodetypes` on imported nodes through `PreRender`. This does not extend
+  the authored vocabulary. Preserve inert descriptive RDF in root `metadata`. Never dereference namespace names or
+  descriptive RDF identifiers.
 - **Decompile.** Encode all untrusted text and attribute values as string literals in JSX expressions. Represent
-  comments, CDATA, and the declaration with the corresponding explicit nodes. Emit a default export. Preserve import
-  origin through a Derender constructor for external markup, including inline CSS and dotted IDs. Reapply the same
-  safety policy on reconstruction. An origin field grants no trust.
+  comments, CDATA, and the declaration with the corresponding explicit nodes. Emit a loadable static Drawing as the
+  default export. Preserve import origin through a Derender constructor for external markup, including inline CSS and
+  dotted IDs. Never interpret imported names as component references, expressions, or JSX control props such as `key`.
+  Reapply the same safety policy on reconstruction. An origin field grants no trust.
 - **Extraction.** `--target '#id'` selects a reusable fragment by literal ID. Carry its local transform, namespace
   bindings, inherited paint, and transitive references. Omit editor-only ancestor hiding. Keep the target's own
-  visibility. Reject missing targets, unresolved dependencies, and conflicting IDs across includes. For Kata `#ZIGZ`,
+  visibility. Reject missing targets, unresolved dependencies, and conflicting IDs across includes. When decompiling a
+  non-root target, keep the source SVG viewport and namespace bindings, place dependencies in `defs` once, and emit the
+  selected subtree once in the body. Preserve its ID. Do not invent a crop or copy unrelated siblings. For Kata `#ZIGZ`,
   retain 1 `#ENTR` definition, 2 direct `<use>` references inside `#ZIGS`, and 4 rendered occurrences under `#ZIGZ`.
 
 By default, `Decompile` removes auto-generated Inkscape IDs matching
@@ -461,9 +473,8 @@ significant whitespace.
 
 ## Export
 
-Moyo handles production outputs outside the pure core:
+The `core` module owns `exportSVG`. The `export` module consumes the same validated document for other outputs.
 
-- **SVG:** Pure W3C serializer (`exportSVG`).
 - **PNG:** Host rasterization (`librsvg` optional in CLI or native `<canvas>` in browser) outside core dependencies.
 - **Offline static PDF (optional `moyo/export` backend):** Rust/Wasm pipeline (`usvg` + `svg2pdf` + `lopdf`) cached for
   offline PWA and identical CLI execution. It writes static vector PDF using `Canvas` `bleed` (`MediaBox`), `trim`

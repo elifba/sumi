@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 # CLI specification
@@ -71,8 +71,8 @@ The CLI dispatches input kinds by these explicit rules:
    `moyo.checks/1` on `--checks` only. Reject misplaced record kinds, unknown JSON shapes, unknown keys, or unsupported
    `schemaVersion` values with exit code `2`.
 3. `.ts`, `.tsx`, `.js`, and `.mjs` (case-insensitive): Load as host-authorized executable code. Distinguish a `Drawing`
-   (default `<SVG />` `VNode` or `drawing(...)`) from a `Matrix` (`matrix(...)`) through the runtime descriptor created
-   by those builders. Never infer a `Matrix` cell or module kind from a filename suffix.
+   ([static document](drawing.md#tsx-runtime-and-vnode-tree) or `drawing(...)`) from a `Matrix` (`matrix(...)`) by its
+   runtime descriptor. Never infer a `Matrix` cell or module kind from a filename suffix.
 4. Extensionless files with a Moyo shebang: If an extensionless file starts with a first line matching `^#!.*\bmoyo\b`,
    load it as host-authorized TSX with the hashbang line handled under standard ECMAScript syntax. This enables
    executable extensionless scripts across `run`, `render`, `inspect`, `verify`, and `diff`. Reject extensionless files
@@ -89,7 +89,8 @@ When writing `Provenance`, resolve the original `drawing` or `matrix` entry to i
 POSIX path (`/` separators) relative to the destination file's parent directory. For inline results without a
 destination file, use the current working directory. If no relative path exists, fail with exit code `6`
 (`output-error`) before writing. Only a `Variant` repeats the same path at the top level. A `moyo.baseline/1` file
-stores the source path only inside `provenance`.
+stores the source path only inside `provenance`. Rebasing a path must preserve its resolved source and both
+[input fingerprints](matrix.md#input-fingerprints).
 
 ## Command contracts
 
@@ -100,30 +101,36 @@ For `render`, `inspect`, `verify`, and `run`, determine the scope in two steps. 
 1. Before loading modules, reject conflicting flags (`invalid-flag`). These include `--variant` with `--matrix`, either
    selector on `inspect INPUT matrix`, and `--output` with `verify --matrix --fix`. A positional saved `Variant` already
    selects one document. Reject either selector with that input (`invalid-input`). Without a positional input,
-   `--variant` requires a saved `Variant` file.
+   `--variant` requires a saved `Variant` file. On `inspect`, one positional operand always means `INPUT`. To query a
+   saved Variant beyond `brief`, use `moyo inspect FILE.json QUERY`. Reject `--set` and `--profile` on the metadata-only
+   `inspect INPUT matrix` query.
 2. After loading a source module, use its descriptor to validate the selection before rendering (`invalid-input`). A
    `Drawing` accepts neither selector. The metadata query `inspect INPUT matrix` requires a `Matrix` and selects no
    cells. For all other queries and commands in this group, a `Matrix` requires `--variant ID` for one cell or
    `--matrix` for all cells. `run` accepts only one document.
 
-`render`, `inspect`, `verify`, and `run` accept `--set k=v` and `--profile NAME`. Decode each `--set` value against the
-target `Param` schema, including JSON for custom `Paper` objects. Reject duplicate keys, unknown `Param` names, and
-invalid values with exit code `2`. A CLI `--set` or `--profile` override wins over saved `Variant` or generated `Matrix`
-values.
+Decode `--set k=v` against the target `Param` schema, including JSON for custom `Paper` objects. Reject duplicate keys,
+unknown Params or Profiles, and invalid values with exit code `2`. On `--matrix`, each override must be valid for every
+selected cell. Apply CLI overrides last. On `render --proof`, reserve `--profile` for the review appearance.
+
+For any saved Variant, first [replay](matrix.md#replay) the original at its saved precision. This includes a Variant
+used as a baseline. If the recorded evidence differs or cannot be reproduced, return `replay-mismatch` (exit `2`) before
+edits or output. Keep schema, input and module errors distinct. Apply `--set`, `--profile`, and `--precision` only after
+replay. Without `--precision`, retain the saved value.
 
 ### `render`
 
 `render` builds a `Drawing`, one `Matrix` cell (`--variant ID`), all `Matrix` cells (`--matrix`), or a saved `Variant`.
 
-`--format` accepts `svg`, `png`, or `pdf`. When you omit `--format`, the CLI infers it from a recognized `--output`
-suffix and otherwise defaults to `svg`. Reject a conflicting `--format` and `--output` suffix with exit code `2`.
+`--format` accepts `svg`, `png`, or `pdf`. Infer it from a recognized output file suffix if omitted. Reject a
+conflicting file suffix with exit code `2`. Ignore directory suffixes on `--matrix`. The default is `svg`.
 
 The `png` and `pdf` formats require `--output` (a directory when `--matrix` is set). The `png` encoder uses optional
 host `rsvg-convert` (`librsvg`). The `pdf` encoder uses the optional Rust/Wasm backend. If a requested encoder is
 absent, return exit code `6` with code `backend-unavailable`.
 
-`--precision N` sets decimal places for SVG serialization and canonical hashes (`0` through `100`, integer, default
-`4`).
+`--precision N` sets decimal places for SVG serialization and canonical hashes (`0` through `100`, integer, default `4`
+for a new render).
 
 For SVG, use the [`exportSVG` result](drawing.md#svg-formatting) unchanged. For the same resolved document and
 precision, the decoded `svg` string, the SVG file, and the raw SVG from `run` have identical UTF-8 bytes, including the
@@ -136,16 +143,17 @@ If either projection remains unresolved, withhold both [canonical hashes](matrix
 `render` without `--proof`, emit the artifact as above, set `complete: false` and `provenance: null`, attach diagnostic
 `incomplete-render` (or `needs-dom`), and exit with code `3`. On `render --proof`, if either clean digest,
 `printedStyleHash`, or required mark clearance is unresolved, return code `3` with `incomplete-proof` (or `needs-dom`).
-Leave the destination untouched and omit `svg`, `proof`, `output`, and `bytes`. Apply these rules independently to each
-Matrix cell. Continue to install complete Proofs for other cells.
+Set `complete: false`. Retain the clean Provenance if available, otherwise return `provenance: null`. If a known overlap
+or insufficient space makes the layout invalid, return `validation-error` (exit `2`). In either case, leave the
+destination untouched and omit `svg`, `proof`, `output`, and `bytes`. Apply these rules independently to each Matrix
+cell. Continue to install complete Proofs for other cells on exit `3`.
 
 `--proof` prepares fiducials and the `M1 <key>` tag per [Proof registration](drawing.md#proof-registration). With
 `--proof`, `--profile` selects the review appearance only while the clean `Profile` and `Provenance` remain unchanged.
 Include the proof registration record for each completed Proof in stdout JSON, including when writing to `--output`.
 
 Phase 1 keeps extra PNG and PDF controls (such as DPI, imposition, and embedded label fonts) in the `moyo/export`
-library API. Phase 2 reserves `--crop` for microscope output. Deferred PDF container attachments use repeatable
-`--embed variant` and `--embed source`.
+library API. Phase 1 rejects `--crop` and `--embed`.
 
 ### `inspect`
 
@@ -170,7 +178,8 @@ passing the two parts separately to `audit`. Reject a missing or mismatched fing
 with `provenance: null` supports `diff` without a Lock. If a requested Lock lacks Provenance or required digests, fail
 with exit code `2` (`missing-baseline`).
 
-`inspect INPUT --matrix [QUERY]` runs a scene query on every expanded cell in expansion order.
+`inspect INPUT --matrix [QUERY]` runs a scene query on every expanded cell in expansion order. For `snapshot`, each item
+contains its own pair. The aggregate report is not a single-document baseline.
 
 For selectors, treat a dot after `#` literally (`#ZIGZ.DOWN`). A leading dot selects a class (`.angle`). An asterisk
 matches zero or more characters within one ID (`#*_rib`, `#slant-row-*`). Accept exact occurrence paths such as
@@ -214,8 +223,14 @@ exit code `4` even when every individual cell passes. On a single-cell invocatio
 `uncertifiedChecks`, emit diagnostic `incomplete-verification`, and return exit code `3` unless a higher-precedence exit
 code applies.
 
-Repeatable `--lock TARGET` requires `--baseline`. If you pass `--lock` without `--baseline`, fail with exit code `2`
-(`missing-baseline`).
+Repeatable `--lock TARGET` requires `--baseline`. Without it, fail with exit code `2` (`missing-baseline`). Reject
+`--baseline` without a Lock on `verify` (`invalid-flag`). Use [diff](#diff) for an unguarded comparison.
+
+For a Lock on one document, use one baseline document. For a selected cell and a Matrix source baseline, select the same
+`variantId`. For `verify --matrix --lock TARGET`, require a Matrix source baseline (file or `git:`) and
+[scoped element or Variant Locks](protocol.md#lock). Match cells by original ID, independent of order. Never apply one
+snapshot to multiple cells. If the reference cannot establish a requested Lock, return `missing-baseline`. If the
+reference establishes the Lock and the candidate lost its target, report `lock-violation` (exit `5`).
 
 `--fix` collects `safe: true` patches in Finding order, then suggestion order. Resolve conflicts by input owner under
 [Policy, Check, and Finding](protocol.md#policy-check-and-finding). Apply compatible patches together in memory. Require
@@ -223,11 +238,10 @@ a complete final verification and all four repair invariants before returning or
 `uncertifiedChecks` is nonempty, a single cell cannot establish this proof. Keep the original state and report the
 missing coverage. Use `verify INPUT --matrix --fix` to evaluate the repair with all cells present.
 
-- If at least one candidate patch applies and the combined final proof passes, set `patched: true`, emit `variant`
-  (synthesizing a new `moyo.variant/1` for a bare `Drawing`, rebased per the path rules above), install `--output` on
-  single-document runs (with stdout `variant` matching the written file), and return `findings`, `setFindings`, and
-  `exitCode` for the final post-repair state. A measurable partial improvement can still leave a Check failing with exit
-  code `4` while `patched` is `true`.
+- If at least one candidate patch applies and the combined proof passes, set `patched: true`. Return `findings`,
+  `setFindings` when applicable, and `exitCode` for the final state. A measurable partial improvement can still leave a
+  Check failing with exit code `4`. For a single document, emit the repaired `variant` even for a bare Drawing. With
+  `--output`, rebase the source path and write the same `moyo.variant/1` object to the file.
 - If no candidate patch exists, patches conflict, or the combined proof fails, set `patched: false`, omit `variant`, and
   write no `--output` file (preserving any existing destination even when `--overwrite` is set). When a candidate
   combination failed, attach diagnostic `repair-rejected` explaining why. Return `findings`, `setFindings`, and
@@ -250,11 +264,13 @@ before loading modules:
 
 1. Two positional inputs (`moyo diff INPUT_A INPUT_B`): `INPUT_A` is side `A` and `INPUT_B` is side `B`. Reject
    `--baseline` and `--sequence`. If either side is an external `.svg`, run `inkscape` mode. To compare two `Matrix`
-   cells in Phase 1, pass two saved `Variant` JSON files.
+   cells in Phase 1, pass two saved cell Variants from the same Matrix (`variant` mode). Other pairs of individual
+   renders use `baseline` mode. Reject an unselected Matrix on either side.
 2. Baseline (`moyo diff CURRENT --baseline REF`): `REF` is side `A` and `CURRENT` is side `B`. Reject a second
-   positional input and reject `--sequence`.
+   positional input and reject `--sequence`. Use `baseline` mode with one current document. If `CURRENT` is a saved cell
+   and `REF` is a Matrix module, select the same original cell ID on side A. Reject any other unselected Matrix.
 3. Sequence (`moyo diff MATRIX --sequence`): Emit adjacent pairs `(cell[i], cell[i + 1])` in expansion order for a
-   `Matrix` input. Reject a second positional input and reject `--baseline`.
+   `Matrix` input. Reject a second positional input and reject `--baseline`. A single cell yields zero pairs.
 
 On both `verify` and `diff`, prefix Git revisions on `--baseline` with `git:` (for example `git:HEAD~1` or `git:main`)
 so branch or tag names never collide with filesystem paths. An unprefixed `--baseline` value is always a filesystem path
@@ -276,8 +292,10 @@ execution stays strictly inside `cli/` and never enters `lib/`. To resolve `git:
    baselines as host-authorized code strictly inside the temporary commit root. Resolve `moyo` and `moyo/*` through the
    CLI loader, and reject any relative import or symlink that escapes the temporary root. A missing historical import
    fails with exit code `2` (`module-load-error`) and never falls back to the working tree. For a `Matrix` with
-   `--variant ID`, select `ID` at that commit. For a `Variant`, evaluate its saved effective inputs against the commit
-   without applying candidate CLI `--set` or `--profile` overrides.
+   `--variant ID`, select `ID` at that commit. For a saved `Variant` as the current input, replay it against its current
+   source first. Evaluate its effective inputs separately against the historical module at the saved precision. The
+   historical result is a comparison baseline. Do not require its digests to match the current Variant. Never apply
+   candidate `--set` or `--profile` overrides to the baseline.
 
 Repeatable `--lock TARGET` guards compare against side `A`. On `diff --sequence`, reject `Variant` locks and scoped
 element locks (such as `front` or `front#cut_outline`) with exit code `2` (`invalid-input`) before rendering, because
@@ -301,7 +319,8 @@ With `--output`, write the same UTF-8 bytes to the file, omit `tsx`, and report 
 shebang scripts. It loads the exact same side-effect-free `export default` module as `render`, with no separate DSL, no
 global scope injection, and no source-level disk write.
 
-By default, `run` writes canonical formatted SVG bytes directly to stdout with no JSON envelope.
+Use the [render](#render) format and precision rules. By default, `run` writes canonical formatted SVG bytes directly to
+stdout with no JSON envelope.
 
 `--save` writes `<stem>.<ext>` beside the input file (`srv/copperplate.tsx` writes `srv/copperplate.svg`, and
 extensionless `srv/copperplate` writes `srv/copperplate.svg`, where `<ext>` matches `--format`). Accept `--save` only
@@ -356,9 +375,13 @@ JSON Lines (`--jsonl`) is accepted on `render`, `inspect`, `verify`, and `diff`.
 object per line in sequence order: `{"type":"result","command":"...",...}` when an item has `exitCode === 0`, or
 `{"type":"error","command":"...",...}` when an item has `exitCode !== 0`. Each item line retains the same `index`,
 identity (`variantId`, or `a` and `b`), `ok`, `exitCode`, `diagnostics`, and full domain payload (`findings`, `diff`,
-`output`, `provenance`, `variant`) as the aggregate JSON form. On `verify --matrix` with whole-set Checks, emit one
-`{"type":"set","command":"verify","exitCode":N,"setFindings":[...]}` line after all cell lines and before `summary`. On
-a top-level preflight failure before items execute, emit one
+`output`, `provenance`, `variant`) as the aggregate JSON form. For a single result, add `type` to the single-result
+object. Do not invent a batch index or cell identity. Count that result once, including on domain failure.
+
+On `verify --matrix --fix`, wait for the combined decision before emitting any cell result. When whole-set Checks run on
+`verify --matrix`, emit one `{"type":"set","command":"verify","exitCode":N,"setFindings":[...]}` line after all cell
+lines and before `summary`. Compute `N` from the set alone (`4` for any failure, otherwise `3` for incomplete coverage,
+otherwise `0`). On a top-level preflight failure before items execute, emit one
 `{"type":"error","command":"...","exitCode":N,"diagnostics":[...]}` line followed by `summary` (`succeeded: 0`,
 `failed: 1` for single-item commands or `failed: 0` for batch commands). The final line is always
 `{"type":"summary","succeeded":S,"failed":F,"exitCode":C}` (plus `setFailed` and `setIncomplete` on `verify --matrix`),
@@ -370,6 +393,10 @@ After batch execution, put the aggregate's top-level `diagnostics` array on the 
 diagnostic, such as `repair-rejected`, exactly once even when there is no `set` line. For `verify --matrix --fix`, also
 include the aggregate `patched` value there. Keep item diagnostics on their item lines and preflight diagnostics on the
 initial error line.
+
+Use zero-based indices. On preflight failure the aggregate has an empty `items` array. If a batch stops early, report
+the completed items and the failing item if one started. Count only those items. Report cancellation or a failure
+outside an item in the batch diagnostics. Never emit a successful set result for a partial Matrix.
 
 Each diagnostic entry uses `{"code":"...","detail":"..."}` with optional `target` and `source`
 (`{"file","line","column"}`). Escape terminal control characters inside any document-supplied text written to stderr.
@@ -407,7 +434,8 @@ Browser-only DOM enrichment runs in Playwright or `iris`. `inspect` can report u
 ## File writes and batch safety
 
 Machine commands write files only when `--output` is given. `run` writes files only when `--output` or `--save` is
-given.
+given. Reject `--overwrite` without either destination (`invalid-flag`). Apply the installation rules only when the
+command has a file to write. A rejected or unnecessary repair leaves an existing destination untouched.
 
 `--jsonl` leaves the file format unchanged. For a JSON report file, write the same single or aggregate JSON object and
 final newline that the command emits without `--jsonl`. For example,
@@ -426,8 +454,10 @@ followed by the summary to stdout.
 | `verify` (without `--fix`)      | JSON report (single or batch aggregate)                   | `0`, `3`, `4`, `5`                                              |
 | `diff` (single or `--sequence`) | JSON report (including `incomplete` pairs)                | `0`, `3`, `5`                                                   |
 
-Resolve real paths for existing files and refuse to overwrite any source input, imported local module, `Variant`,
-`--baseline`, `--checks`, or `--policy` file, even when `--overwrite` is set (exit code `6`, `output-error`).
+Protect all inputs, including local imports, resources, Variant sources, and files supplied through `--baseline`,
+`--checks`, or `--policy`. Resolve real paths and compare file identities so aliases cannot bypass protection. Never
+replace existing source modules (`.ts`, `.tsx`, `.js`, `.mjs` or a Moyo shebang), even on `derender` with `--overwrite`.
+A protected destination gives exit code `6` (`output-error`).
 
 If a non-source destination already exists, fail with exit code `6` (`output-exists`) unless `--overwrite` is set.
 
@@ -437,20 +467,20 @@ failure or cancellation so an incomplete file is never installed. Emit success J
 installation completes.
 
 For `render --matrix --output DIR`, `DIR` must already exist as a directory. If it is absent or is not a directory, fail
-with exit code `6` (`output-error`). Preflight every destination before writing any file. Encode each `variantId` into
-one portable filename component by keeping ASCII `[A-Za-z0-9._%-]` unchanged (so default percent-encoded IDs from
-[Matrix expansion models](matrix.md#matrix-expansion-models) are not double-encoded) and percent-encoding every other
-UTF-8 byte as lowercase `%xx`, then append `.<ext>`. Measure the full UTF-8 byte length of `<encoded>.<ext>` against
-`min(255, NAME_MAX)` for `DIR` (using `255` when `NAME_MAX` is unavailable). If any filename exceeds that limit, fail
-during preflight with exit code `6` (`output-error`) before installing any file, reporting the original `variantId`, its
-encoded byte length, and the limit so the author can supply a shorter `variantId(ctx)`. Also reject `.`, `..`, trailing
-dots or spaces, Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1` through `COM9`, and `LPT1` through
-`LPT9`, case-insensitive, with or without an extension), paths outside `DIR`, and case-insensitive collisions across
-cells (including any collision involving literal `%` in custom IDs) with exit code `6` (`output-collision`). Always
-preserve the original `variantId` in every JSON and JSON Lines record. Report each written file and each failure in cell
-order. Keep already-installed files on a partial batch, and return the exit code from the precedence table above (for
-example `130` for cancellation after installing the first file, `2` for a later validation failure, and `6` only when an
-output or backend error is the highest-precedence failure).
+with exit code `6` (`output-error`). Preflight every cell name and every intended destination before writing any file.
+Encode each `variantId` into one portable filename component by keeping ASCII `[A-Za-z0-9._%-]` unchanged (so default
+percent-encoded IDs from [Matrix expansion models](matrix.md#matrix-expansion-models) are not double-encoded) and
+percent-encoding every other UTF-8 byte as lowercase `%xx`, then append `.<ext>`. Measure the full UTF-8 byte length of
+`<encoded>.<ext>` against `min(255, NAME_MAX)` for `DIR` (using `255` when `NAME_MAX` is unavailable). If any filename
+exceeds that limit, fail during preflight with exit code `6` (`output-error`) before installing any file, reporting the
+original `variantId`, its encoded byte length, and the limit so the author can supply a shorter `variantId(ctx)`. Also
+reject `.`, `..`, trailing dots or spaces, Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1` through
+`COM9`, and `LPT1` through `LPT9`, case-insensitive, with or without an extension), paths outside `DIR`, and
+case-insensitive collisions across cells (including any collision involving literal `%` in custom IDs) with exit code
+`6` (`output-collision`). Always preserve the original `variantId` in every JSON and JSON Lines record. Report each
+written file and each failure in cell order. Keep already-installed files on a partial batch, and return the exit code
+from the precedence table above (for example `130` for cancellation after installing the first file, `2` for a later
+validation failure, and `6` only when an output or backend error is the highest-precedence failure).
 
 ## Runtime, layout, and distribution
 
@@ -473,9 +503,8 @@ relative `.js` entry to its unique `.ts` or `.tsx` source. Reject ambiguous cand
 Each MCP tool call and each `git:` baseline load runs in an isolated module-loading scope on both `Node 26+` and `Bun`.
 Neither runtime reuses a cached ESM module from an earlier MCP call or from the candidate tree for any `Drawing`,
 `Matrix`, `--policy` module, or transitive local import. A second MCP call after editing a local imported helper must
-match a fresh CLI invocation in geometry, `Findings`, `Provenance`, and source fingerprints (for example by running each
-module-loading call in a fresh worker or propagating a monotonic invocation query token across all relative imports.
-Worker isolation also lets long-lived MCP processes reclaim replaced module graphs).
+match a fresh CLI invocation in geometry, Findings, Provenance, and source fingerprints. A fresh worker per call can
+also let a long-lived MCP process reclaim replaced module graphs.
 
 Development and `npm` usage target `Node 26+`. The Node loader uses `module.registerHooks` and `oxc-transform` for user
 `.tsx` compilation and `moyo/*` package subpath resolution.
@@ -483,8 +512,10 @@ Development and `npm` usage target `Node 26+`. The Node loader uses `module.regi
 Zero-dependency standalone binaries compile with
 `bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig`. A thin `Bun.plugin` hook resolves
 `moyo`, `moyo/jsx-runtime`, `moyo/jsx-dev-runtime`, and canonical `moyo/*` subpaths inside user `.tsx` files without
-`node_modules`. Release automation runs an isolated `./moyo render` smoke test (plus `run` and `derender` checks)
-outside any `node_modules` directory.
+`node_modules`. Both loaders must select `moyo` as the JSX import source even when the input directory has no
+`tsconfig.json`. Support the [spread-before-key case](drawing.md#tsx-runtime-and-vnode-tree) on both hosts. Release
+automation runs an isolated `./moyo render` smoke test (plus `run` and `derender` checks) outside any `node_modules`
+directory.
 
 The CLI reads no implicit configuration environment variables. It uses `PATH` only to locate optional `rsvg-convert` and
 `git`. Autoloading of `.env` and `bunfig.toml` stays disabled in compiled binaries.
@@ -501,6 +532,8 @@ Each tool schema maps CLI flags 1:1 to JSON properties, with these stdio transpo
 - Single-word flags keep their exact lowercase names. Repeatable `--set` maps to a `set` object, repeatable `--lock`
   maps to `lock` (string array), repeatable `--checks` maps to `checks` (string array of `moyo.checks/1` paths), and
   valueless switches map to booleans.
+- Map `INPUT` and `QUERY` to `input` and `query`. With `input`, `variant` selects a cell ID. Without `input`, `variant`
+  must be a saved Variant path. To query that file, pass its path as `input` and omit `variant`.
 - Reject `input: "-"` (and `inputA: "-"` or `inputB: "-"`) before reading standard input, returning `ok: false`,
   `exitCode: 2`, and `invalid-input` without disturbing the JSON-RPC stream. Subsequent requests remain readable and
   receive their own responses.

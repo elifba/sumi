@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 # Protocol specification
@@ -73,9 +73,9 @@ without pixel reads on the headless path:
 Each occurrence records `stableKey` and available source and editing metadata (`fillable`, `strokeWidthLocked`, and
 `strokeWidthParam` when explicitly bound). Report `geometryBboxMm`, `strokeBboxMm`, and `inkBboxMm` as `{ x, y, w, h }`
 or `null`. The corresponding `bboxKind` record has `geometry`, `stroke`, and `ink` entries, each `analytic`, `dom`, or
-`unknown`. Include normalized input and source fingerprints in `SceneSnapshot` so digests never mask stale inputs.
-Distinguish an empty known bound from an unknown one by kind. Mark conservative bounds explicitly. Never certify a
-result from an approximation that can change the decision.
+`unknown`. Include available [input fingerprints](matrix.md#input-fingerprints) in `SceneSnapshot`. Distinguish an empty
+known bound from an unknown one by kind. Mark conservative bounds explicitly. Never certify a result from an
+approximation that can change the decision.
 
 Expand [placements](drawing.md#structural-ids-scope-and-stablekey) for measurement. Keep the definition link. Count each
 painted leaf once. Keep hidden geometry available for Locks but omit hidden and construction-only content from
@@ -101,12 +101,17 @@ Measure minimum geometric distance and inclusive containment. Boundary contact h
 overlap. A box can rule out a hit. Intersect actual shapes to establish one. If required geometry or stroke width for
 `"ink"` basis remains unavailable, report `needs-dom`.
 
-`pitch` verifies parallelism across matching segments within angular tolerance, requires at least two distinct
-supporting lines, and measures perpendicular gap along line normals rather than endpoint distance. Use the nominated
-center coordinate for alignment and axis-sorted `spacing`. Alignment compares the extreme difference to the inclusive
-tolerance. Spacing returns successive differences in sorted order. Both require two or more matches. `clearance` returns
-the smallest signed gap from each selected geometry or ink bound to the four box edges. Print margin Checks default to
-`"ink"` basis.
+For `pitch`, select one family of straight segments at a time. Expand a selected group or placement to its segments.
+Require at least two distinct supporting lines. Compare directions modulo 180° with a maximum spread of 0.001°. Use the
+longest segment's unit normal (first in document order on ties). Project segment midpoints onto that normal, sort the
+offsets, and measure successive gaps. Collinear fragments on the same line count once. Clipping can shorten a segment
+without changing its supporting line. For `ink`, measure the clear gap between adjacent projected stroke edges, with
+zero for touching or overlapping ink. If the required edges are unknown, report incomplete evidence.
+
+Use the nominated center coordinate for alignment and axis-sorted `spacing`. Alignment compares the extreme difference
+to the inclusive tolerance. Spacing returns successive differences in sorted order. Both require two or more matches.
+`clearance` returns the smallest signed gap from each selected geometry or ink bound to the four box edges. Print margin
+Checks default to `"ink"` basis.
 
 `Scene.inventory()` converts all five `Canvas` units to physical millimeters and reports three profiles: plotter
 centerlines (`penDownMm`, `penUpMm`, `penLifts`, `passes`), laser cuts (`closedCount`, `openCount`, `cutLengthMm`,
@@ -124,9 +129,9 @@ To respect agent context windows, `inspect` supports three token-budgeted tiers:
 reporting canvas box, anchors summary, node counts, `bboxKind` summary, and unresolved targets), `anchors` (summarizing
 `<Repeat>` runs like `#slant-row-0..9`), and `nodes` (expanding only the queried subtree with full `stableKey`,
 `fillable`, `strokeWidthLocked`, optional `strokeWidthParam`, boxes, and `bboxKind`). `scene` exposes resolved
-`<Handle />` positions and guides for static and single-variant trees while solver callbacks stay in `matrix`. The CLI
-and root facade route `inspect INPUT matrix` directly to `matrix` so static SVG inspection stays independent of
-parametric execution.
+`<Handle />` positions and guides for parametric renders while solver callbacks stay in `matrix`. The CLI and root
+facade route `inspect INPUT matrix` directly to `matrix` so static SVG inspection stays independent of parametric
+execution.
 
 ## Policy, Check, and Finding
 
@@ -166,13 +171,16 @@ validation:
   Each relation accepts only its own fields.
 
   - `perpendicularPitch` requires `basis` (`"centerline"` or `"ink"`), finite `nominalMm > 0`, and finite
-    `toleranceMm >= 0`. Reject `axis`, `box`, and `minMm`.
+    `toleranceMm >= 0`. Reject `axis`, `box`, and `minMm`. Fail if the selected segments do not form a parallel family
+    with at least two distinct lines. Report each successive `pitch` gap. Every gap must satisfy
+    `abs(gap - nominalMm) <= toleranceMm` at full precision.
   - `equalSpacing` requires `axis` (`"x"` or `"y"`) and finite `toleranceMm >= 0`. Reject `basis`, `box`, `nominalMm`,
     and `minMm`. Use `spacing(a, axis)` to obtain at least two successive gaps. Report the largest gap minus the
     smallest gap in millimeters in `Finding.measured`. Compare at full precision. The Check passes if this range is at
     most `toleranceMm`. For gaps of 10 and 10.015 mm, the range is 0.015 mm, which fails at 0.01 mm.
   - `minInkClearance` requires `basis` equal to `"ink"`, `box` (`"inner"`, `"trim"`, or `"bleed"`), and finite `minMm`.
-    Reject `axis`, `nominalMm`, and `toleranceMm`.
+    Reject `axis`, `nominalMm`, and `toleranceMm`. Report the smallest signed ink clearance across the selection. Pass
+    if it is at least `minMm` at full precision.
 
   Every saved Check runs per scene (including on every cell under `--matrix`) and emits `pass`, `fail`, or `needs-dom`.
   Reject duplicate `id` values within one file, across repeated `--checks` files, or colliding with any active `Policy`
@@ -195,7 +203,7 @@ validation:
         "id": "dot-spacing",
         "title": "Keep horizontal dot spacing equal",
         "relation": "equalSpacing",
-        "targets": { "kind": "fixed", "keys": ["#dot-0", "#dot-1", "#dot-2"] },
+        "targets": { "kind": "fixed", "keys": ["#dot-1", "#dot-2", "#dot-3"] },
         "axis": "x",
         "toleranceMm": 0.01
       },
@@ -232,8 +240,8 @@ Otherwise only clearing the Finding qualifies.
 1. The original `Finding` improves or clears.
 2. Every active `Lock` holds.
 3. Every affected Drawing and Matrix Check runs. The repair causes no new failures.
-4. No required measurement is `needs-dom`. Combined `--fix` patches re-verify together against the final state, bound to
-   the evaluated revision and target `Variant` set.
+4. All required measurements and both output digests are available. Combined `--fix` patches re-verify together against
+   the final state, bound to the evaluated revision and target `Variant` set.
 
 For combined repairs, compare writes to the same input on the same owner. A cell owns its local Params, Profile
 selection, and Style overrides. Identify it by its original `variantId`. A shared assembly Param belongs to the
@@ -243,19 +251,22 @@ parts cannot assign those values to the same shared `width`.
 
 ## Lock
 
-A `Lock` protects confirmed work against unintended drift (reported as `lock-violation` in `SemanticDiff` and `verify`):
+A `Lock` protects confirmed work against unintended drift. Both `SemanticDiff` and `verify` report a proven breach as
+`lock-violation`.
 
 The caller supplies `audit` with a `SceneSnapshot` and the corresponding `Provenance` as separate parts of the baseline.
 The snapshot contains ordered, full-precision document geometry, topology, placement keys, and resolved Style. The
 caller can also supply immutable inputs that reproduce both parts. A target string alone cannot establish a baseline.
 For `verify --lock`, supply the reference with `--baseline`. For `diff`, side A supplies it. Report `missing-baseline`
-if the available evidence cannot establish the requested Lock.
+if side A lacks the target, its Provenance, or the evidence needed for that Lock. A bare snapshot or reopened SVG alone
+cannot supply Provenance. If side B lacks a required measurement or digest, report incomplete coverage. An observed
+removal or ambiguous match on side B is a violation.
 
 - **Element.** A `stableKey` such as `#frame` protects the element and its descendants. Compare corresponding geometric
   points, including control points, in document millimeters before display rounding. Use the largest Euclidean
   displacement. At most 0.01 mm passes. A 0.011 mm move fails. Compare path commands, arc flags, and connectivity as
-  topology. Changed topology fails even at equal bounds. Compare arc centers and axis vectors as geometry. Missing,
-  removed, or ambiguously matched targets fail. Appearance changes alone pass.
+  topology. Changed topology fails even at equal bounds. Compare arc centers and axis vectors as geometry. Appearance
+  changes alone pass.
 - **Variant.** A `variantId` protects that cell against any change to either full digest. Resolve the same ID on both
   sides of a Matrix comparison. Comparing two different cells never substitutes one for the other.
 - **Scoped element.** A `variantId` followed by the `stableKey`, such as `front#cut_outline` or `front/svg/path[0]`,
@@ -267,12 +278,12 @@ if the available evidence cannot establish the requested Lock.
 Semantic comparison runs against side `A` as baseline in four modes:
 
 1. **`variant`:** Compare two variants `A` and `B` inside a `Matrix` in physical document coordinates.
-2. **`baseline`:** Compare current output against a stored `Scene` snapshot, saved SVG, Git revision, or replayable
-   `Variant` plus the original source and dependencies. A saved SVG supplies only recoverable evidence. Return
-   `missing-baseline` for a bare hash or for missing data required by a requested Lock.
+2. **`baseline`:** Compare current output against another render, a stored `SceneSnapshot`, saved SVG, Git revision, or
+   replayable `Variant` plus the original source and dependencies. A saved SVG supplies only recoverable evidence.
+   Return `missing-baseline` for a bare hash or for missing data required by a requested Lock.
 3. **`sequence`:** Step across consecutive ordered members of a `Matrix`.
-4. **`inkscape`:** Compare a `Drawing` output against an external Inkscape or Adobe Illustrator SVG ingested via
-   `Derender`.
+4. **`inkscape`:** Compare two documents when either or both are external SVGs ingested via `Derender`. An explicit
+   baseline takes precedence over this mode.
 
 The `SemanticDiff` result provides:
 
@@ -355,9 +366,9 @@ qualify for `vary`. Literal numeric enums stay discrete. Enforce this rule at ru
 | `target` / `canvas` / `variant` | Active scope                                | Source identity, sheet dimensions and active unit, optional effective Variant with Provenance                                                                                                                                                                                                                                                                                        |
 | `draft`                         | Single `Draft`                              | Smoothed freehand strokes (semantic inks `guide`, `angle`, `fill`, optional `pressure` and `tiltDeg`), grid-snapped seed shapes, and `underlay` calibration (`translateMm`, `scale`, `rotationDeg`, point pairs, or 4-corner homography, `dpiHint`, `multiply`, `cleanScan`)                                                                                                         |
 | `review`                        | Single `Review`                             | Freehand marks, rectified `Proof` captures, or imported vector strokes (`.rm`), box regions with `SceneSnapshot` hits, stateful `open` or `resolved` pins (`stableKey`, `bboxMm`, `source`), `Name #id` suggestions, `<use>` candidate disambiguation context, and draft or confirmed data-only spatial constraint intents (`perpendicularPitch`, `equalSpacing`, `minInkClearance`) |
-| `measurements`                  | Any tool                                    | Explicit caliper segments (`fromMm`, `toMm`, `distanceMm`, `angleDeg`, optional `basis: "centerline"                                                                                                                                                                                                                                                                                 | "ink"`, `kind: "segment" | "pitch"`, and linked `checkProposal`) attached to the prompt |
+| `measurements`                  | Any tool                                    | Caliper segments (`fromMm`, `toMm`, `distanceMm`, `angleDeg`), optional `basis` (`centerline` or `ink`), `kind` (`segment` or `pitch`), and linked `checkProposal`                                                                                                                                                                                                                   |
 | `matrixScope`                   | Matrix cockpit (`Pick`, `+Vary`, `+Rule`)   | Selected `scopeVariants[]`, proposed `Axis` sweeps, and `Rule` text changes with word diffs                                                                                                                                                                                                                                                                                          |
-| `diffIntent`                    | Diff cockpit (`Pick Δ`, `Region`, `Decide`) | `a` and `b` target identities, picked `stableKey` `keys[]`, `regions[]` (`side`, `xMm`, `yMm`, `wMm`, `hMm` in trim-relative document millimeters), and `intent` (`style-only`, `revert-delta`, `keep-a`, `accept-b`)                                                                                                                                                                |
+| `diffIntent`                    | Diff cockpit (`Pick Δ`, `Region`, `Decide`) | `a` and `b` target identities, `keys[]` (`side`, `stableKey`), `regions[]` (`side`, `xMm`, `yMm`, `wMm`, `hMm` in trim-relative document millimeters), and `intent` (`style-only`, `revert-delta`, `keep-a`, `accept-b`)                                                                                                                                                             |
 | `locks`                         | Matrix / Diff / Single                      | Active `Lock` entries (`<stableKey>`, `<variantId>`, or `<variantId><stableKey>`, such as `#frame`, `front`, or `front#cut_outline`)                                                                                                                                                                                                                                                 |
 | `liveAttention`                 | Live pointer and selection                  | Latest `LiveAttention` snapshot (`surface`, `cursorMm`, `penHoverMm`, `hoveredStableKey`, active selections, open `questionPin` reply context, and optional `deskStream`)                                                                                                                                                                                                            |
 | `directives`                    | Prompt & attachments                        | User directives, voice transcripts, and pinned `Param`, scene, `Finding`, `Variant`, or presentation-frame items                                                                                                                                                                                                                                                                     |
@@ -365,9 +376,10 @@ qualify for `vary`. Literal numeric enums stay discrete. Enforce this rule at ru
 Feedback carries `surface` and `revision`. Use `target` for the active source identity (`{ drawing }`,
 `{ matrix, variantId }`, `{ matrix }`, or `{ svg }`), `canvas` for sheet dimensions, and `variant` for optional full
 effective inputs and Provenance. In a Diff, bind each `diffIntent` pick or region to side `A` or `B` even when both
-sides share a `stableKey`. Hosts keep the approved scope and baseline, so an agent packet cannot broaden scope. Keep pin
-resolution (`open` or `resolved`) independent of `detached`. On lost or ambiguous correspondence retain the original
-key, text, and any available box and source. Never infer a new target from a source line alone.
+sides share a `stableKey`. Each `keys` entry is `{ side, stableKey }`. Reject a missing side. Hosts keep the approved
+scope and baseline, so an agent packet cannot broaden scope. Keep pin resolution (`open` or `resolved`) independent of
+`detached`. On lost or ambiguous correspondence retain the original key, text, and any available box and source. Never
+infer a new target from a source line alone.
 
 `underlay` is source-agnostic across scanned files, clipboard images, overhead camera frames, public URLs, and local
 watch folders. Client ingestion stays outside Moyo core protocol dependencies. Local bridges pass file references
@@ -389,12 +401,15 @@ primitives in trim-relative document millimeters without changing TSX source, ex
 
 Each packet carries a host-scoped `id`, `surface`, base `revision`, and `primitives`. Include the active `target` for a
 Drawing, external SVG, or cell, and a `side` for a Diff. A blank Draft can display unbound annotations. Hosts discard
-stale updates. A ghost proposes a single-cell Variant patch, an ordered list of Matrix cell IDs and patches for one
-Matrix revision, or a saved Check patch. Reject duplicate or unknown cell IDs and conflicting single-cell and batch
-forms. On explicit Apply, recompute the combined result under the current Locks, Checks, and anti-relaxation provenance
-rules. If a single required Lock fails on a batch Apply, commit none of the cells. For a repair, require the original
-Finding to improve or clear. For a design alternative without a Finding, require the other three safety conditions.
-Apply never edits source. Hosts expose `iris.overlay` operations to push, update, toggle, or clear an entry by ID.
+stale updates. For a ghost that edits inputs, use `patch` for one Variant or `cells` for an ordered list of
+`{ variantId, patch }` entries under a `{ matrix }` target. Use the [suggestion patch](#policy-check-and-finding) shape.
+Reject empty batches, duplicate or unknown cell IDs, and conflicting single-cell and batch forms. Resolve shared inputs
+by owner under the same rules as repairs. Reject a change that affects a cell outside the approved scope. Keep saved
+Check edits separate. Bind approval to the current revision, candidate, scope, and preview. Any change cancels approval.
+On explicit Apply, recompute the combined result under the current Locks, Checks, and anti-relaxation provenance rules.
+If a required Lock or Check fails on a batch Apply, commit none of the cells. For a repair, require the original Finding
+to improve or clear. For a design alternative without a Finding, require the other three safety conditions. Apply never
+edits source. Hosts expose `iris.overlay` operations to push, update, toggle, or clear an entry by ID.
 
 ## Live attention stream (`LiveAttention`)
 
@@ -458,9 +473,29 @@ points. Missing assets retain their calibration.
     "a": { "matrix": "laser-box.matrix.tsx", "variantId": "front" },
     "b": { "matrix": "laser-box.matrix.tsx", "variantId": "left" },
     "intent": "keep-a",
-    "keys": ["#cut_outline"],
+    "keys": [{ "side": "A", "stableKey": "#cut_outline" }],
     "regions": [{ "side": "A", "xMm": 10, "yMm": 8, "wMm": 15, "hMm": 12 }]
   }
+}
+```
+
+```json
+{
+  "schemaVersion": "moyo.overlay/1",
+  "id": "o2",
+  "surface": "matrix",
+  "revision": "r3b",
+  "target": { "matrix": "laser-box.matrix.tsx" },
+  "primitives": [
+    {
+      "kind": "ghost",
+      "id": "A",
+      "cells": [
+        { "variantId": "front", "patch": { "params": { "width": 130 } } },
+        { "variantId": "left", "patch": { "params": { "width": 130 } } }
+      ]
+    }
+  ]
 }
 ```
 

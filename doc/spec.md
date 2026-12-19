@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-17
+updated: 2026-12-19
 ---
 
 # Moyo specification
@@ -22,19 +22,20 @@ Read this overview for module boundaries and canonical vocabulary. Then read the
 ## Core design boundaries
 
 1. **Zero-React 1:1 W3C SVG:** A custom `jsx-runtime` compiles TSX tags directly to plain `VNode` structures without
-   React DOM or Fiber. SVG attributes keep exact W3C SVG spelling (`stroke-width`, `viewBox`, `inkscape:label`).
+   React DOM or Fiber. SVG attributes keep their W3C spelling (`stroke-width`, `viewBox`). A `Dialect` can add
+   namespaced attributes such as `inkscape:label`.
 2. **Zero pollution:** `exportSVG(vnode)` writes pure W3C SVG with zero synthetic node IDs and zero `data-moyo-*`
    markers. Browser inspectors map DOM elements to per-occurrence `NodeMeta` in memory through
    `WeakMap<SVGElement, NodeMeta>`.
-3. **Honest geometry and style split:** Any value that affects point or coordinate computation belongs in `Params` and
-   can alter `geometryHash`. Appearance values outside coordinate math belong in `Style` or `Profile` and alter only
-   `styleHash`.
+3. **Geometry and appearance.** Adjustable inputs to coordinate math belong in `Params`. Authored
+   [font and text positioning rules](spec/drawing.md#typed-style-and-hoisting) also affect `geometryHash`. Editable
+   `Style` overrides and `Profile` switches affect only `styleHash`.
 4. **Pure engine versus companion workbench:** Moyo runs identically in Node CLI and browser hosts without UI
    dependencies. Interactive editors, `Draft` or `Review` layers, agent bridge hosting, and hardware `Device` adapters
    live in the companion `iris` workbench.
-5. **Trusted code versus untrusted SVG data:** TSX `Drawing` modules, imported TypeScript modules, Git baselines, and
-   file `Policy` modules are trusted executable code. The host authorizes those inputs. External SVG files ingested
-   through `Derender` stay strictly on the untrusted data path.
+5. **Input trust.** The host authorizes executable `Drawing`, `Matrix`, and `Policy` modules and their dependencies. The
+   same rule applies to code from Git. External SVG always enters through `Derender`. A saved `Variant` cannot authorize
+   its own source.
 6. **Readable source.** Authors can write and edit a [Drawing in TSX](spec/drawing.md#authoring-in-tsx) directly. Keep
    the construction visible, from named dimensions to the layers and repeated shapes they control.
 7. **Canonical formatting.** Moyo emits deterministic, human-readable SVG, CSS, TSX, and JSON. The library owns
