@@ -6,6 +6,7 @@ import * as dev from "moyo/jsx-dev-runtime";
 import * as core from "moyo/core";
 import * as geometry from "moyo/geometry";
 import * as matrix from "moyo/matrix";
+import * as audit from "moyo/audit";
 import * as canvas from "moyo/canvas";
 import * as component from "moyo/component";
 import * as derender from "moyo/derender";
@@ -53,6 +54,7 @@ const modules = {
   "moyo/core": core,
   "moyo/geometry": geometry,
   "moyo/matrix": matrix,
+  "moyo/audit": audit,
   "moyo/canvas": canvas,
   "moyo/component": component,
   "moyo/derender": derender,

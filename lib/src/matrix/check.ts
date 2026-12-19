@@ -1,0 +1,49 @@
+import type { Decoded, JSONValue } from "../core/codec.js";
+import type { Profile } from "../core/index.js";
+import type { Scene } from "../scene/index.js";
+import type { Schema, Values } from "./param.js";
+import type { patch } from "./schema.js";
+
+export type Inspection<P = Values<Schema>> = Readonly<{ params: P; scene: Scene; style: Profile }>;
+export type CellInspection = Inspection & Readonly<{ variantId: string; profile: string | null }>;
+type Suggestion = Readonly<{ label: string; patch: Decoded<typeof patch> }>;
+
+export type Result = Readonly<{
+  status: "pass" | "warn" | "fail" | "needs-dom";
+  measured: Readonly<{ value: number | readonly number[] | null; unit: string }>;
+  targets: readonly string[];
+  detail: string;
+  suggest?: readonly Suggestion[];
+}>;
+
+export type Finding = Omit<Result, "suggest"> &
+  Readonly<{
+    id: string;
+    checkId: string;
+    scope: "scene" | "matrix";
+    title: string;
+    suggest?: readonly (Suggestion & { readonly safe: boolean })[];
+  }>;
+
+export type Declaration = Readonly<{
+  id: string;
+  title: string;
+  scope: "scene" | "matrix";
+  thresholds?: Readonly<Record<string, JSONValue>>;
+}>;
+export type SceneCheck<P = Values<Schema>> = Declaration & {
+  readonly scope: "scene";
+  run(input: Inspection<P>): Result;
+};
+export type Check =
+  | SceneCheck
+  | (Declaration & {
+      readonly scope: "matrix";
+      run(cells: readonly CellInspection[]): Result;
+    });
+export type Changes = Readonly<{ add?: readonly Check[]; override?: readonly Check[]; disable?: readonly string[] }>;
+export type Policy = Readonly<{
+  checks: readonly Check[];
+  relaxedFrom: readonly (Declaration & { operation: "override" | "disable" })[];
+  extend: (changes: Changes) => Policy;
+}>;

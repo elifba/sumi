@@ -26,6 +26,7 @@
     "./core": "./.local/var/js/build/lib/core/index.js",
     "./geometry": "./.local/var/js/build/lib/geometry/index.js",
     "./matrix": "./.local/var/js/build/lib/matrix/index.js",
+    "./audit": "./.local/var/js/build/lib/audit/index.js",
     "./canvas": "./.local/var/js/build/lib/canvas/index.js",
     "./component": "./.local/var/js/build/lib/component/index.js",
     "./derender": {

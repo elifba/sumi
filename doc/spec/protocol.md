@@ -265,6 +265,16 @@ validation:
   }
   ```
 
+Import `check`, `policy`, `verify`, and `verifySet` from `moyo/audit`. A Check declares `id`, `title`, `scope`, optional
+`thresholds`, and a `run` method. Return `status`, `targets`, `detail`, and `measured: { value, unit }` from `run`. Use
+a number for one measurement, a list for successive gaps, or `null` for an unavailable measurement. The engine assigns
+the Finding ID. The callback can propose patches. Only the engine can certify them as safe.
+
+Use `policy(checks)` to create a Policy. To extend it, supply Checks in `add` or `override` and IDs in `disable`. Call
+`verify({ params, scene, style }, { checks, policy })` for each render. Use serialized Params and effective Style
+overrides. Call `verifySet(cells, policy)` once after all cells render. A single render lists the whole-set Check IDs in
+`uncertifiedChecks`.
+
 Use Check IDs as Policy keys. Reject duplicate additions, unknown overrides or disables, and conflicting operations. The
 default print Policy requires ink within bleed. The plotter Policy adds `noFill` to containment. The laser Policy
 requires containment and zero duplicate segments. Device-specific thresholds require explicit values in the Policy.

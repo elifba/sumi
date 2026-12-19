@@ -3,6 +3,7 @@ import type { Document, Profile } from "../core/index.js";
 import { drawing, isParametric, withOverrides, type Drawing, type Render } from "./drawing.js";
 import { parameters, type Schema, type Values } from "./param.js";
 import { parameter, patch, validateStyle, variantId } from "./schema.js";
+import type { Policy, SceneCheck } from "./check.js";
 
 type Value = Decoded<typeof parameter>;
 type Row = Readonly<Record<string, Value | null>> & { readonly profile: string | null };
@@ -28,6 +29,7 @@ export function rule<R>(id: string, spec: Omit<Rule<R>, "id">): Rule<R> {
 }
 
 type Options<R, D extends Params> = {
+  policy?: Policy;
   axes?: Readonly<Record<string, Choices<Value>>>;
   sharedSummary?: string;
   derive?: (row: R) => D;
@@ -52,6 +54,8 @@ export type Cell = Readonly<{
   renderOrderIndex: number;
   row: Row;
   schema: Schema;
+  checks: readonly SceneCheck[];
+  policy?: Policy;
   resolve: (edits?: Patch, saved?: Selection) => Selection;
   render: (selection: Selection) => Document;
 }>;
@@ -63,7 +67,7 @@ type Expansion = Readonly<{
   rules: readonly { id: string; title?: string; intent: string; targets: string[] }[];
   cells: readonly Cell[];
 }>;
-export type Matrix = Readonly<{ kind: Kind; expand: (limit?: number) => Expansion }>;
+export type Matrix = Readonly<{ kind: Kind; policy?: Policy; expand: (limit?: number) => Expansion }>;
 const matrices = new WeakSet<object>();
 export function isMatrix(value: unknown): value is Matrix {
   return typeof value === "object" && value !== null && matrices.has(value);
@@ -95,7 +99,11 @@ export function matrix(config: (Single<Schema> | Group<Schema>) & Options<Row, {
   } else if (config.render) sources.push([null, drawing({ params: config.params, render: config.render })]);
   else if (isParametric(config.drawing)) sources.push([null, config.drawing]);
   if (!sources.length) throw new TypeError("Expected at least one Drawing.");
-  const result: Matrix = Object.freeze({ kind, expand: (limit = 10000) => expand(kind, sources, config, limit) });
+  const result: Matrix = Object.freeze({
+    kind,
+    ...(config.policy && { policy: config.policy }),
+    expand: (limit = 10000) => expand(kind, sources, config, limit),
+  });
   matrices.add(result);
   return result;
 }
@@ -209,6 +217,8 @@ function expand(kind: Kind, sources: [string | null, Drawing][], config: Options
         renderOrderIndex: cells.length,
         row,
         schema: item.params,
+        checks: item.checks,
+        ...(config.policy && { policy: config.policy }),
         resolve(edits, saved) {
           let current = row;
           let effective: Selection = { params, profile, style: {} };
