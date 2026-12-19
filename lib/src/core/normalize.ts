@@ -4,7 +4,16 @@ import { decimal, length, list } from "./number.js";
 import { declarations, isGeometric, paint, type Rule } from "./style.js";
 import { parsePath, type PathData } from "./path.js";
 import { attribute, tagName, type Tag } from "./vocabulary.js";
-import { imported, sources, iterations, type Document, type ElementNode, type NodeMeta, type VNode } from "./vnode.js";
+import {
+  element,
+  imported,
+  sources,
+  iterations,
+  type Document,
+  type ElementNode,
+  type NodeMeta,
+  type VNode,
+} from "./vnode.js";
 
 type Leaf = Extract<VNode, { text: string }>;
 export type Occurrence = {
@@ -248,6 +257,13 @@ function protect(node: Occurrence): void {
   Object.freeze(node);
 }
 
+function signature(node: Occurrence): unknown {
+  const values = Object.keys(node.attrs)
+    .toSorted()
+    .map((key) => [key, node.attrs[key], node.original.attrs[key]]);
+  return [node.tag, values, node.children.map((child) => (child.kind === "element" ? signature(child) : child))];
+}
+
 function normalize(
   original: ElementNode,
   precision: number,
@@ -257,6 +273,8 @@ function normalize(
   for (const [name, uri] of Object.entries(grammar.namespaces))
     if (original.attrs[name] !== uri) throw new TypeError(`Missing dialect namespace ${name}.`);
   const ids = new Map<string, Occurrence>();
+  const definitions = new Map<string, { node: Occurrence; rules: Rule[] }>();
+  const collected: Occurrence[] = [];
   const rules: Rule[] = [];
   const xlink = original.attrs["xmlns:xlink"];
   function visit(node: ElementNode, scope: string[], path: string): Occurrence {
@@ -318,16 +336,31 @@ function normalize(
         ...(bound?.param && { strokeWidthParam: bound.param }),
       },
     };
-    if (id) {
-      if (ids.has(id)) throw new TypeError(`Duplicate ID ${id}.`);
-      ids.set(id, result);
-    }
     const counts = new Map<string, number>();
     for (const child of node.children)
       if (child.kind === "element") counts.set(child.tag, (counts.get(child.tag) ?? 0) + 1);
     const seen = new Map<string, number>();
     for (const child of node.children) {
-      if (child.kind === "style") {
+      if (child.kind === "definition") {
+        if (!accepts(tag, "defs") || !accepts("defs", child.node.tag) || child.node.tag === "metadata")
+          throw new TypeError(`Cannot put a definition in <${tag}>.`);
+        const start = rules.length;
+        const position = collected.length;
+        const item = visit(child.node, childScope(child.node, childScope(child, scope)), "/svg/defs");
+        const key = item.attrs.id;
+        if (!key) throw new TypeError("Missing definition ID.");
+        const existing = definitions.get(key);
+        if (existing) {
+          if (
+            JSON.stringify([signature(item), rules.splice(start)]) !==
+            JSON.stringify([signature(existing.node), existing.rules])
+          )
+            throw new TypeError(`Conflicting definition ${key}.`);
+        } else {
+          definitions.set(key, { node: item, rules: rules.slice(start) });
+          collected.splice(position, 0, item);
+        }
+      } else if (child.kind === "style") {
         if (!accepts(tag, "style")) throw new TypeError(`Cannot put Style in <${tag}>.`);
         for (let [selector, block] of Object.entries(child.attrs)) {
           if (selector.startsWith("#")) selector = "#" + resolve(selector.slice(1), childScope(child, scope));
@@ -368,6 +401,25 @@ function normalize(
     return result;
   }
   const root = visit(original, [], "/svg");
+  if (definitions.size) {
+    let defs = root.children.find(
+      (child) => child.kind === "element" && child.tag === "defs" && !Object.keys(child.attrs).length,
+    );
+    if (defs?.kind !== "element") {
+      defs = visit(element("defs", {}), [], "/svg/defs");
+      root.children.unshift(defs);
+    }
+    for (const entry of collected) defs.children.push(entry);
+  }
+  function register(node: Occurrence): void {
+    const { id } = node.attrs;
+    if (id) {
+      if (ids.has(id)) throw new TypeError(`Duplicate ID ${id}.`);
+      ids.set(id, node);
+    }
+    for (const child of node.children) if (child.kind === "element") register(child);
+  }
+  register(root);
   checkReferences(root, ids);
   cascade(root, rules);
   return { precision, prolog, original, root, ids, rules, warnings: [] };

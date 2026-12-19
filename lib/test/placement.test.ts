@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Canvas, SVG, Tile, element, hashes, inspectScene, renderSVG } from "moyo";
-import { evaluate } from "moyo/derender";
+import { Canvas, SVG, Tile, def, element, hashes, inspectScene, renderSVG } from "moyo";
+import { evaluate, include } from "moyo/derender";
 
 const canvas = Canvas({ width: 210, height: 297 });
 function placements(id: string, width = 180) {
@@ -10,19 +10,22 @@ function placements(id: string, width = 180) {
       canvas,
       children: [
         element("defs", {
-          children: [
-            element("clipPath", { id, children: element("rect", { width, height: 240 }) }),
-            element("rect", { id: "shape", width: 29.734, height: 30 }),
-          ],
+          children: include(
+            '<svg xmlns:_="urn:test"><g style="display:none"><g id="shape" _:width="29.734"><path id="shape.outline" d="M0 0H29.734V30H0Z"/></g></g></svg>',
+            "#shape",
+          ),
         }),
         element("g", {
           id: "Main",
           transform: "translate(15 28.5) translate(0 5)",
-          children: element("g", {
-            id: "Tile",
-            "clip-path": "url(#" + id + ")",
-            children: Tile({ href: "#shape", rows: 8, cols: 7, dx: 29.734, dy: 30 }),
-          }),
+          children: [
+            def(element("clipPath", { id, children: element("rect", { width, height: 240 }) })),
+            element("g", {
+              id: "Tile",
+              "clip-path": "url(#" + id + ")",
+              children: Tile({ href: "#shape", rows: 8, cols: 7, dx: 29.734, dy: 30 }),
+            }),
+          ],
         }),
       ],
     }),
@@ -40,6 +43,7 @@ test("A crop resolves as geometry with a stable hash across ID changes", async (
   const scene = inspectScene(tree);
   const positions = scene.select("#shape");
   assert.equal(positions.length, 56);
+  assert.equal(scene.select("#shape.outline").length, 56);
   assert.equal(positions[0]?.geometryBboxMm?.y, 33.5);
   assert.equal(positions[0]?.geometryBboxMm?.x, 15);
   assert.equal(positions.at(-1)?.geometryBboxMm?.y, 243.5);

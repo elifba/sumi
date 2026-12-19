@@ -4,6 +4,7 @@ export {
   createElement,
   Fragment,
   element,
+  def,
   revise,
   XMLDecl,
   type Child,

@@ -82,7 +82,7 @@ export function source(input: Document, { target, keep }: Options = {}): string 
     imports = new Set(["Derender", "SVG"]);
   const lines = ["export default (", "  <Derender>"];
   function emit(node: VNode, indent: string): void {
-    if (node.kind === "style") throw new TypeError("Unexpected typed style.");
+    if (node.kind === "definition" || node.kind === "style") throw new TypeError("Expected imported SVG content.");
     if (node.kind === "text") {
       // A one-space literal alone is folded into JSX indentation by formatters.
       lines.push(node.text === " " ? indent + '{[" "]}' : expression(indent, "", node.text));

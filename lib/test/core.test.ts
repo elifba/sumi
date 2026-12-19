@@ -9,6 +9,9 @@ import {
   XMLDecl,
   Comment,
   createElement,
+  def,
+  element,
+  inspectScene,
   exportSVG,
   preRender,
   hashes,
@@ -154,4 +157,32 @@ test("Scene hashes include resolved references and ignore IDs, classes and ineff
   const painted = await scene("one", 1, "blue", "green");
   assert.notEqual(painted.styleHash, first.styleHash);
   assert.equal(painted.geometryHash, first.geometryHash);
+});
+
+test("Definitions resolve at the call site and hoist once before typed styles", () => {
+  const dot = def(jsx("circle", { id: "./dot", r: 1 }));
+  const pair = def(
+    element("g", {
+      id: "pair",
+      children: [dot, jsx("use", { href: "#./dot" }), dot, jsx("use", { href: "#./dot", x: 4 })],
+    }),
+  );
+  const doc = drawing([
+    jsx("defs", { children: jsx("path", { id: "line", d: "M0 0 L1 2" }) }),
+    Style({ rules: { "*": { fill: "blue" } } }),
+    jsx("g", { children: [pair, pair, jsx("use", { href: "#pair" })] }),
+  ]);
+  const svg = exportSVG(doc);
+  assert.equal(svg.match(/<defs>/g)?.length, 1);
+  assert.equal(svg.match(/id="pair_dot"/g)?.length, 1);
+  assert.ok(svg.indexOf('id="pair"') < svg.indexOf('id="pair_dot"'));
+  assert.ok(svg.indexOf("</defs>") < svg.indexOf("<style>"));
+  assert.equal(inspectScene(doc).select("#pair_dot").length, 2);
+  for (const side of ["left", "right"]) {
+    const tree = preRender(drawing(jsx("g", { id: side, children: [dot, jsx("use", { href: "#./dot" })] })));
+    assert.equal(tree.ids.get(side + "_dot")?.tag, "circle");
+  }
+  assert.throws(() => exportSVG(drawing([dot, def(jsx("circle", { id: "dot", r: 2 }))])), /Conflicting definition/);
+  assert.throws(() => exportSVG(drawing([dot, jsx("circle", { id: "dot", r: 1 })])), /Duplicate ID/);
+  assert.throws(() => def(jsx("circle", { r: 1 })), /ID/);
 });

@@ -21,6 +21,7 @@ export type ElementNode = Readonly<{
 }>;
 export type VNode =
   | ElementNode
+  | Readonly<{ kind: "definition"; node: ElementNode }>
   | Readonly<{ kind: "text" | "comment" | "cdata" | "xml-decl"; text: string }>
   | Readonly<{ kind: "style"; attrs: Rules }>;
 export type Document = VNode | readonly VNode[];
@@ -45,11 +46,22 @@ export function revise(
   return copy;
 }
 
+export function def(document: Document): VNode {
+  const node = "kind" in document ? document : document.length === 1 ? document[0] : undefined;
+  if (node?.kind !== "element" || typeof node.attrs.id !== "string" || !node.attrs.id)
+    throw new TypeError("Expected one definition with an ID.");
+  return Object.freeze({ kind: "definition", node });
+}
+
 export function iteration(children: Child, id: string | undefined, key: string): readonly VNode[] {
   return Fragment({ children }).map((node) => {
     const copy = Object.freeze({ ...node });
     const source = sources.get(node);
     if (source) sources.set(copy, source);
+    if (node.kind === "element" && copy.kind === "element") {
+      const evidence = imported.get(node);
+      if (evidence) imported.set(copy, evidence);
+    }
     iterations.set(copy, [{ id, key }, ...(iterations.get(node) ?? [])]);
     return copy;
   });

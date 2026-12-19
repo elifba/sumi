@@ -9,7 +9,13 @@ declare module "../core/vocabulary.js" {
 }
 
 function annotate(node: ElementNode): ElementNode {
-  const children = node.children.map((child) => (child.kind === "element" ? annotate(child) : child));
+  const children = node.children.map((child) => {
+    if (child.kind === "definition") {
+      const nested = annotate(child.node);
+      return nested === child.node ? child : Object.freeze({ ...child, node: nested });
+    }
+    return child.kind === "element" ? annotate(child) : child;
+  });
   const { layer } = node;
   if (!layer && children.every((child, i) => child === node.children[i])) return node;
   return revise(node, {
