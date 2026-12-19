@@ -82,6 +82,10 @@ export function coordinates(canvas: Canvas, localToMm: Affine): SceneCanvas {
   });
 }
 
+export function trimSize({ trim, unit }: Pick<Canvas, "trim" | "unit">) {
+  return { width: convertUnit(trim.width, unit, "mm"), height: convertUnit(trim.height, unit, "mm") };
+}
+
 export function viewport(root: Occurrence, canvas: Canvas): Viewport {
   const mm = convertUnit(1, canvas.unit, "mm");
   const { width, height } = canvas.bleed;

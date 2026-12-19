@@ -323,6 +323,10 @@ parts cannot assign those values to the same shared `width`.
 A `Lock` protects confirmed work against unintended drift. Both `SemanticDiff` and `verify` report a proven breach as
 `lock-violation`.
 
+Call `diff(a, b, { locks: ["#frame"] })` from `moyo/audit` to check an element. Each side contains
+`{ snapshot, provenance }`. Use `null` for unavailable Provenance. The library throws `MissingBaseline` if side A cannot
+establish a requested Lock. An unguarded comparison accepts two snapshots without Provenance.
+
 The caller supplies `audit` with a `SceneSnapshot` and the corresponding `Provenance` as separate parts of the baseline.
 The snapshot contains ordered, full-precision document geometry, topology, placement keys, and resolved Style. The
 caller can also supply immutable inputs that reproduce both parts. A target string alone cannot establish a baseline.
@@ -354,8 +358,12 @@ Semantic comparison runs against side `A` as baseline in four modes:
 4. **`inkscape`:** Compare two documents when either or both are external SVGs ingested via `Derender`. An explicit
    baseline takes precedence over this mode.
 
+Pass the mode in the optional third argument of `diff(a, b, { mode, locks })`. The defaults are `"baseline"` and an
+empty Lock list. Call `decodeDiff(value)` from `moyo/audit` or `moyo/wire` to validate a parsed result.
+
 The `SemanticDiff` result provides:
 
+- `schemaVersion: "moyo.diff/1"` and the selected `mode`.
 - Top-level `verdict`: `lock-violation` (highest precedence), `incomplete`, `geometry-changed`, `style-only`, or
   `identical`.
 - Identity and size booleans: `sameGeometry`, `sameStyle`, and `sizeDiff`. Leave `sameGeometry` or `sameStyle` unset
@@ -368,6 +376,11 @@ The `SemanticDiff` result provides:
   unambiguous key correspondence.
 - `prevBboxMm` and `nextBboxMm` (`x`, `y`, `w`, `h`, or `null` when absent or `unknown`) on each delta record (`removed`
   has a null next box and `added` has a null previous box).
+
+Each delta list contains records with a `stableKey`. A key occurs in only one list. Keep side A document order for
+matched and removed records and side B order for additions. Use millimeters for `dx`, `dy`, `dw`, and `dh`. Each
+`styleOnlyChanged` record contains `before` and `after` objects with `stroke`, `fill`, and `strokeWidthMm`. Use `null`
+for each unavailable value. Give the reason for an unresolved comparison in `detail`.
 
 Classify matched geometry changes before Style changes. A pure translation goes in `moved`. Other geometry edits go in
 `geometryChanged`, even at identical bounds. Preserve simultaneous Style changes in the record's detail. Unmatched keys

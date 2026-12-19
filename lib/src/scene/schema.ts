@@ -20,7 +20,7 @@ const point = object({ x: finite, y: finite });
 const positive: Guard<number> = (value, path): value is number => finite(value, path) && value > 0;
 const size: Guard<number> = (value, path): value is number => finite(value, path) && value >= 0;
 const rect = object({ x: finite, y: finite, width: positive, height: positive });
-const box = nullable(object({ x: finite, y: finite, w: size, h: size }));
+export const box = nullable(object({ x: finite, y: finite, w: size, h: size }));
 const kind = oneOf("analytic", "dom", "unknown");
 const six = list(finite, 6);
 const affine: Guard<Affine> = (value, path): value is Affine => six(value, path);

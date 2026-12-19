@@ -5,7 +5,8 @@ import { solveHandle } from "moyo/matrix";
 import { exportSVG, preRender } from "moyo/core";
 import { canvasOf } from "moyo/component";
 import { hashes, inspectScene } from "moyo/scene";
-import { decodeScene, type SceneSnapshot } from "moyo/wire";
+import { diff } from "moyo/audit";
+import { decodeScene, decodeDiff, type SceneSnapshot, type SemanticDiff } from "moyo/wire";
 
 export { decompile } from "moyo/derender";
 export { decodeVariant } from "moyo/wire";
@@ -24,6 +25,12 @@ export const guideHashes = hashes(guide, canvasOf(guide.original));
 const scene = inspectScene(guide, canvasOf(guide.original));
 export const inventory = scene.inventory();
 export const snapshot: SceneSnapshot = decodeScene(JSON.parse(JSON.stringify(scene.snapshot())));
+const filled = preRender(sheet.render({}, "filled"));
+const comparison = diff(
+  { snapshot, provenance: null },
+  { snapshot: inspectScene(filled, canvasOf(filled.original)).snapshot(), provenance: null },
+);
+export const changes: SemanticDiff = decodeDiff(JSON.parse(JSON.stringify(comparison)));
 const tree = preRender(drawing);
 export const digests = hashes(tree, canvasOf(tree.original));
 export const gaps = inspectScene(tree, canvasOf(tree.original)).distance("#dot-1", "#dot-2");

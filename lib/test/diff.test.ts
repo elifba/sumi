@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Canvas, SVG, element, inspectScene, renderSVG, type Child } from "moyo";
+import { diff, MissingBaseline, type Side } from "moyo/audit";
+import { decodeDiff, type Provenance } from "moyo/wire";
+
+const canvas = Canvas({ width: 100, height: 50 });
+const provenance = {
+  matrix: "pair.tsx",
+  variantId: "front",
+  renderOrderIndex: 0,
+  inputsSha256: "1".repeat(64),
+  geometryHash: "2".repeat(64),
+  styleHash: "3".repeat(64),
+  moyoVersion: "0.1.0",
+} satisfies Provenance;
+function side(children: Child, sheet = canvas): Side {
+  const snapshot = inspectScene(SVG({ canvas: sheet, children })).snapshot();
+  return { snapshot, provenance };
+}
+function line(dx = 0, dy = 0, stroke = "black") {
+  return side(
+    element("g", {
+      id: "frame",
+      children: element("line", { id: "cut", x1: 1 + dx, y1: 1 + dy, x2: 5 + dx, y2: 5 + dy, stroke }),
+    }),
+  );
+}
+const locks = ["#cut", "front#frame"];
+
+test("Element Locks compare descendant motion in millimeters, independently of paint and rounded output", () => {
+  const a = line();
+  for (const x of [0.009, 0.01, 0.011]) {
+    const report = diff(a, line(x), { locks });
+    assert.equal(report.verdict, x > 0.01 ? "lock-violation" : "geometry-changed");
+    assert.equal(report.moved.length, 3);
+    assert.ok(report.moved.every((d) => Math.abs(d.dx - x) < 1e-12 && d.dy === 0));
+  }
+  assert.deepEqual(
+    diff(a, line(0.008, 0.008), { locks }).lockViolations,
+    locks.map((target) => ({ target, reason: "moved" })),
+  );
+  const paint = diff(a, line(0, 0, "red"), { locks });
+  assert.equal(paint.verdict, "style-only");
+  assert.equal(paint.styleOnlyChanged[0]?.after.stroke, "red");
+  assert.equal(paint.sameGeometry, true);
+  assert.match(diff(a, line(1, 2, "red")).moved.at(-1)?.detail ?? "", /Style/);
+  const diagonal = side(element("line", { id: "cut", x1: 1, y1: 5, x2: 5, y2: 1, stroke: "black" }));
+  const result = diff(a, diagonal, { locks });
+  const cut = result.geometryChanged.find((d) => d.stableKey === "#cut");
+  assert.ok(cut);
+  assert.deepEqual(cut.prevBboxMm, cut.nextBboxMm);
+  assert.deepEqual(result.lockViolations, [
+    { target: "#cut", reason: "geometry-changed" },
+    { target: "front#frame", reason: "removed" },
+  ]);
+});
+
+function path(d: string) {
+  return renderSVG(SVG({ canvas, children: element("path", { id: "p", transform: "scale(1000)", d }) }));
+}
+
+test("Path evidence compares topology, arc flags and control points before rounding", () => {
+  const a = path("M0 0 C0.01 0 0.02 0 0.03 0");
+  const b = path("M0 0 C0.01004 0 0.02 0 0.03 0");
+  assert.equal(a.svg, b.svg);
+  const input = (tree: typeof a) => ({ snapshot: inspectScene(tree).snapshot(), provenance });
+  const options = { locks: ["#p"] };
+  assert.equal(diff(input(a), input(b), options).verdict, "lock-violation");
+  for (const [first, last] of [
+    ["M0 0 L1 0", "M0 0 H1"],
+    ["M0 0 L1 0 L2 0", "M0 0 L1 0 M1 0 L2 0"],
+    ["M0 0 A1 1 0 0 1 2 0", "M0 0 A1 1 0 0 0 2 0"],
+  ] as const) {
+    assert.equal(diff(input(path(first)), input(path(last)), options).lockViolations[0]?.reason, "geometry-changed");
+  }
+});
+
+test("Scoped Locks require the reference cell and use both full digests for a Variant", () => {
+  const a = line();
+  const options = { locks: ["front"] };
+  assert.throws(() => diff(a, a, { locks: ["back#cut"] }), MissingBaseline);
+  assert.throws(() => diff(a, a, { locks: ["#absent"] }), MissingBaseline);
+  assert.throws(() => diff({ ...a, provenance: null }, a, { locks }), MissingBaseline);
+  assert.throws(() => diff(a, { ...a, provenance: { ...provenance, variantId: "back" } }, options), /same Matrix cell/);
+  assert.equal(diff(a, { ...a, provenance: null }, options).verdict, "incomplete");
+  const reordered = { ...a, provenance: { ...provenance, renderOrderIndex: 2 } };
+  assert.equal(diff(a, reordered, options).verdict, "identical");
+  for (const key of ["geometryHash", "styleHash"] as const) {
+    const changed = { ...a, provenance: { ...provenance, [key]: provenance[key].slice(0, -1) + "f" } };
+    const drift = diff(a, changed);
+    assert.equal(drift.verdict, "incomplete");
+    assert.equal(drift.unresolved[0]?.stableKey, "/svg");
+    assert.equal(
+      diff(a, changed, options).lockViolations[0]?.reason,
+      key === "styleHash" ? "style-changed" : "geometry-changed",
+    );
+  }
+});
+
+test("Unresolved metrics and ambiguous anonymous keys take precedence over equal digests", () => {
+  const text = side(element("text", { id: "label", children: "Hi" }));
+  const unknown = diff(text, text);
+  assert.equal(unknown.verdict, "incomplete");
+  assert.equal(unknown.unresolved.length, 2);
+  assert.ok(!("sameGeometry" in unknown));
+  assert.throws(() => diff(text, text, { locks: ["#label"] }), MissingBaseline);
+  const missing = line();
+  const node = missing.snapshot.nodes.at(-1);
+  assert.ok(node);
+  node.pointsMm = [];
+  assert.equal(diff(line(), missing, { locks }).verdict, "incomplete");
+  const dots = (...positions: number[]) => side(positions.map((cx) => element("circle", { cx, cy: 5, r: 1 })));
+  const target = "/svg/circle[0]";
+  assert.equal(diff(dots(3, 5), dots(3.009, 5.009), { locks: [target] }).verdict, "geometry-changed");
+  assert.equal(diff(dots(3, 5), dots(5, 3), { locks: [target] }).lockViolations[0]?.reason, "ambiguous");
+  const report = diff(dots(3, 5), dots(1, 3, 5), { locks: [target] });
+  assert.equal(report.verdict, "lock-violation");
+  assert.equal(report.lockViolations[0]?.reason, "ambiguous");
+  assert.ok(report.unresolved.some((d) => d.stableKey === target));
+});
+
+test("A proven descendant breach survives missing evidence elsewhere in the group", () => {
+  const fixed = element("circle", { id: "second", cx: 10, cy: 5, r: 1 });
+  const pair = (x: number) =>
+    side(
+      element("g", {
+        id: "frame",
+        children: [element("circle", { id: "first", cx: x, cy: 5, r: 1 }), fixed],
+      }),
+    );
+  const b = pair(3);
+  const second = b.snapshot.nodes.at(-1);
+  assert.ok(second);
+  second.pointsMm = [];
+  const report = diff(pair(2), b, { locks: ["#frame"] });
+  assert.equal(report.verdict, "lock-violation");
+  assert.equal(report.lockViolations[0]?.target, "#frame");
+  assert.ok(report.unresolved.some((delta) => delta.stableKey === "#second"));
+});
+
+test("Physical trim and a thousand translations survive the strict wire decoder", () => {
+  const many = (dx: number) =>
+    side(Array.from({ length: 1000 }, (_, i) => element("circle", { id: "c" + i, cx: i + dx, cy: 5, r: 1 })));
+  const report = diff(many(0), many(2), { mode: "sequence" });
+  assert.equal(report.moved.length, 1001);
+  assert.deepEqual(decodeDiff(JSON.parse(JSON.stringify(report))), report);
+  for (const invalid of [
+    { schemaVersion: "moyo.diff/2" },
+    { unknown: 1 },
+    { moved: [{ ...report.moved[0], dx: Infinity }] },
+    { moved: [report.moved[0], report.moved[0]] },
+    { verdict: "lock-violation" },
+  ])
+    assert.throws(() => decodeDiff({ ...report, ...invalid }));
+  assert.equal(diff(side([]), side([], Canvas({ width: 10, height: 5, unit: "cm" }))).sizeDiff, false);
+  assert.equal(diff(side([]), side([], Canvas({ width: 100, height: 51 }))).sizeDiff, true);
+});

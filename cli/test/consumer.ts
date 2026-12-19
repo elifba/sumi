@@ -133,6 +133,8 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.deepEqual(consumer.inventory, inventory);
     assert.equal(consumer.snapshot.schemaVersion, "moyo.scene/1");
     assert.equal(consumer.snapshot.nodes.length, 74);
+    assert.equal(consumer.changes.verdict, "style-only");
+    assert.equal(consumer.changes.styleOnlyChanged[0].stableKey, "#frame");
     assert.deepEqual(await consumer.guideHashes, guideHashes);
     const { geometryHash, styleHash } = result.provenance;
     assert.deepEqual(await consumer.digests, { geometryHash, styleHash });
@@ -391,6 +393,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
           copperplate: module.copperplate,
           inventory: module.inventory,
           snapshot: module.snapshot,
+          changes: module.changes,
           guideHashes: await module.guideHashes,
         };
       },
@@ -445,6 +448,8 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(rendered.copperplate, copperplate);
     assert.deepEqual(rendered.inventory, inventory);
     assert.equal(rendered.snapshot.nodes.length, 74);
+    assert.equal(rendered.changes.verdict, "style-only");
+    assert.equal(rendered.changes.styleOnlyChanged[0].after.fill, "#dbeafe");
     assert.equal(rendered.snapshot.nodes.at(-1).strokeWidthParam, "frameWidth");
     assert.deepEqual(rendered.guideHashes, guideHashes);
     const { geometryHash, styleHash } = result.provenance;
