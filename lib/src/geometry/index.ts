@@ -1,3 +1,4 @@
+export { apply, compose, rotate, translate, identity, type Affine } from "./affine.js";
 export { curveBounds } from "./curve.js";
 export { pitch } from "./pitch.js";
 export type Point = Readonly<{ x: number; y: number }>;

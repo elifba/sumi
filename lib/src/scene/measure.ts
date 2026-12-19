@@ -1,6 +1,16 @@
 import { convertUnit, type Canvas } from "../canvas/index.js";
 import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js";
-import { curveBounds, pitch, type Line } from "../geometry/index.js";
+import { transform, viewport } from "./transform.js";
+import {
+  apply,
+  compose,
+  translate,
+  curveBounds,
+  pitch,
+  type Affine,
+  type Line,
+  type Point,
+} from "../geometry/index.js";
 import { appearance } from "./paint.js";
 
 type Box = Readonly<{ x: number; y: number; w: number; h: number }>;
@@ -52,18 +62,21 @@ function matches(selector: string): (node: SceneNode) => boolean {
 
 export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene {
   const tree = "root" in input ? input : preRender(input);
-  const mm = convertUnit(1, canvas.unit, "mm");
+  const view = viewport(tree.root, canvas);
   const nodes: SceneNode[] = [];
   const strokes = new Map<SceneNode, Stroke[]>();
   function visit(
     node: Occurrence,
     prefix: string,
-    tx: number,
-    ty: number,
+    base: Affine,
     parent: Record<string, string>,
     hidden = false,
   ): SceneNode {
     const { tag, attrs, original } = node;
+    const map = transform(base, node);
+    const [a, b, c, d] = map;
+    const scale = Math.hypot(a, b);
+    const uniform = scale === Math.hypot(c, d) && a * c + b * d === 0;
     const paint = appearance(node, parent);
     if (node.strokeWidth !== undefined) paint["stroke-width"] = String(node.strokeWidth);
     hidden ||= paint.display === "none" || paint.opacity === "0";
@@ -85,16 +98,18 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     const lines: Stroke[] = [];
     strokes.set(record, lines);
     const size = (key: string, span: number) => local(original.attrs[key] ?? 0, span);
-    const x = (key: string) => tx + size(key, canvas.bleed.width) * mm;
-    const y = (key: string) => ty + size(key, canvas.bleed.height) * mm;
-    const weight =
-      local(paint["stroke-width"] ?? 1, Math.hypot(canvas.bleed.width, canvas.bleed.height) / Math.SQRT2) * mm;
+    const x = (key: string) => size(key, view.width);
+    const y = (key: string) => size(key, view.height);
+    const diagonal = Math.hypot(view.width, view.height) / Math.SQRT2;
+    const weight = local(paint["stroke-width"] ?? 1, diagonal) * scale;
     const outlined = !!paint.stroke && paint.stroke !== "none" && paint["stroke-opacity"] !== "0";
     const width = outlined ? weight : 0;
-    function segment(x1: number, y1: number, x2: number, y2: number): void {
+    function segment(from: Point, to: Point): void {
+      const { x: x1, y: y1 } = apply(map, from);
+      const { x: x2, y: y2 } = apply(map, to);
       const length = Math.hypot(x2 - x1, y2 - y1);
       if (!length) return;
-      lines.push({ from: { x: x1, y: y1 }, to: { x: x2, y: y2 }, width });
+      lines.push({ from: { x: x1, y: y1 }, to: { x: x2, y: y2 }, ...(uniform && { width }) });
       const box = bounds(x1, y1, x2, y2);
       record.geometryBboxMm = union(record.geometryBboxMm, box);
       if (outlined && width > 0) {
@@ -118,50 +133,55 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     }
     if (tag === "use" && href) {
       const target = tree.ids.get(href.slice(1));
-      if (target) include(visit(target, stableKey + "/", x("x"), y("y"), paint, hidden));
+      if (target) include(visit(target, stableKey + "/", compose(map, translate(x("x"), y("y"))), paint, hidden));
     } else if (tag === "svg" || tag === "g" || tag === "symbol") {
       for (const child of node.children)
         if (
           child.kind === "element" &&
           !["title", "desc", "metadata", "style", "symbol", "mask", "clipPath", "defs"].includes(child.tag)
         )
-          include(visit(child, prefix, tx, ty, paint, hidden));
+          include(visit(child, prefix, map, paint, hidden));
     } else {
       if (tag === "path" && node.path) {
         for (const { from, to, curve } of node.path.segments) {
-          if (!curve) segment(tx + from.x * mm, ty + from.y * mm, tx + to.x * mm, ty + to.y * mm);
+          if (!curve) segment(from, to);
           else {
-            const box = curveBounds(from, to, curve);
-            record.geometryBboxMm = union(record.geometryBboxMm, {
-              x: tx + box.x * mm,
-              y: ty + box.y * mm,
-              w: box.width * mm,
-              h: box.height * mm,
-            });
+            const { x: left, y: top, width: w, height: h } = curveBounds(from, to, curve, map);
+            record.geometryBboxMm = union(record.geometryBboxMm, { x: left, y: top, w, h });
             if (outlined) record.bboxKind.stroke = "unknown";
           }
         }
         if (node.path.segments.length > 1 && outlined) record.bboxKind.stroke = "unknown";
-      } else if (tag === "line") segment(x("x1"), y("y1"), x("x2"), y("y2"));
+      } else if (tag === "line") segment({ x: x("x1"), y: y("y1") }, { x: x("x2"), y: y("y2") });
       else if (tag === "rect" || tag === "circle" || tag === "ellipse") {
-        if (tag === "rect")
-          record.geometryBboxMm = {
-            x: x("x"),
-            y: y("y"),
-            w: size("width", canvas.bleed.width) * mm,
-            h: size("height", canvas.bleed.height) * mm,
-          };
-        else {
-          const radius = size("r", Math.hypot(canvas.bleed.width, canvas.bleed.height) / Math.SQRT2) * mm;
-          const rx = tag === "circle" ? radius : size("rx", canvas.bleed.width) * mm,
-            ry = tag === "circle" ? radius : size("ry", canvas.bleed.height) * mm;
-          record.geometryBboxMm = { x: x("cx") - rx, y: y("cy") - ry, w: 2 * rx, h: 2 * ry };
+        if (tag === "rect") {
+          const left = x("x"),
+            top = y("y"),
+            right = left + x("width"),
+            bottom = top + y("height");
+          for (const px of [left, right])
+            for (const py of [top, bottom]) {
+              const p = apply(map, { x: px, y: py });
+              record.geometryBboxMm = union(record.geometryBboxMm, { ...p, w: 0, h: 0 });
+            }
+          if ((a * b || c * d) && (attrs.rx || attrs.ry)) record.bboxKind.geometry = "unknown";
+        } else {
+          const radius = size("r", diagonal);
+          const rx = tag === "circle" ? radius : x("rx"),
+            ry = tag === "circle" ? radius : y("ry");
+          const center = apply(map, { x: x("cx"), y: y("cy") });
+          const dx = Math.hypot(a * rx, c * ry),
+            dy = Math.hypot(b * rx, d * ry);
+          record.geometryBboxMm = { x: center.x - dx, y: center.y - dy, w: 2 * dx, h: 2 * dy };
         }
-        const b = record.geometryBboxMm;
-        if (outlined && width > 0)
-          record.strokeBboxMm = { x: b.x - width / 2, y: b.y - width / 2, w: b.w + width, h: b.h + width };
+        const box = record.geometryBboxMm;
+        if (box && outlined && width > 0) {
+          if (tag === "rect" && (a * b || c * d)) record.bboxKind.stroke = "unknown";
+          record.strokeBboxMm = { x: box.x - width / 2, y: box.y - width / 2, w: box.w + width, h: box.h + width };
+        }
       } else record.bboxKind.geometry = "unknown";
       if (
+        (outlined && !uniform) ||
         !Number.isFinite(width) ||
         (paint["stroke-dasharray"] && paint["stroke-dasharray"] !== "none") ||
         (lines.length && paint["stroke-linecap"] && paint["stroke-linecap"] !== "butt")
@@ -172,7 +192,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         record.inkBboxMm = union(record.strokeBboxMm, filled ? record.geometryBboxMm : null);
       }
     }
-    if (attrs.transform || (tag === "svg" && node !== tree.root)) record.bboxKind.geometry = "unknown";
+    if (tag === "svg" && node !== tree.root) record.bboxKind.geometry = "unknown";
     if (record.geometryBboxMm && Object.values(record.geometryBboxMm).some((v) => !Number.isFinite(v)))
       record.bboxKind.geometry = "unknown";
     if (record.bboxKind.geometry === "unknown") {
@@ -187,7 +207,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     if (record.bboxKind.ink === "unknown") record.inkBboxMm = null;
     return record;
   }
-  visit(tree.root, "", -canvas.trim.x * mm, -canvas.trim.y * mm, {});
+  visit(tree.root, "", view.map, {});
   function select(selector: string): SceneNode[] {
     return nodes.filter(matches(selector));
   }

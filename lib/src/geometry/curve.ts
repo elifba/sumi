@@ -1,3 +1,4 @@
+import { apply, identity, type Affine } from "./affine.js";
 import type { Point, Rect } from "./index.js";
 
 type Bezier = { kind: "bezier"; first: Point; last: Point };
@@ -18,7 +19,7 @@ function range(a: number, b: number, c: number, d: number): [number, number] {
   return [Math.min(...values), Math.max(...values)];
 }
 
-function arcBounds(from: Point, to: Point, { rx, ry, angle, large, sweep }: Arc): Rect {
+function arcBounds(from: Point, to: Point, { rx, ry, angle, large, sweep }: Arc, map: Affine): Rect {
   // Convert the endpoint form to a unit circle in the ellipse's rotated frame.
   const phi = ((angle % 360) * Math.PI) / 180,
     cos = Math.cos(phi),
@@ -47,14 +48,20 @@ function arcBounds(from: Point, to: Point, { rx, ry, angle, large, sweep }: Arc)
       if (distance(t) <= distance(end)) values.push(center + u * Math.cos(t) + v * Math.sin(t));
     return [Math.min(...values), Math.max(...values)];
   }
-  const [left, right] = axis(from.x, to.x, rx * cos, -ry * sin);
-  const [top, bottom] = axis(from.y, to.y, rx * sin, ry * cos);
+  const [a, b, c, d] = map;
+  const p = apply(map, from),
+    q = apply(map, to);
+  const [left, right] = axis(p.x, q.x, rx * (a * cos + c * sin), ry * (c * cos - a * sin));
+  const [top, bottom] = axis(p.y, q.y, rx * (b * cos + d * sin), ry * (d * cos - b * sin));
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-export function curveBounds(from: Point, to: Point, curve: Bezier | Arc): Rect {
-  if (curve.kind === "arc") return arcBounds(from, to, curve);
-  const { first, last } = curve;
+export function curveBounds(from: Point, to: Point, curve: Bezier | Arc, map: Affine = identity): Rect {
+  if (curve.kind === "arc") return arcBounds(from, to, curve, map);
+  from = apply(map, from);
+  to = apply(map, to);
+  const first = apply(map, curve.first),
+    last = apply(map, curve.last);
   const [x, right] = range(from.x, first.x, last.x, to.x);
   const [y, bottom] = range(from.y, first.y, last.y, to.y);
   return { x, y, width: right - x, height: bottom - y };
