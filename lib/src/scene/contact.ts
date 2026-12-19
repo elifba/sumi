@@ -1,22 +1,33 @@
 import type { Affine, Circle, Line, Point, Rect } from "../geometry/index.js";
 import { bounds, union, type Box } from "./bounds.js";
+import { finiteGap, type Piece } from "./nearest.js";
 
 type Outline = { edges: readonly Line[]; closed: boolean; evenodd?: boolean; compound?: boolean };
 type Disk = Circle & { inner?: number };
 export type Shape = Outline | Disk;
-export type Projection = (map: Affine) => Rect;
+export type Projection = {
+  bounds: (map: Affine) => Rect;
+  pieces: (map: Affine) => Piece[];
+  closed: boolean;
+};
 
 function relative(curve: Projection, { from, to }: Line) {
   const size = length(from, to);
   const x = (to.x - from.x) / size,
     y = (to.y - from.y) / size;
-  const box = curve([x, -y, y, x, -x * from.x - y * from.y, y * from.x - x * from.y]);
+  const axes: Affine = [x, -y, y, x, -x * from.x - y * from.y, y * from.x - x * from.y];
+  const box = curve.bounds(axes);
   // Reprojection can put a tangent a few floating-point units across its supporting line.
   const horizontal = Math.abs(from.x) + Math.abs(to.x),
     vertical = Math.abs(from.y) + Math.abs(to.y);
   const along = 8 * Number.EPSILON * (Math.abs(x) * horizontal + Math.abs(y) * vertical + size);
   const error = 8 * Number.EPSILON * (Math.abs(y) * horizontal + Math.abs(x) * vertical + box.height);
   return {
+    axes,
+    size,
+    along,
+    error,
+    box,
     covered: box.x >= -along && box.x + box.width <= size + along,
     min: Math.abs(box.y) <= error ? 0 : box.y,
     max: Math.abs(box.y + box.height) <= error ? 0 : box.y + box.height,
@@ -28,10 +39,13 @@ export function curveGap(curve: Projection, shapes: readonly Shape[] | undefined
   if (!shape || shapes.length !== 1 || !("edges" in shape) || shape.closed || shape.edges.length !== 1) return;
   const line = shape.edges[0];
   if (!line) return;
-  const { covered, min, max } = relative(curve, line);
-  // Only a spanning segment guarantees that the nearest normal lands on the segment.
-  if (!covered || (!min && !max)) return;
-  return Math.max(min, -max);
+  const { covered, min, max, axes, size, along, error, box } = relative(curve, line);
+  if (!min && !max) {
+    const separation = Math.max(box.x - size, -box.x - box.width);
+    return separation > along || (separation < -along && box.width > along) ? separation : 0;
+  }
+  if (covered) return Math.max(min, -max);
+  return finiteGap(curve.pieces(axes), size, along, error, curve.closed && min < 0 && max > 0);
 }
 
 export function containsCurve(shape: Shape, curve: Projection): boolean | undefined {

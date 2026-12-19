@@ -262,7 +262,9 @@ test("A spanning segment measures curve extrema, crossings and tangencies in its
     assert.equal(scene.contains("#frame", id)[0]?.contains, true);
   }
   assert.equal(scene.distance("#arc", "#above")[0]?.distanceMm, 6);
-  assert.equal(scene.distance("#arch", "#short")[0]?.distanceMm, "needs-dom");
+  const short = scene.distance("#arch", "#short")[0]?.distanceMm;
+  assert.ok(typeof short === "number" && Math.abs(short - 2 * Math.SQRT2) < 1e-12);
+  assert.equal(scene.overlaps("#short", "#arch")[0]?.overlaps, false);
   assert.equal(scene.contains("#diamond", "#tilted")[0]?.contains, true);
   assert.equal(scene.contains("#narrow", "#tilted")[0]?.contains, false);
   assert.equal(scene.contains("#notch", "#tilted")[0]?.contains, "needs-dom");
@@ -270,28 +272,70 @@ test("A spanning segment measures curve extrema, crossings and tangencies in its
   assert.ok(typeof gap === "number" && Math.abs(gap - (5 * Math.SQRT2 - 3)) < 1e-12);
 });
 
-test("Rotating a tangent preserves contact and a nearby gap before SVG rounding", () => {
-  for (const angle of [1, 37, 89, 128, 233, 357]) {
-    const scene = inspectScene(
-      SVG({
-        canvas: Canvas({ width: 200, height: 200 }),
-        children: element("g", {
-          transform: `translate(100 100) rotate(${angle})`,
-          children: [
-            element("path", { id: "arch", d: "M2 2Q6 10 10 2" }),
-            element("path", { id: "touch", d: "M0 6H12" }),
-            element("path", { id: "near", d: "M0 6.000000001H12" }),
-            element("rect", { id: "frame", x: 1, y: 1, width: 10, height: 5 }),
-          ],
-        }),
-      }),
-    );
-    assert.equal(scene.overlaps("#touch", "#arch")[0]?.overlaps, false);
-    assert.equal(scene.distance("#touch", "#arch")[0]?.distanceMm, 0);
-    assert.equal(scene.contains("#frame", "#arch")[0]?.contains, true);
-    const gap = scene.distance("#near", "#arch")[0]?.distanceMm;
-    assert.ok(typeof gap === "number" && Math.abs(gap - 1e-9) < 1e-12);
+test("Finite segments distinguish curve crossings, endpoint contact and ellipse interiors", () => {
+  const scene = inspectScene(
+    SVG({
+      canvas: Canvas({ width: 40, height: 40 }),
+      children: [
+        element("path", { id: "arch", d: "M2 2Q6 10 10 2" }),
+        element("path", { id: "arc", d: "M2 2A4 3 0 0 0 10 2" }),
+        element("ellipse", { id: "oval", cx: 6, cy: 2, rx: 4, ry: 3 }),
+        element("path", { id: "inside", d: "M5 2H7" }),
+        element("path", { id: "outside", d: "M13 2H11" }),
+        element("path", { id: "tip", d: "M1 2H2" }),
+        element("path", { id: "cross", d: "M1 3H4" }),
+        element("path", { id: "touch", d: "M5 5H7" }),
+        element("path", { id: "above", d: "M7 7H5" }),
+        element("path", { id: "wave", d: "M0 6C4 18 8 2 12 14" }),
+        element("path", { id: "middle", d: "M5 10H7" }),
+        element("path", { id: "end", d: "M6 10H8" }),
+        element("path", { id: "flat", d: "M3 10Q6 10 9 10" }),
+      ],
+    }),
+  );
+  for (const id of ["#arch", "#arc", "#oval"]) {
+    assert.equal(scene.distance("#outside", id)[0]?.distanceMm, 1);
+    assert.equal(scene.distance(id, "#tip")[0]?.distanceMm, 0);
+    assert.equal(scene.overlaps("#tip", id)[0]?.overlaps, false);
+    assert.equal(scene.overlaps(id, "#cross")[0]?.overlaps, true);
+    assert.equal(scene.distance("#cross", id)[0]?.distanceMm, 0);
+    assert.equal(scene.distance(id, "#above")[0]?.distanceMm, id === "#arch" ? 1 : 2);
   }
+  for (const id of ["#arc", "#oval"]) {
+    assert.equal(scene.distance("#touch", id)[0]?.distanceMm, 0);
+    assert.equal(scene.overlaps(id, "#touch")[0]?.overlaps, false);
+  }
+  assert.equal(scene.overlaps("#inside", "#oval")[0]?.overlaps, true);
+  assert.equal(scene.distance("#inside", "#oval")[0]?.distanceMm, 0);
+  assert.equal(scene.overlaps("#inside", "#arc")[0]?.overlaps, false);
+  assert.equal(scene.overlaps("#middle", "#wave")[0]?.overlaps, true);
+  assert.equal(scene.overlaps("#end", "#wave")[0]?.overlaps, false);
+  assert.equal(scene.overlaps("#flat", "#middle")[0]?.overlaps, true);
+});
+
+test("Rotating a tangent preserves contact and a nearby gap before SVG rounding", () => {
+  for (const angle of [1, 37, 89, 128, 233, 357])
+    for (const span of [1, 6]) {
+      const scene = inspectScene(
+        SVG({
+          canvas: Canvas({ width: 200, height: 200 }),
+          children: element("g", {
+            transform: `translate(100 100) rotate(${angle})`,
+            children: [
+              element("path", { id: "arch", d: "M2 2Q6 10 10 2" }),
+              element("path", { id: "touch", d: `M${6 - span} 6H${6 + span}` }),
+              element("path", { id: "near", d: `M${6 - span} 6.000000001H${6 + span}` }),
+              element("rect", { id: "frame", x: 1, y: 1, width: 10, height: 5 }),
+            ],
+          }),
+        }),
+      );
+      assert.equal(scene.overlaps("#touch", "#arch")[0]?.overlaps, false);
+      assert.equal(scene.distance("#touch", "#arch")[0]?.distanceMm, 0);
+      assert.equal(scene.contains("#frame", "#arch")[0]?.contains, true);
+      const gap = scene.distance("#near", "#arch")[0]?.distanceMm;
+      assert.ok(typeof gap === "number" && Math.abs(gap - 1e-9) < 1e-12);
+    }
 });
 
 test("Straight paths distinguish crossings, shared endpoints and separate subpaths", () => {

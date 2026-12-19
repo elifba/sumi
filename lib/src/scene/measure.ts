@@ -44,6 +44,7 @@ import {
   type Projection,
 } from "./contact.js";
 import { bounds, union, type Box } from "./bounds.js";
+import { curvePieces, ellipsePieces } from "./nearest.js";
 
 type Stroke = Line & { width?: number };
 type Parts = { lines: Stroke[]; geometry: Shape[] | undefined; ink: Shape[] | undefined; projection?: Projection };
@@ -300,7 +301,11 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           if (!curve) segment(apply(map, from), apply(map, to));
           else {
             if (node.path.segments.length === 1)
-              part.projection = (axes) => curveBounds(from, to, curve, compose(axes, map));
+              part.projection = {
+                bounds: (axes) => curveBounds(from, to, curve, compose(axes, map)),
+                pieces: (axes) => curvePieces(from, to, curve, compose(axes, map)),
+                closed: false,
+              };
             const { x: left, y: top, width: w, height: h } = curveBounds(from, to, curve, map);
             record.geometryBboxMm = union(record.geometryBboxMm, { x: left, y: top, w, h });
             if (outlined) record.bboxKind.stroke = "unknown";
@@ -368,7 +373,12 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           const box = ellipseBounds(oval, map);
           record.geometryBboxMm = { x: box.x, y: box.y, w: box.width, h: box.height };
           if (uniform && rx === ry && box.width > 0) shape = { center, radius: box.width / 2 };
-          else part.projection = (axes) => ellipseBounds(oval, compose(axes, map));
+          else
+            part.projection = {
+              bounds: (axes) => ellipseBounds(oval, compose(axes, map)),
+              pieces: (axes) => ellipsePieces(oval, compose(axes, map)),
+              closed: true,
+            };
         }
         const box = record.geometryBboxMm;
         if (box && outlined && width > 0) {
