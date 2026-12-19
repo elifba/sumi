@@ -174,6 +174,11 @@ duplicate segments beyond the first in either direction. Report an open subpath 
 of at most 0.01 mm. Bound total numerical length error per path to 0.001 mm. If the bound cannot be met, mark that
 metric incomplete. Print uses visible ink after clipping and styling.
 
+On circular arcs, measure plotted dashes along the arc and pen-up travel along each chord. For other curves, bound the
+length deficit and the position error at dash boundaries during subdivision. If the remaining error can hide another
+dash at the end of a subpath, report incomplete pass counts, lifts, and pen-up travel. Retain the pen-down length when
+it meets the tolerance.
+
 To respect agent context windows, `inspect` supports three token-budgeted tiers: concise `brief` (~300 tokens default,
 reporting canvas box, anchors summary, node counts, `bboxKind` summary, and unresolved targets), `anchors` (summarizing
 `<Repeat>` runs like `#slant-row-0..9`), and `nodes` (expanding only the queried subtree with full `stableKey`,

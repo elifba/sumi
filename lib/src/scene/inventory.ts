@@ -1,6 +1,9 @@
 import type { Occurrence } from "../core/index.js";
+import { traceCurve } from "../geometry/curve.js";
 import {
   apply,
+  arcGeometry,
+  curvePoint,
   curveLength,
   type Affine,
   type Arc,
@@ -46,15 +49,20 @@ export type Mark = {
   pattern: readonly number[];
   painted: boolean;
 };
-type Edge = Line & { curve?: { length: number | null; key: string } };
-type Run = { edges: readonly Edge[]; closed: boolean };
+type Budget = { remaining: number };
+type Trace = (tolerance: number, append: (to: Point) => boolean) => boolean;
+type Edge = Line & {
+  curve?: { length: number | null; key: string; at?: (t: number) => Point; trace?: Trace };
+  travel?: number;
+};
+type Run = { edges: readonly Edge[]; closed: boolean; tolerance?: number };
 
 function metric(known: boolean, value: number): Metric {
   return known && Number.isFinite(value) ? value : "incomplete";
 }
 
 function length(edge: Edge): number {
-  return edge.curve ? (edge.curve.length ?? NaN) : distance(edge.from, edge.to);
+  return edge.curve ? (edge.curve.length ?? NaN) : (edge.travel ?? distance(edge.from, edge.to));
 }
 
 function distance(a: Point, b: Point): number {
@@ -86,29 +94,45 @@ function key({ from, to }: Line, curve?: Bezier | Arc, map?: Affine): string {
   return JSON.stringify([...ends, ...controls]);
 }
 
-function runs({ path, map, shape, ellipse }: Mark): Run[] | undefined {
+function runs({ path, map, shape, ellipse, scale }: Mark): Run[] | undefined {
   if (path) {
     const result: Run[] = [];
     const error = 0.001 / path.segments.length;
     let edges: Edge[] = [];
     for (const { from, to, curve, start, command } of path.segments) {
       if (start && edges.length) {
-        result.push({ edges, closed: false });
+        result.push({ edges, closed: false, tolerance: error * edges.length });
         edges = [];
       }
       const line = { from: apply(map, from), to: apply(map, to) };
-      if (curve)
-        edges.push({
-          ...line,
-          curve: { length: curveLength(from, to, curve, error, map), key: key(line, curve, map) },
-        });
-      else edges.push(line);
+      if (curve) {
+        const id = key(line, curve, map);
+        if (curve.kind === "arc" && curve.rx === curve.ry && scale) {
+          const { span, u } = arcGeometry(from, to, curve, map);
+          edges.push({
+            ...line,
+            curve: {
+              key: id,
+              length: Math.abs(span) * Math.hypot(u.x, u.y),
+              at: (t) => apply(map, curvePoint(from, to, curve, t)),
+            },
+          });
+        } else
+          edges.push({
+            ...line,
+            curve: {
+              length: curveLength(from, to, curve, error, map),
+              key: id,
+              trace: (tolerance, append) => traceCurve({ from, to }, curve, map, tolerance, append),
+            },
+          });
+      } else edges.push(line);
       if (command === "Z") {
-        result.push({ edges, closed: true });
+        result.push({ edges, closed: true, tolerance: error * edges.length });
         edges = [];
       }
     }
-    if (edges.length) result.push({ edges, closed: false });
+    if (edges.length) result.push({ edges, closed: false, tolerance: error * edges.length });
     return result;
   }
   if (ellipse) {
@@ -116,10 +140,8 @@ function runs({ path, map, shape, ellipse }: Mark): Run[] | undefined {
     const start = { x: center.x + rx, y: center.y };
     const end = { x: center.x - rx, y: center.y };
     const first = apply(map, start);
-    const half =
-      shape && "center" in shape
-        ? Math.PI * shape.radius
-        : curveLength(start, end, { kind: "arc", rx, ry, angle: 0, large: false, sweep: true }, 0.0005, map);
+    const arc: Arc = { kind: "arc", rx, ry, angle: 0, large: false, sweep: true };
+    const half = shape && "center" in shape ? Math.PI * shape.radius : curveLength(start, end, arc, 0.0005, map);
     const [a, b, c, d] = map;
     const signature = JSON.stringify([
       apply(map, center),
@@ -127,16 +149,72 @@ function runs({ path, map, shape, ellipse }: Mark): Run[] | undefined {
       (b * rx) ** 2 + (d * ry) ** 2,
       a * b * rx * rx + c * d * ry * ry,
     ]);
-    const edge = { from: first, to: first, curve: { length: half === null ? null : 2 * half, key: signature } };
+    const edge: Edge = {
+      from: first,
+      to: first,
+      curve: {
+        length: half === null ? null : 2 * half,
+        key: signature,
+        ...(shape && "center" in shape
+          ? {
+              at: (t: number) =>
+                apply(map, {
+                  x: center.x + rx * Math.cos(t * 2 * Math.PI),
+                  y: center.y + ry * Math.sin(t * 2 * Math.PI),
+                }),
+            }
+          : {
+              trace: (tolerance: number, append: (to: Point) => boolean) =>
+                traceCurve({ from: start, to: end }, arc, map, tolerance / 2, append) &&
+                traceCurve({ from: end, to: start }, arc, map, tolerance / 2, append),
+            }),
+      },
+    };
     return [{ edges: [edge], closed: true }];
   }
   if (shape && "edges" in shape) return [shape];
 }
 
-function point(edge: Line, t: number): Point {
+function point(edge: Edge, t: number): Point {
   if (t === 0) return edge.from;
   if (t === 1) return edge.to;
+  if (edge.curve?.at) return edge.curve.at(t);
   return { x: edge.from.x + t * (edge.to.x - edge.from.x), y: edge.from.y + t * (edge.to.y - edge.from.y) };
+}
+
+function plotEdges(
+  run: Run,
+  pattern: readonly number[],
+  scale: number,
+  budget: Budget,
+): { edges: readonly Edge[]; deficit: number } | undefined {
+  if (!run.edges.some((edge) => edge.curve?.trace)) return { edges: run.edges, deficit: 0 };
+  const period = pattern.reduce((sum, n) => sum + n, 0) * scale;
+  const total = run.edges.reduce((sum, edge) => sum + length(edge), 0);
+  if (!Number.isFinite(total) || !(period > 0)) return;
+  // Every pen lift uses two endpoints. Divide the path allowance across all possible dash boundaries.
+  const allowance = run.tolerance ?? 0.001;
+  const boundaries = (1 + Math.ceil((total + allowance) / period)) * pattern.length;
+  if (!Number.isFinite(boundaries) || boundaries > budget.remaining + 2 * pattern.length) return;
+  const tolerance = allowance / (4 * boundaries * run.edges.length);
+  const edges: Edge[] = [];
+  for (const edge of run.edges) {
+    if (!edge.curve?.trace) {
+      edges.push(edge);
+      continue;
+    }
+    let from = edge.from;
+    if (
+      !edge.curve.trace(tolerance, (to) => {
+        if (--budget.remaining < 0) return false;
+        edges.push({ from, to });
+        from = to;
+        return true;
+      })
+    )
+      return;
+  }
+  return { edges, deficit: tolerance * run.edges.length };
 }
 
 // Restart the dash pattern at each move, and continue the current dash across corners.
@@ -144,16 +222,18 @@ export function dashed(
   run: Run,
   pattern: readonly number[],
   scale: number,
-  budget: { remaining: number },
-): Run[] | undefined {
+  budget: Budget,
+): { runs: Run[]; uncertain: boolean } | undefined {
   if (!pattern.every((n) => Number.isFinite(n) && n >= 0)) return;
   const result: Run[] = [];
   let index = 0,
     remaining = 0;
-  let edges: Line[] = [];
-  for (const edge of run.edges) {
-    if (edge.curve) return;
+  let edges: Edge[] = [];
+  const path = plotEdges(run, pattern, scale, budget);
+  if (!path) return;
+  for (const edge of path.edges) {
     const size = length(edge);
+    if (!Number.isFinite(size)) return;
     let error = 0;
     for (let start = 0; start < size;) {
       while (remaining === 0) {
@@ -165,7 +245,12 @@ export function dashed(
       const step = remaining - error;
       const end = Math.min(start + step, size);
       if (end <= start) return;
-      if (index % 2) edges.push({ from: point(edge, start / size), to: point(edge, end / size) });
+      if (index % 2)
+        edges.push({
+          from: point(edge, start / size),
+          to: point(edge, end / size),
+          ...(edge.curve && { travel: end - start }),
+        });
       else if (edges.length) {
         result.push({ edges, closed: false });
         edges = [];
@@ -178,8 +263,10 @@ export function dashed(
       start = end;
     }
   }
+  // Chords underestimate length. An unresolved final gap could hide an extra pass.
+  const uncertain = path.deficit > 0 && index % 2 === 0 && remaining <= path.deficit;
   if (edges.length) result.push({ edges, closed: false });
-  return result;
+  return { runs: result, uncertain };
 }
 
 function clipped(run: Run, box: Rect): Run[] | undefined {
@@ -235,6 +322,7 @@ export function inventory(marks: readonly Mark[], root: SceneNode, margin: numbe
   const budget = { remaining: 200000 };
   let min = Infinity,
     plot = true,
+    knownPasses = true,
     laser = true,
     knownWidth = true,
     knownColors = true;
@@ -280,7 +368,9 @@ export function inventory(marks: readonly Mark[], root: SceneNode, margin: numbe
       }
       let plotted: Run[] | undefined = cuts;
       if (pattern.length) {
-        plotted = scale ? dashed(run, pattern, scale, budget) : undefined;
+        const strokes = scale ? dashed(run, pattern, scale, budget) : undefined;
+        if (strokes?.uncertain) knownPasses = false;
+        plotted = strokes?.runs;
         if (clip && plotted) plotted = plotted.flatMap((path) => clipped(path, clip) ?? []);
       }
       if (!plotted) {
@@ -302,9 +392,9 @@ export function inventory(marks: readonly Mark[], root: SceneNode, margin: numbe
   return {
     plotter: {
       penDownMm: metric(plot, down),
-      penUpMm: metric(plot, up),
-      penLifts: metric(plot, Math.max(0, passes - 1)),
-      passes: metric(plot, passes),
+      penUpMm: metric(plot && knownPasses, up),
+      penLifts: metric(plot && knownPasses, Math.max(0, passes - 1)),
+      passes: metric(plot && knownPasses, passes),
     },
     laser: {
       closedCount: metric(laser, closed),

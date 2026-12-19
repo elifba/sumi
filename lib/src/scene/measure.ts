@@ -308,7 +308,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         record.bboxKind.stroke = "analytic";
       } else if (pattern.length && record.bboxKind.stroke === "analytic") {
         const runs =
-          lines.length === 1 ? dashed({ edges: lines, closed: false }, pattern, scale, dashBudget) : undefined;
+          lines.length === 1 ? dashed({ edges: lines, closed: false }, pattern, scale, dashBudget)?.runs : undefined;
         if (!runs) record.bboxKind.stroke = "unknown";
         else {
           const edges = runs.flatMap((run) => run.edges);

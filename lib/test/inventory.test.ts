@@ -90,7 +90,7 @@ test("A fractional dash period ends in a gap without an extra pass or ink at the
   assert.equal(scene.distance("#dash", "#empty", "ink")[0]?.distanceMm, null);
 });
 
-test("Dashed curves leave independent laser measurements available", () => {
+test("A dashed circle follows the arc with the pen down and the chord with the pen up", () => {
   const { plotter, laser, print } = inspectScene(
     SVG({
       canvas,
@@ -104,10 +104,75 @@ test("Dashed curves leave independent laser measurements available", () => {
       }),
     }),
   ).inventory();
-  assert.equal(plotter.passes, "incomplete");
+  assert.equal(plotter.passes, 13);
+  assert.equal(plotter.penLifts, 12);
+  assert.equal(plotter.penDownMm, 13);
+  assert.ok(typeof plotter.penUpMm === "number" && Math.abs(plotter.penUpMm - 12 * 8 * Math.sin(1 / 8)) < 1e-10);
   assert.equal(laser.closedCount, 1);
   assert.equal(laser.cutLengthMm, 8 * Math.PI);
   assert.equal(print.inkBoundsMm, "incomplete");
+});
+
+test("Dashes preserve arc length, transformed endpoints and phase across a following line", () => {
+  const { plotter, laser } = inspectScene(
+    SVG({
+      canvas,
+      children: element("path", {
+        d: "M0 0 A5 5 0 0 1 10 0 H15",
+        stroke: "navy",
+        fill: "none",
+        transform: "scale(2)",
+        "stroke-dasharray": "2 2",
+      }),
+    }),
+  ).inventory();
+  assert.equal(plotter.passes, 6);
+  assert.equal(plotter.penLifts, 5);
+  assert.equal(laser.openCount, 1);
+  assert.equal(laser.cutLengthMm, 10 * Math.PI + 10);
+  assert.equal(plotter.penDownMm, 10 * Math.PI - 10);
+});
+
+test("Bézier and elliptical dashes share a bounded error allowance with the cuts", () => {
+  const style = { stroke: "blue", fill: "none", "stroke-dasharray": "0.6 0.6" };
+  const { plotter, laser } = inspectScene(
+    SVG({
+      canvas,
+      children: element("path", {
+        ...style,
+        d: "M0 0 C0 1 1 1 1 0",
+      }),
+    }),
+  ).inventory();
+  assert.equal(plotter.passes, 2);
+  assert.ok(typeof plotter.penDownMm === "number" && Math.abs(plotter.penDownMm - 1.2) < 0.001);
+  assert.ok(typeof laser.cutLengthMm === "number" && Math.abs(laser.cutLengthMm - 2) < 0.001);
+  const oval = inspectScene(
+    SVG({
+      canvas,
+      children: element("ellipse", {
+        ...style,
+        rx: 6,
+        ry: 3,
+        "stroke-dasharray": "2 1",
+      }),
+    }),
+  ).inventory();
+  assert.equal(oval.plotter.passes, 10);
+  assert.ok(typeof oval.plotter.penDownMm === "number" && Math.abs(oval.plotter.penDownMm - 20) < 0.001);
+  const uncertain = inspectScene(
+    SVG({
+      canvas,
+      children: element("path", {
+        ...style,
+        d: "M0 0 C0 1 1 1 1 0",
+        "stroke-dasharray": "0.5 0.5",
+      }),
+    }),
+  ).inventory();
+  assert.equal(uncertain.plotter.passes, "incomplete");
+  assert.ok(typeof uncertain.plotter.penDownMm === "number" && Math.abs(uncertain.plotter.penDownMm - 1) < 0.001);
+  assert.equal(uncertain.laser.openCount, 1);
 });
 
 test("Plotting keeps the dash phase through corners, resets at moves and clips after dashing", () => {

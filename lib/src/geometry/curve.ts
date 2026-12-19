@@ -126,12 +126,31 @@ function midpoint(a: Point, b: Point): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
+type Trace = { tolerance: number; append: (to: Point) => boolean };
+
+// The curve lies in the ellipse with the chord endpoints as foci and the upper length as major axis.
+function fits(lower: number, upper: number, error: number, trace?: Trace): boolean {
+  const gap = upper - lower;
+  return trace ? gap <= error && gap * (upper + lower) <= trace.tolerance ** 2 : gap <= 2 * error;
+}
+
 // Split the error allowance equally. Each chord is a lower bound, and the control polygon is an upper bound.
-function cubicLength(a: Point, b: Point, c: Point, d: Point, error: number, depth: number): number | null {
+function cubicLength(
+  a: Point,
+  b: Point,
+  c: Point,
+  d: Point,
+  error: number,
+  depth: number,
+  trace?: Trace,
+): number | null {
   const lower = distance(a, d);
   const upper = distance(a, b) + distance(b, c) + distance(c, d);
   if (!Number.isFinite(upper)) return null;
-  if (upper - lower <= 2 * error) return lower + (upper - lower) / 2;
+  if (fits(lower, upper, error, trace)) {
+    if (trace && !trace.append(d)) return null;
+    return lower + (upper - lower) / 2;
+  }
   if (!depth) return null;
   const ab = midpoint(a, b),
     bc = midpoint(b, c),
@@ -139,9 +158,9 @@ function cubicLength(a: Point, b: Point, c: Point, d: Point, error: number, dept
   const first = midpoint(ab, bc),
     last = midpoint(bc, cd),
     half = midpoint(first, last);
-  const left = cubicLength(a, ab, first, half, error / 2, depth - 1);
+  const left = cubicLength(a, ab, first, half, error / 2, depth - 1, trace);
   if (left === null) return null;
-  const right = cubicLength(half, last, cd, d, error / 2, depth - 1);
+  const right = cubicLength(half, last, cd, d, error / 2, depth - 1, trace);
   return right === null ? null : left + right;
 }
 
@@ -152,6 +171,33 @@ export function curveLength(
   tolerance = 0.001,
   map: Affine = identity,
 ): number | null {
+  return measure(from, to, curve, tolerance, map);
+}
+
+export function traceCurve(
+  line: { from: Point; to: Point },
+  curve: Bezier | Arc,
+  map: Affine,
+  tolerance: number,
+  append: (to: Point) => boolean,
+): boolean {
+  const origin = apply(map, line.from);
+  return (
+    measure(line.from, line.to, curve, tolerance, map, {
+      tolerance,
+      append: ({ x, y }) => append({ x: origin.x + x, y: origin.y + y }),
+    }) !== null
+  );
+}
+
+function measure(
+  from: Point,
+  to: Point,
+  curve: Bezier | Arc,
+  tolerance: number,
+  map: Affine,
+  trace?: Trace,
+): number | null {
   if (!Number.isFinite(tolerance) || tolerance <= 0) throw new RangeError("Expected a positive length tolerance.");
   if (!map.every(Number.isFinite)) throw new RangeError("Invalid transformation.");
   const depth = 16;
@@ -159,7 +205,15 @@ export function curveLength(
     const linear: Affine = [map[0], map[1], map[2], map[3], 0, 0];
     const relative = (point: Point) => apply(linear, { x: point.x - from.x, y: point.y - from.y });
     if (![from, curve.first, curve.last, to].every(finite)) throw new RangeError("Invalid curve coordinate.");
-    return cubicLength({ x: 0, y: 0 }, relative(curve.first), relative(curve.last), relative(to), tolerance, depth);
+    return cubicLength(
+      { x: 0, y: 0 },
+      relative(curve.first),
+      relative(curve.last),
+      relative(to),
+      tolerance,
+      depth,
+      trace,
+    );
   }
   const { start, span, u, v } = arcGeometry(from, to, curve, map);
   function speed(angle: number): number {
@@ -173,7 +227,15 @@ export function curveLength(
     if (Math.abs(delta) <= Math.PI / 2) {
       const lower = 2 * Math.abs(Math.sin(half)) * speed(a + half);
       const upper = Math.abs(Math.tan(half)) * (speed(a) + speed(a + delta));
-      if (upper - lower <= 2 * error) return lower + (upper - lower) / 2;
+      if (fits(lower, upper, error, trace)) {
+        if (trace) {
+          const angle = (a - start + delta) / 2;
+          const x = -2 * Math.sin(start + angle) * Math.sin(angle),
+            y = 2 * Math.cos(start + angle) * Math.sin(angle);
+          if (!trace.append({ x: u.x * x + v.x * y, y: u.y * x + v.y * y })) return null;
+        }
+        return lower + (upper - lower) / 2;
+      }
     }
     if (!remaining) return null;
     const left = lengthAt(a, half, error / 2, remaining - 1);
