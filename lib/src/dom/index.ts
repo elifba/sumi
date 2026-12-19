@@ -7,6 +7,8 @@ import {
   type RenderOptions,
 } from "moyo/core";
 
+export { enrichWithDOM } from "./measure.js";
+
 export type Mount = Readonly<{
   root: SVGSVGElement;
   meta: WeakMap<SVGElement, NodeMeta>;

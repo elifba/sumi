@@ -1,9 +1,63 @@
-import { Canvas, SVG, Style, XMLDecl, element } from "moyo";
-import { mountVNode } from "moyo/dom";
+import { Canvas, SVG, Style, XMLDecl, element, inspectScene } from "moyo";
+import { enrichWithDOM, mountVNode } from "moyo/dom";
 import { evaluate } from "moyo/derender";
+import { decodeScene } from "moyo/wire";
 
 function host() {
   return document.body.appendChild(document.createElement("div"));
+}
+
+export async function measurements() {
+  const input = evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 100 50" font-size="4">
+    <defs>
+      <text id="unit">mm</text>
+      <clipPath id="window"><rect width="5" height="5"/></clipPath>
+    </defs>
+    <g id="group" transform="translate(2 3) scale(2)">
+      <text id="label" x="5" y="12">Moyo</text>
+    </g>
+    <circle id="dot" cx="5" cy="8" r="1"/>
+    <text id="tilted" transform="rotate(30)" y="10">A</text>
+    <g clip-path="url(#window)"><text id="clipped" y="4">Clipped</text></g>
+    <text id="outlined" stroke="red">Outline</text>
+    <text id="line" y="15">A<tspan id="word">B</tspan></text>
+    <text id="filtered" y="24">Effect</text>
+    <use id="copy" href="#unit" x="20" y="35"/>
+  </svg>`);
+  const target = host();
+  target.style.transform = "scale(0.3)";
+  const mount = mountVNode(input, target);
+  const filtered = mount.root.querySelector<SVGTextElement>("#filtered");
+  if (!filtered) throw new Error("Missing text.");
+  filtered.style.filter = "blur(2px)";
+  const scene = inspectScene(mount.tree);
+  const before = scene.clearance("#label");
+  const snapshot = await enrichWithDOM(scene, mount, { sourceSha256: "f".repeat(64) });
+  target.style.display = "none";
+  const hidden = await enrichWithDOM(scene, mount);
+  target.style.display = "block";
+  const local = mount.root.querySelector<SVGTextElement>("#label")?.getBBox();
+  if (!local) throw new Error("Missing label.");
+  const foreign = mountVNode(evaluate("<svg/>"), host());
+  const mismatch = await enrichWithDOM(scene, foreign).then(
+    () => false,
+    (error) => error instanceof TypeError,
+  );
+  const measuring = enrichWithDOM(scene, mount);
+  mountVNode(input, target);
+  const stale = await measuring.then(
+    () => false,
+    (error) => error instanceof TypeError,
+  );
+  return {
+    before,
+    hidden: hidden.nodes.find((node) => node.id === "label")?.bboxKind.geometry,
+    after: scene.clearance("#label"),
+    stale,
+    mismatch,
+    snapshot: decodeScene(JSON.parse(JSON.stringify(snapshot))),
+    expected: { x: 4 + 4 * local.x, y: 6 + 4 * local.y, w: 4 * local.width, h: 4 * local.height },
+  };
 }
 
 export function mounts() {

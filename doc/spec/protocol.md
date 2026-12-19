@@ -82,6 +82,16 @@ is available. The result contains `schemaVersion: "moyo.scene/1"`, the serializa
 `nodes` in document order. Use `decodeScene(value)` from `moyo/scene` or `moyo/wire` to validate a parsed JSON value.
 Only the SVG root has `parent: null`. Each other `parent` refers to an earlier `stableKey`.
 
+Call `await enrichWithDOM(scene, mount, fingerprints?)` from `moyo/dom` with the Scene from `inspectScene(mount.tree)`.
+The function returns a new snapshot and leaves the headless Scene unchanged. It rejects a different source tree or
+precision and a mount that disconnects while fonts load. The local SVG bounds of text and `use` placements map through
+`localToMm`. Browser zoom and the host's CSS transform do not enter that map. A rotated or skewed local box can exceed
+the transformed glyph bounds. The node and dependent groups record `conservative: true` in this case.
+
+For plain filled text, the DOM ink box uses the SVG text cell bounds. Keep stroke extents and dependent ink unknown when
+the browser cannot measure the outline. Keep affected ink unknown for unsupported clips, masks, and filters. The browser
+can measure a `use` placement without identifying its individual painted descendants.
+
 Each node includes its `localToMm` transform and resolved `style`. The `pointsMm` list holds line endpoints, polygon or
 polyline vertices, rectangle corners, or the center and positive axis endpoints of a circle or ellipse. Rounded
 rectangles append both tangent points at the top left. Text and placements record their position. Path nodes use

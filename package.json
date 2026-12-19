@@ -12,6 +12,7 @@
   ],
   "type": "module",
   "imports": {
+    "#bounds": "./.local/var/js/build/lib/scene/bounds.js",
     "#codec": "./.local/var/js/build/lib/core/codec.js",
     "#manifest": "./package.json"
   },

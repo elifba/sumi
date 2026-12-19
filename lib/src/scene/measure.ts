@@ -26,8 +26,8 @@ import { appearance } from "./paint.js";
 import { snapshot, type Placement } from "./snapshot.js";
 import type { Fingerprints, SceneSnapshot } from "./schema.js";
 import { contains, distance, hasArea, overlaps, polygon, ink, type Shape } from "./contact.js";
+import { bounds, union, type Box } from "./bounds.js";
 
-type Box = Readonly<{ x: number; y: number; w: number; h: number }>;
 type Stroke = Line & { width?: number };
 type Parts = { lines: Stroke[]; geometry: Shape[] | undefined; ink: Shape[] | undefined };
 type Pair<T> = { a: string; b: string } & T;
@@ -42,6 +42,7 @@ export type SceneNode = NodeMeta & {
   bboxKind: Record<"geometry" | "stroke" | "ink", "analytic" | "unknown">;
 };
 export type Scene = Readonly<{
+  isFor: (tree: PreRender) => boolean;
   canvas: SceneCanvas;
   nodes: readonly SceneNode[];
   inventory: () => Inventory;
@@ -60,14 +61,6 @@ export type Scene = Readonly<{
   ) => (number | null | "needs-dom")[];
 }>;
 
-function bounds(x1: number, y1: number, x2: number, y2: number): Box {
-  return { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
-}
-function union(a: Box | null, b: Box | null): Box | null {
-  if (!a) return b;
-  if (!b) return a;
-  return bounds(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x + a.w, b.x + b.w), Math.max(a.y + a.h, b.y + b.h));
-}
 function strokeBounds({ from, to }: Line, width: number): Box {
   const box = bounds(from.x, from.y, to.x, to.y);
   const scale = width / (2 * Math.hypot(box.w, box.h));
@@ -412,6 +405,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
   }
   return {
     canvas: sheet,
+    isFor: (other) => tree.root.original === other.root.original && tree.precision === other.precision,
     snapshot: (fingerprints = {}) => snapshot(sheet, placements, fingerprints),
     nodes,
     select,

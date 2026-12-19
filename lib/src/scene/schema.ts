@@ -90,6 +90,7 @@ const node = object(
     segments: list(segment),
     text,
     strokeWidthMm: size,
+    conservative: oneOf(true),
   },
 );
 const snapshot = object(

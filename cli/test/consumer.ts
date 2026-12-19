@@ -232,6 +232,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
         return {
           svg: module.svg,
           mounts: module.mounts(),
+          measurements: await module.measurements(),
           gaps: module.gaps,
           imported: module.roundtrip(input),
           source: module.decompile(input),
@@ -257,6 +258,31 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       origin: "derendered",
     });
     assert.equal(rendered.imported, roundtrip(sample));
+    const { before, after, snapshot, expected: label, mismatch, stale } = rendered.measurements;
+    assert.deepEqual(before, ["needs-dom"]);
+    assert.equal(rendered.measurements.hidden, "unknown");
+    assert.deepEqual(after, before);
+    assert.ok(stale && mismatch);
+    const enriched = decodeScene(snapshot);
+    assert.equal(enriched.sourceSha256, "f".repeat(64));
+    const byId = (id: string) => enriched.nodes.find((node) => node.id === id);
+    assert.ok(label.w > 0 && label.h > 0);
+    for (const id of ["label", "group"]) {
+      assert.deepEqual(byId(id)?.geometryBboxMm, label);
+      assert.deepEqual(byId(id)?.inkBboxMm, label);
+      assert.deepEqual(byId(id)?.bboxKind, { geometry: "dom", stroke: "analytic", ink: "dom" });
+    }
+    assert.equal(byId("dot")?.bboxKind.geometry, "analytic");
+    assert.equal(byId("tilted")?.conservative, true);
+    assert.equal(enriched.nodes[0]?.conservative, true);
+    assert.equal(enriched.nodes[0]?.bboxKind.geometry, "dom");
+    assert.equal(enriched.nodes[0]?.bboxKind.ink, "unknown");
+    for (const id of ["clipped", "outlined", "word", "copy"]) assert.equal(byId(id)?.bboxKind.geometry, "dom");
+    assert.equal(byId("clipped")?.bboxKind.ink, "unknown");
+    assert.equal(byId("filtered")?.bboxKind.ink, "unknown");
+    assert.equal(byId("line")?.bboxKind.ink, "dom");
+    assert.equal(byId("outlined")?.bboxKind.stroke, "unknown");
+    assert.equal(byId("unit")?.bboxKind.geometry, "unknown");
     assert.equal(rendered.source, source);
     assert.equal(rendered.target, target);
     assert.deepEqual(
