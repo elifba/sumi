@@ -1,30 +1,13 @@
 import { rotate } from "./affine.js";
+import { anchors, place, type Line, type Point, type Polygon, type Rect } from "./linear.js";
+export * from "./linear.js";
 export { apply, compose, inverse, rotate, translate, identity, type Affine } from "./affine.js";
 export { arcGeometry, curveBounds, curveLength, curvePoint, type Arc, type Bezier } from "./curve.js";
 export { pitch } from "./pitch.js";
-export type Point = Readonly<{ x: number; y: number }>;
-export type Line = Readonly<{ from: Point; to: Point }>;
-export type Rect = Readonly<Point & { width: number; height: number }>;
 export type Circle = Readonly<{ center: Point; radius: number }>;
 export type Ellipse = Readonly<{ center: Point; rx: number; ry: number }>;
-export type Polygon = Readonly<{ points: readonly Point[]; closed: true }>;
 export type Region = Rect | Polygon | Circle | Ellipse;
 export type Sweep = readonly Readonly<{ index: number; spans: readonly Line[] }>[];
-
-export function place(origin: Point, dx: number, dy: number): Point {
-  const x = origin.x + dx,
-    y = origin.y + dy;
-  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new RangeError("Expected finite coordinates.");
-  return Object.freeze({ x, y });
-}
-
-export function inset(box: Rect, amount: number): Rect {
-  const width = box.width - 2 * amount,
-    height = box.height - 2 * amount;
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
-    throw new RangeError("Inset leaves no positive rectangle.");
-  return Object.freeze({ ...place(box, amount, amount), width, height });
-}
 
 type Interval = [number, number];
 
@@ -90,13 +73,8 @@ export function sweep(region: Region, angle: number, step: number, origin?: Poin
       if (region.closed !== true || region.points.length < 3) throw new RangeError("Expected a closed polygon.");
       vertices = region.points;
     } else {
-      const { x, y, width, height } = inset(region, 0);
-      vertices = [
-        { x, y },
-        { x: x + width, y },
-        { x: x + width, y: y + height },
-        { x, y: y + height },
-      ];
+      const { topLeft, topRight, bottomRight, bottomLeft } = anchors(region);
+      vertices = [topLeft, topRight, bottomRight, bottomLeft];
     }
     const points = vertices.map(project);
     for (const point of points) {

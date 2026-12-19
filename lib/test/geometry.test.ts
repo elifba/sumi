@@ -23,11 +23,58 @@ import {
   type Polygon,
 } from "moyo";
 import { jsx } from "moyo/jsx-runtime";
+import {
+  anchors,
+  edges,
+  equation,
+  intersect,
+  line,
+  parallelogram,
+  segment,
+  vector,
+  type Polyline,
+} from "moyo/geometry";
 
 const canvas = Canvas({ width: 90, height: 60 });
 function close(actual: number, expected: number): void {
   assert.ok(Math.abs(actual - expected) < 1e-8, `${actual} differs from ${expected}`);
 }
+
+test("Directed lines preserve clockwise angles while carriers extend beyond both endpoints", () => {
+  const origin = { x: 4, y: 3 };
+  const down = line(origin, { length: 2, angle: 90 });
+  assert.deepEqual(segment(down), { length: 2, angle: 90 });
+  assert.deepEqual(vector(segment({ from: down.to, to: origin })), { x: 0, y: -2 });
+  const across = line({ x: 10, y: 15 }, { length: 4, angle: 0 });
+  const vertical = equation(down);
+  assert.deepEqual(intersect(vertical, equation(across)), { x: 4, y: 15 });
+  assert.equal(intersect(vertical, equation({ from: down.to, to: origin })), null);
+  assert.equal(intersect(vertical, equation(line(across.to, { angle: 270, length: 8 }))), null);
+  assert.throws(() => equation({ from: origin, to: origin }), /direction/);
+  assert.throws(() => segment({ from: origin, to: { x: Infinity, y: 2 } }), RangeError);
+  assert.throws(() => line(origin, { length: -1, angle: 0 }), RangeError);
+});
+
+test("A slanted parallelogram uses the closing side and a polyline stays open", () => {
+  const { topLeft, topRight, bottomRight, bottomLeft, center } = anchors({ x: 1, y: 1, width: 6, height: 3 });
+  assert.deepEqual(center, { x: 4, y: 2.5 });
+  const side = segment({ from: { x: 3, y: 4 }, to: topLeft });
+  const base = { length: 4, angle: 0 };
+  const shape = parallelogram(topLeft, base, side);
+  const [a, b, c, d] = shape.points;
+  assert.deepEqual(b, { x: topRight.x - 2, y: topRight.y });
+  close(c.x, bottomRight.x);
+  close(c.y, bottomRight.y);
+  close(d.x, bottomLeft.x + 2);
+  assert.deepEqual(edges(shape).at(-1), { from: d, to: a });
+  const open: Polyline = { points: shape.points, closed: false };
+  assert.deepEqual(edges(open), edges(shape).slice(0, 3));
+  const rows = hatch(shape, 0, 1);
+  assert.equal(rows.length, 2);
+  for (const row of rows) close(segment(row).length, 4);
+  assert.throws(() => parallelogram(a, base, { length: 2, angle: 180 }), RangeError);
+  assert.throws(() => edges({ closed: false, points: [a] }), RangeError);
+});
 
 test("A grid fits whole major intervals and retains coincident minor ticks", () => {
   const scale = Ruler(93, 1, 10);
@@ -53,7 +100,7 @@ test("Rotating the hatch changes horizontal intercepts and preserves the normal 
   ] as const) {
     const lines = hatch(box, 180 - slant, 6);
     assert.equal(lines.length, 15);
-    const top = lines.map((line) => line.from).filter((p) => Math.abs(p.y) < 1e-8);
+    const top = lines.map(({ from }) => from).filter((p) => Math.abs(p.y) < 1e-8);
     assert.ok(top.length > 2);
     for (const [i, p] of top.entries()) {
       const next = top[i + 1];

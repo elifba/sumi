@@ -416,6 +416,15 @@ The `geometry` module remains pure TypeScript on top of `sumi-geometry` algebrai
 `inset`, anchors, and `place` helpers. Angles use clockwise degrees in SVG y-down coordinates. `Line` is finite and
 directed, `Segment` carries length and angle, and `Equation` represents an infinite carrier.
 
+Use `vector({ length, angle })` for the Cartesian displacement and `line(from, { length, angle })` for a directed line.
+Recover the length and clockwise angle with `segment(line)`. A zero-length line has no direction. `equation(line)`
+returns the origin and a unit direction. `intersect(a, b)` returns the intersection of two infinite carriers or `null`
+if there is no unique point.
+
+`anchors(rect)` returns `topLeft`, `topRight`, `bottomRight`, `bottomLeft`, and `center`. For
+`parallelogram(origin, base, side)`, the origin is A. The base Segment runs from A to B and the side Segment runs from D
+to A. Use `edges(shape)` for the directed lines of a Polygon or an open Polyline (`closed: false`).
+
 `sweep(region, angle, step, origin?, limit = 1000)` returns a `Sweep`. Each row has a signed integer `index` and `spans`
 in line direction. The row at index zero passes through the origin. Visit parallel lines at signed multiples of a
 positive perpendicular step in increasing index order. Omit empty rows and tangencies. Keep separate interior spans for
