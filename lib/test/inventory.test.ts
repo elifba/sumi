@@ -283,6 +283,42 @@ test("Nested crops intersect visible ink and cut paths in millimeters", () => {
   assert.deepEqual(print.inkBoundsMm, { x: 5, y: 3, w: 6, h: 7.5 });
 });
 
+test("A rectangular crop tests the centerline and the ink extent independently", () => {
+  const crop = element("clipPath", { id: "crop", children: element("rect", { width: 20, height: 20 }) });
+  const drawing = (x: number) =>
+    inspectScene(
+      SVG({
+        canvas,
+        children: [
+          element("defs", { children: crop }),
+          element("circle", {
+            id: "ring",
+            cx: x,
+            cy: 10,
+            r: 4,
+            stroke: "navy",
+            "stroke-width": 2,
+            fill: "none",
+            "clip-path": "url(#crop)",
+          }),
+        ],
+      }),
+    );
+  const inside = drawing(10).inventory();
+  assert.equal(inside.plotter.penDownMm, 8 * Math.PI);
+  assert.equal(inside.print.minStrokeMm, 2);
+  assert.deepEqual(inside.print.inkBoundsMm, { x: 5, y: 5, w: 10, h: 10 });
+  const partial = drawing(15.5).inventory();
+  assert.equal(partial.laser.cutLengthMm, 8 * Math.PI);
+  assert.equal(partial.print.minStrokeMm, "incomplete");
+  const crossing = drawing(18).inventory();
+  assert.equal(crossing.plotter.penDownMm, "incomplete");
+  const outside = drawing(30);
+  assert.deepEqual(outside.clearance("#ring", "trim", "ink"), [null]);
+  assert.equal(outside.inventory().laser.cutLengthMm, 0);
+  assert.deepEqual(outside.inventory().print.swatches, []);
+});
+
 test("Luminance masks restrict plotter, laser and print without painting the mask itself", () => {
   for (const [fill, expected] of [
     ["white", 6],

@@ -95,6 +95,16 @@ function ellipseBounds({ center, rx, ry }: Ellipse, map: Affine): Rect {
   return { x: p.x - dx, y: p.y - dy, width: 2 * dx, height: 2 * dy };
 }
 
+function effectiveClip(clip: Rect | boolean, box: Box | null): Rect | boolean {
+  if (typeof clip === "boolean" || !box) return clip;
+  const right = clip.x + clip.width,
+    bottom = clip.y + clip.height;
+  if (box.x >= clip.x && box.y >= clip.y && box.x + box.w <= right && box.y + box.h <= bottom) return false;
+  if (box.x > right || box.y > bottom || box.x + box.w < clip.x || box.y + box.h < clip.y)
+    return { x: 0, y: 0, width: 0, height: 0 };
+  return clip;
+}
+
 function strokeBounds({ from, to }: Line, width: number): Box {
   const box = bounds(from.x, from.y, to.x, to.y);
   const scale = width / (2 * Math.hypot(box.w, box.h));
@@ -416,6 +426,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       hidden ||= paint.visibility === "hidden";
       if (!container && (clip || mask))
         restrict(record.bboxKind.geometry === "analytic" ? record.geometryBboxMm : null);
+      if (typeof clipped !== "boolean" && (!clipped.width || !clipped.height)) hidden = true;
       if (!hidden) {
         const filled =
           paint.fill !== "none" &&
@@ -432,18 +443,13 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
               ? ink(shape, filled, painted ? width : 0, tag === "rect")
               : undefined;
         }
-        const crop =
-          clipped &&
-          clipped !== true &&
-          part.ink &&
-          record.bboxKind.geometry === "analytic" &&
-          record.bboxKind.stroke === "analytic"
-            ? clipInk(part.ink, clipped, filled)
-            : undefined;
+        const known = record.bboxKind.geometry === "analytic" && record.bboxKind.stroke === "analytic";
+        const inkClip = effectiveClip(clipped, known ? record.inkBboxMm : null);
+        const crop = typeof inkClip === "object" && known ? clipInk(part.ink, inkClip, filled) : undefined;
         if (crop) {
           record.inkBboxMm = crop.box;
           part.ink = crop.visible;
-        } else if (clipped && record.inkBboxMm) record.bboxKind.ink = "unknown";
+        } else if (inkClip && record.inkBboxMm) record.bboxKind.ink = "unknown";
         if ((filled || width > 0) && (record.geometryBboxMm || record.bboxKind.geometry === "unknown"))
           marks.push({
             stableKey,
@@ -453,10 +459,11 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
             paint,
             width,
             painted: crop?.stroke ?? painted,
-            paintKnown: !clipped || !!crop,
+            paintKnown: !inkClip || !!crop,
+            inkClipped: !!inkClip,
             pattern,
             filled: crop?.fill ?? filled,
-            clip: clipped,
+            clip: effectiveClip(clipped, record.bboxKind.geometry === "analytic" ? record.geometryBboxMm : null),
             shape,
             ellipse,
           });
@@ -530,12 +537,12 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     select,
     inventory: () => inventory(marks, document, clearance(document.inkBboxMm, canvas.trim)),
     ink: () =>
-      marks.map(({ stableKey, filled, clip, width, scale, painted }) => ({
+      marks.map(({ stableKey, filled, inkClipped, width, scale, painted }) => ({
         stableKey,
         filled,
-        clipped: !!clip,
+        clipped: inkClipped,
         ...(painted &&
-          width > 0 && { strokeWidthMm: scale === undefined || clip || !Number.isFinite(width) ? null : width }),
+          width > 0 && { strokeWidthMm: scale === undefined || inkClipped || !Number.isFinite(width) ? null : width }),
       })),
     distance(a, b, basis = "centerline") {
       if (basis !== "centerline" && basis !== "ink") throw new TypeError("Expected centerline or ink.");

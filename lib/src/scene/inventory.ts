@@ -49,6 +49,7 @@ export type Mark = {
   pattern: readonly number[];
   painted: boolean;
   paintKnown: boolean;
+  inkClipped: boolean;
 };
 type Budget = { remaining: number };
 type Trace = (tolerance: number, append: (to: Point) => boolean) => boolean;
@@ -336,7 +337,7 @@ export function inventory(marks: readonly Mark[], root: SceneNode, margin: numbe
     if (!width) continue;
     if (mark.painted) {
       colors.add(color(paint.stroke ?? "black"));
-      if (scale === undefined || clip || !Number.isFinite(width)) knownWidth = false;
+      if (scale === undefined || mark.inkClipped || !Number.isFinite(width)) knownWidth = false;
       min = Math.min(min, width);
     }
     const paths = runs(mark);

@@ -201,12 +201,13 @@ export function contours(shapes: readonly Shape[], mode: "union" | "intersection
   return { edges: boundary, closed: true, evenodd: true, compound: true };
 }
 
-export function clipInk(shapes: readonly Shape[], { x, y, width, height }: Rect, filled: boolean) {
+export function clipInk(shapes: readonly Shape[] | undefined, { x, y, width, height }: Rect, filled: boolean) {
   const visible: Shape[] = [];
   let box: Box | null = null;
   let fill = false,
     stroke = false;
   if (width > 0 && height > 0) {
+    if (!shapes) return;
     const crop = polygon([
       { x, y },
       { x: x + width, y },
