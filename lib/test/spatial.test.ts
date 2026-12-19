@@ -54,6 +54,34 @@ test("Signed clearance measures the correct sheet edge in millimeters and keeps 
   assert.equal(scene.aligned(".item", "y"), "needs-dom");
 });
 
+test("Rotated rectangle bounds include the tips of miter joins", () => {
+  const scene = inspectScene(
+    SVG({
+      canvas: Canvas({ width: 20, height: 20 }),
+      children: ["miter", "bevel"].map((join) =>
+        element("rect", {
+          id: join,
+          x: 8,
+          y: 8,
+          width: 4,
+          height: 4,
+          transform: "rotate(45 10 10)",
+          fill: "none",
+          stroke: "black",
+          "stroke-width": 2,
+          "stroke-linejoin": join,
+        }),
+      ),
+    }),
+  );
+  const [box] = scene.select("#miter");
+  assert.ok(box?.inkBboxMm);
+  assert.deepEqual(box.strokeBboxMm, box.inkBboxMm);
+  const { x, y, w, h } = box.inkBboxMm;
+  for (const extent of [x, y, 20 - x - w, 20 - y - h]) assert.ok(Math.abs(extent - (10 - 3 * Math.SQRT2)) < 1e-10);
+  assert.deepEqual(scene.clearance("#bevel", "trim", "ink"), ["needs-dom"]);
+});
+
 test("Perpendicular ink gaps exclude the two half widths even when the boxes overlap", () => {
   const scene = inspectScene(
     SVG({

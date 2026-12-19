@@ -122,6 +122,19 @@ test("External SVG verification preserves unavailable evidence and the untrusted
   assert.equal(run("verify", "text.svg").status, 2);
 });
 
+test("ParallelPen passes plotter review for every outlined cell and fails only for filled bands", (t) => {
+  const { run } = setup(t);
+  const result = run("verify", "parallel.tsx", "--matrix", "--policy=plotter");
+  assert.equal(result.status, 4, result.stderr);
+  const { items } = JSON.parse(result.stdout);
+  assert.equal(items.length, 22);
+  for (const { variantId, findings } of items) {
+    assert.equal(findings[0].status, "pass");
+    assert.equal(findings[1].checkId, "noFill");
+    assert.equal(findings[1].status, variantId.includes("outlined") ? "pass" : "fail");
+  }
+});
+
 test("Copperplate exposes the same coincident cuts under print and plotter review", (t) => {
   const { run, write } = setup(t);
   for (const name of ["print", "plotter"]) {

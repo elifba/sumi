@@ -150,6 +150,8 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     const weight = local(paint["stroke-width"] ?? 1, diagonal) * scale;
     const outlined = !!paint.stroke && paint.stroke !== "none" && paint["stroke-opacity"] !== "0";
     const width = outlined ? weight : 0;
+    const miter =
+      (paint["stroke-linejoin"] ?? "miter") === "miter" && Number(paint["stroke-miterlimit"] ?? 4) >= Math.SQRT2;
     const points: Point[] = [];
     placements.push({
       node,
@@ -277,8 +279,13 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         }
         const box = record.geometryBboxMm;
         if (box && outlined && width > 0) {
-          if (tag === "rect" && (a * b || c * d)) record.bboxKind.stroke = "unknown";
-          record.strokeBboxMm = { x: box.x - width / 2, y: box.y - width / 2, w: box.w + width, h: box.h + width };
+          let outset = width / 2;
+          if (tag === "rect" && (a * b || c * d)) {
+            // Project the outer corner onto either axis of a uniformly scaled rotation.
+            if (shape && miter && uniform) outset *= (Math.abs(a) + Math.abs(c)) / scale;
+            else record.bboxKind.stroke = "unknown";
+          }
+          record.strokeBboxMm = { x: box.x - outset, y: box.y - outset, w: box.w + 2 * outset, h: box.h + 2 * outset };
         }
       } else {
         record.bboxKind.geometry = "unknown";
@@ -342,8 +349,6 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           });
         record.inkBboxMm = union(record.strokeBboxMm, filled ? record.geometryBboxMm : null);
         if (record.inkBboxMm && !clipped && record.bboxKind.stroke === "analytic") {
-          const miter =
-            (paint["stroke-linejoin"] ?? "miter") === "miter" && Number(paint["stroke-miterlimit"] ?? 4) >= Math.SQRT2;
           part.ink = stroke
             ? ink(stroke, false, width, false)
             : shape && !(filled && compound) && !(tag === "rect" && width > 0 && !miter)
