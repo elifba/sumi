@@ -74,6 +74,7 @@ export function parse(command: string, args: string[]): Options {
     }
     if (values.save && (command !== "run" || values.output !== undefined))
       invalid("Use --save only with run and without --output.");
+    if (values.save && /\.json$/i.test(input)) invalid("Use --save only with a Drawing.");
     if (values.jsonl && command === "run") invalid("Use --jsonl with a machine command.");
     if (values.output === "" || values.output === "-") invalid("Specify an output path.");
     const suffix = extname(input);

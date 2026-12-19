@@ -91,6 +91,7 @@ test("Replay verifies the saved precision and effective inputs before edits", as
   const snapshot = JSON.parse(run("inspect", file, "snapshot").stdout);
   assert.equal(snapshot.snapshot.inputsSha256, provenance.inputsSha256);
   const original = read(file);
+  assert.equal(run("run", file, "--save").status, 2);
   assert.equal(run("inspect", file, "snapshot", "--output", file, "--overwrite").status, 6);
   assert.equal(read(file), original);
   write("out.svg", "original");
