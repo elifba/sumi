@@ -108,8 +108,8 @@ test("A Rule edit changes only matching cells that differ from its target", (t) 
   assert.deepEqual(remaining, targets.slice(1));
 });
 
-test("Matrix rejects incompatible edits before writing and reports failed renders in order", (t) => {
-  const { cwd, run, write } = setup(t);
+test("Matrix rejects incompatible edits and prioritizes validation errors over late output conflicts", (t) => {
+  const { cwd, run, write, read } = setup(t);
   const dir = join(cwd, "out");
   mkdirSync(dir);
   const args = ["--matrix", "--output", "out"];
@@ -119,11 +119,13 @@ test("Matrix rejects incompatible edits before writing and reports failed render
   assert.deepEqual(readdirSync(dir), []);
   write(
     "cards.tsx",
-    `export default matrix({
-    params: { n: param.int(1) }, axes: { n: [1, 2, 3] },
+    `import {writeFileSync} from "node:fs";
+    export default matrix({
+    params: { n: param.int(1) }, axes: { n: [1, 2, 3, 4] },
     variantId: ({n}) => "cell" + n,
     render({n}) {
-      if (n === 2) throw Error("Bad cell.");
+      if (n === 1) writeFileSync("out/cell2.svg", "late arrival", {flag: "wx"});
+      if (n === 3) throw Error("Bad cell.");
       return <SVG canvas={Canvas(Paper.a6)} />;
     },
   });`,
@@ -131,10 +133,12 @@ test("Matrix rejects incompatible edits before writing and reports failed render
   const partial = run("render", "cards.tsx", ...args);
   assert.equal(partial.status, 2, partial.stderr);
   const { items, summary } = JSON.parse(partial.stdout);
-  assert.deepEqual(summary, { succeeded: 2, failed: 1, exitCode: 2 });
+  assert.deepEqual(summary, { succeeded: 2, failed: 2, exitCode: 2 });
   assert.equal(items[1].variantId, "cell2");
-  assert.equal(items[1].exitCode, 2);
-  assert.deepEqual(readdirSync(dir).toSorted(), ["cell1.svg", "cell3.svg"]);
+  assert.equal(items[1].exitCode, 6);
+  assert.equal(items[2].exitCode, 2);
+  assert.equal(read("out/cell2.svg"), "late arrival");
+  assert.deepEqual(readdirSync(dir).toSorted(), ["cell1.svg", "cell2.svg", "cell4.svg"]);
 });
 
 test("Matrix cancellation keeps installed files and skips pending writes", (t) => {
