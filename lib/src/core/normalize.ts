@@ -11,6 +11,7 @@ import {
   iterations,
   type Document,
   type ElementNode,
+  type HandleData,
   type NodeMeta,
   type VNode,
 } from "./vnode.js";
@@ -36,6 +37,7 @@ export type PreRender = {
   root: Occurrence;
   original: ElementNode;
   ids: Map<string, Occurrence>;
+  handles: ReadonlyMap<string, { data: HandleData; ancestors: readonly Occurrence[] }>;
   rules: Rule[];
   warnings: string[];
 };
@@ -270,6 +272,8 @@ function normalize(
   for (const [name, uri] of Object.entries(grammar.namespaces))
     if (original.attrs[name] !== uri) throw new TypeError(`Missing dialect namespace ${name}.`);
   const ids = new Map<string, Occurrence>();
+  const handles = new Map<string, { data: HandleData; ancestors: readonly Occurrence[] }>();
+  const ancestors: Occurrence[] = [];
   const definitions = new Map<string, { node: Occurrence; rules: Rule[] }>();
   const collected: Occurrence[] = [];
   const rules: Rule[] = [];
@@ -344,8 +348,13 @@ function normalize(
     for (const child of node.children)
       if (child.kind === "element") counts.set(child.tag, (counts.get(child.tag) ?? 0) + 1);
     const seen = new Map<string, number>();
+    ancestors.push(result);
     for (const child of node.children) {
-      if (child.kind === "definition") {
+      if (child.kind === "handle") {
+        const key = resolve(child.data.id, childScope(child, scope));
+        if (handles.has(key)) throw new TypeError("Duplicate Handle ID " + key + ".");
+        handles.set(key, { data: child.data, ancestors: [...ancestors] });
+      } else if (child.kind === "definition") {
         if (!accepts(tag, "defs") || !accepts("defs", child.node.tag) || child.node.tag === "metadata")
           throw new TypeError(`Cannot put a definition in <${tag}>.`);
         const start = rules.length;
@@ -402,6 +411,7 @@ function normalize(
         result.children.push(leaf(child));
       }
     }
+    ancestors.pop();
     return result;
   }
   const root = visit(original, [], "/svg");
@@ -426,5 +436,5 @@ function normalize(
   register(root);
   checkReferences(root, ids);
   cascade(root, rules);
-  return { precision, prolog, original, root, ids, rules, warnings: [] };
+  return { precision, prolog, original, root, ids, handles, rules, warnings: [] };
 }

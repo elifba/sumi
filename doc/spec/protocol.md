@@ -371,19 +371,24 @@ type Vary<K extends string> = {
 type DragEvent<P> = {
   readonly ptr: Point;
   readonly start: { readonly ptr: Point; readonly params: Readonly<P> };
-  readonly delta: Vec;
+  readonly delta: Point;
 };
 
 type HandleProps<P> = {
   id: string;
   at: Point;
-  guide?: Geometry;
+  guide?: Line & { curve?: Bezier | Arc };
   label?: string;
 } & ({ vary: Vary<NumericParamKey<P>>; solve?: never } | { solve: (drag: DragEvent<P>) => Partial<P>; vary?: never });
 ```
 
 The second argument of `render` supplies a Handle component bound to its decoded Param type `P`. Only numeric builders
 qualify for `vary`. Literal numeric enums stay discrete. Enforce this rule at runtime too.
+
+Read `scene.handles` to draw the grips. Each entry has a resolved `id`, a position `pos` in document millimeters, and
+the optional `label` and `guide`. Supply the guide endpoints `from` and `to` in local coordinates. For a curve, add the
+cubic controls or the arc parameters in `curve`. The resolved guide uses the same `fromMm`, `toMm`, `bezier`, and `arc`
+fields as a [path segment](#scene-and-scenesnapshot). Keep these controls out of the saved SceneSnapshot.
 
 `<Handle />` resolves relative scope IDs (`./`, `../`), inherits enclosing `<g transform>` matrices so `at` and
 `DragEvent.ptr` stay in local coordinates, and fails `Validate` on duplicate handle IDs:

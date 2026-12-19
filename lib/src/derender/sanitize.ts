@@ -190,8 +190,7 @@ export function sanitize(document: Document): Document {
     for (const child of node.children) {
       if (child.kind === "element")
         children.push(visit(child, bindings, preserve || attrs["xml:space"] === "preserve"));
-      else if (child.kind === "definition" || child.kind === "style" || child.kind === "xml-decl")
-        throw new TypeError("Unexpected SVG content.");
+      else if (!("text" in child) || child.kind === "xml-decl") throw new TypeError("Unexpected SVG content.");
       else if (mixed || child.kind !== "text" || child.text.trim()) {
         size += child.text.length;
         children.push(Object.freeze({ kind: child.kind, text: child.text }));

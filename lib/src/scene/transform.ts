@@ -21,13 +21,18 @@ function operation(name: string, [a = 0, b, c = 0, d = 0, e = 0, f = 0]: readonl
   }
 }
 
-export function transform(parent: Affine, node: Occurrence): Affine {
+function transform(parent: Affine, node: Occurrence): Affine {
   let result = parent;
   for (const { name, values } of node.transforms ?? []) result = compose(result, operation(name, values));
   return result;
 }
 
 export type Viewport = { map: Affine; width: number; height: number };
+
+export function descend(node: Occurrence, parent: Viewport, isFrame: boolean, use?: Occurrence): Viewport {
+  const map = transform(parent.map, node);
+  return isFrame ? nested(node, parent, map, use) : { ...parent, map };
+}
 
 export function clipBox(clip: Occurrence | undefined, view: Viewport): Rect | true {
   const child = clip?.children[0];
@@ -95,7 +100,7 @@ export function local(value: unknown, span: number): number {
   return Number(text);
 }
 
-export function nested(node: Occurrence, parent: Viewport, base: Affine, use?: Occurrence): Viewport {
+function nested(node: Occurrence, parent: Viewport, base: Affine, use?: Occurrence): Viewport {
   const { attrs } = node.original;
   const x = local(attrs.x ?? 0, parent.width);
   const y = local(attrs.y ?? 0, parent.height);

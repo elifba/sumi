@@ -1,6 +1,7 @@
 import type { RenderOptions } from "./extension.js";
 import type { Props, Tag, DialectElements } from "./vocabulary.js";
 import type { Rules } from "./style.js";
+import type { PathData } from "./path.js";
 
 export type Source = Readonly<{ fileName: string; lineNumber: number; columnNumber: number }>;
 export type NodeMeta = Readonly<{
@@ -19,8 +20,16 @@ export type ElementNode = Readonly<{
   attrs: Readonly<Record<string, unknown>>;
   children: readonly VNode[];
 }>;
+type Segment = PathData["segments"][number];
+export type HandleData = Readonly<{
+  id: string;
+  at: Readonly<Segment["from"]>;
+  guide?: Readonly<Pick<Segment, "from" | "to" | "curve">>;
+  label?: string;
+}>;
 export type VNode =
   | ElementNode
+  | Readonly<{ kind: "handle"; data: HandleData }>
   | Readonly<{ kind: "definition"; node: ElementNode }>
   | Readonly<{ kind: "text" | "comment" | "cdata" | "xml-decl"; text: string }>
   | Readonly<{ kind: "style"; attrs: Rules }>;

@@ -313,6 +313,22 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     <SVG canvas={12} />;
     // @ts-expect-error The label retains the inferred literal choices.
     label.render({position:"top"});
+    drawing({
+      params: { x: param.mm(4), y: param.int(2), mode: param.enum("a", ["a","b"]) },
+      render({ x, y }, { Handle }) {
+        const at = {x, y};
+        // @ts-expect-error The two axes must be distinct.
+        <Handle id="same" at={at} vary={["x", "x"]} />;
+        // @ts-expect-error An enum cannot vary continuously.
+        <Handle id="mode" at={at} vary={["mode"]} />;
+        // @ts-expect-error A solver cannot return strings for a numeric Param.
+        <Handle id="wrong" at={at} solve={() => ({x:"four"})} />;
+        return <SVG canvas={sheet}>
+          <Handle id="corner" at={at} vary={["x","y"]} />
+          <Handle id="side" at={at} solve={({start, delta}) => ({x:start.params.x + delta.x})} />
+        </SVG>;
+      }
+    });
   `,
   );
   for (const tsc of compilers) {

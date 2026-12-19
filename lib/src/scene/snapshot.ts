@@ -1,5 +1,5 @@
 import type { Occurrence } from "../core/index.js";
-import { apply, arcGeometry, type Point } from "../geometry/index.js";
+import { apply, arcGeometry, type Point, type Affine, type Line, type Arc, type Bezier } from "../geometry/index.js";
 import type { SceneNode } from "./measure.js";
 import type { Appearance } from "./paint.js";
 import { decodeScene, type Fingerprints, type SceneSnapshot, type SnapshotNode } from "./schema.js";
@@ -15,6 +15,15 @@ export type Placement = {
   strokeWidthMm: number | undefined;
 };
 
+export function project({ from, to, curve }: Line & { curve?: Arc | Bezier }, map: Affine) {
+  const edge = { fromMm: apply(map, from), toMm: apply(map, to) };
+  if (!curve) return edge;
+  if (curve.kind === "bezier")
+    return { ...edge, bezier: { firstMm: apply(map, curve.first), lastMm: apply(map, curve.last) } };
+  const { center, u, v } = arcGeometry(from, to, curve, map);
+  return { ...edge, arc: { centerMm: center, uMm: u, vMm: v, large: curve.large, sweep: curve.sweep } };
+}
+
 function occurrence(placement: Placement): SnapshotNode {
   const {
     node,
@@ -24,14 +33,11 @@ function occurrence(placement: Placement): SnapshotNode {
     view: { map },
     strokeWidthMm,
   } = placement;
-  const segments = node.path?.segments.map(({ command, from, to, start, curve }) => {
-    const edge = { command, start: !!start, fromMm: apply(map, from), toMm: apply(map, to) };
-    if (!curve) return edge;
-    if (curve.kind === "bezier")
-      return { ...edge, bezier: { firstMm: apply(map, curve.first), lastMm: apply(map, curve.last) } };
-    const { center, u, v } = arcGeometry(from, to, curve, map);
-    return { ...edge, arc: { centerMm: center, uMm: u, vMm: v, large: curve.large, sweep: curve.sweep } };
-  });
+  const segments = node.path?.segments.map((segment) => ({
+    command: segment.command,
+    start: !!segment.start,
+    ...project(segment, map),
+  }));
   const result: SnapshotNode = {
     ...record,
     parent,

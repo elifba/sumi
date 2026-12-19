@@ -1,7 +1,7 @@
 import { canonical, decode, dictionary, list, name, type Decoded } from "../core/codec.js";
 import type { Document, Profile } from "../core/index.js";
-import { drawing, isParametric, withOverrides, type Drawing } from "./drawing.js";
-import { parameters, type Inputs, type Schema, type Values } from "./param.js";
+import { drawing, isParametric, withOverrides, type Drawing, type Render } from "./drawing.js";
+import { parameters, type Schema, type Values } from "./param.js";
 import { parameter, patch, validateStyle, variantId } from "./schema.js";
 
 type Value = Decoded<typeof parameter>;
@@ -39,11 +39,11 @@ type Options<R, D extends Params> = {
 };
 type Single<S extends Schema> = { kind?: "cartesian"; drawings?: never } & (
   | { drawing: Drawing<S>; params?: never; render?: never }
-  | { drawing?: never; params: S; render: (params: Inputs<S>) => Document }
+  | { drawing?: never; params: S; render: Render<S> }
 );
 type Group<S extends Schema> = { drawing?: never; render?: never } & (
   | { kind?: "collection"; params?: never; drawings: Record<string, Drawing> }
-  | { kind: "assembly"; params: S; drawings: Record<string, (params: Inputs<S>) => Document> }
+  | { kind: "assembly"; params: S; drawings: Record<string, Render<S>> }
 );
 type ChoicesRow<S extends Schema> = Values<S> & { readonly profile: string | null };
 type Kind = "cartesian" | "collection" | "assembly";

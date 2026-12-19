@@ -1,11 +1,14 @@
 import { validateProfile, withStyles, type Profile, type Rules, type Document } from "../core/index.js";
 import { hydrate, parameters, type Schema, type Inputs, type Values } from "./param.js";
+import { context, type RenderContext } from "./handle.js";
+
+export type Render<S extends Schema> = (values: Inputs<S>, context: RenderContext<S>) => Document;
 
 type Definition<S extends Schema> = {
   params: S;
   style?: Rules;
   profiles?: Readonly<Record<string, Profile>>;
-  render: (values: Inputs<S>) => Document;
+  render: Render<S>;
 };
 
 export type Drawing<S extends Schema = Schema> = Readonly<{
@@ -26,6 +29,7 @@ export function withOverrides(document: Document, style: Profile): Document {
 export function drawing<S extends Schema>({ params, style, profiles = {}, render }: Definition<S>): Drawing<S> {
   for (const profile of Object.values(profiles)) validateProfile(profile);
   const fields = Object.freeze({ ...params });
+  const tools = context<S>(fields);
   const result: Drawing<S> = Object.freeze({
     params: fields,
     profiles: Object.freeze({ ...profiles }),
@@ -33,7 +37,11 @@ export function drawing<S extends Schema>({ params, style, profiles = {}, render
       if (profile !== undefined && !Object.hasOwn(profiles, profile))
         throw new TypeError(`Unknown Profile ${profile}.`);
       const values = parameters(fields, overrides);
-      return withStyles(render(hydrate(fields, values)), style, profile === undefined ? undefined : profiles[profile]);
+      return withStyles(
+        render(hydrate(fields, values), tools),
+        style,
+        profile === undefined ? undefined : profiles[profile],
+      );
     },
   });
   definitions.add(result);

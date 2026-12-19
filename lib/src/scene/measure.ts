@@ -1,15 +1,6 @@
 import { convertUnit, type Canvas } from "../canvas/index.js";
 import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js";
-import {
-  clipBox,
-  coordinates,
-  local,
-  nested,
-  transform,
-  viewport,
-  type SceneCanvas,
-  type Viewport,
-} from "./transform.js";
+import { clipBox, coordinates, local, descend, viewport, type SceneCanvas, type Viewport } from "./transform.js";
 import {
   apply,
   compose,
@@ -24,6 +15,7 @@ import {
 import { dashed, inventory, type Mark, type Inventory } from "./inventory.js";
 import { appearance } from "./paint.js";
 import { snapshot, type Placement } from "./snapshot.js";
+import { descriptors, type HandleDescriptor } from "./handle.js";
 import type { Fingerprints, SceneSnapshot } from "./schema.js";
 import { contains, distance, hasArea, overlaps, polygon, ink, type Shape } from "./contact.js";
 import { bounds, union, type Box } from "./bounds.js";
@@ -44,6 +36,7 @@ export type SceneNode = NodeMeta & {
 export type Scene = Readonly<{
   isFor: (tree: PreRender) => boolean;
   canvas: SceneCanvas;
+  handles: readonly HandleDescriptor[];
   nodes: readonly SceneNode[];
   inventory: () => Inventory;
   snapshot: (fingerprints?: Fingerprints) => SceneSnapshot;
@@ -112,9 +105,8 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     use?: Occurrence,
   ): SceneNode {
     const { tag, attrs, original } = node;
-    const base = transform(parentView.map, node);
     const frame = node !== tree.root && (tag === "svg" || tag === "symbol");
-    const view = frame ? nested(node, parentView, base, use) : { ...parentView, map: base };
+    const view = descend(node, parentView, frame, use);
     const { map } = view;
     const [a, b, c, d] = map;
     const scale = Math.hypot(a, b);
@@ -405,6 +397,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
   }
   return {
     canvas: sheet,
+    handles: descriptors(tree, root),
     isFor: (other) => tree.root.original === other.root.original && tree.precision === other.precision,
     snapshot: (fingerprints = {}) => snapshot(sheet, placements, fingerprints),
     nodes,
