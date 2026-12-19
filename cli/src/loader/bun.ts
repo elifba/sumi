@@ -12,6 +12,7 @@ import * as component from "moyo/component";
 import * as derender from "moyo/derender";
 import * as extension from "moyo/extension";
 import * as scene from "moyo/scene";
+import * as output from "moyo/export";
 import * as wire from "moyo/wire";
 import { dependency, source, type Sources } from "./resolve.js";
 
@@ -60,6 +61,7 @@ const modules = {
   "moyo/derender": derender,
   "moyo/extension": extension,
   "moyo/scene": scene,
+  "moyo/export": output,
   "moyo/wire": wire,
 };
 

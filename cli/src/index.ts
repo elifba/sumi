@@ -46,7 +46,7 @@ try {
       );
     if (command === "--help" || command === "render")
       console.log(
-        `moyo render ${input} ${flags} [--precision N] [--format svg] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,
+        `moyo render ${input} ${flags} [--proof] [--precision N] [--format svg] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,
       );
     if (command === "--help" || command === "run")
       console.log(
@@ -83,9 +83,13 @@ try {
       report(command, jsonl, await inspect(options, pkg.version));
     } else {
       const { render } = await import("./command/render.js");
-      const { svg, payload } = await render(options, pkg.version);
-      if (command === "render") report(command, jsonl, payload);
+      const { svg, payload, failure } = await render(options, pkg.version);
+      if (command === "render") report(command, jsonl, payload, failure);
       else if (!options.output) process.stdout.write(svg);
+      if (failure) {
+        process.exitCode = failure.exitCode;
+        if (!jsonl) diagnostic(failure.code, failure.message);
+      }
     }
   }
 } catch (error) {

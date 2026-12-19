@@ -81,7 +81,7 @@ export async function execute(command: "render" | "inspect" | "verify" | "diff",
         if (pair && next) ({ payload, failure } = await pair(selected, next));
         else if (audit) ({ payload, failure } = await audit.run(selected));
         else if (command === "inspect") payload = await inspect(options, version, selected);
-        else payload = (await render({ ...options, output: paths[index] }, version, selected)).payload;
+        else ({ payload, failure } = await render({ ...options, output: paths[index] }, version, selected));
       } catch (error) {
         failure = error instanceof Failure ? error : new Failure("invalid-input", detail(error));
       }

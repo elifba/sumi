@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import {
   canvasOf,
+  inspectScene,
   isDrawing,
   isMatrix,
   isParametric,
@@ -52,7 +53,10 @@ function changes(schema: Cell["schema"], overrides: Options["params"]) {
 
 export function select(cell: Cell, edits?: Options, saved?: Selection): Selection {
   const params = changes(cell.schema, edits?.params ?? {});
-  return cell.resolve({ params, ...(edits?.profile !== undefined && { profile: edits.profile }) }, saved);
+  return cell.resolve(
+    { params, ...(edits?.profile !== undefined && !edits.proof && { profile: edits.profile }) },
+    saved,
+  );
 }
 
 export type Prepared = {
@@ -212,20 +216,60 @@ export async function prepare(
   return result;
 }
 
+async function registration(clean: Prepared, override: string | undefined) {
+  const { provenance } = clean;
+  const review = override === undefined ? clean : await clean.revise({ profile: override });
+  if (review.provenance.geometryHash !== provenance.geometryHash)
+    throw new Failure("validation-error", "The review Profile changes the Drawing geometry.");
+  const { profile } = review.selection;
+  const printedStyleHash = review.provenance.styleHash;
+  const { moyoVersion, geometryHash, styleHash } = provenance;
+  const source =
+    "matrix" in provenance
+      ? { matrix: provenance.matrix, variantId: provenance.variantId }
+      : { drawing: provenance.drawing };
+  const digest = await hash([source, moyoVersion, geometryHash, styleHash, profile, printedStyleHash]);
+  const tag = "M1 " + digest.slice(0, 16);
+  const { exportProof } = await import("moyo/export");
+  try {
+    const scene = inspectScene(review.tree);
+    const ink = scene
+      .select(scene.ink().map((mark) => mark.stableKey))
+      .flatMap((node) => (node.bboxKind.ink === "unknown" ? [null] : (node.inkBboxMm ?? [])));
+    const result = exportProof(review.tree, scene.canvas, ink, tag);
+    if (!result) return null;
+    const { svg, ...placement } = result;
+    return { svg, proof: { profile, printedStyleHash, tag, ...placement } };
+  } catch (error) {
+    throw new Failure("validation-error", detail(error));
+  }
+}
+
 export async function render(
   options: Options,
   moyoVersion: string,
   selected?: Selected,
-): Promise<{ svg: string; payload: object }> {
-  const {
-    tree: { svg },
-    provenance,
-    files,
-  } = await prepare(options, moyoVersion, selected);
+): Promise<{ svg: string; payload: object; failure?: Failure }> {
+  const clean = await prepare(options.proof ? { ...options, profile: undefined } : options, moyoVersion, selected);
+  const { provenance, files } = clean;
+  const result = options.proof ? await registration(clean, options.profile) : undefined;
+  if (result === null)
+    return {
+      svg: "",
+      payload: { complete: false, provenance },
+      failure: new Failure("incomplete-proof", "Cannot measure the clearance for Proof marks.", 3),
+    };
+  const svg = result?.svg ?? clean.tree.svg;
   const { output, overwrite } = options;
+  selected?.signal.throwIfAborted();
   if (output) install(output, svg, overwrite, files);
   return {
     svg,
-    payload: { complete: true, provenance, ...(output ? { output, bytes: Buffer.byteLength(svg) } : { svg }) },
+    payload: {
+      complete: true,
+      provenance,
+      ...(result && { proof: result.proof }),
+      ...(output ? { output, bytes: Buffer.byteLength(svg) } : { svg }),
+    },
   };
 }

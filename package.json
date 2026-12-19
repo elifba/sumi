@@ -34,6 +34,10 @@
       "default": "./.local/var/js/build/lib/derender/node.js"
     },
     "./extension": "./.local/var/js/build/lib/extension/index.js",
+    "./export": {
+      "browser": "./.local/var/js/build/lib/export/index.js",
+      "default": "./.local/var/js/build/lib/export/index.js"
+    },
     "./scene": "./.local/var/js/build/lib/scene/index.js",
     "./dom": "./.local/var/js/build/lib/dom/index.js",
     "./wire": "./.local/var/js/build/lib/wire/index.js"

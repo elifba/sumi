@@ -70,6 +70,13 @@ export async function session(binary: string, cwd: string) {
     assert.deepEqual(await request("ping"), {});
     await call("derender", { input: "sample.svg", target: "#ZIGZ" }, ["sample.svg", "--target=#ZIGZ"]);
     await call("derender", { input: "sample.svg" }, ["sample.svg"]);
+    const sheetProof = await call("render", { input: "cell.json", proof: true, profile: "filled" }, [
+      "cell.json",
+      "--proof",
+      "--profile=filled",
+    ]);
+    assert.equal(sheetProof.proof.profile, "filled");
+    assert.notEqual(sheetProof.provenance.styleHash, sheetProof.proof.printedStyleHash);
     await call(
       "render",
       { input: "label.tsx", set: { paper: "a4", landscape: true, position: "right" }, precision: 6 },

@@ -9,6 +9,7 @@ import { diff } from "moyo/audit";
 import { decodeScene, decodeDiff, type SceneSnapshot, type SemanticDiff } from "moyo/wire";
 
 export { decompile } from "moyo/derender";
+export { exportProof } from "moyo/export";
 export { decodeVariant } from "moyo/wire";
 export { roundtrip, rejected } from "./imports.js";
 export const svg = exportSVG(drawing);

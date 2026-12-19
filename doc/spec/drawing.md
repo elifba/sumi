@@ -561,8 +561,12 @@ trim positions conflict with ink, use the same layout relative to the outer blee
 outside trim. Reject overlaps, unknown clearances, and insufficient printable space. Never move or scale artwork to make
 room.
 
-Print ASCII `M1 <key>` in the strip using 8 pt text. Compute SHA-256 over the tuple
-`[source, moyoVersion, geometryHash, styleHash, profile, printedStyleHash]` using the
+Print ASCII `M1 <key>` in the strip using 8 pt text. For SVG, draw the glyphs as vector strokes and put the same text in
+the group's `<title>`. Include round caps and joins in the measured bounds. This keeps placement independent of host
+fonts. Reject styles that override the marks and precision settings that move a marker edge or change its size by more
+than 0.01 mm.
+
+Compute SHA-256 over the tuple `[source, moyoVersion, geometryHash, styleHash, profile, printedStyleHash]` using the
 [canonical JSON encoding](matrix.md#canonical-hashes). Encode the tuple directly. Take `source` (`{ drawing }` or
 `{ matrix, variantId }`), the version, and both full digests from the clean Provenance. Use the review Profile name or
 `null` for `profile`. The first 16 lowercase hexadecimal digits of the resulting digest form `<key>`.

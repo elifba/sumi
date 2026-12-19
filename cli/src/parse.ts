@@ -9,6 +9,7 @@ export type Options = {
   overwrite: boolean;
   params: Readonly<Record<string, string>>;
   profile: string | undefined;
+  proof: boolean;
   query: string | undefined;
   variantId?: string;
   matrix: boolean;
@@ -52,6 +53,7 @@ export function parse(command: string, args: string[]): Options {
         policy: { type: "string" },
         checks: { type: "string", multiple: true },
         profile: { type: "string" },
+        proof: { type: "boolean" },
         target: { type: "string" },
         keep: { type: "string" },
       },
@@ -64,6 +66,7 @@ export function parse(command: string, args: string[]): Options {
         seen.add(token.name);
       }
     const [operand, query] = positionals;
+    if (values.proof && command !== "render") invalid("Use --proof with render.");
     if (values.fix && (command !== "verify" || (values.matrix && values.output !== undefined)))
       invalid("Use --fix with verify. Omit --output for Matrix repairs.");
     if (values.fix && operand && /\.svg$/i.test(operand))
@@ -180,6 +183,7 @@ export function parse(command: string, args: string[]): Options {
       ...(operand && values.variant !== undefined && { variantId: values.variant }),
       params: Object.fromEntries(params),
       profile: values.profile,
+      proof: values.proof ?? false,
       ...(values.target !== undefined && { target: values.target }),
       ...(values.keep === "ids" && { keep: values.keep }),
       query: command === "inspect" ? query : undefined,

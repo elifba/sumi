@@ -54,7 +54,7 @@ const tools = [
   schema(
     "render",
     "Render a Drawing, saved Variant or Matrix.",
-    { ...selection, format: string, precision: { type: "integer" } },
+    { ...selection, format: string, precision: { type: "integer" }, proof: toggle },
     select,
   ),
   schema("inspect", "Measure a Drawing or SVG and query the Scene.", { ...selection, query: string }, select),
