@@ -1,6 +1,6 @@
 import { canonical, decode, dictionary, list, name, type Decoded } from "../core/codec.js";
-import { withStyles, type Document, type Profile } from "../core/index.js";
-import { drawing, isParametric, type Drawing } from "./drawing.js";
+import type { Document, Profile } from "../core/index.js";
+import { drawing, isParametric, withOverrides, type Drawing } from "./drawing.js";
 import { parameters, type Inputs, type Schema, type Values } from "./param.js";
 import { parameter, patch, validateStyle, variantId } from "./schema.js";
 
@@ -235,9 +235,7 @@ function expand(kind: Kind, sources: [string | null, Drawing][], config: Options
           return effective;
         },
         render({ params: values, profile: selectedProfile, style }) {
-          const result = item.render(values, selectedProfile ?? undefined);
-          const sorted = Object.entries(style).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-          return sorted.length ? withStyles(result, undefined, Object.fromEntries(sorted)) : result;
+          return withOverrides(item.render(values, selectedProfile ?? undefined), style);
         },
       });
     }

@@ -173,6 +173,20 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     cells.slice(0, 12).map((cell: { variantId: string }) => cell.variantId),
   );
   assert.deepEqual(axes.nib.candidates, [2]);
+  const cellId = cells[0].variantId;
+  const cellArgs = ["render", "parallel.tsx", "--variant", cellId];
+  const cellReport = check(cli, ...cellArgs);
+  const cell = decodeVariant({
+    schemaVersion: "moyo.variant/1",
+    matrix: "parallel.tsx",
+    variantId: cellId,
+    params: { nib: 3, paper: "a4", slantStep: 3 * 2.2, slant: 80 },
+    profile: "outlined",
+    style: {},
+    precision: 4,
+    provenance: JSON.parse(cellReport).provenance,
+  });
+  writeFileSync(join(isolated, "cell.json"), JSON.stringify(cell));
   writeFileSync(
     join(isolated, "pen.tsx"),
     readFileSync(join(isolated, "parallel.tsx"), "utf8").replace(/^import .*\n/, ""),
@@ -205,6 +219,8 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   for (const binary of [cli, standalone]) {
     assert.equal(check(binary, "run", "scope.tsx"), scope);
     assert.equal(check(binary, "inspect", "pen.tsx", "matrix"), matrix);
+    assert.equal(check(binary, ...cellArgs), cellReport);
+    assert.equal(check(binary, "render", "cell.json"), cellReport);
     assert.equal(check(binary, "run", "implicit.tsx", ...labelArgs.slice(2)), JSON.parse(labelReport).svg);
     rmSync(join(isolated, "label.svg"), { force: true });
     assert.equal(check(binary, "run", "label", "--save"), "");

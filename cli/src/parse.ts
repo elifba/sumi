@@ -10,6 +10,7 @@ export type Options = {
   params: Readonly<Record<string, string>>;
   profile: string | undefined;
   query: string | undefined;
+  variantId?: string;
   target?: string;
   keep?: "ids";
 };
@@ -51,7 +52,9 @@ export function parse(command: string, args: string[]): Options {
       invalid("Matrix metadata does not accept overrides.");
     if (values.variant !== undefined) {
       if (command === "derender" || query === "matrix") invalid("Unsupported --variant flag.");
-      if (operand || !/\.json$/i.test(values.variant))
+      if (operand && /\.(json|svg)$/i.test(operand))
+        throw new Failure("invalid-input", "Cannot select a cell from this input.");
+      if (!operand && !/\.json$/i.test(values.variant))
         throw new Failure("invalid-input", "Use --variant FILE.json without a positional input.");
     }
     const input = operand ?? values.variant;
@@ -76,7 +79,8 @@ export function parse(command: string, args: string[]): Options {
     }
     if (values.save && (command !== "run" || values.output !== undefined))
       invalid("Use --save only with run and without --output.");
-    if (values.save && /\.json$/i.test(input)) invalid("Use --save only with a Drawing.");
+    if (values.save && (values.variant !== undefined || /\.json$/i.test(input)))
+      invalid("Use --save only with a Drawing.");
     if (values.jsonl && command === "run") invalid("Use --jsonl with a machine command.");
     if (values.output === "" || values.output === "-") invalid("Specify an output path.");
     const suffix = extname(input);
@@ -98,6 +102,7 @@ export function parse(command: string, args: string[]): Options {
     }
     return {
       input,
+      ...(operand && values.variant !== undefined && { variantId: values.variant }),
       params: Object.fromEntries(params),
       profile: values.profile,
       ...(values.target !== undefined && { target: values.target }),

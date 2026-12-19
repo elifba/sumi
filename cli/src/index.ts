@@ -23,12 +23,12 @@ try {
     ((command === "run" || machine) && args.length === 1 && args[0] === "--help")
   ) {
     const flags = "[--set NAME=VALUE] [--profile NAME]";
-    const input = "(INPUT | --variant FILE.json)";
+    const input = "(INPUT [--variant ID] | --variant FILE.json)";
     if (command === "--help" || command === "derender")
       console.log("moyo derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite] [--jsonl]");
     if (command === "--help" || command === "inspect")
       console.log(
-        `moyo inspect (INPUT [QUERY] | --variant FILE.json) ${flags} [--output FILE] [--overwrite] [--jsonl]`,
+        `moyo inspect (INPUT [QUERY] [--variant ID] | --variant FILE.json) ${flags} [--output FILE] [--overwrite] [--jsonl]`,
       );
     if (command === "--help" || command === "render")
       console.log(

@@ -3,13 +3,15 @@ import { dirname, relative, resolve, sep } from "node:path";
 import {
   canvasOf,
   isDrawing,
+  isMatrix,
   isParametric,
   parameters,
   renderSVG,
-  withStyles,
+  withOverrides,
   hash,
   hashes,
   type PreRender,
+  type Cell,
   type Param,
   type Provenance,
 } from "moyo";
@@ -43,13 +45,21 @@ export async function prepare(
   const { input, output } = options;
   const records: Sources = new Map();
   const saved = /\.json$/i.test(input) ? readVariant(input, records) : undefined;
-  const path = saved ? resolve(dirname(input), saved.drawing) : input;
+  const path = saved ? resolve(dirname(input), "matrix" in saved ? saved.matrix : saved.drawing) : input;
   const files: Sources = new Map();
   const definition = await load(path, files);
   const entry = realpathSync(path);
-  const style = saved?.style ?? {};
-  const selectors = Object.entries(style).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const appearance = selectors.length ? Object.fromEntries(selectors) : undefined;
+  const id = saved && "matrix" in saved ? saved.variantId : options.variantId;
+  let cell: Cell | undefined;
+  try {
+    if (isMatrix(definition)) {
+      if (!id) throw new TypeError("Select a Matrix cell with --variant ID.");
+      cell = definition.expand().cells.find((candidate) => candidate.variantId === id);
+      if (!cell) throw new TypeError("Unknown Matrix cell " + id + ".");
+    } else if (id !== undefined) throw new TypeError("Expected a Matrix.");
+  } catch (error) {
+    throw new Failure(saved ? "replay-mismatch" : "invalid-input", detail(error));
+  }
   let base = process.cwd();
   if (output) {
     try {
@@ -61,31 +71,47 @@ export async function prepare(
 
   async function build(edits?: Options) {
     const precision = edits?.precision ?? saved?.precision ?? 4;
-    const profile = edits?.profile ?? saved?.profile ?? undefined;
+    let profile = edits?.profile ?? saved?.profile ?? null;
+    let style = saved?.style ?? {};
     const overrides = edits?.params ?? {};
     let drawing: unknown = definition;
     let params: Readonly<Record<string, Param["default"]>> = {};
-    if (isParametric(definition)) {
-      try {
-        if (saved && Object.keys(saved.params).length !== Object.keys(definition.params).length)
-          throw new TypeError("Expected all saved Params.");
-        const entries = Object.entries(overrides).map(([key, text]) => [key, parseValue(definition.params[key], text)]);
-        params = parameters(definition.params, { ...saved?.params, ...Object.fromEntries(entries) });
-        drawing = definition.render(params, profile);
-      } catch (error) {
-        throw new Failure("invalid-input", detail(error));
+    try {
+      const schema = cell?.schema ?? (isParametric(definition) ? definition.params : {});
+      const entries = Object.entries(overrides).map(([key, text]) => [key, parseValue(schema[key], text)]);
+      const changes = Object.fromEntries(entries);
+      if (cell) {
+        const previous = saved && { params: saved.params, profile: saved.profile, style: saved.style };
+        const selection = cell.resolve(
+          { params: changes, ...(edits?.profile !== undefined && { profile: edits.profile }) },
+          previous,
+        );
+        ({ params, profile, style } = selection);
+        drawing = cell.render(selection);
+      } else {
+        if (isParametric(definition)) {
+          if (saved && Object.keys(saved.params).length !== Object.keys(definition.params).length)
+            throw new TypeError("Expected all saved Params.");
+          params = parameters(definition.params, { ...saved?.params, ...changes });
+          drawing = definition.render(params, profile ?? undefined);
+        } else if (profile !== null || entries.length || Object.keys(saved?.params ?? {}).length)
+          throw new TypeError("This Drawing has no Params or Profiles.");
+        if (isDrawing(drawing)) drawing = withOverrides(drawing, style);
       }
-    } else if (profile !== undefined || Object.keys(overrides).length || Object.keys(saved?.params ?? {}).length)
-      throw new Failure("invalid-input", "This Drawing has no Params or Profiles.");
+    } catch (error) {
+      throw new Failure("invalid-input", detail(error));
+    }
     if (!isDrawing(drawing)) throw new Failure("invalid-input", "Expected an SVG Drawing.");
     try {
-      const tree = renderSVG(withStyles(drawing, undefined, appearance), { precision });
+      const tree = renderSVG(drawing, { precision });
       const paths = Array.from(files, ([file, digest]) => [local(dirname(entry), file), digest] as const);
       paths.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
       const provenance = {
-        drawing: local(base, entry),
+        ...(cell
+          ? { matrix: local(base, entry), variantId: cell.variantId, renderOrderIndex: cell.renderOrderIndex }
+          : { drawing: local(base, entry) }),
         sourceSha256: await hash(paths),
-        inputsSha256: await hash([null, params, profile ?? null, style, precision]),
+        inputsSha256: await hash([cell?.variantId ?? null, params, profile, style, precision]),
         ...(await hashes(tree, canvasOf(tree.original))),
         moyoVersion,
       };

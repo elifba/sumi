@@ -18,6 +18,11 @@ export function isParametric(value: unknown): value is Drawing {
   return value !== null && typeof value === "object" && definitions.has(value);
 }
 
+export function withOverrides(document: Document, style: Profile): Document {
+  const sorted = Object.entries(style).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return sorted.length ? withStyles(document, undefined, Object.fromEntries(sorted)) : document;
+}
+
 export function drawing<S extends Schema>({ params, style, profiles = {}, render }: Definition<S>): Drawing<S> {
   for (const profile of Object.values(profiles)) validateProfile(profile);
   const fields = Object.freeze({ ...params });

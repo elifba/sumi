@@ -38,6 +38,73 @@ function setup(t: TestContext) {
 
 const sha = (content: string) => createHash("sha256").update(content).digest("hex");
 
+test("Matrix selection keeps the original identity through edits and replays without Rules", async (t) => {
+  const { run, write, read } = setup(t);
+  const matrix = "parallel.tsx";
+  const metadata = JSON.parse(run("inspect", matrix, "matrix").stdout).result;
+  assert.equal(metadata.cells.length, 22);
+  assert.equal(metadata.rules[0].targets.length, 12);
+  const { variantId } = metadata.cells[0];
+  const render = (id: string, ...edits: string[]) =>
+    JSON.parse(run("render", matrix, "--variant", id, ...edits).stdout);
+  const original = render(variantId);
+  const { provenance, svg } = original;
+  assert.equal(provenance.matrix, matrix);
+  assert.equal(provenance.variantId, variantId);
+  assert.equal(provenance.renderOrderIndex, 0);
+  assert.match(svg, /height="6.6"/);
+  const filled = render(metadata.cells[1].variantId);
+  assert.equal(filled.provenance.geometryHash, provenance.geometryHash);
+  assert.notEqual(filled.provenance.styleHash, provenance.styleHash);
+  const params = { nib: 3, paper: "a4", slantStep: 3 * 2.2, slant: 80 };
+  assert.equal(provenance.inputsSha256, await hash([variantId, params, "outlined", {}, 4]));
+  const edited = render(variantId, "--set=slantStep=9");
+  assert.equal(edited.provenance.variantId, variantId);
+  assert.match(edited.svg, /height="9"/);
+  assert.equal(render(variantId, "--set=nib=6", "--set=paper=a6").exitCode, 2);
+  assert.equal(render("missing").exitCode, 2);
+  assert.equal(run("run", matrix).status, 2);
+  assert.equal(run("run", matrix, "--variant", variantId, "--save").status, 2);
+  assert.equal(run("run", "label.tsx", "--variant", variantId).status, 2);
+  const saved = decodeVariant({
+    schemaVersion: "moyo.variant/1",
+    matrix,
+    variantId,
+    params: { ...params, slantStep: 9 },
+    precision: 4,
+    profile: "outlined",
+    style: {},
+    provenance: edited.provenance,
+  });
+  write("cell.json", JSON.stringify(saved));
+  assert.equal(run("run", "cell.json").stdout, edited.svg);
+  assert.equal(run("run", "cell.json", "--set=slantStep=7").stdout, render(variantId, "--set=slantStep=7").svg);
+  const snapshot = run("inspect", "cell.json", "snapshot", "--output", "cellbase.json");
+  assert.equal(snapshot.status, 0, snapshot.stderr);
+  assert.deepEqual(decodeBaseline(JSON.parse(read("cellbase.json"))).provenance, edited.provenance);
+  write("cell.json", JSON.stringify({ ...saved, provenance: { ...edited.provenance, renderOrderIndex: 1 } }));
+  assert.match(run("run", "cell.json").stderr, /replay-mismatch.*renderOrderIndex/);
+});
+
+test("Matrix metadata does not apply Rules or render cells", (t) => {
+  const { run, write } = setup(t);
+  write(
+    "matrix.ts",
+    `
+    export default matrix({
+      params: { x: param.int(1) },
+      axes: { x: [1, 2] },
+      rules: [rule("stop", { intent: "Stop.", apply() { throw Error("Rule called."); } })],
+      render() { throw Error("Render called."); }
+    });`,
+  );
+  const metadata = run("inspect", "matrix.ts", "matrix");
+  assert.equal(metadata.status, 0, metadata.stderr);
+  assert.equal(JSON.parse(metadata.stdout).result.cells.length, 2);
+  for (const flag of ["--profile=dark", "--set=x=2", "--variant=one"])
+    assert.match(run("inspect", "missing.ts", "matrix", flag).stderr, /invalid-flag/);
+});
+
 test("Replay verifies the saved precision and effective inputs before edits", async (t) => {
   const { run, read, write, cwd } = setup(t);
   const input = "copperplate.tsx";

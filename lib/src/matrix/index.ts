@@ -1,4 +1,4 @@
-export { drawing, isParametric, type Drawing } from "./drawing.js";
+export { drawing, isParametric, withOverrides, type Drawing } from "./drawing.js";
 export { param, parameters, type Param } from "./param.js";
 export { decodeVariant, decodeProvenance, type Variant, type Provenance } from "./schema.js";
 export { axis, matrix, rule, isMatrix, type Matrix, type Axis, type Rule, type Cell } from "./expand.js";

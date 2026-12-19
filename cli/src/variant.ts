@@ -2,7 +2,7 @@ import { decodeVariant, type Provenance, type Variant } from "moyo/matrix";
 import { Failure, detail } from "./error.js";
 import { source, type Sources } from "./loader/resolve.js";
 
-export function readVariant(input: string, files: Sources): Extract<Variant, { drawing: string }> {
+export function readVariant(input: string, files: Sources): Variant {
   const json = source(input, files);
   try {
     const value: unknown = JSON.parse(json);
@@ -15,9 +15,7 @@ export function readVariant(input: string, files: Sources): Extract<Variant, { d
       value.schemaVersion !== "moyo.variant/1"
     )
       throw new Failure("unsupported-version", "Unsupported Variant version.");
-    const variant = decodeVariant(value);
-    if ("matrix" in variant) throw new Failure("invalid-input", "Matrix replay is not available.");
-    return variant;
+    return decodeVariant(value);
   } catch (error) {
     if (error instanceof Failure) throw error;
     throw new Failure("invalid-input", detail(error));
@@ -25,6 +23,8 @@ export function readVariant(input: string, files: Sources): Extract<Variant, { d
 }
 
 export function compareReplay(expected: Provenance, actual: Provenance): void {
+  if ("matrix" in expected && (!("matrix" in actual) || actual.renderOrderIndex !== expected.renderOrderIndex))
+    throw new Failure("replay-mismatch", "Changed renderOrderIndex.");
   const changes = (["sourceSha256", "inputsSha256", "moyoVersion", "geometryHash", "styleHash"] as const).filter(
     (key) => expected[key] !== undefined && expected[key] !== actual[key],
   );
