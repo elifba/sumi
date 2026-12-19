@@ -135,6 +135,39 @@ test("ParallelPen passes plotter review for every outlined cell and fails only f
   }
 });
 
+test("Copperplate preserves SVG bytes, occurrence keys and Findings across cell order and isolation", (t) => {
+  const { run, write } = setup(t);
+  function sheets(...angles: number[]) {
+    write(
+      "sheets.ts",
+      `import drawing from "./copperplate.js";
+      export default matrix({drawing,axes:{slant:[${angles}]},variantId:({slant})=>"s"+slant});`,
+    );
+    function batch(command: string, ...args: string[]) {
+      const result = run(command, "sheets.ts", "--matrix", ...args);
+      assert.equal(result.status, command === "verify" ? 4 : 0, result.stderr);
+      const { items } = JSON.parse(result.stdout);
+      assert.deepEqual(
+        items.map((item: { variantId: string }) => item.variantId),
+        angles.map((angle) => "s" + angle),
+      );
+      return items;
+    }
+    const renders = batch("render");
+    const scenes = batch("inspect", "snapshot");
+    const reports = batch("verify", "--policy=laser");
+    return angles.map((_, i) => ({
+      svg: renders[i].svg,
+      keys: scenes[i].snapshot.nodes.map((node: { stableKey: string }) => node.stableKey),
+      findings: reports[i].findings,
+    }));
+  }
+  const isolated = [...sheets(55), ...sheets(60)];
+  assert.notEqual(isolated[0]?.svg, isolated[1]?.svg);
+  assert.deepEqual(sheets(55, 60), isolated);
+  assert.deepEqual(sheets(60, 55), isolated.toReversed());
+});
+
 test("Copperplate exposes the same coincident cuts under print and plotter review", (t) => {
   const { run, write } = setup(t);
   for (const name of ["print", "plotter"]) {
