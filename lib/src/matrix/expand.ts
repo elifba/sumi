@@ -77,12 +77,17 @@ export function matrix<S extends Schema, D extends Params = {}>(
   config: Single<S> & Options<ChoicesRow<NoInfer<S>>, D>,
 ): Matrix;
 export function matrix<S extends Schema, D extends Params = {}>(
-  config: Group<S> & { kind: "assembly" } & Options<ChoicesRow<NoInfer<S>>, D>,
+  config: Group<S> & { kind: "assembly" } & Options<ChoicesRow<NoInfer<S>> & { readonly part: string }, D>,
 ): Matrix;
 export function matrix<D extends Params = {}>(
-  config: Group<Schema> & { kind?: "collection" } & Options<Row, D>,
+  config: Group<Schema> & { kind?: "collection" } & Options<Row & { readonly drawing: string }, D>,
 ): Matrix;
-export function matrix(config: (Single<Schema> | Group<Schema>) & Options<Row, {}>): Matrix {
+export function matrix(
+  config:
+    | (Single<Schema> & Options<Row, {}>)
+    | (Group<Schema> & { kind: "assembly" } & Options<Row & { readonly part: string }, {}>)
+    | (Group<Schema> & { kind?: "collection" } & Options<Row & { readonly drawing: string }, {}>),
+): Matrix {
   if ([config.drawing, config.render, config.drawings].filter((v) => v !== undefined).length !== 1)
     throw new TypeError("Expected one Matrix source.");
   const kind = config.kind ?? (config.drawings ? "collection" : "cartesian");
@@ -102,7 +107,11 @@ export function matrix(config: (Single<Schema> | Group<Schema>) & Options<Row, {
   const result: Matrix = Object.freeze({
     kind,
     ...(config.policy && { policy: config.policy }),
-    expand: (limit = 10000) => expand(kind, sources, config, limit),
+    expand(limit = 10000) {
+      if (config.kind === "assembly") return expand(kind, sources, config, limit, (part) => ({ part }));
+      if (config.drawings) return expand(kind, sources, config, limit, (key) => ({ drawing: key }));
+      return expand(kind, sources, config, limit, () => ({}));
+    },
   });
   matrices.add(result);
   return result;
@@ -112,7 +121,13 @@ function unique(values: readonly Value[]): Value[] {
   return [...new Map(values.map((value) => [canonical(value), value])).values()];
 }
 
-function expand(kind: Kind, sources: [string | null, Drawing][], config: Options<Row, {}>, limit: number): Expansion {
+function expand<K extends Record<string, string>>(
+  kind: Kind,
+  sources: [string | null, Drawing][],
+  config: Options<Row & K, {}>,
+  limit: number,
+  identity: (key: string) => K,
+): Expansion {
   const axes: Record<string, Axis> = Object.create(null);
   const keyName = kind === "assembly" ? "part" : "drawing";
   const reserved = ["drawing", "part", "profile"];
@@ -156,14 +171,14 @@ function expand(kind: Kind, sources: [string | null, Drawing][], config: Options
   }));
   const exclude = config.exclude;
   const filters = typeof exclude === "function" ? [exclude] : (exclude ?? []);
-  const excluded = (row: Row) => filters.some((fn) => fn(row));
+  const excluded = (row: Row & K) => filters.some((fn) => fn(row));
   const cells: Cell[] = [];
   const ids = new Set<string>();
   const computed = new Map<string, Value[]>();
   for (const [key, item] of sources) {
-    function derive(params: Params, profile: string | null): Row {
+    function derive(params: Params, profile: string | null): Row & K {
       if (profile !== null && !Object.hasOwn(item.profiles, profile)) throw new TypeError("Unknown Matrix Profile.");
-      const row = Object.freeze({ ...params, profile, ...(key !== null && { [keyName]: key }) });
+      const row = Object.freeze({ ...params, profile, ...identity(key ?? "") });
       if (!config.derive) return row;
       const fields = decode(dictionary(parameter), config.derive(row));
       for (const field of Object.keys(fields))

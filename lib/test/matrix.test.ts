@@ -67,19 +67,20 @@ test("Rules match the original row, see previous patches and preserve the origin
 
 test("Collections expand the drawing key first and assemblies hydrate shared Params", () => {
   const collection = matrix({
-    drawings: { front: box, back: box },
+    drawings: { Front: box, Back: box },
     axes: { profile: ["light", "dark"] },
-    variantId: ({ drawing: key, profile }) => key + "-" + profile,
+    variantId: ({ drawing: key, profile }) => key.toLowerCase() + "-" + profile,
   }).expand();
   assert.equal(collection.kind, "collection");
   assert.deepEqual(
     collection.cells.map((cell) => cell.variantId),
     ["front-light", "front-dark", "back-light", "back-dark"],
   );
-  assert.deepEqual(collection.axes.drawing, { origin: "computed", values: ["front", "back"] });
+  assert.deepEqual(collection.axes.drawing, { origin: "computed", values: ["Front", "Back"] });
   const parts = matrix({
     kind: "assembly",
     params: { width: param.mm(15) },
+    derive: ({ part }) => ({ side: part.toUpperCase() }),
     drawings: {
       left: ({ width }) => box.render({ width: width / 3 }),
       right: ({ width }) => box.render({ width: width / 5 }),
@@ -89,6 +90,7 @@ test("Collections expand the drawing key first and assemblies hydrate shared Par
     parts.cells.map((cell) => cell.variantId),
     ["left", "right"],
   );
+  assert.deepEqual(parts.axes.side?.values, ["LEFT", "RIGHT"]);
   const widths = parts.cells.map((cell) => exportSVG(cell.render(cell.resolve())));
   assert.match(widths[0] ?? "", /id="box" width="5"/);
   assert.match(widths[1] ?? "", /id="box" width="3"/);
