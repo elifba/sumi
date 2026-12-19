@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Canvas, Margin, Paper } from "moyo/canvas";
+import { SVG, exportSVG } from "moyo";
+
+test("Paper presets and local sizes are immutable and keep their units", () => {
+  assert.ok(Object.isFrozen(Paper) && Object.isFrozen(Paper.a4));
+  const card = Paper.business.portrait();
+  assert.equal(card.width, 55);
+  assert.equal(card.height, 85);
+  assert.equal(card.portrait(), card);
+  assert.equal(Paper.icon64.landscape(), Paper.icon64);
+  assert.equal(Paper.icon64.with({ width: 128 }).unit, "px");
+  assert.equal(Paper.icon64.width, 64);
+  const local = Paper({ width: 210, height: 297 });
+  assert.equal(local.name, "custom");
+  assert.equal(local.unit, "mm");
+  assert.deepEqual(Canvas(local).trim, Canvas(Paper.a4).trim);
+  for (const width of [0, -1, Infinity, NaN]) assert.throws(() => Paper({ width, height: 1 }), RangeError);
+});
+
+test("Facing margins resolve once and rotate with bleed, including on squares", () => {
+  const edges = { top: 1, bottom: 3, inside: 4, outside: 2 };
+  assert.deepEqual(Margin({ ...edges, side: "verso" }), [1, 4, 3, 2]);
+  assert.deepEqual(Margin([1, 2, 3]), [1, 2, 3, 2]);
+  const sheet = Canvas({ ...Paper.icon64, margin: { ...edges, side: "recto" }, bleed: [5, 6, 7, 8] });
+  edges.top = 10;
+  assert.deepEqual(sheet.margin, [1, 2, 3, 4]);
+  assert.ok(Object.isFrozen(sheet.margin));
+  assert.equal(sheet.landscape(), sheet);
+  assert.equal(sheet.portrait(), sheet);
+  const turned = sheet.rotate();
+  assert.deepEqual(turned.margin, [4, 1, 2, 3]);
+  assert.deepEqual(turned.inner, { x: 0, y: 0, width: 60, height: 58 });
+  assert.deepEqual(turned.bleed, { x: -10, y: -12, width: 76, height: 78 });
+  assert.throws(() => Margin([0, -1]));
+  assert.throws(() => Margin([]));
+  assert.throws(() => Margin([1, 2, 3, 4, 5]));
+});
+
+test("Explicit origins rotate about zero and named origins follow the new trim", () => {
+  const sheet = Canvas({ width: 100, height: 60, origin: [7, -9], margin: [5, 8, 7, 10], bleed: [1, 2, 3, 4] });
+  const portrait = sheet.portrait();
+  assert.deepEqual(portrait.origin, [-51, 7]);
+  const restored = portrait.rotate().rotate().rotate();
+  assert.deepEqual(restored.trim, sheet.trim);
+  assert.deepEqual(restored.inner, sheet.inner);
+  assert.deepEqual(restored.bleed, sheet.bleed);
+  assert.deepEqual(sheet.with({ origin: "center" }).rotate().trim, { x: -30, y: -50, width: 60, height: 100 });
+  const inner = sheet.with({ origin: "inner" });
+  assert.deepEqual(inner.inner, { x: 0, y: 0, width: 82, height: 48 });
+  assert.match(exportSVG(SVG({ canvas: inner })), /viewBox="-14 -6 106 64"/);
+  assert.throws(() => sheet.with({ height: 12 }));
+});
+
+test("A fitted sheet translates the content into its padded inner box", () => {
+  const bounds = { x: -7, y: 9, width: 20, height: 30 };
+  const { canvas, translation } = Canvas.fit(bounds, { padding: [1, 2, 3, 4], unit: "cm", origin: "paper" });
+  assert.deepEqual(canvas.trim, { x: 0, y: 0, width: 26, height: 34 });
+  assert.deepEqual(translation, { x: 11, y: -8 });
+  assert.equal(canvas.unit, "cm");
+  assert.deepEqual(Canvas.fit(bounds, { padding: 5 }).translation, { x: 7, y: -9 });
+  assert.throws(() => Canvas.fit({ ...bounds, width: 0 }, { padding: 1 }));
+  assert.throws(() => Canvas.fit({ ...bounds, y: NaN }));
+});
