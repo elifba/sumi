@@ -4,7 +4,7 @@ import type { Document, ElementNode } from "../core/vnode.js";
 import { element, imported } from "../core/vnode.js";
 import { authoredRoot } from "../core/style.js";
 import type { Props } from "../core/vocabulary.js";
-import { hatch, type Line, type Point, type Rect } from "../geometry/index.js";
+import { hatch, type Line, type Point, type Rect, type Region } from "../geometry/index.js";
 export { Repeat } from "./repeat.js";
 
 const sheets = new WeakMap<ElementNode, Canvas>();
@@ -75,9 +75,12 @@ export function Path({ line: { from, to }, ...props }: PathProps): ElementNode {
   return element("path", { ...props, d: `M ${from.x} ${from.y} L ${to.x} ${to.y}` });
 }
 
-type HatchProps = Omit<PathProps, "line" | "id"> & { box: Rect; angle: number; step: number; origin?: Point };
-export function Hatch({ box, angle, step, origin, ...props }: HatchProps): readonly ElementNode[] {
-  return Object.freeze(hatch(box, angle, step, origin).map((line) => Path({ ...props, line })));
+type HatchProps = Omit<PathProps, "line" | "id"> & { angle: number; step: number; origin?: Point; limit?: number } & (
+    | { box: Rect; region?: never }
+    | { region: Region; box?: never }
+  );
+export function Hatch({ box, region, angle, step, origin, limit, ...props }: HatchProps): readonly ElementNode[] {
+  return Object.freeze(hatch(region ?? box, angle, step, origin, limit).map((line) => Path({ ...props, line })));
 }
 
 type TileProps = {

@@ -377,11 +377,19 @@ The `geometry` module remains pure TypeScript on top of `sumi-geometry` algebrai
 `inset`, anchors, and `place` helpers. Angles use clockwise degrees in SVG y-down coordinates. `Line` is finite and
 directed, `Segment` carries length and angle, and `Equation` represents an infinite carrier.
 
-Start `Hatch` at the supplied point or the shape's local origin. `Sweep` visits parallel lines at signed multiples of a
-positive perpendicular step in increasing index order. Sort spans along each directed line. Keep separate interior spans
-for concave shapes. Ignore tangencies with zero span. Reject open regions, invalid steps, and work above the host limit.
-Phase 2 `inspect sweep(...)` varies Params independently of this operation. Compute tight curve bounds from endpoints
-and interior extrema within the directed arc or Bézier interval. Reject nonfinite coordinates and undefined directions.
+`sweep(region, angle, step, origin?, limit = 1000)` returns a `Sweep`. Each row has a signed integer `index` and `spans`
+in line direction. The row at index zero passes through the origin. Visit parallel lines at signed multiples of a
+positive perpendicular step in increasing index order. Omit empty rows and tangencies. Keep separate interior spans for
+concave shapes. Reject open regions and invalid steps. Apply the limit to both the number of candidate lines and the
+total number of spans.
+
+Use the top left corner of a `Rect`, the first point of a `Polygon` (`points` and `closed: true`), or the center of a
+`Circle` or `Ellipse` as the default origin. `hatch(...)` returns the spans as one list of lines. Pass a rectangle to
+`<Hatch box={...} />` or a closed region to `<Hatch region={...} />`. The component emits one path per span. Phase 2
+`inspect sweep(...)` varies Params independently of this operation.
+
+Compute tight curve bounds from endpoints and interior extrema within the directed arc or Bézier interval. Reject
+nonfinite coordinates and undefined directions.
 
 `Ruler` fits whole major intervals of `unit × multiple` into the available span. Split the remainder equally between the
 two margins. Include both endpoints in minor and major ticks, including coincident ticks. With a span of 93, unit 1, and

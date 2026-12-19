@@ -1,7 +1,7 @@
-import type { Line, Point } from "../geometry/index.js";
+import type { Circle, Line, Point } from "../geometry/index.js";
 
 type Outline = { edges: readonly Line[]; closed: boolean; evenodd?: boolean };
-type Disk = { center: Point; radius: number; inner?: number };
+type Disk = Circle & { inner?: number };
 export type Shape = Outline | Disk;
 
 export function polygon(points: readonly Point[]): Outline {

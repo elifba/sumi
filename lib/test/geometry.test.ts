@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   Canvas,
   Grid,
+  Hatch,
   Repeat,
   Ruler,
   SVG,
@@ -18,6 +19,8 @@ import {
   param,
   pitch,
   preRender,
+  sweep,
+  type Polygon,
 } from "moyo";
 import { jsx } from "moyo/jsx-runtime";
 
@@ -67,6 +70,84 @@ test("Rotating the hatch changes horizontal intercepts and preserves the normal 
   assert.equal(hatch(box, 0, 6, { x: 10, y: 15 }).length, 5);
   assert.throws(() => hatch(box, 0, 0));
   assert.throws(() => hatch(box, 0, 0.001), /limit/);
+});
+
+test("A sweep keeps separate spans in line order and omits the boundary of a concave notch", () => {
+  const region: Polygon = {
+    closed: true,
+    points: [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 7, y: 10 },
+      { x: 7, y: 4 },
+      { x: 3, y: 4 },
+      { x: 3, y: 10 },
+      { x: 0, y: 10 },
+    ],
+  };
+  const origin = { x: 5, y: 4 };
+  const rows = sweep(region, 0, 2, origin);
+  assert.deepEqual(
+    rows.map(({ index, spans }) => [index, spans.map(({ from, to }) => [from.x, to.x])]),
+    [
+      [
+        -2,
+        [
+          [0, 3],
+          [7, 10],
+        ],
+      ],
+      [
+        -1,
+        [
+          [0, 3],
+          [7, 10],
+        ],
+      ],
+      [
+        0,
+        [
+          [0, 3],
+          [7, 10],
+        ],
+      ],
+      [1, [[0, 10]]],
+    ],
+  );
+  const reversed = sweep(region, 180, 2, origin);
+  assert.deepEqual(reversed[0]?.spans, [
+    { from: { x: 10, y: 8 }, to: { x: 7, y: 8 } },
+    { from: { x: 3, y: 8 }, to: { x: 0, y: 8 } },
+  ]);
+  const paths = Hatch({ region, origin, angle: 0, step: 2, stroke: "red" });
+  const svg = exportSVG(SVG({ canvas, children: paths }));
+  assert.equal(paths.length, 7);
+  assert.match(svg, /M 7 4 L 10 4/);
+  assert.throws(() => sweep(region, 0, 2, origin, 6), /span limit/);
+  assert.throws(() => sweep({ closed: true, points: region.points.slice(0, 2) }, 0, 1), /polygon/);
+});
+
+test("Circle tangencies vanish and oblique ellipse endpoints satisfy the ellipse equation", () => {
+  const center = { x: 5, y: 5 };
+  assert.deepEqual(sweep({ center, radius: 5 }, 0, 5), [
+    { index: 0, spans: [{ from: { x: 0, y: 5 }, to: { x: 10, y: 5 } }] },
+  ]);
+  const ellipse = { center, rx: 9, ry: 3 },
+    origin = { x: -10, y: 20 };
+  assert.deepEqual(
+    sweep(ellipse, 0, 2, origin).map((row) => row.index),
+    [7, 8],
+  );
+  for (const angle of [0, 33, 90, 135, 270]) {
+    const lines = hatch(ellipse, angle, 2, origin);
+    for (const gap of pitch(lines)) close(gap, 2);
+    for (const { from, to } of lines)
+      for (const { x, y } of [from, to]) close(((x - 5) / 9) ** 2 + ((y - 5) / 3) ** 2, 1);
+  }
+  assert.throws(() => sweep({ center, radius: 0 }, 0, 1), RangeError);
+  assert.throws(() => sweep(ellipse, Number.NaN, 1), RangeError);
+  assert.throws(() => sweep(ellipse, 0, 1, { x: Infinity, y: 0 }), RangeError);
 });
 
 test("Clipped fragments on the same carrier count once in either direction", () => {
