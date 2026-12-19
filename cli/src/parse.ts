@@ -7,7 +7,7 @@ export type Options = {
   output: string | undefined;
   precision: number;
   overwrite: boolean;
-  params: Readonly<Record<string, number>>;
+  params: Readonly<Record<string, string>>;
   profile: string | undefined;
   query: string | undefined;
   target?: string;
@@ -57,12 +57,13 @@ export function parse(command: string, args: string[]): Options {
       invalid("Use --target and --keep with derender.");
     if (command === "inspect" && (values.format !== undefined || values.precision !== undefined))
       invalid("Unsupported inspect flag.");
-    const params = new Map<string, number>();
+    const params = new Map<string, string>();
     for (const entry of values.set ?? []) {
-      const match = /^([^=]+)=(-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)$/.exec(entry);
-      if (!match?.[1] || !Number.isFinite(Number(match[2]))) invalid("Expected --set name=number.");
-      if (params.has(match[1])) invalid(`Duplicate Param ${match[1]}.`);
-      params.set(match[1], Number(match[2]));
+      const split = entry.indexOf("=");
+      if (split < 1 || split === entry.length - 1) invalid("Expected --set name=value.");
+      const key = entry.slice(0, split);
+      if (params.has(key)) invalid(`Duplicate Param ${key}.`);
+      params.set(key, entry.slice(split + 1));
     }
     if (values.save && (command !== "run" || values.output !== undefined))
       invalid("Use --save only with run and without --output.");

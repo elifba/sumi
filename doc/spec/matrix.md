@@ -229,6 +229,13 @@ Authors define parametric drawings with `drawing(...)` using canonical `param.*`
 `{ width, height, unit, name }` object. Preset names match exactly. Compare custom papers by all four fields. A custom
 paper remains distinct from a preset with the same size. Hydrate Paper before calling `render`.
 
+Use `param.bool(false)` for a boolean and `param.enum("left", ["left", "right"])` for a string choice. Each choice list
+must contain the default and have distinct entries. The `render` callback receives the inferred string union, boolean,
+and live `Paper` values. Pass serialized values to `drawing.render(overrides)`. Call
+`parameters(drawing.params, overrides)` to validate external input and obtain the complete serialized values with
+defaults. For example, `Paper.a6` gives `"a6"`, while `Paper({ width: 105, height: 148, name: "a6" })` gives
+`{ width: 105, height: 148, unit: "mm", name: "a6" }`.
+
 These excerpts assume imports of the builders, Checks, and drawing Components. Example module paths such as
 `copperplate.tsx`, `parallel-pen.matrix.ts`, and `laser-box.matrix.tsx` represent consumer paths outside Moyo's own
 source tree.

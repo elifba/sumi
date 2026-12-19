@@ -1,6 +1,16 @@
 import { realpathSync } from "node:fs";
 import { dirname, relative, sep } from "node:path";
-import { canvasOf, isDrawing, isParametric, parameters, renderSVG, hash, hashes, type PreRender } from "moyo";
+import {
+  canvasOf,
+  isDrawing,
+  isParametric,
+  parameters,
+  renderSVG,
+  hash,
+  hashes,
+  type PreRender,
+  type Param,
+} from "moyo";
 import { Failure, detail } from "../error.js";
 import { load, type Sources } from "../loader/resolve.js";
 import { install } from "../output.js";
@@ -11,6 +21,19 @@ function local(base: string, path: string): string {
   return relative(base, path).split(sep).join("/");
 }
 
+function parseValue(field: Param | undefined, text: string): unknown {
+  switch (field?.kind) {
+    case "enum":
+      return text;
+    case "paper":
+      return text.trimStart().startsWith("{") ? JSON.parse(text) : text;
+    case "bool":
+      return text === "true" || text === "false" ? text === "true" : text;
+    default:
+      return /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text) ? Number(text) : text;
+  }
+}
+
 export async function prepare(
   { input, output, precision, params: overrides, profile }: Options,
   moyoVersion: string,
@@ -18,10 +41,11 @@ export async function prepare(
   const files: Sources = new Map();
   const definition = await load(input, files);
   let drawing: unknown = definition;
-  let params: Readonly<Record<string, number>> = {};
+  let params: Readonly<Record<string, Param["default"]>> = {};
   if (isParametric(definition)) {
     try {
-      params = parameters(definition.params, overrides);
+      const entries = Object.entries(overrides).map(([key, text]) => [key, parseValue(definition.params[key], text)]);
+      params = parameters(definition.params, Object.fromEntries(entries));
       drawing = definition.render(params, profile);
     } catch (error) {
       throw new Failure("invalid-input", detail(error));

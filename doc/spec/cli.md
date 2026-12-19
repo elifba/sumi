@@ -113,6 +113,10 @@ Decode `--set k=v` against the target `Param` schema, including JSON for custom 
 unknown Params or Profiles, and invalid values with exit code `2`. On `--matrix`, each override must be valid for every
 selected cell. Apply CLI overrides last. On `render --proof`, reserve `--profile` for the review appearance.
 
+Use `--set landscape=true` or `--set landscape=false` for a boolean. Pass enum choices and Paper preset names as exact
+strings, such as `--set position=left` and `--set paper=a6`. For a custom Paper, quote the complete argument in the
+shell, for example `--set 'paper={"width":90,"height":50,"unit":"mm","name":"label"}'`.
+
 For any saved Variant, first [replay](matrix.md#replay) the original at its saved precision. This includes a Variant
 used as a baseline. If the recorded evidence differs or cannot be reproduced, return `replay-mismatch` (exit `2`) before
 edits or output. Keep schema, input and module errors distinct. Apply `--set`, `--profile`, and `--precision` only after

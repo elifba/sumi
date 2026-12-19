@@ -36,6 +36,30 @@ function setup(t: TestContext) {
 
 const sha = (content: string) => createHash("sha256").update(content).digest("hex");
 
+test("CLI Params use the Drawing schema and fingerprint serialized Paper values", (t) => {
+  const { run } = setup(t);
+  const input = "label.tsx";
+  const custom = '{"width":105,"height":148,"name":"a6","unit":"mm"}';
+  const preset = JSON.parse(run("render", input).stdout);
+  const sheet = JSON.parse(run("render", input, "--set", "paper=" + custom).stdout);
+  assert.equal(preset.svg, sheet.svg);
+  assert.notEqual(preset.provenance.inputsSha256, sheet.provenance.inputsSha256);
+  assert.equal(
+    preset.provenance.inputsSha256,
+    sha('[null,{"landscape":false,"paper":"a6","position":"left"},null,{},4]'),
+  );
+  const values = ["--set=paper=a5", "--set=landscape=true", "--set=position=right"];
+  const svg = run("run", input, ...values).stdout;
+  assert.match(svg, /width="210mm" height="148mm"/);
+  assert.match(svg, /cx="205"/);
+  assert.equal(JSON.parse(run("inspect", input, "snapshot", ...values).stdout).snapshot.canvas.trim.width, 210);
+  for (const arg of ["paper=A5", "paper={", "paper={}", "landscape=1", "position=top", "position=true"]) {
+    const result = run("render", input, "--set", arg);
+    assert.equal(result.status, 2, arg);
+    assert.equal(JSON.parse(result.stdout).diagnostics[0].code, "invalid-input");
+  }
+});
+
 test("render and run agree byte for byte and fingerprint the original files", (t) => {
   const { run, read, write } = setup(t);
   const svg = read("pacman.svg");

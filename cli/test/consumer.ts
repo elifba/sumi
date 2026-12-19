@@ -149,7 +149,11 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     join(isolated, "import.tsx"),
     'import value from "./data.svg"; import {SVG, Canvas} from "moyo"; export default <SVG canvas={Canvas({width:value,height:1})} />;',
   );
+  const labelArgs = ["render", "label.tsx", "--set=paper=a4", "--set=landscape=true", "--set=position=right"];
+  const labelReport = check(cli, ...labelArgs);
+  assert.match(JSON.parse(labelReport).svg, /cx="292"/);
   for (const binary of [cli, standalone]) {
+    assert.equal(check(binary, ...labelArgs), labelReport);
     const contracts = JSON.parse(check(binary, "--version")).contracts;
     for (const version of ["moyo.scene/1", "moyo.baseline/1"]) assert.ok(contracts.includes(version));
     const inline = check(binary, "inspect", "pacman.tsx", "snapshot");
