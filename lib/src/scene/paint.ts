@@ -1,5 +1,16 @@
 import { presentation, type Occurrence } from "../core/index.js";
 export type Appearance = Record<string, string>;
+export function inheritance(root: Occurrence): Map<Occurrence, Appearance> {
+  const inherited = new Map<Occurrence, Appearance>();
+  function collect(node: Occurrence, parent: Appearance): void {
+    inherited.set(node, parent);
+    const colors = appearance(node, parent);
+    for (const child of node.children) if (child.kind === "element") collect(child, colors);
+  }
+  collect(root, {});
+  return inherited;
+}
+
 export function appearance(node: Occurrence, parent: Appearance): Appearance {
   const {
     display: _display,

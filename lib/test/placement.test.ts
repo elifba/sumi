@@ -103,6 +103,49 @@ test("Polygon and polyline measurements use the original coordinate pairs under 
   assert.throws(() => evaluate('<svg><polygon points="1,2 3"/></svg>'));
 });
 
+test("A mask resolves its region and paint in separate coordinate systems", () => {
+  const scene = inspectScene(
+    evaluate(`<svg width="100mm" height="50mm" viewBox="0 0 100 50">
+      <defs fill="white">
+        <mask id="crop" x="25%" y="0" width="50%" height="100%">
+          <rect x="1" y="6" width="30" height="4"/>
+        </mask>
+        <mask id="half" x="0" y="0" width=".75" height="1" maskContentUnits="objectBoundingBox">
+          <rect x=".5" width=".5" height="1" fill="#fff"/>
+        </mask>
+        <clipPath id="strip" clipPathUnits="objectBoundingBox"><rect y=".5%" width="1%" height="1%"/></clipPath>
+      </defs>
+      <rect id="a" x="10" y="5" width="20" height="10" mask="url(#crop)" transform="translate(2 1) scale(2)"/>
+      <rect id="b" x="20" y="10" width="20" height="12" mask="url(#half)" clip-path="url(#strip)"/>
+      <rect id="c" width="12" height="8" mask="url(#half)" transform="translate(80 0) scale(-1 1)"/>
+    </svg>`),
+  );
+  assert.deepEqual(scene.select("#a")[0]?.inkBboxMm, { x: 32, y: 13, w: 20, h: 8 });
+  assert.deepEqual(scene.select("#b")[0]?.inkBboxMm, { x: 30, y: 13, w: 5, h: 6 });
+  assert.deepEqual(scene.select("#c")[0]?.inkBboxMm, { x: 71, y: 0, w: 3, h: 8 });
+  assert.deepEqual(scene.inventory().print.swatches, ["black"]);
+});
+
+test("Renderer-dependent mask extents leave the target geometry available", () => {
+  const scene = inspectScene(
+    evaluate(`<svg width="100mm" height="50mm" viewBox="0 0 100 50">
+      <defs>
+        <mask id="mixed" maskUnits="userSpaceOnUse" x="0" y="0" width="35" height="30" maskContentUnits="objectBoundingBox">
+          <rect x=".5" width=".5" height="1" fill="#fff"/>
+        </mask>
+        <mask id="percent" maskContentUnits="objectBoundingBox">
+          <rect x="50%" width="50%" height="100%" fill="white"/>
+        </mask>
+      </defs>
+      <rect id="a" x="20" y="10" width="20" height="12" mask="url(#mixed)"/>
+      <rect id="b" x="20" y="10" width="20" height="12" mask="url(#percent)"/>
+    </svg>`),
+  );
+  assert.equal(scene.contains("#a", "#b")[0]?.contains, true);
+  assert.equal(scene.distance("#a", "#b", "ink")[0]?.distanceMm, "needs-dom");
+  assert.equal(scene.inventory().print.inkBoundsMm, "incomplete");
+});
+
 test("Nested viewports resolve percentages in their own viewBox before alignment", () => {
   const scene = inspectScene(
     evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 200 100">

@@ -16,17 +16,11 @@ export type { Inventory } from "./inventory.js";
 export { decodeScene, type SceneSnapshot, type SnapshotNode, type Fingerprints } from "./schema.js";
 export type { SceneCanvas } from "./transform.js";
 export type { HandleDescriptor } from "./handle.js";
-import { appearance, type Appearance } from "./paint.js";
+import { appearance, inheritance, type Appearance } from "./paint.js";
 export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometryHash: string; styleHash: string }> {
   const { precision, ids } = tree;
   const styles: Appearance[] = [];
-  const inherited = new Map<Occurrence, Appearance>();
-  function collect(node: Occurrence, parent: Appearance): void {
-    inherited.set(node, parent);
-    const colors = appearance(node, parent);
-    for (const child of node.children) if (child.kind === "element") collect(child, colors);
-  }
-  collect(tree.root, {});
+  const inherited = inheritance(tree.root);
   function project(node: Occurrence, parent: Appearance): JSONValue {
     const { tag, attrs } = node;
     const geometry: Record<string, string> = {};

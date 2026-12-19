@@ -1,7 +1,8 @@
 import { convertUnit, type Canvas } from "../canvas/index.js";
 import { compose, inverse, rotate, translate, type Affine, type Rect } from "../geometry/index.js";
 import type { Occurrence } from "../core/index.js";
-import { project } from "./bounds.js";
+import { project, type Box } from "./bounds.js";
+import { appearance, type Appearance } from "./paint.js";
 
 function operation(name: string, [a = 0, b, c = 0, d = 0, e = 0, f = 0]: readonly number[]): Affine {
   switch (name) {
@@ -51,13 +52,41 @@ export function intersect(parent: Rect | boolean, box: Rect | true): Rect | true
   return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
 }
 
-export function clipBox(clip: Occurrence | undefined, view: Viewport, parent: Rect | boolean): Rect | true {
-  const child = clip?.children[0];
+function space(units: string, view: Viewport, box: Box | null): Viewport | undefined {
+  if (units === "userSpaceOnUse") return view;
+  const [a, b, c, d] = view.map;
+  if (units !== "objectBoundingBox" || !box || !box.w || !box.h || b || c) return;
+  return {
+    width: 1,
+    height: 1,
+    map: [
+      a < 0 ? -box.w : box.w,
+      0,
+      0,
+      d < 0 ? -box.h : box.h,
+      a < 0 ? box.x + box.w : box.x,
+      d < 0 ? box.y + box.h : box.y,
+    ],
+  };
+}
+
+function region(node: Occurrence, view: Viewport, map: Affine): Rect | true {
+  const attrs = node.original.attrs;
+  const mask = node.tag === "mask";
+  const offset = mask ? "-10%" : 0,
+    size = mask ? "120%" : 0;
+  return rectangle(map, {
+    x: local(attrs.x ?? offset, view.width),
+    y: local(attrs.y ?? offset, view.height),
+    width: local(attrs.width ?? size, view.width),
+    height: local(attrs.height ?? size, view.height),
+  });
+}
+
+export function clipBox(clip: Occurrence, view: Viewport, box: Box | null, inherited: Appearance): Rect | true {
+  const child = clip.children[0];
   if (
-    parent === true ||
-    !clip ||
     clip.children.length !== 1 ||
-    clip.attrs.clipPathUnits === "objectBoundingBox" ||
     child?.kind !== "element" ||
     child.tag !== "rect" ||
     child.attrs.rx ||
@@ -73,14 +102,38 @@ export function clipBox(clip: Occurrence | undefined, view: Viewport, parent: Re
     )
   )
     return true;
-  const map = transform(transform(view.map, clip), child);
-  const attrs = child.original.attrs;
-  const x = local(attrs.x ?? 0, view.width),
-    y = local(attrs.y ?? 0, view.height);
-  const width = local(attrs.width ?? 0, view.width),
-    height = local(attrs.height ?? 0, view.height);
-  if (!(width > 0 && height > 0)) return true;
-  return intersect(parent, rectangle(map, { x, y, width, height }));
+  const mask = clip.tag === "mask";
+  const units = mask ? clip.attrs.maskContentUnits : clip.attrs.clipPathUnits;
+  const content = space(units ?? "userSpaceOnUse", view, box);
+  if (!content) return true;
+  // The bounding-box transform changes coordinates, but a clip's percentages still use the viewport.
+  const area = region(child, view, transform(transform(content.map, clip), child));
+  const paint = appearance(child, appearance(clip, inherited));
+  if (paint.visibility === "hidden") return true;
+  if (!mask) return area;
+  if (clip.transforms?.length || (paint.stroke && paint.stroke !== "none")) return true;
+  // Chromium and librsvg disagree on these bounding-box masks.
+  if (
+    units === "objectBoundingBox" &&
+    (clip.attrs.maskUnits === "userSpaceOnUse" ||
+      ["x", "y", "width", "height"].some((key) => child.attrs[key]?.endsWith("%")))
+  )
+    return true;
+  const fill = (paint.fill ?? "black").toLowerCase();
+  if (
+    ["none", "black", "#000", "#000000", "transparent"].includes(fill) ||
+    paint.opacity === "0" ||
+    paint["fill-opacity"] === "0"
+  )
+    return { x: 0, y: 0, width: 0, height: 0 };
+  if (
+    !["white", "#fff", "#ffffff"].includes(fill) ||
+    Number(paint.opacity ?? 1) !== 1 ||
+    Number(paint["fill-opacity"] ?? 1) !== 1
+  )
+    return true;
+  const bounds = space(clip.attrs.maskUnits ?? "objectBoundingBox", view, box);
+  return bounds ? intersect(area, region(clip, bounds, bounds.map)) : true;
 }
 export type SceneCanvas = Canvas &
   Readonly<{

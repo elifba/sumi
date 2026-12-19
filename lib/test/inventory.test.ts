@@ -283,6 +283,42 @@ test("Nested crops intersect visible ink and cut paths in millimeters", () => {
   assert.deepEqual(print.inkBoundsMm, { x: 5, y: 3, w: 6, h: 7.5 });
 });
 
+test("Luminance masks restrict plotter, laser and print without painting the mask itself", () => {
+  for (const [fill, expected] of [
+    ["white", 6],
+    ["black", 0],
+    ["gray", "incomplete"],
+  ] as const) {
+    const scene = inspectScene(
+      SVG({
+        canvas,
+        children: [
+          element("defs", {
+            children: element("mask", {
+              id: "m",
+              maskUnits: "userSpaceOnUse",
+              x: 4,
+              y: 0,
+              width: 10,
+              height: 20,
+              children: element("rect", { width: 10, height: 20, fill }),
+            }),
+          }),
+          element("line", { id: "bar", y1: 5, y2: 5, x2: 20, stroke: "navy", "stroke-width": 2, mask: "url(#m)" }),
+        ],
+      }),
+    );
+    const { print, plotter, laser } = scene.inventory();
+    assert.equal(plotter.penDownMm, expected);
+    assert.equal(laser.cutLengthMm, expected);
+    assert.deepEqual(print.swatches, expected === "incomplete" ? expected : expected ? ["navy"] : []);
+    assert.deepEqual(
+      print.inkBoundsMm,
+      expected === "incomplete" ? expected : expected ? { x: 4, y: 4, w: 6, h: 2 } : null,
+    );
+  }
+});
+
 test("A change of Profile updates print paint and ink without changing the solid cutting paths", () => {
   const drawing = SVG({
     canvas,

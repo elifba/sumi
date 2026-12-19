@@ -25,7 +25,7 @@ import {
   type Rect,
 } from "../geometry/index.js";
 import { dashed, inventory, type Mark, type Inventory } from "./inventory.js";
-import { appearance } from "./paint.js";
+import { appearance, inheritance, type Appearance } from "./paint.js";
 import { snapshot, type Placement } from "./snapshot.js";
 import { descriptors, type HandleDescriptor } from "./handle.js";
 import type { Fingerprints, SceneSnapshot } from "./schema.js";
@@ -142,6 +142,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
   const placements: Placement[] = [];
   const parts = new Map<SceneNode, Parts>();
   const marks: Mark[] = [];
+  let inherited: Map<Occurrence, Appearance> | undefined;
   const dashBudget = { remaining: 200000 };
   function visit(
     node: Occurrence,
@@ -167,8 +168,21 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     const mask = node.css.mask ?? attrs.mask,
       clip = node.css["clip-path"] ?? attrs["clip-path"];
     if (view.window && paint.overflow !== "visible") clipped = intersect(clipped, view.window);
-    if (mask && mask !== "none") clipped = true;
-    if (clip && clip !== "none") clipped = clipBox(tree.ids.get(clip.slice(5, -1)), view, clipped);
+    function restrict(box: Box | null): void {
+      for (const ref of [clip, mask]) {
+        if (!ref || ref === "none" || clipped === true) continue;
+        const target = tree.ids.get(ref.slice(5, -1));
+        if (!target) {
+          clipped = true;
+          return;
+        }
+        inherited ??= inheritance(tree.root);
+        clipped = intersect(clipped, clipBox(target, view, box, inherited.get(target) ?? {}));
+      }
+    }
+    const container =
+      tag === "use" || tag === "svg" || tag === "g" || tag === "symbol" || tag === "text" || tag === "tspan";
+    if (container && (clip || mask)) restrict(null);
     const stableKey = prefix + node.meta.stableKey;
     const href = attrs.href ?? attrs["xlink:href"];
     const record: SceneNode = {
@@ -375,6 +389,8 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         }
       }
       hidden ||= paint.visibility === "hidden";
+      if (!container && (clip || mask))
+        restrict(record.bboxKind.geometry === "analytic" ? record.geometryBboxMm : null);
       if (!hidden) {
         const filled =
           paint.fill !== "none" &&

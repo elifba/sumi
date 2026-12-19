@@ -108,6 +108,12 @@ painted leaf once. Keep hidden geometry available for Locks but omit hidden and 
 production totals. Intersect visible ink with clips and masks where supported. Propagate unknown extents only to
 dependent results. Rerun affected Checks after DOM enrichment for the same revision.
 
+For rectangular clips, intersect nested viewports and clip paths in document millimeters. Apply the viewport boundary
+before `viewBox` alignment. For a mask with one solid white or black rectangle, resolve the mask region and its content
+separately. Use the paint inherited by the mask definition. Keep affected measurements unknown if the renderers
+disagree. This includes `maskContentUnits="objectBoundingBox"` with percentage coordinates or with
+`maskUnits="userSpaceOnUse"`. Keep the target geometry available for spatial queries and Locks.
+
 ### Spatial predicates and physical inventory
 
 One shared library of seven spatial predicates in physical millimeters powers `inspect` queries, `Policy` checks, and
