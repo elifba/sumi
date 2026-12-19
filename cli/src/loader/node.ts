@@ -2,7 +2,10 @@ import { registerHooks } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { extname } from "node:path";
 import { transformSync } from "oxc-transform";
+import { prelude } from "moyo";
 import { resolve, source, type Sources } from "./resolve.js";
+
+const inject = Object.fromEntries(prelude.map((name): [string, [string, string]] => [name, ["moyo", name]]));
 
 export async function drawing(entry: string, files: Sources): Promise<unknown> {
   const start = pathToFileURL(entry).href;
@@ -28,6 +31,7 @@ export async function drawing(entry: string, files: Sources): Promise<unknown> {
       if ([".js", ".mjs"].includes(ext)) return { source: code, format: "module", shortCircuit: true };
       if (ext === ".json") return next(url, context);
       const result = transformSync(path, code, {
+        inject,
         lang: ext === ".ts" ? "ts" : "tsx",
         sourceType: "module",
         jsx: { importSource: "moyo", development: true },

@@ -11,6 +11,29 @@ export * from "./canvas/index.js";
 export * from "./component/index.js";
 export * from "./scene/index.js";
 
+export const prelude = Object.freeze([
+  "Canvas",
+  "Grid",
+  "Margin",
+  "Paper",
+  "Ruler",
+  "Hatch",
+  "Layer",
+  "Path",
+  "Repeat",
+  "SVG",
+  "Tile",
+  "CDATA",
+  "Style",
+  "XMLDecl",
+  "def",
+  "geometric",
+  "inset",
+  "place",
+  "drawing",
+  "param",
+] as const satisfies readonly (keyof typeof import("./index.js"))[]);
+
 export function inspectScene(input: Document | PreRender, canvas?: Canvas): Scene {
   const tree = "root" in input ? input : preRender(input);
   return measure(tree, canvas ?? canvasOf(tree.original));

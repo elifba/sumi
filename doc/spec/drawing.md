@@ -12,6 +12,7 @@ for a pure 2D SVG `Drawing`. Parametric `Variant` definitions and multi-variant 
 
 - [Ownership and boundaries](#ownership-and-boundaries)
 - [Authoring in TSX](#authoring-in-tsx)
+  - [Prelude](#prelude)
 - [TSX runtime and VNode tree](#tsx-runtime-and-vnode-tree)
 - [SVG formatting](#svg-formatting)
 - [Structural IDs, scope, and stableKey](#structural-ids-scope-and-stablekey)
@@ -35,13 +36,11 @@ for a pure 2D SVG `Drawing`. Parametric `Variant` definitions and multi-variant 
 
 ## Authoring in TSX
 
-Start a small Drawing with ordinary SVG tags inside `<SVG>`. A reader can find a dimension, change it once, and see
-which shapes move. Here `pitch` sets the distance between the dot centers. Increasing it moves the right dot and widens
-the sheet by the same amount.
+Start a small Drawing with ordinary SVG tags inside `<SVG>`. The Moyo loader supplies `Canvas` and `SVG` from the
+[Prelude](#prelude). A reader can find a dimension, change it once, and see which shapes move. Here `pitch` sets the
+distance between the dot centers. Increasing it moves the right dot and widens the sheet by the same amount.
 
 ```tsx
-import { Canvas, SVG } from "moyo";
-
 const pitch = 18;
 const margin = 6;
 const canvas = Canvas({ width: pitch + 2 * margin, height: 2 * margin });
@@ -64,6 +63,40 @@ Keep related geometry and its calculations together. Use a named `Component` for
 visible at the call site. Expose adjustable inputs through [`drawing(...)`](matrix.md#authoring-api) when callers need
 them. Static drawings need no parameter schema, `Matrix`, or generated `VNode` records in the source. These are
 authoring guidelines. `PreRender` checks the resulting document.
+
+### Prelude
+
+The [Moyo loaders](cli.md#invocation-and-input-kinds) resolve these names from `moyo` in `.tsx`, `.ts`, and
+extensionless Moyo scripts. Each module has its own bindings. Explicit imports, local declarations, and function
+arguments take precedence in their scopes.
+
+- Use `Canvas`, `Paper`, `Margin`, `Grid`, and `Ruler` for the sheet and layout.
+- Use `SVG`, `Layer`, `Path`, `Hatch`, `Repeat`, `Tile`, `Style`, `XMLDecl`, `CDATA`, and `def` for content.
+- Use `place`, `inset`, and `geometric` for geometry and `drawing` and `param` for parametric inputs.
+
+For editor support and type checks, install `moyo` and give the Drawing directory its own `tsconfig.json`.
+
+```json
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "target": "ES2024",
+    "strict": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "moyo",
+    "types": ["moyo/prelude"]
+  }
+}
+```
+
+Add any other required type packages to `types`. The declarations apply to every file in this TypeScript project. They
+reuse the types of the package exports, including the `Canvas`, `Paper`, `Grid`, and `Margin` type names. Use `.tsx` for
+drawings that need editor checks. Run `tsc --noEmit` separately from rendering.
+
+TypeScript only adds the JSX runtime imports when it emits JavaScript. For code that runs outside a Prelude-aware
+loader, write explicit imports such as `import { Canvas, SVG } from "moyo";` and omit `moyo/prelude` from `types`. Keep
+explicit imports in `.js` and `.mjs` files.
 
 ## TSX runtime and VNode tree
 

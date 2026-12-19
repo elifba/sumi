@@ -74,6 +74,8 @@ CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) s
   `moyo/export` run the same resolution and `PreRender` validation pass before consuming a tree.
 - `moyo/jsx-runtime` and `moyo/jsx-dev-runtime`: Automatic JSX runtimes (`lib/src/core/jsx/runtime.ts` and
   `lib/src/core/jsx/dev.ts`), `Fragment`, and the `JSX` namespace.
+- `moyo/prelude`: Type declarations for [Drawing projects](spec/drawing.md#prelude). Hosts read the frozen `prelude`
+  list from `moyo` to resolve the same names at load time. The type declarations require explicit project selection.
 - `moyo/core`, `moyo/geometry`, `moyo/canvas`, `moyo/derender`, `moyo/extension`, `moyo/component`, `moyo/scene`,
   `moyo/matrix`, `moyo/export`, `moyo/audit`, and `moyo/wire`: Direct headless subpaths with zero DOM types in their
   `.d.ts` declarations (`moyo/derender` and `moyo/export` route `"browser"` and `"default"` runtimes through conditional

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -98,6 +98,10 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   assert.match(spread, /xmlns:xlink="http:\/\/www.w3.org\/1999\/xlink"/);
 
   const compilers = [join(local, "typescript/bin/tsc"), resolve(".local/var/js/node_modules/typescript/bin/tsc")];
+  writeFileSync(
+    join(cwd, "scope.ts"),
+    'import "moyo";\n// @ts-expect-error The Prelude requires opt-in.\nvoid Canvas;',
+  );
   for (const jsx of ["react-jsx", "react-jsxdev"]) {
     writeFileSync(
       join(cwd, "tsconfig.json"),
@@ -162,7 +166,45 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const labelArgs = ["render", "label.tsx", "--set=paper=a4", "--set=landscape=true", "--set=position=right"];
   const labelReport = check(cli, ...labelArgs);
   assert.match(JSON.parse(labelReport).svg, /cx="292"/);
+  const implicit = readFileSync(join(isolated, "label.tsx"), "utf8").replace(/^import .*\n/, "");
+  writeFileSync(join(isolated, "implicit.tsx"), implicit);
+  const labelNodes = JSON.parse(check(cli, "inspect", "implicit.tsx", "snapshot")).snapshot.nodes;
+  assert.equal(
+    labelNodes.at(-1).source.lineNumber,
+    1 + implicit.split("\n").findIndex((line) => line.includes('id="mark"')),
+  );
+  writeFileSync(join(isolated, "label"), "#!/usr/bin/env -S moyo run\n" + implicit);
+  linkSync(join(isolated, "label"), join(isolated, "alias.svg"));
+  writeFileSync(join(isolated, "size.ts"), "export const sheet: Canvas = Canvas(Paper.a6);");
+  writeFileSync(
+    join(isolated, "scope.tsx"),
+    `
+    import { sheet } from "./size.js";
+    import { SVG } from "moyo/component";
+    const Layer = () => <g id="local" />;
+    function dot(Grid: number) { return <circle cx={Grid} r={1}/>; }
+    if ("Canvas" in globalThis) throw Error("Leaked binding.");
+    export default <SVG canvas={sheet}><Layer />{dot(Grid(sheet.inner, 2, 5).rows)}</SVG>;
+  `,
+  );
+  const scope = check(cli, "run", "scope.tsx");
+  assert.match(scope, /<g id="local"\/>/);
+  assert.match(scope, /<circle cx="14"/);
   for (const binary of [cli, standalone]) {
+    assert.equal(check(binary, "run", "scope.tsx"), scope);
+    assert.equal(check(binary, "run", "implicit.tsx", ...labelArgs.slice(2)), JSON.parse(labelReport).svg);
+    rmSync(join(isolated, "label.svg"), { force: true });
+    assert.equal(check(binary, "run", "label", "--save"), "");
+    for (const flags of [
+      ["--save"],
+      ["--output", "alias.svg", "--overwrite"],
+      ["--output", "label.tsx", "--overwrite"],
+    ]) {
+      const conflict = spawnSync(binary, ["run", "label", ...flags], { cwd: isolated, encoding: "utf8" });
+      assert.equal(conflict.status, 6);
+      assert.equal(conflict.stdout, "");
+    }
+    assert.equal(readFileSync(join(isolated, "label.svg"), "utf8"), check(binary, "run", "label.tsx"));
     assert.equal(check(binary, ...labelArgs), labelReport);
     const contracts = JSON.parse(check(binary, "--version")).contracts;
     for (const version of ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1"]) assert.ok(contracts.includes(version));
@@ -225,6 +267,29 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--lib", "ES2024,DOM"], { cwd, stdio: "inherit" });
   }
   execFileSync("bun", ["build", "browser.ts", "--target=browser", "--format=esm", "--outfile=browser.js"], { cwd });
+  rmSync(join(cwd, "scope.ts"));
+  writeFileSync(join(cwd, "implicit.tsx"), implicit);
+  writeFileSync(
+    join(cwd, "checks.tsx"),
+    `
+    import label from "./implicit.js";
+    const sheet: Canvas = Canvas(Paper.a6);
+    const grid: Grid = Grid(sheet.inner, 2, 5);
+    <SVG canvas={sheet}><Hatch box={grid.box} angle={55} step={6} /></SVG>;
+    // @ts-expect-error Missing height.
+    Canvas({width: 10});
+    // @ts-expect-error The canvas prop requires a Canvas.
+    <SVG canvas={12} />;
+    // @ts-expect-error The label retains the inferred literal choices.
+    label.render({position:"top"});
+  `,
+  );
+  for (const tsc of compilers) {
+    execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--types", "moyo/prelude", "--lib", "ES2024,DOM"], {
+      cwd,
+      stdio: "inherit",
+    });
+  }
   writeFileSync(join(isolated, "dots.ts"), "export const value=1;");
   for (const binary of [cli, standalone]) {
     const invalid = spawnSync(binary, ["render", "pacman.tsx"], { cwd: isolated, encoding: "utf8" });

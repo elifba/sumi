@@ -62,6 +62,9 @@ or `Matrix`. It can alter coordinates and `geometryHash`. _Avoid_: Prop, option,
 **Policy** A composable set of `Check` definitions, such as `builtin.print`, `builtin.plotter`, or `builtin.laser`,
 composable with `.extend(...)` and evaluated on one `Scene` or a `Matrix`.
 
+**Prelude** The set of authoring names that a Moyo loader imports into a TypeScript module when the author uses them
+without a local binding. The package exports the list as `prelude` and the matching types through `moyo/prelude`.
+
 **Profile** A named `Style` preset, such as `outlined`, `filled`, or `dark`, that changes visual appearance without
 changing `geometryHash`. _Avoid_: Skin, theme
 

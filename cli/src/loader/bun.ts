@@ -25,7 +25,26 @@ type Builder = {
     load: (args: { path: string }) => { loader: "tsx" | "ts" | "js"; contents: string } | undefined,
   ): void;
 };
-declare const Bun: { plugin(options: { name: string; setup: (builder: Builder) => void }): void };
+type Loader = "ts" | "tsx";
+declare const Bun: {
+  plugin(options: { name: string; setup: (builder: Builder) => void }): void;
+  Transpiler: new (options: {
+    loader: Loader;
+    define: Record<string, string>;
+    tsconfig: { compilerOptions: { jsx: "react" } };
+  }) => { transformSync(code: string): string };
+};
+
+function imports(code: string, loader: Loader): string {
+  // Use Bun's scope analysis only. The plugin still compiles the original automatic JSX, including spread-before-key.
+  let marker = "__moyo$";
+  while (code.includes(marker)) marker += "$";
+  const define = Object.fromEntries(moyo.prelude.map((name) => [name, marker + name + "$"]));
+  const probe = new Bun.Transpiler({ loader, define, tsconfig: { compilerOptions: { jsx: "react" } } });
+  const result = probe.transformSync(code);
+  const names = moyo.prelude.filter((name) => result.includes(marker + name + "$"));
+  return names.length ? code + "\nimport { " + names.join(", ") + ' } from "moyo";' : code;
+}
 
 const modules = {
   moyo,
@@ -58,10 +77,13 @@ export async function drawing(entry: string, files: Sources): Promise<unknown> {
         if (!locals.has(path)) return;
         const code = source(path, files);
         const ext = extname(path).toLowerCase();
-        if (ext === ".ts") return { loader: "ts", contents: code };
+        if (ext === ".ts") return { loader: "ts", contents: imports(code, "ts") };
         if (ext === ".js" || ext === ".mjs") return { loader: "js", contents: code };
         if (ext && ext !== ".tsx") return;
-        return { loader: "tsx", contents: "/** @jsxImportSource moyo */" + code.replace(/^#![^\n]*/, "") };
+        return {
+          loader: "tsx",
+          contents: "/** @jsxImportSource moyo */" + imports(code.replace(/^#![^\n]*/, ""), "tsx"),
+        };
       });
     },
   });

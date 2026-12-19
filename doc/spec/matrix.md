@@ -241,9 +241,9 @@ and live `Paper` values. Pass serialized values to `drawing.render(overrides)`. 
 defaults. For example, `Paper.a6` gives `"a6"`, while `Paper({ width: 105, height: 148, name: "a6" })` gives
 `{ width: 105, height: 148, unit: "mm", name: "a6" }`.
 
-These excerpts assume imports of the builders, Checks, and drawing Components. Example module paths such as
-`copperplate.tsx`, `parallel-pen.matrix.ts`, and `laser-box.matrix.tsx` represent consumer paths outside Moyo's own
-source tree.
+The [Prelude](drawing.md#prelude) supplies common builders and Components. The excerpts assume explicit imports for
+other names, including custom Components and Checks. Example module paths such as `copperplate.tsx`,
+`parallel-pen.matrix.ts`, and `laser-box.matrix.tsx` represent consumer paths outside Moyo's own source tree.
 
 Keep the [construction visible in TSX](drawing.md#authoring-in-tsx) as a Drawing gains parameters. In Copperplate,
 `Guides` builds the slanted lines and square grid. The `slant` angle controls the hatch direction, `unit` gives the

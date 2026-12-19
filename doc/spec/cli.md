@@ -519,6 +519,11 @@ also let a long-lived MCP process reclaim replaced module graphs.
 Development and `npm` usage target `Node 26+`. The Node loader uses `module.registerHooks` and `oxc-transform` for user
 `.tsx` compilation and `moyo/*` package subpath resolution.
 
+Both loaders apply the [Prelude](drawing.md#prelude) to the TypeScript entry, local TypeScript dependencies, and
+extensionless Moyo scripts. Resolve only unbound value references. Preserve local names and source locations. Keep the
+bindings inside each module and use the original file bytes for the source fingerprint. Leave JavaScript imports, JSON
+data, and external SVG data unchanged. The loaders transpile source without running the TypeScript type checker.
+
 Zero-dependency standalone binaries compile with
 `bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig`. A thin `Bun.plugin` hook resolves
 `moyo`, `moyo/jsx-runtime`, `moyo/jsx-dev-runtime`, and canonical `moyo/*` subpaths inside user `.tsx` files without

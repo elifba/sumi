@@ -10,5 +10,5 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true
   },
-  "include": ["lib/test", "cli/test", "cli/pack.ts", "cli/setup.ts"]
+  "include": ["lib/test", "lib/prelude.ts", "cli/test", "cli/pack.ts", "cli/setup.ts"]
 }
