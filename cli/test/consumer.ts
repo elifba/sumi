@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { chromium } from "playwright";
+import pkg from "#manifest" with { type: "json" };
+
+test("The packed headless consumer renders the same SVG on Node, Bun and Chromium", async (t) => {
+  mkdirSync(".local/tmp", { recursive: true });
+  const cwd = mkdtempSync(resolve(".local/tmp/consumer."));
+  // The standalone process must not see the project's package or node_modules.
+  const isolated = mkdtempSync(join(tmpdir(), "moyo."));
+  t.after(() => {
+    for (const dir of [cwd, isolated]) rmSync(dir, { recursive: true, force: true });
+  });
+  const fixtures = "lib/test/consumer";
+  for (const dir of [cwd, isolated]) cpSync(fixtures, dir, { recursive: true });
+  const expected = readFileSync(join(cwd, "pacman.svg"), "utf8");
+  const archive = resolve(`.local/var/js/pkg/moyo-${pkg.version}.tgz`);
+  writeFileSync(join(cwd, "package.json"), '{"type":"module","private":true}');
+  execFileSync(
+    "npm",
+    ["install", "--prefer-offline", "--ignore-scripts", "--no-audit", "--no-fund", archive, "typescript@6.0.3"],
+    { cwd },
+  );
+  const local = join(cwd, "node_modules/.bin");
+  const cli = join(local, "moyo");
+  const packed = readFileSync(join(cwd, "node_modules/moyo/package.json"), "utf8");
+  assert.doesNotMatch(packed, /\.local\//);
+
+  function check(binary: string, ...args: string[]): string {
+    return execFileSync(binary, args, { cwd: isolated, encoding: "utf8" });
+  }
+  const baseline = check(cli, "render", "pacman.tsx");
+  const result = JSON.parse(baseline);
+  assert.equal(result.svg, expected);
+  assert.equal(result.complete, true);
+  const spread = check(cli, "run", "spread.tsx");
+  assert.match(spread, /<use id="copy" xlink:href="#dot"\/>/);
+  assert.match(spread, /xmlns:xlink="http:\/\/www.w3.org\/1999\/xlink"/);
+
+  for (const jsx of ["react-jsx", "react-jsxdev"]) {
+    writeFileSync(
+      join(cwd, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          exactOptionalPropertyTypes: true,
+          noUncheckedIndexedAccess: true,
+          module: "NodeNext",
+          target: "ES2024",
+          lib: ["ES2024"],
+          types: [],
+          jsx,
+          jsxImportSource: "moyo",
+          outDir: jsx,
+        },
+        include: ["*.tsx", "*.ts"],
+      }),
+    );
+    for (const tsc of [join(local, "tsc"), resolve("node_modules/.bin/tsc")]) {
+      execFileSync(tsc, ["-p", "tsconfig.json"], { cwd, stdio: "inherit" });
+    }
+    const consumer = await import(pathToFileURL(join(cwd, jsx, "index.js")).href);
+    assert.equal(consumer.svg, expected);
+    const { geometryHash, styleHash } = result.provenance;
+    assert.deepEqual(await consumer.digests, { geometryHash, styleHash });
+    if (jsx === "react-jsxdev") {
+      const lines = readFileSync(join(cwd, "dots.tsx"), "utf8").split("\n");
+      assert.equal(consumer.location.lineNumber, 1 + lines.findIndex((line) => line.includes('id="dot-2"')));
+      assert.equal(consumer.location.fileName, join(cwd, "dots.tsx"));
+    } else assert.equal(consumer.location, undefined);
+  }
+
+  const standalone = join(isolated, "moyo");
+  execFileSync(
+    "bun",
+    [
+      "build",
+      "--compile",
+      "--no-compile-autoload-dotenv",
+      "--no-compile-autoload-bunfig",
+      "--external",
+      "oxc-transform",
+      "--outfile",
+      standalone,
+      cli,
+    ],
+    { cwd },
+  );
+  const bad = readFileSync(join(isolated, "spread.tsx"), "utf8").replace("r={3}", 'stroke-wdith="2"');
+  writeFileSync(join(isolated, "bad.tsx"), bad);
+  writeFileSync(join(isolated, "data.svg"), "export default 1;");
+  writeFileSync(
+    join(isolated, "import.tsx"),
+    'import value from "./data.svg"; import {SVG, Canvas} from "moyo"; export default <SVG canvas={Canvas({width:value,height:1})} />;',
+  );
+  for (const binary of [cli, standalone]) {
+    assert.equal(check(binary, "render", "pacman.tsx"), baseline);
+    assert.equal(check(binary, "run", "pacman.tsx"), expected);
+    assert.equal(check(binary, "run", "spread.tsx"), spread);
+    const invalid = spawnSync(binary, ["render", "bad.tsx"], { cwd: isolated, encoding: "utf8" });
+    assert.equal(invalid.status, 2);
+    assert.match(invalid.stderr, /stroke-wdith/);
+    const data = spawnSync(binary, ["render", "import.tsx"], { cwd: isolated, encoding: "utf8" });
+    assert.equal(data.status, 2);
+    assert.equal(JSON.parse(data.stdout).diagnostics[0].code, "invalid-input");
+  }
+
+  execFileSync("bun", ["build", "index.ts", "--target=browser", "--format=esm", "--outfile=browser.js"], { cwd });
+  writeFileSync(join(isolated, "dots.ts"), "export const value=1;");
+  for (const binary of [cli, standalone]) {
+    const invalid = spawnSync(binary, ["render", "pacman.tsx"], { cwd: isolated, encoding: "utf8" });
+    assert.equal(invalid.status, 2);
+    assert.equal(JSON.parse(invalid.stdout).diagnostics[0].code, "ambiguous-import");
+  }
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route("https://moyo.test/**", (route) =>
+      route.request().url().endsWith("browser.js")
+        ? route.fulfill({ path: join(cwd, "browser.js"), contentType: "text/javascript" })
+        : route.fulfill({ body: "<!doctype html>", contentType: "text/html" }),
+    );
+    await page.goto("https://moyo.test/");
+    const rendered = await page.evaluate(async (url) => {
+      const module = await import(url);
+      return { svg: module.svg, hashes: await module.digests };
+    }, "https://moyo.test/browser.js");
+    assert.equal(rendered.svg, expected);
+    const { geometryHash, styleHash } = result.provenance;
+    assert.deepEqual(rendered.hashes, { geometryHash, styleHash });
+  } finally {
+    await browser.close();
+  }
+});

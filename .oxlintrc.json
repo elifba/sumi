@@ -10,7 +10,7 @@
   "ignorePatterns": ["**/.local", "**/node_modules"],
   "overrides": [
     {
-      "files": ["lib/dom/**/*.{js,ts,tsx}", "test/browser/**/*.{js,ts,tsx}"],
+      "files": ["lib/src/dom/**/*.{js,ts,tsx}", "lib/test/browser/**/*.{js,ts,tsx}"],
       "env": {
         "browser": true
       }

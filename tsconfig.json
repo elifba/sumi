@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "types": [],
+    "module": "NodeNext",
+    "jsx": "react-jsx",
+    "jsxImportSource": "moyo",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "noEmitOnError": true,
+    "declaration": true,
+    "rootDir": "lib/src",
+    "outDir": ".local/var/js/build/lib"
+  },
+  "include": ["lib/src"]
+}

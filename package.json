@@ -3,8 +3,31 @@
   "version": "0.1.0",
   "description": "Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics",
   "license": "GPL-3.0-or-later",
+  "bin": {
+    "moyo": "./.local/var/js/build/cli/index.js"
+  },
+  "files": [
+    ".local/var/js/build/lib",
+    ".local/var/js/build/cli"
+  ],
   "type": "module",
+  "imports": {
+    "#manifest": "./package.json"
+  },
+  "exports": {
+    ".": "./.local/var/js/build/lib/index.js",
+    "./jsx-runtime": "./.local/var/js/build/lib/core/jsx/runtime.js",
+    "./jsx-dev-runtime": "./.local/var/js/build/lib/core/jsx/dev.js",
+    "./core": "./.local/var/js/build/lib/core/index.js",
+    "./canvas": "./.local/var/js/build/lib/canvas/index.js",
+    "./component": "./.local/var/js/build/lib/component/index.js",
+    "./scene": "./.local/var/js/build/lib/scene/index.js"
+  },
   "scripts": {
+    "build": "tsc && tsc -p tsconfig.cli.json && chmod +x .local/var/js/build/cli/index.js",
+    "pack": "npm run build && node cli/pack.ts",
+    "benchmark": "npm run pack && node --test cli/test/consumer.ts",
+    "test": "npm run build && tsc -p tsconfig.test.json && node --test lib/test/*.test.ts cli/test/*.test.ts",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "lint": "oxlint ."

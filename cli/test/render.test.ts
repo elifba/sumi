@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  cpSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { resolve, join } from "node:path";
+import { test, type TestContext } from "node:test";
+import pkg from "#manifest" with { type: "json" };
+
+function setup(t: TestContext) {
+  mkdirSync(".local/tmp", { recursive: true });
+  const cwd = mkdtempSync(".local/tmp/render.");
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  cpSync("lib/test/consumer", cwd, { recursive: true });
+  const read = (name: string) => readFileSync(join(cwd, name), "utf8");
+  const write = (name: string, text: string) => writeFileSync(join(cwd, name), text);
+  function run(...args: string[]) {
+    const result = spawnSync(resolve(pkg.bin.moyo), args, { cwd, encoding: "utf8" });
+    assert.ifError(result.error);
+    return result;
+  }
+  return { cwd, read, write, run };
+}
+
+const sha = (content: string) => createHash("sha256").update(content).digest("hex");
+
+test("render and run agree byte for byte and fingerprint the original files", (t) => {
+  const { run, read, write } = setup(t);
+  const svg = read("pacman.svg");
+  const rendered = run("render", "pacman.tsx");
+  assert.equal(rendered.status, 0, rendered.stderr);
+  assert.equal(rendered.stderr, "");
+  assert.equal(rendered.stdout, run("render", "pacman.tsx").stdout);
+  const result = JSON.parse(rendered.stdout);
+  assert.equal(result.svg, svg);
+  assert.equal(result.complete, true);
+  const original = ["dots.tsx", "pacman.tsx"].map((path) => [path, sha(read(path))]);
+  assert.equal(result.provenance.sourceSha256, sha(JSON.stringify(original)));
+  assert.equal(result.provenance.inputsSha256, sha("[null,{},null,{},4]"));
+  assert.equal(run("run", "pacman.tsx").stdout, svg);
+  write("dots.tsx", read("dots.tsx") + "\n");
+  const changed = JSON.parse(run("render", "pacman.tsx").stdout);
+  assert.notEqual(changed.provenance.sourceSha256, result.provenance.sourceSha256);
+  assert.equal(changed.provenance.geometryHash, result.provenance.geometryHash);
+  assert.match(run("run", "spread.tsx").stdout, /<use id="copy" xlink:href="#dot"\/>/);
+});
+
+test("One pitch edit changes only the two displaced dots", (t) => {
+  const { run, read, write } = setup(t);
+  write("pacman.tsx", read("pacman.tsx").replace("const pitch = 18;", "const pitch = 20;"));
+  const edited = run("run", "pacman.tsx");
+  assert.equal(edited.status, 0, edited.stderr);
+  assert.equal(edited.stdout, read("pacman.svg").replace('x="18"', 'x="20"').replace('x="36"', 'x="40"'));
+});
+
+test("run installs complete files and protects inputs, hard links and symlinks", (t) => {
+  const { run, read, write, cwd } = setup(t);
+  const save = ["run", "pacman.tsx", "--save"];
+  write("pacman.svg", "existing");
+  assert.equal(run(...save).status, 6);
+  assert.equal(read("pacman.svg"), "existing");
+  const installed = run(...save, "--overwrite");
+  assert.equal(installed.status, 0, installed.stderr);
+  assert.equal(installed.stdout, "");
+  assert.equal(read("pacman.svg"), run("run", "pacman.tsx").stdout);
+  linkSync(join(cwd, "dots.tsx"), join(cwd, "alias.svg"));
+  symlinkSync("pacman.tsx", join(cwd, "link.svg"));
+  write("other.js", "export default 0;");
+  const names = readdirSync(cwd);
+  for (const path of ["pacman.tsx", "dots.tsx", "alias.svg", "link.svg", "other.js"]) {
+    const bad = run("render", "pacman.tsx", "--output", path, "--overwrite");
+    assert.equal(bad.status, 6);
+    assert.equal(JSON.parse(bad.stdout).diagnostics[0].code, "output-error");
+  }
+  assert.deepEqual(readdirSync(cwd), names);
+  const output = JSON.parse(run("render", "pacman.tsx", "--output=copy.svg").stdout);
+  assert.equal(output.bytes, Buffer.byteLength(read("copy.svg")));
+  assert.equal(output.svg, undefined);
+});
+
+test("A local alias cannot load SVG data as executable code", (t) => {
+  const { run, write, cwd } = setup(t);
+  write("data.svg", "export default 1;");
+  symlinkSync("data.svg", join(cwd, "alias.ts"));
+  write(
+    "import.tsx",
+    'import width from "./alias.js"; import {SVG,Canvas} from "moyo"; export default <SVG canvas={Canvas({width,height:1})}/>;',
+  );
+  const result = run("render", "import.tsx");
+  assert.equal(result.status, 2);
+  assert.equal(JSON.parse(result.stdout).diagnostics[0].code, "invalid-input");
+});
+
+test("Bad modules, arguments, and validation have deterministic diagnostics", (t) => {
+  const { run, write, read } = setup(t);
+  write("bad.tsx", read("spread.tsx").replace("r={3}", 'stroke-wdith="2"'));
+  const invalid = run("run", "bad.tsx");
+  assert.equal(invalid.status, 2);
+  assert.equal(invalid.stdout, "");
+  assert.match(invalid.stderr, /stroke-wdith/);
+  for (const args of [
+    ["--precision=101"],
+    ["--save"],
+    ["--precision", "0", "--precision=0"],
+    ["--overwrite"],
+    ["--jsonl=true"],
+  ]) {
+    assert.equal(run("render", "pacman.tsx", ...args).status, 2);
+  }
+  const preflight = run("render", "--jsonl", "--precision=101", "pacman.tsx");
+  assert.equal(preflight.status, 2);
+  assert.equal(preflight.stderr, "");
+  const [failure, summary] = preflight.stdout
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.equal(failure.type, "error");
+  assert.deepEqual(summary, { type: "summary", succeeded: 0, failed: 1, exitCode: 2 });
+  const bad = run("render", "--jsonl", "bad.tsx");
+  assert.equal(bad.stderr, "");
+  assert.deepEqual(
+    bad.stdout
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line).type),
+    ["error", "summary"],
+  );
+  write("dots.ts", "export const x=0;");
+  assert.equal(JSON.parse(run("render", "pacman.tsx").stdout).diagnostics[0].code, "ambiguous-import");
+  write("wrong.tsx", 'export default <svg width="20" />;');
+  assert.equal(JSON.parse(run("render", "wrong.tsx").stdout).diagnostics[0].code, "invalid-input");
+  write("bad.svg", read("spread.tsx"));
+  assert.equal(run("run", "bad.svg").status, 2);
+  write("draw", "#!/usr/bin/env -S moyo run\n" + read("spread.tsx"));
+  const draw = run("run", "draw");
+  assert.equal(draw.status, 0, draw.stderr);
+  assert.equal(draw.stdout, run("run", "spread.tsx").stdout);
+});

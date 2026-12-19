@@ -1,0 +1,18 @@
+<?xml version="1.0" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="180px" height="90px" viewBox="0 0 180 90" fill="purple">
+  <mask id="face" fill="black">
+    <rect id="base" width="180" height="90" fill="white"/>
+    <circle id="eye" cx="80" cy="23" r="6"/>
+    <polygon id="mouth" points="70,45 110,15 110,75"/>
+  </mask>
+  <circle id="head" cx="70" cy="45" r="40" mask="url(#face)"/>
+  <symbol id="dot">
+    <title>Dot</title>
+    <circle cx="110" cy="45" r="6"/>
+  </symbol>
+  <g id="dots">
+    <use id="dot-1" href="#dot" class="tile-col-1 tile-col-first"/>
+    <use id="dot-2" href="#dot" class="tile-col-2" x="18"/>
+    <use id="dot-3" href="#dot" class="tile-col-3 tile-col-last" x="36"/>
+  </g>
+</svg>

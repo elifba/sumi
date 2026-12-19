@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "rootDir": "cli/src",
+    "outDir": ".local/var/js/build/cli",
+    "resolveJsonModule": true,
+    "declaration": false
+  },
+  "include": ["cli/src"]
+}

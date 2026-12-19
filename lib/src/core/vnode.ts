@@ -1,0 +1,122 @@
+import type { Props, Tag } from "./vocabulary.js";
+import type { Rules } from "./style.js";
+
+export type Source = Readonly<{ fileName: string; lineNumber: number; columnNumber: number }>;
+export type NodeMeta = Readonly<{
+  stableKey: string;
+  fillable?: boolean | "mixed";
+  strokeWidthLocked?: boolean;
+  strokeWidthParam?: string;
+  origin: "authored" | "derendered";
+  source?: Source;
+}>;
+export type ElementNode = Readonly<{
+  kind: "element";
+  tag: string;
+  attrs: Readonly<Record<string, unknown>>;
+  children: readonly VNode[];
+}>;
+export type VNode =
+  | ElementNode
+  | Readonly<{ kind: "text" | "comment" | "cdata" | "xml-decl"; text: string }>
+  | Readonly<{ kind: "style"; attrs: Rules }>;
+export type Document = VNode | readonly VNode[];
+export type Child = VNode | readonly Child[] | string | number | boolean | null | undefined;
+export type Component<P> = (props: P) => Document;
+export const sources = new WeakMap<VNode, Source>();
+
+export declare namespace JSX {
+  type Element = Document;
+  type IntrinsicElements = { [K in Tag]: Props<K> };
+  interface ElementChildrenAttribute {
+    children: unknown;
+  }
+  interface IntrinsicAttributes {
+    key?: string | number;
+  }
+}
+
+function flatten(value: Child, nodes: VNode[]): void {
+  if (value == null || typeof value === "boolean") return;
+  if (typeof value === "string" || typeof value === "number") {
+    if (typeof value === "number" && !Number.isFinite(value)) throw new RangeError("Expected finite text content.");
+    nodes.push(Object.freeze({ kind: "text", text: String(value) }));
+  } else if ("kind" in value) nodes.push(value);
+  else for (const child of value) flatten(child, nodes);
+}
+
+export function Fragment(props: { children?: Child }): readonly VNode[] {
+  const nodes: VNode[] = [];
+  flatten(props.children, nodes);
+  return Object.freeze(nodes);
+}
+
+type Inputs = Record<string, unknown> & { children?: Child; __source?: Source };
+export function jsx<P extends Inputs>(tag: string | Component<P>, props: P, _key?: unknown): Document {
+  if (typeof tag === "function") {
+    if (Object.hasOwn(props, "key")) {
+      props = { ...props };
+      delete props.key;
+    }
+    return tag(props);
+  }
+  return element(tag, props);
+}
+
+export function element(tag: string, props: Inputs): ElementNode {
+  const { children: content, key: _, ...attributes } = props;
+  const attrs: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(attributes)) {
+    if (value != null)
+      Object.defineProperty(attrs, name, {
+        value: Array.isArray(value) ? Object.freeze([...value]) : value,
+        enumerable: true,
+      });
+  }
+  return Object.freeze({
+    kind: "element",
+    tag,
+    attrs: Object.freeze(attrs),
+    children: Fragment({ children: content }),
+  });
+}
+
+export function jsxDEV<P extends Inputs>(
+  tag: string | Component<P>,
+  props: P,
+  key?: unknown,
+  _static?: boolean,
+  source?: Source,
+  _self?: unknown,
+): Document {
+  const node = jsx(tag, props, key);
+  if (source && "kind" in node && !sources.has(node)) sources.set(node, Object.freeze({ ...source }));
+  return node;
+}
+
+export function createElement(tag: string | Component<Inputs>, props: Inputs | null, ...content: Child[]): Document {
+  const { key, __source, __self, ...rest } = props ?? {};
+  return jsxDEV(
+    tag,
+    content.length ? { ...rest, children: content.length === 1 ? content[0] : content } : rest,
+    key,
+    false,
+    __source,
+    __self,
+  );
+}
+
+export function Comment({ children }: { children: string }): VNode {
+  return Object.freeze({ kind: "comment", text: children });
+}
+export function CDATA({ children }: { children: string }): VNode {
+  return Object.freeze({ kind: "cdata", text: children });
+}
+export function XMLDecl({ version = "1.0", standalone }: { version?: "1.0"; standalone?: "yes" | "no" }): VNode {
+  if (version !== "1.0" || (standalone !== undefined && standalone !== "yes" && standalone !== "no"))
+    throw new TypeError("Invalid XML declaration.");
+  return Object.freeze({
+    kind: "xml-decl",
+    text: `version="${version}"${standalone === undefined ? "" : ` standalone="${standalone}"`}`,
+  });
+}
