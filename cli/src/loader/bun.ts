@@ -17,7 +17,7 @@ import * as wire from "moyo/wire";
 import { dependency, source, type Sources } from "./resolve.js";
 
 type Builder = {
-  module(name: string, load: () => { loader: "object"; exports: object }): void;
+  module(name: string, load: () => { loader: "object"; exports: object } | { loader: "tsx"; contents: string }): void;
   onResolve(
     options: { filter: RegExp },
     load: (args: { path: string; importer: string }) => { path: string } | undefined,
@@ -46,6 +46,13 @@ function imports(code: string, loader: Loader): string {
   const result = probe.transformSync(code);
   const names = moyo.prelude.filter((name) => result.includes(marker + name + "$"));
   return names.length ? code + "\nimport { " + names.join(", ") + ' } from "moyo";' : code;
+}
+
+function tsx(code: string) {
+  return {
+    loader: "tsx" as const,
+    contents: "/** @jsxImportSource moyo */" + imports(code.replace(/^#![^\n]*/, ""), "tsx"),
+  };
 }
 
 const modules = {
@@ -89,15 +96,20 @@ Bun.plugin({
       if (ext === ".ts") return { loader: "ts", contents: imports(code, "ts") };
       if (ext === ".js" || ext === ".mjs") return { loader: "js", contents: code };
       if (ext === ".json") return { loader: "json", contents: code };
-      if (ext && ext !== ".tsx") return;
-      return {
-        loader: "tsx",
-        contents: "/** @jsxImportSource moyo */" + imports(code.replace(/^#![^\n]*/, ""), "tsx"),
-      };
+      if (ext === ".tsx") return tsx(code);
     });
   },
 });
 export async function drawing(entry: string, files: Sources): Promise<unknown> {
+  // Bun skips file hooks on extensionless paths under directories such as v1.2.
+  if (!extname(entry) && !locals.has(entry)) {
+    Bun.plugin({
+      name: "shebang",
+      setup(build) {
+        build.module(entry, () => tsx(source(entry, files)));
+      },
+    });
+  }
   locals.set(entry, files);
   return (await import(pathToFileURL(entry).href)).default;
 }

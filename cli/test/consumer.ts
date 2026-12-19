@@ -227,6 +227,13 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   writeFileSync(join(isolated, "label"), "#!/usr/bin/env -S moyo run\n" + implicit);
   linkSync(join(isolated, "label"), join(isolated, "alias.svg"));
   writeFileSync(join(isolated, "size.ts"), "export const sheet: Canvas = Canvas(Paper.a6);");
+  mkdirSync(join(isolated, "v1.2"));
+  writeFileSync(
+    join(isolated, "v1.2", "card"),
+    `#!/usr/bin/env -S moyo run
+    import {sheet} from "../size.js";
+    export default <SVG canvas={sheet}><circle r={1}/></SVG>;`,
+  );
   writeFileSync(
     join(isolated, "scope.tsx"),
     `
@@ -297,6 +304,9 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(check(binary, "run", "implicit.tsx", ...labelArgs.slice(2)), JSON.parse(labelReport).svg);
     rmSync(join(isolated, "label.svg"), { force: true });
     assert.equal(check(binary, "run", "label", "--save"), "");
+    const card = JSON.parse(check(binary, "render", "v1.2/card"));
+    assert.equal(card.provenance.drawing, "v1.2/card");
+    assert.match(card.svg, /<circle r="1"/);
     for (const flags of [
       ["--save"],
       ["--output", "alias.svg", "--overwrite"],
