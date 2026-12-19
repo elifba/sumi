@@ -45,7 +45,8 @@ export function noFill(): SceneCheck {
     title: "Use outlines only",
     run({ scene }) {
       const filled = scene.ink().filter((item) => item.filled);
-      const known = filled.filter((item) => !item.clipped);
+      const visible = new Set(scene.nodes.filter((node) => node.inkBboxMm).map((node) => node.stableKey));
+      const known = filled.filter((item) => !item.clipped || visible.has(item.stableKey));
       const keys = filled.map((item) => item.stableKey);
       if (!known.length && filled.length) return report("needs-dom", keys, "Unknown clipped fill.", null, "marks");
       return report(known.length ? "fail" : "pass", keys, "Visible filled marks.", known.length, "marks");

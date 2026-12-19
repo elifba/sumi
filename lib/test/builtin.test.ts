@@ -53,6 +53,21 @@ test("Built-in Policies share containment and distinguish fill from repeated cut
   assert.equal(verify(text, { policy: builtin.print }).findings[0]?.status, "needs-dom");
 });
 
+test("Plotter review distinguishes visible, excluded and unresolved clipped fills", () => {
+  const clip = element("defs", {
+    children: element("clipPath", { id: "crop", children: element("rect", { width: 10, height: 10 }) }),
+  });
+  for (const [shape, expected] of [
+    [element("rect", { x: 8, width: 5, height: 5 }), "fail"],
+    [element("rect", { x: 10, width: 5, height: 5 }), "pass"],
+    [element("text", { children: "Label" }), "needs-dom"],
+  ] as const) {
+    const drawing = input([clip, element("g", { "clip-path": "url(#crop)", children: shape })]);
+    const result = verify(drawing, { policy: builtin.plotter });
+    assert.equal(result.findings.find((finding) => finding.checkId === "noFill")?.status, expected);
+  }
+});
+
 test("Explicit limits use millimeters, pen-up distance, swatch contrast and stroke hierarchy", () => {
   const drawing = input([line("heavy", 5, 2), line("light", 10, 0.5)]);
   const limits = policy([

@@ -20,7 +20,7 @@ import { appearance } from "./paint.js";
 import { snapshot, type Placement } from "./snapshot.js";
 import { descriptors, type HandleDescriptor } from "./handle.js";
 import type { Fingerprints, SceneSnapshot } from "./schema.js";
-import { contains, contours, distance, hasArea, overlaps, polygon, ink, type Shape } from "./contact.js";
+import { clipInk, contains, contours, distance, hasArea, overlaps, polygon, ink, type Shape } from "./contact.js";
 import { bounds, union, type Box } from "./bounds.js";
 
 type Stroke = Line & { width?: number };
@@ -158,7 +158,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     const mask = node.css.mask ?? attrs.mask,
       clip = node.css["clip-path"] ?? attrs["clip-path"];
     if ((frame && paint.overflow !== "visible") || (mask && mask !== "none")) clipped = true;
-    if (clip && clip !== "none") clipped = clipped ? true : clipBox(tree.ids.get(clip.slice(5, -1)), view);
+    if (clip && clip !== "none") clipped = clipBox(tree.ids.get(clip.slice(5, -1)), view, clipped);
     const stableKey = prefix + node.meta.stableKey;
     const href = attrs.href ?? attrs["xlink:href"];
     const record: SceneNode = {
@@ -370,23 +370,8 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           paint.fill !== "none" &&
           paint["fill-opacity"] !== "0" &&
           (!lines.length || hasArea(node.path?.segments ?? lines));
-        if ((filled || width > 0) && (record.geometryBboxMm || record.bboxKind.geometry === "unknown"))
-          marks.push({
-            stableKey,
-            path: node.path,
-            map,
-            scale: uniform ? scale : undefined,
-            paint,
-            width,
-            painted,
-            pattern,
-            filled,
-            clip: clipped,
-            shape,
-            ellipse,
-          });
         record.inkBboxMm = union(record.strokeBboxMm, filled ? record.geometryBboxMm : null);
-        if (record.inkBboxMm && !clipped && record.bboxKind.stroke === "analytic") {
+        if (record.inkBboxMm && record.bboxKind.stroke === "analytic") {
           part.ink = stroke
             ? ink(stroke, false, width, false)
             : shape &&
@@ -396,6 +381,34 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
               ? ink(shape, filled, painted ? width : 0, tag === "rect")
               : undefined;
         }
+        const crop =
+          clipped &&
+          clipped !== true &&
+          part.ink &&
+          record.bboxKind.geometry === "analytic" &&
+          record.bboxKind.stroke === "analytic"
+            ? clipInk(part.ink, clipped, filled)
+            : undefined;
+        if (crop) {
+          record.inkBboxMm = crop.box;
+          part.ink = crop.visible;
+        } else if (clipped && record.inkBboxMm) record.bboxKind.ink = "unknown";
+        if ((filled || width > 0) && (record.geometryBboxMm || record.bboxKind.geometry === "unknown"))
+          marks.push({
+            stableKey,
+            path: node.path,
+            map,
+            scale: uniform ? scale : undefined,
+            paint,
+            width,
+            painted: crop?.stroke ?? painted,
+            paintKnown: !clipped || !!crop,
+            pattern,
+            filled: crop?.fill ?? filled,
+            clip: clipped,
+            shape,
+            ellipse,
+          });
       }
     }
     if (record.geometryBboxMm && Object.values(record.geometryBboxMm).some((v) => !Number.isFinite(v)))
@@ -409,7 +422,6 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       record.strokeBboxMm = null;
       record.bboxKind.ink = "unknown";
     }
-    if (clipped && record.inkBboxMm) record.bboxKind.ink = "unknown";
     if (hidden) record.bboxKind.ink = "analytic";
     if (record.bboxKind.ink === "unknown") {
       record.inkBboxMm = null;

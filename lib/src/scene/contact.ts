@@ -1,4 +1,5 @@
-import type { Circle, Line, Point } from "../geometry/index.js";
+import type { Circle, Line, Point, Rect } from "../geometry/index.js";
+import { bounds, union, type Box } from "./bounds.js";
 
 type Outline = { edges: readonly Line[]; closed: boolean; evenodd?: boolean; compound?: boolean };
 type Disk = Circle & { inner?: number };
@@ -123,14 +124,15 @@ function sides(edge: Line, p: Point, a: Outline, b?: Outline): Point[] {
   ];
 }
 
-export function contours(shapes: readonly Shape[]): Outline | undefined {
+export function contours(shapes: readonly Shape[], mode: "union" | "intersection" = "union"): Outline | undefined {
   const outlines = shapes.filter((shape) => "edges" in shape);
   if (outlines.length !== shapes.length) return;
   const edges = outlines.flatMap((shape) => shape.edges);
-  if (outlines.every((shape) => !shape.closed)) return { edges, closed: false };
+  if (mode === "union" && outlines.every((shape) => !shape.closed)) return { edges, closed: false };
   if (outlines.some((shape) => !shape.closed) || edges.length * edges.length > 200000) return;
   const all = { edges, closed: true };
   const boundary: Line[] = [];
+  const combine = mode === "union" ? Math.max : Math.min;
   let budget = 200000;
   for (const edge of edges) {
     for (const [start, end] of intervals(edge, all)) {
@@ -139,13 +141,38 @@ export function contours(shapes: readonly Shape[]): Outline | undefined {
       const p = at(edge, (start + end) / 2);
       // Keep one copy of each exposed span, including coincident outer edges.
       if (boundary.some((line) => !side(line, p) && project(line, p) > 0 && project(line, p) < 1)) continue;
-      const samples = sides(edge, p, all).map((q) => Math.max(...outlines.map((shape) => position(shape, q))));
+      const samples = sides(edge, p, all).map((q) => combine(...outlines.map((shape) => position(shape, q))));
       if (samples.includes(0)) return;
       if (samples[0] !== samples[1]) boundary.push({ from: at(edge, start), to: at(edge, end) });
     }
   }
-  if (!boundary.length) return;
+  if (!boundary.length && mode === "union") return;
   return { edges: boundary, closed: true, evenodd: true, compound: true };
+}
+
+export function clipInk(shapes: readonly Shape[], { x, y, width, height }: Rect, filled: boolean) {
+  const visible: Shape[] = [];
+  let box: Box | null = null;
+  let fill = false,
+    stroke = false;
+  if (width > 0 && height > 0) {
+    const crop = polygon([
+      { x, y },
+      { x: x + width, y },
+      { x: x + width, y: y + height },
+      { x, y: y + height },
+    ]);
+    for (const [i, shape] of shapes.entries()) {
+      const part = contours([shape, crop], "intersection");
+      if (!part) return;
+      if (!part.edges.length) continue;
+      visible.push(part);
+      if (filled && i === 0) fill = true;
+      else stroke = true;
+      for (const { from, to } of part.edges) box = union(box, bounds(from.x, from.y, to.x, to.y));
+    }
+  }
+  return { visible, box, fill, stroke };
 }
 
 function gap(disk: Disk, other: Shape): number {

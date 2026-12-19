@@ -48,6 +48,7 @@ export type Mark = {
   clip: boolean | Rect;
   pattern: readonly number[];
   painted: boolean;
+  paintKnown: boolean;
 };
 type Budget = { remaining: number };
 type Trace = (tolerance: number, append: (to: Point) => boolean) => boolean;
@@ -270,6 +271,7 @@ export function dashed(
 }
 
 function clipped(run: Run, box: Rect): Run[] | undefined {
+  if (!box.width || !box.height) return [];
   const result: Run[] = [];
   let edges: Line[] = [];
   let whole = true;
@@ -328,7 +330,7 @@ export function inventory(marks: readonly Mark[], root: SceneNode, margin: numbe
     knownColors = true;
   for (const mark of marks) {
     const { paint, scale, width, clip, pattern } = mark;
-    if (clip) knownColors = false;
+    if (!mark.paintKnown) knownColors = false;
     const color = (value: string) => (value === "currentColor" ? (paint.color ?? "black") : value);
     if (mark.filled) colors.add(color(paint.fill ?? "black"));
     if (!width) continue;

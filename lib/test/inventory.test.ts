@@ -246,6 +246,43 @@ test("Plotting keeps the dash phase through corners, resets at moves and clips a
   assert.equal(laser.openCount, 2);
 });
 
+test("Nested crops intersect visible ink and cut paths in millimeters", () => {
+  const scene = inspectScene(
+    SVG({
+      canvas,
+      children: [
+        element("defs", {
+          children: [
+            element("clipPath", { id: "outer", children: element("rect", { x: 4, y: 2, width: 8, height: 10 }) }),
+            element("clipPath", { id: "inner", children: element("rect", { width: 10, height: 10 }) }),
+          ],
+        }),
+        element("g", {
+          transform: "translate(1 1)",
+          "clip-path": "url(#outer)",
+          children: element("g", {
+            "clip-path": "url(#inner)",
+            children: [
+              element("path", { id: "triangle", d: "M0 0H12L0 12Z", fill: "navy" }),
+              element("rect", { id: "gone", x: 1, y: 6, width: 1, height: 2, fill: "red" }),
+              element("line", { id: "bar", y1: 9, y2: 9, x2: 20, stroke: "black", "stroke-width": 1 }),
+            ],
+          }),
+        }),
+      ],
+    }),
+  );
+  assert.deepEqual(scene.select("#triangle")[0]?.inkBboxMm, { x: 5, y: 3, w: 6, h: 6 });
+  assert.equal(scene.distance("#triangle", "#bar", "ink")[0]?.distanceMm, 0.5);
+  assert.equal(scene.distance("#gone", "#bar", "ink")[0]?.distanceMm, null);
+  const { plotter, laser, print } = scene.inventory();
+  assert.equal(plotter.penDownMm, 6);
+  assert.equal(laser.cutLengthMm, 6);
+  assert.equal(print.minMarginMm, 3);
+  assert.deepEqual(print.swatches, ["navy", "black"]);
+  assert.deepEqual(print.inkBoundsMm, { x: 5, y: 3, w: 6, h: 7.5 });
+});
+
 test("A change of Profile updates print paint and ink without changing the solid cutting paths", () => {
   const drawing = SVG({
     canvas,

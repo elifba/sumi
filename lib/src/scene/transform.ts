@@ -34,9 +34,10 @@ export function descend(node: Occurrence, parent: Viewport, isFrame: boolean, us
   return isFrame ? nested(node, parent, map, use) : { ...parent, map };
 }
 
-export function clipBox(clip: Occurrence | undefined, view: Viewport): Rect | true {
+export function clipBox(clip: Occurrence | undefined, view: Viewport, parent: Rect | boolean): Rect | true {
   const child = clip?.children[0];
   if (
+    parent === true ||
     !clip ||
     clip.children.length !== 1 ||
     clip.attrs.clipPathUnits === "objectBoundingBox" ||
@@ -44,7 +45,15 @@ export function clipBox(clip: Occurrence | undefined, view: Viewport): Rect | tr
     child.tag !== "rect" ||
     child.attrs.rx ||
     child.attrs.ry ||
-    [clip, child].some((node) => node.attrs["clip-path"] || node.attrs.mask || node.css["clip-path"] || node.css.mask)
+    [clip, child].some(
+      (node) =>
+        node.attrs["clip-path"] ||
+        node.attrs.mask ||
+        node.css["clip-path"] ||
+        node.css.mask ||
+        (node.css.display ?? node.attrs.display) === "none" ||
+        (node.css.visibility ?? node.attrs.visibility) === "hidden",
+    )
   )
     return true;
   const map = transform(transform(view.map, clip), child);
@@ -57,7 +66,11 @@ export function clipBox(clip: Occurrence | undefined, view: Viewport): Rect | tr
   if (!(width > 0 && height > 0)) return true;
   const p = apply(map, { x, y }),
     q = apply(map, { x: x + width, y: y + height });
-  return { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), width: Math.abs(p.x - q.x), height: Math.abs(p.y - q.y) };
+  const left = Math.max(Math.min(p.x, q.x), parent ? parent.x : -Infinity);
+  const top = Math.max(Math.min(p.y, q.y), parent ? parent.y : -Infinity);
+  const right = Math.min(Math.max(p.x, q.x), parent ? parent.x + parent.width : Infinity);
+  const bottom = Math.min(Math.max(p.y, q.y), parent ? parent.y + parent.height : Infinity);
+  return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
 }
 export type SceneCanvas = Canvas &
   Readonly<{
