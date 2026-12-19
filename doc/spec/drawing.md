@@ -122,6 +122,11 @@ validation. Retain only the source location in `NodeMeta`. If the transformer om
 sides), each live SVG mounts in an isolated DOM tree. Shadow DOM, `<iframe>`, or raster previews prevent duplicate SVG
 ID and `<style>` selector collisions.
 
+Call `mountVNode(document, host, options?)` with a dedicated HTML host. The function validates the document before it
+attaches an open shadow root or replaces the previous SVG in that host. It returns the live SVG `root`, the `meta` map,
+and the validated `tree` for `inspectScene(mount.tree)`. Read the metadata of a hit with `mount.meta.get(element)`. Use
+a separate host for each simultaneous mount.
+
 **Numeric precision:** Geometric math runs in full IEEE 754 `number` precision. `exportSVG(vnode, { precision: 4 })`
 rounds numeric SVG attributes and parsed numeric values inside `d`, `points`, transforms, and CSS lengths to `precision`
 decimal places (default `4`, integer from 0 through 100). Round the shortest round-tripping decimal representation to

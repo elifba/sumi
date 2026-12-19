@@ -12,7 +12,7 @@ import { decodeScene } from "moyo/wire";
 import { roundtrip, sample, unsafe } from "../../lib/test/consumer/imports.ts";
 import pkg from "#manifest" with { type: "json" };
 
-test("The packed headless consumer renders the same SVG on Node, Bun and Chromium", async (t) => {
+test("The packed consumer renders the same SVG across hosts and isolates browser mounts", async (t) => {
   mkdirSync(".local/tmp", { recursive: true });
   const cwd = mkdtempSync(resolve(".local/var/js/consumer."));
   const scratch = mkdtempSync(resolve(".local/tmp/compile."));
@@ -87,6 +87,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
   assert.match(spread, /inkscape:label="Shapes"/);
   assert.match(spread, /xmlns:xlink="http:\/\/www.w3.org\/1999\/xlink"/);
 
+  const compilers = [join(local, "typescript/bin/tsc"), resolve(".local/var/js/node_modules/typescript/bin/tsc")];
   for (const jsx of ["react-jsx", "react-jsxdev"]) {
     writeFileSync(
       join(cwd, "tsconfig.json"),
@@ -106,7 +107,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
         include: ["*.tsx", "*.ts"],
       }),
     );
-    for (const tsc of [join(local, "typescript/bin/tsc"), resolve(".local/var/js/node_modules/typescript/bin/tsc")]) {
+    for (const tsc of compilers) {
       execFileSync(tsc, ["-p", "tsconfig.json"], { cwd, stdio: "inherit" });
     }
     const consumer = await import(pathToFileURL(join(cwd, jsx, "index.js")).href);
@@ -203,7 +204,12 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     assert.equal(JSON.parse(data.stdout).diagnostics[0].code, "invalid-input");
   }
 
-  execFileSync("bun", ["build", "index.ts", "--target=browser", "--format=esm", "--outfile=browser.js"], { cwd });
+  cpSync("lib/test/browser/mount.ts", join(cwd, "mount.ts"));
+  writeFileSync(join(cwd, "browser.ts"), 'export * from "./index.js"; export * from "./mount.js";');
+  for (const tsc of compilers) {
+    execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--lib", "ES2024,DOM"], { cwd, stdio: "inherit" });
+  }
+  execFileSync("bun", ["build", "browser.ts", "--target=browser", "--format=esm", "--outfile=browser.js"], { cwd });
   writeFileSync(join(isolated, "dots.ts"), "export const value=1;");
   for (const binary of [cli, standalone]) {
     const invalid = spawnSync(binary, ["render", "pacman.tsx"], { cwd: isolated, encoding: "utf8" });
@@ -225,6 +231,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
         const module = await import(url);
         return {
           svg: module.svg,
+          mounts: module.mounts(),
           gaps: module.gaps,
           imported: module.roundtrip(input),
           source: module.decompile(input),
@@ -239,6 +246,16 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
       },
       { url: "https://moyo.test/browser.js", input: sample },
     );
+    const keys = ["#left_rib", "#right_rib", "#copy"];
+    assert.deepEqual(rendered.mounts, {
+      samples: [
+        { keys, fill: "rgb(255, 0, 0)", width: 5, isolated: true },
+        { keys, fill: "rgb(0, 0, 255)", width: 9, isolated: true },
+      ],
+      rejected: true,
+      replaced: true,
+      origin: "derendered",
+    });
     assert.equal(rendered.imported, roundtrip(sample));
     assert.equal(rendered.source, source);
     assert.equal(rendered.target, target);

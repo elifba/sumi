@@ -30,11 +30,12 @@
     },
     "./extension": "./.local/var/js/build/lib/extension/index.js",
     "./scene": "./.local/var/js/build/lib/scene/index.js",
+    "./dom": "./.local/var/js/build/lib/dom/index.js",
     "./wire": "./.local/var/js/build/lib/wire/index.js"
   },
   "scripts": {
     "setup": "node cli/setup.ts",
-    "build": ".local/var/js/node_modules/typescript/bin/tsc && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.cli.json && chmod +x .local/var/js/build/cli/index.js",
+    "build": ".local/var/js/node_modules/typescript/bin/tsc && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.dom.json && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.cli.json && chmod +x .local/var/js/build/cli/index.js",
     "pack": "npm run build && node cli/pack.ts",
     "benchmark": "npm run pack && node --test cli/test/consumer.ts",
     "test": "npm run build && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.test.json && node --test lib/test/*.test.ts cli/test/*.test.ts",

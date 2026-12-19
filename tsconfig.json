@@ -16,5 +16,6 @@
     "rootDir": "lib/src",
     "outDir": ".local/var/js/build/lib"
   },
-  "include": ["lib/src"]
+  "include": ["lib/src"],
+  "exclude": ["lib/src/dom"]
 }
