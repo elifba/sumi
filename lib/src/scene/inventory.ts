@@ -3,11 +3,11 @@ import { traceCurve } from "../geometry/curve.js";
 import {
   apply,
   arcGeometry,
-  curvePoint,
   curveLength,
   type Affine,
   type Arc,
   type Bezier,
+  type Circle,
   type Ellipse,
   type Line,
   type Point,
@@ -53,9 +53,9 @@ export type Mark = {
 };
 type Budget = { remaining: number };
 type Trace = (tolerance: number, append: (to: Point) => boolean) => boolean;
+type Circular = Circle & { span: number };
 type Edge = Line & {
-  curve?: { length: number | null; key: string; at?: (t: number) => Point; trace?: Trace };
-  travel?: number;
+  curve?: { length: number | null; key?: string; circle?: Circular; trace?: Trace };
 };
 type Run = { edges: readonly Edge[]; closed: boolean; tolerance?: number };
 
@@ -64,7 +64,7 @@ function metric(known: boolean, value: number): Metric {
 }
 
 function length(edge: Edge): number {
-  return edge.curve ? (edge.curve.length ?? NaN) : (edge.travel ?? distance(edge.from, edge.to));
+  return edge.curve ? (edge.curve.length ?? NaN) : distance(edge.from, edge.to);
 }
 
 function distance(a: Point, b: Point): number {
@@ -77,9 +77,24 @@ function distance(a: Point, b: Point): number {
   return max * Math.sqrt(1 + ratio * ratio);
 }
 
-function key({ from, to }: Line, curve?: Bezier | Arc, map?: Affine): string {
-  const reverse = from.x > to.x || (from.x === to.x && from.y > to.y);
+function backward({ from, to }: Line): boolean {
+  return from.x > to.x || (from.x === to.x && from.y > to.y);
+}
+
+function reversed({ from, to, curve }: Edge): Edge {
+  if (!curve?.circle) return { from: to, to: from };
+  const circle = curve.circle;
+  return { from: to, to: from, curve: { ...curve, circle: { ...circle, span: -circle.span } } };
+}
+
+function key(edge: Edge, curve?: Bezier | Arc, map?: Affine): string {
+  const { from, to, curve: part } = edge;
+  const reverse = backward(edge);
   const ends = reverse ? [to, from] : [from, to];
+  if (part?.circle) {
+    const sweep = part.circle.span > 0;
+    return JSON.stringify([...ends, part.circle.center, sweep !== reverse]);
+  }
   if (!curve || !map) return JSON.stringify(ends);
   if (curve.kind === "arc")
     return JSON.stringify([
@@ -97,6 +112,8 @@ function key({ from, to }: Line, curve?: Bezier | Arc, map?: Affine): string {
 }
 
 function runs({ path, map, shape, ellipse, scale }: Mark): Run[] | undefined {
+  const [a, b, c, d] = map;
+  const direction = a * d - b * c < 0 ? -1 : 1;
   if (path) {
     const result: Run[] = [];
     const error = 0.001 / path.segments.length;
@@ -110,13 +127,14 @@ function runs({ path, map, shape, ellipse, scale }: Mark): Run[] | undefined {
       if (curve) {
         const id = key(line, curve, map);
         if (curve.kind === "arc" && curve.rx === curve.ry && scale) {
-          const { span, u } = arcGeometry(from, to, curve, map);
+          const { span, u, center } = arcGeometry(from, to, curve, map);
+          const radius = Math.hypot(u.x, u.y);
           edges.push({
             ...line,
             curve: {
               key: id,
-              length: Math.abs(span) * Math.hypot(u.x, u.y),
-              at: (t) => apply(map, curvePoint(from, to, curve, t)),
+              length: Math.abs(span) * radius,
+              circle: { center, radius, span: direction * span },
             },
           });
         } else
@@ -144,7 +162,6 @@ function runs({ path, map, shape, ellipse, scale }: Mark): Run[] | undefined {
     const first = apply(map, start);
     const arc: Arc = { kind: "arc", rx, ry, angle: 0, large: false, sweep: true };
     const half = shape && "center" in shape ? Math.PI * shape.radius : curveLength(start, end, arc, 0.0005, map);
-    const [a, b, c, d] = map;
     const signature = JSON.stringify([
       apply(map, center),
       (a * rx) ** 2 + (c * ry) ** 2,
@@ -158,13 +175,7 @@ function runs({ path, map, shape, ellipse, scale }: Mark): Run[] | undefined {
         length: half === null ? null : 2 * half,
         key: signature,
         ...(shape && "center" in shape
-          ? {
-              at: (t: number) =>
-                apply(map, {
-                  x: center.x + rx * Math.cos(t * 2 * Math.PI),
-                  y: center.y + ry * Math.sin(t * 2 * Math.PI),
-                }),
-            }
+          ? { circle: { ...shape, span: direction * 2 * Math.PI } }
           : {
               trace: (tolerance: number, append: (to: Point) => boolean) =>
                 traceCurve({ from: start, to: end }, arc, map, tolerance / 2, append) &&
@@ -180,8 +191,27 @@ function runs({ path, map, shape, ellipse, scale }: Mark): Run[] | undefined {
 function point(edge: Edge, t: number): Point {
   if (t === 0) return edge.from;
   if (t === 1) return edge.to;
-  if (edge.curve?.at) return edge.curve.at(t);
+  if (edge.curve?.circle) {
+    const { center, span } = edge.curve.circle;
+    const x = edge.from.x - center.x,
+      y = edge.from.y - center.y;
+    const angle = span * t;
+    const change = -2 * Math.sin(angle / 2) ** 2,
+      sin = Math.sin(angle);
+    return { x: edge.from.x + x * change - y * sin, y: edge.from.y + x * sin + y * change };
+  }
   return { x: edge.from.x + t * (edge.to.x - edge.from.x), y: edge.from.y + t * (edge.to.y - edge.from.y) };
+}
+
+function portion(edge: Edge, start: number, end: number, travel?: number): Edge {
+  if (start === 0 && end === 1) return edge;
+  const line = { from: point(edge, start), to: point(edge, end) };
+  const circle = edge.curve?.circle;
+  if (!circle) return line;
+  return {
+    ...line,
+    curve: { length: travel ?? length(edge) * (end - start), circle: { ...circle, span: circle.span * (end - start) } },
+  };
 }
 
 function plotEdges(
@@ -247,12 +277,7 @@ export function dashed(
       const step = remaining - error;
       const end = Math.min(start + step, size);
       if (end <= start) return;
-      if (index % 2)
-        edges.push({
-          from: point(edge, start / size),
-          to: point(edge, end / size),
-          ...(edge.curve && { travel: end - start }),
-        });
+      if (index % 2) edges.push(portion(edge, start / size, end / size, end - start));
       else if (edges.length) {
         result.push({ edges, closed: false });
         edges = [];
@@ -271,12 +296,9 @@ export function dashed(
   return { runs: result, uncertain };
 }
 
-function clipped(run: Run, box: Rect): Run[] | undefined {
-  if (!box.width || !box.height) return [];
-  const result: Run[] = [];
-  let edges: Line[] = [];
-  let whole = true;
-  for (const edge of run.edges) {
+function intervals(edge: Edge, box: Rect): [number, number][] | undefined {
+  const circle = edge.curve?.circle;
+  if (!circle) {
     if (edge.curve) return;
     let start = 0,
       end = 1;
@@ -295,15 +317,67 @@ function clipped(run: Run, box: Rect): Run[] | undefined {
         end = Math.min(end, Math.max(a, b));
       }
     }
-    if (start > 0 || end < 1) whole = false;
-    if (start > 0 && edges.length) {
+    return end > start ? [[start, end]] : [];
+  }
+  const { center, radius, span } = circle;
+  const origin = Math.atan2(edge.from.y - center.y, edge.from.x - center.x);
+  const turn = 2 * Math.PI;
+  const cuts = [0, 1];
+  function cut(angle: number) {
+    const delta = ((angle - origin) * Math.sign(span)) % turn;
+    const t = (delta < 0 ? delta + turn : delta) / Math.abs(span);
+    if (t > 8 * Number.EPSILON && t < 1 - 8 * Number.EPSILON) cuts.push(t);
+  }
+  for (const x of [box.x, box.x + box.width]) {
+    const angle = Math.acos((x - center.x) / radius);
+    cut(angle);
+    cut(-angle);
+  }
+  for (const y of [box.y, box.y + box.height]) {
+    const angle = Math.asin((y - center.y) / radius);
+    cut(angle);
+    cut(Math.PI - angle);
+  }
+  // Visibility is constant between successive intersections with the four sides.
+  const visible: [number, number][] = [];
+  let start = 0;
+  for (const end of cuts.toSorted((a, b) => a - b)) {
+    if (start === end) continue;
+    const { x, y } = point(edge, (start + end) / 2);
+    if (x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height) {
+      const last = visible.at(-1);
+      if (last && last[1] === start) last[1] = end;
+      else visible.push([start, end]);
+    }
+    start = end;
+  }
+  return visible;
+}
+
+function clipped(run: Run, box: Rect): Run[] | undefined {
+  if (!box.width || !box.height) return [];
+  const result: Run[] = [];
+  let edges: Edge[] = [];
+  let whole = true;
+  function lift() {
+    whole = false;
+    if (edges.length) {
       result.push({ edges, closed: false });
       edges = [];
     }
-    if (end > start) edges.push({ from: point(edge, start), to: point(edge, end) });
-    if (end < 1 && edges.length) {
-      result.push({ edges, closed: false });
-      edges = [];
+  }
+  for (const original of run.edges) {
+    // Clip both traversals in the same direction so duplicate cuts retain identical endpoints.
+    const reverse = backward(original) && !original.curve?.trace;
+    const edge = reverse ? reversed(original) : original;
+    const spans = intervals(edge, box);
+    if (!spans) return;
+    if (!spans.length) lift();
+    for (const [start, end] of reverse ? spans.toReversed() : spans) {
+      if (reverse ? end < 1 : start > 0) lift();
+      const piece = portion(edge, start, end);
+      edges.push(reverse ? reversed(piece) : piece);
+      if (reverse ? start > 0 : end < 1) lift();
     }
   }
   if (edges.length) result.push({ edges, closed: whole && run.closed });

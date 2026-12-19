@@ -312,11 +312,100 @@ test("A rectangular crop tests the centerline and the ink extent independently",
   assert.equal(partial.laser.cutLengthMm, 8 * Math.PI);
   assert.equal(partial.print.minStrokeMm, "incomplete");
   const crossing = drawing(18).inventory();
-  assert.equal(crossing.plotter.penDownMm, "incomplete");
+  assert.ok(
+    typeof crossing.plotter.penDownMm === "number" && Math.abs(crossing.plotter.penDownMm - (16 * Math.PI) / 3) < 1e-12,
+  );
+  assert.equal(crossing.laser.cutLengthMm, crossing.plotter.penDownMm);
+  assert.equal(crossing.laser.openCount, 1);
   const outside = drawing(30);
   assert.deepEqual(outside.clearance("#ring", "trim", "ink"), [null]);
   assert.equal(outside.inventory().laser.cutLengthMm, 0);
   assert.deepEqual(outside.inventory().print.swatches, []);
+});
+
+test("A crop splits circular runs at the boundary after placing dashes in traversal order", () => {
+  const crop = element("defs", {
+    children: element("clipPath", { id: "crop", children: element("rect", { width: 10, height: 20 }) }),
+  });
+  const style = { stroke: "black", fill: "none", "clip-path": "url(#crop)" };
+  const circle = inspectScene(
+    SVG({
+      canvas,
+      children: [crop, element("circle", { ...style, cx: 10, cy: 10, r: 4, "stroke-dasharray": [Math.PI, Math.PI] })],
+    }),
+  ).inventory();
+  assert.equal(circle.laser.openCount, 1);
+  assert.equal(circle.laser.cutLengthMm, 4 * Math.PI);
+  assert.equal(circle.plotter.passes, 2);
+  assert.ok(typeof circle.plotter.penDownMm === "number" && Math.abs(circle.plotter.penDownMm - 2 * Math.PI) < 1e-12);
+  assert.ok(
+    typeof circle.plotter.penUpMm === "number" && Math.abs(circle.plotter.penUpMm - 8 * Math.sin(Math.PI / 8)) < 1e-12,
+  );
+  const arc = inspectScene(
+    SVG({
+      canvas,
+      children: [
+        crop,
+        element("g", {
+          ...style,
+          children: element("path", {
+            d: "M6 10A4 4 0 0 1 14 10",
+            transform: "translate(20 0) scale(-1 1)",
+            "stroke-dasharray": [3 * Math.PI, 20],
+          }),
+        }),
+      ],
+    }),
+  ).inventory();
+  assert.equal(arc.laser.cutLengthMm, 2 * Math.PI);
+  assert.ok(typeof arc.plotter.penDownMm === "number" && Math.abs(arc.plotter.penDownMm - Math.PI) < 1e-12);
+  assert.equal(arc.plotter.passes, 1);
+});
+
+test("A narrow strip exposes two separate circular arcs and a tangent exposes no length", () => {
+  const drawing = inspectScene(
+    SVG({
+      canvas,
+      children: [
+        element("defs", {
+          children: element("clipPath", { id: "strip", children: element("rect", { x: 8, width: 4, height: 24 }) }),
+        }),
+        element("g", {
+          "clip-path": "url(#strip)",
+          fill: "none",
+          stroke: "black",
+          children: [element("circle", { cx: 10, cy: 10, r: 4 }), element("circle", { cx: 16, cy: 10, r: 4 })],
+        }),
+      ],
+    }),
+  );
+  const { plotter, laser } = drawing.inventory();
+  assert.equal(laser.openCount, 2);
+  assert.equal(laser.duplicateSegments, 0);
+  assert.equal(plotter.passes, 2);
+  assert.ok(typeof plotter.penDownMm === "number" && Math.abs(plotter.penDownMm - (8 * Math.PI) / 3) < 1e-12);
+  assert.ok(typeof plotter.penUpMm === "number" && Math.abs(plotter.penUpMm - 4 * Math.sqrt(3)) < 1e-12);
+});
+
+test("Opposite traversals of a clipped arc count as duplicate cuts with no travel between them", () => {
+  const { plotter, laser } = inspectScene(
+    SVG({
+      canvas,
+      children: [
+        element("defs", {
+          children: element("clipPath", { id: "crop", children: element("rect", { width: 7, height: 20 }) }),
+        }),
+        element("g", {
+          "clip-path": "url(#crop)",
+          fill: "none",
+          stroke: "black",
+          children: [element("path", { d: "M6 10A4 4 0 0 1 14 10" }), element("path", { d: "M14 10A4 4 0 0 0 6 10" })],
+        }),
+      ],
+    }),
+  ).inventory();
+  assert.equal(laser.duplicateSegments, 1);
+  assert.equal(plotter.penUpMm, 0);
 });
 
 test("Luminance masks restrict plotter, laser and print without painting the mask itself", () => {
