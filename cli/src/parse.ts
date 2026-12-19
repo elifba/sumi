@@ -10,6 +10,8 @@ export type Options = {
   params: Readonly<Record<string, number>>;
   profile: string | undefined;
   query: string | undefined;
+  target?: string;
+  keep?: "ids";
 };
 
 function invalid(message: string): never {
@@ -17,7 +19,8 @@ function invalid(message: string): never {
 }
 
 export function parse(command: string, args: string[]): Options {
-  if (!["run", "render", "inspect"].includes(command)) invalid("Expected run, render or inspect.");
+  if (!["run", "render", "inspect", "derender"].includes(command))
+    invalid("Expected run, render, inspect or derender.");
   try {
     const { values, positionals, tokens } = parseArgs({
       args,
@@ -32,6 +35,8 @@ export function parse(command: string, args: string[]): Options {
         precision: { type: "string" },
         set: { type: "string", multiple: true },
         profile: { type: "string" },
+        target: { type: "string" },
+        keep: { type: "string" },
       },
     });
     const seen = new Set<string>();
@@ -42,6 +47,14 @@ export function parse(command: string, args: string[]): Options {
       }
     const [input, query] = positionals;
     if (!input || positionals.length > (command === "inspect" ? 2 : 1)) invalid("Expected one input.");
+    if (command === "derender") {
+      if (["set", "profile", "precision", "format"].some((name) => seen.has(name)))
+        invalid("Unsupported derender flag.");
+      if (values.keep !== undefined && values.keep !== "ids") invalid("Use --keep ids.");
+      if (input !== "-" && !/\.svg$/i.test(input))
+        throw new Failure("invalid-input", "Expected an SVG file or standard input.");
+    } else if (values.target !== undefined || values.keep !== undefined)
+      invalid("Use --target and --keep with derender.");
     if (command === "inspect" && (values.format !== undefined || values.precision !== undefined))
       invalid("Unsupported inspect flag.");
     const params = new Map<string, number>();
@@ -53,13 +66,14 @@ export function parse(command: string, args: string[]): Options {
     }
     if (values.save && (command !== "run" || values.output !== undefined))
       invalid("Use --save only with run and without --output.");
-    if (values.jsonl && command === "run") invalid("Use --jsonl with render or inspect.");
+    if (values.jsonl && command === "run") invalid("Use --jsonl with a machine command.");
     if (values.output === "" || values.output === "-") invalid("Specify an output path.");
     const suffix = extname(input);
     let output = values.output;
     if (values.overwrite && !values.save && !output) invalid("Set an output before --overwrite.");
     const extension = output ? extname(output).slice(1).toLowerCase() : "";
-    const inferred = command !== "inspect" && ["svg", "png", "pdf"].includes(extension) ? extension : undefined;
+    const inferred =
+      (command === "render" || command === "run") && ["svg", "png", "pdf"].includes(extension) ? extension : undefined;
     const format = values.format ?? inferred ?? "svg";
     if (!["svg", "png", "pdf"].includes(format) || (inferred && format !== inferred))
       invalid("Invalid or conflicting format.");
@@ -74,6 +88,8 @@ export function parse(command: string, args: string[]): Options {
       input,
       params: Object.fromEntries(params),
       profile: values.profile,
+      ...(values.target !== undefined && { target: values.target }),
+      ...(values.keep === "ids" && { keep: values.keep }),
       query,
       output,
       precision: Number(precision),

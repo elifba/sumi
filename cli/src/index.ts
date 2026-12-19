@@ -6,7 +6,7 @@ import { report } from "./output.js";
 
 const [command = "", ...args] = process.argv.slice(2);
 const end = args.indexOf("--");
-const machine = command === "render" || command === "inspect";
+const machine = ["render", "inspect", "derender"].includes(command);
 const jsonl = machine && args.slice(0, end < 0 ? args.length : end).includes("--jsonl");
 try {
   if (command === "--version" && !args.length) {
@@ -20,9 +20,11 @@ try {
     );
   } else if (
     (command === "--help" && !args.length) ||
-    (["run", "render", "inspect"].includes(command) && args.length === 1 && args[0] === "--help")
+    ((command === "run" || machine) && args.length === 1 && args[0] === "--help")
   ) {
     const flags = "[--set NAME=NUMBER] [--profile NAME]";
+    if (command === "--help" || command === "derender")
+      console.log("moyo derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite] [--jsonl]");
     if (command === "--help" || command === "inspect")
       console.log(`moyo inspect INPUT [QUERY] ${flags} [--output FILE] [--overwrite] [--jsonl]`);
     if (command === "--help" || command === "render")
@@ -31,7 +33,10 @@ try {
       console.log(`moyo run INPUT ${flags} [--precision N] [--format svg] [--output FILE | --save] [--overwrite]`);
   } else {
     const options = parse(command, args);
-    if (command === "inspect") {
+    if (command === "derender") {
+      const { derender } = await import("./command/derender.js");
+      report(command, jsonl, await derender(options));
+    } else if (command === "inspect") {
       const { inspect } = await import("./command/inspect.js");
       report(command, jsonl, await inspect(options, pkg.version));
     } else {

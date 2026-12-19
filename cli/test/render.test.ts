@@ -14,6 +14,8 @@ import {
 } from "node:fs";
 import { resolve, join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { decompile } from "moyo/derender";
+import { sample } from "../../lib/test/consumer/imports.ts";
 import pkg from "#manifest" with { type: "json" };
 
 function setup(t: TestContext) {
@@ -204,4 +206,59 @@ test("Bad modules, arguments, and validation have deterministic diagnostics", (t
   const draw = run("run", "draw");
   assert.equal(draw.status, 0, draw.stderr);
   assert.equal(draw.stdout, run("run", "spread.tsx").stdout);
+});
+
+test("derender preserves library bytes on stdout and disk and never replaces an input", (t) => {
+  const { run, read, write } = setup(t);
+  write("page.SVG", sample);
+  const args = ["derender", "page.SVG", "--target", "#ZIGZ"];
+  const expected = decompile(sample, { target: "#ZIGZ" });
+  const inline = run(...args);
+  assert.equal(inline.status, 0, inline.stderr);
+  assert.equal(JSON.parse(inline.stdout).tsx, expected);
+  const file = run(...args, "--output", "cut.tsx", "--jsonl");
+  assert.equal(file.status, 0);
+  const lines = file.stdout
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.equal(lines[0].output, "cut.tsx");
+  assert.equal(lines[0].bytes, Buffer.byteLength(expected));
+  assert.equal(lines[0].tsx, undefined);
+  assert.equal(lines[1].succeeded, 1);
+  assert.equal(read("cut.tsx"), expected);
+  for (const path of ["page.SVG", "cut.tsx"]) {
+    assert.equal(run(...args, "--output", path, "--overwrite").status, 6);
+  }
+  assert.equal(read("page.SVG"), sample);
+  const meta = JSON.parse(run("inspect", "page.SVG", "meta").stdout);
+  assert.equal(meta.result.provenance, null);
+  assert.equal(meta.result.canvas.unit, "mm");
+  assert.equal(run("inspect", "page.SVG", "--set", "x=1").status, 2);
+  assert.equal(run("render", "page.SVG").status, 2);
+});
+
+test("derender rejects invalid flags and unsafe data before writing TSX", (t) => {
+  const { run, write, read } = setup(t);
+  write("page.svg", '<svg><g id="g1"/></svg>');
+  write("bad.svg", '<svg><use href="file:///tmp/x.svg"/></svg>');
+  assert.match(JSON.parse(run("derender", "page.svg", "--keep", "ids").stdout).tsx, /g1/);
+  write("untouched", "ok");
+  for (const args of [
+    ["page.svg", "--target", "#absent"],
+    ["page.svg", "--keep", "all"],
+    ["page.svg", "--precision", "4"],
+    ["page.svg", "--set", "x=1"],
+    ["bad.svg"],
+    ["pacman.tsx"],
+  ]) {
+    const failure = run("derender", ...args, "--output", "untouched", "--overwrite");
+    assert.equal(failure.status, 2);
+    assert.equal(JSON.parse(failure.stdout).tsx, undefined);
+    assert.equal(read("untouched"), "ok");
+  }
+  const bad = run("derender", "bad.svg", "--jsonl");
+  assert.equal(bad.stderr, "");
+  assert.equal(JSON.parse(bad.stdout.split("\n")[0] ?? "").diagnostics[0].code, "invalid-input");
+  assert.equal(run("derender", "missing.svg").status, 6);
 });

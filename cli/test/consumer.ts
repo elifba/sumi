@@ -22,6 +22,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
   });
   const fixtures = "lib/test/consumer";
   for (const dir of [cwd, isolated]) cpSync(fixtures, dir, { recursive: true });
+  writeFileSync(join(isolated, "sample.svg"), sample);
   const source = decompile(sample);
   const target = decompile(sample, { target: "#ZIGZ" });
   for (const dir of [cwd, isolated]) {
@@ -132,6 +133,10 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     'import value from "./data.svg"; import {SVG, Canvas} from "moyo"; export default <SVG canvas={Canvas({width:value,height:1})} />;',
   );
   for (const binary of [cli, standalone]) {
+    assert.equal(JSON.parse(check(binary, "derender", "sample.svg")).tsx, source);
+    assert.equal(JSON.parse(check(binary, "derender", "sample.svg", "--target", "#ZIGZ")).tsx, target);
+    const stdin = execFileSync(binary, ["derender", "-"], { cwd: isolated, encoding: "utf8", input: sample });
+    assert.equal(JSON.parse(stdin).tsx, source);
     assert.equal(check(binary, "run", "imported.tsx"), roundtrip(sample));
     assert.equal(check(binary, "run", "target.tsx"), exportSVG(extract(evaluate(sample), "#ZIGZ")));
     assert.equal(check(binary, "render", "pacman.tsx"), baseline);

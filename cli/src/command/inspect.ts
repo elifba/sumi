@@ -5,7 +5,9 @@ import { install, response } from "../output.js";
 import type { Options } from "../parse.js";
 
 export async function inspect(options: Options, moyoVersion: string): Promise<object> {
-  const { tree, provenance, files } = await prepare(options, moyoVersion);
+  const { tree, provenance, files } = /\.svg$/i.test(options.input)
+    ? await (await import("./derender.js")).reopen(options)
+    : await prepare(options, moyoVersion);
   const canvas = canvasOf(tree.original);
   const { query = "brief", output, overwrite } = options;
   const scene = inspectScene(tree);
