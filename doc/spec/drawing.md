@@ -389,7 +389,11 @@ multiple 10, the fitted length is 90 and each margin gains 1.5.
 
 At the `PathData` boundary, `core` parses SVG path `d` syntax and rounds numeric operands for serialization while
 preserving arc flags. `geometry` evaluates curves, extrema, lengths, and bounds directly from full-precision numeric
-segments without a duplicate path parser. `scene` connects `core`'s parsed path segments to `geometry` evaluation.
+segments without a duplicate path parser. `scene` connects `core`'s parsed path segments to `geometry` evaluation. For a
+curved segment, pass its endpoints and its `Bezier` or `Arc` data to `curvePoint(from, to, curve, t)` with `0 ≤ t ≤ 1`.
+Use `curveLength(from, to, curve, tolerance, map)` for length after an affine transformation. The absolute tolerance
+defaults to 0.001 in the output unit. Divide a path's error allowance among its segments. A `null` result means the
+subdivision limit prevented a measurement within that allowance.
 
 Heavy boolean and offset libraries (`kurbo` plus `i_overlay` Wasm, `cavalier-contours-js`, or `clipper2-js`) stay in
 Phase 2 until a concrete consumer case needs them.

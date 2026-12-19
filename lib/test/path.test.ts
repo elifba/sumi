@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Canvas, SVG, element, inspectScene, renderSVG } from "moyo";
+import {
+  Canvas,
+  SVG,
+  curveBounds,
+  curveLength,
+  curvePoint,
+  element,
+  inspectScene,
+  renderSVG,
+  type Arc,
+  type Bezier,
+} from "moyo";
 
 function path(d: string) {
   const tree = renderSVG(
@@ -27,6 +38,38 @@ test("A nearly quadratic cubic keeps its interior extremum in both directions", 
     assert.ok(Math.abs(box.h - 0.75) < 1e-14);
     assert.equal(box.y, sign < 0 ? -box.h : 0);
   }
+});
+
+test("Cubic point and length use the original controls and respect the requested error", () => {
+  const from = { x: 0, y: 0 },
+    to = { x: 1, y: 0 };
+  const curve: Bezier = { kind: "bezier", first: { x: 0, y: 1 }, last: { x: 1, y: 1 } };
+  assert.deepEqual(curvePoint(from, to, curve, 0.5), { x: 0.5, y: 0.75 });
+  // The speed is 3(2t² - 2t + 1), so the unscaled length is exactly two.
+  const length = curveLength(from, to, curve, 1e-6, [0, -3, 3, 0, 27, -2]);
+  assert.ok(length !== null && Math.abs(length - 6) <= 1e-6);
+  assert.equal(curveLength(from, to, curve, 1e-16), null);
+  assert.throws(() => curvePoint(from, to, curve, 1.1), RangeError);
+  assert.throws(() => curveLength(from, to, curve, 0), RangeError);
+  assert.throws(() => curveBounds(from, { x: Infinity, y: 0 }, curve), RangeError);
+});
+
+test("Directed arc length follows the corrected radii and transformed ellipse", () => {
+  const from = { x: 2, y: 0 },
+    to = { x: 0, y: 1 };
+  const arc: Arc = { kind: "arc", rx: 2, ry: 1, angle: 0, large: false, sweep: true };
+  const mid = curvePoint(from, to, arc, 0.5);
+  assert.ok(Math.hypot(mid.x - Math.SQRT2, mid.y - Math.SQRT1_2) < 1e-12);
+  for (const large of [false, true]) {
+    const length = curveLength(from, to, { ...arc, large }, 1e-6, [1, 0, 0, 2, 0, 0]);
+    assert.ok(length !== null && Math.abs(length - (large ? 3 : 1) * Math.PI) <= 1e-6);
+  }
+  const end = { x: -2, y: 0 };
+  const half = curveLength(from, end, { ...arc, rx: 1 }, 1e-6);
+  assert.ok(half !== null && Math.abs(half - 2 * Math.PI) <= 1e-6);
+  const flat = { ...arc, rx: 1e18, ry: 1e18 };
+  assert.equal(curveLength(from, end, flat), 4);
+  assert.ok(Math.abs(curvePoint(from, end, flat, 0.5).x) < 1e-12);
 });
 
 test("Arcs retain case, separate adjacent flags, and bound only the directed sweep", () => {
