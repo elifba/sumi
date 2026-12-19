@@ -1,4 +1,5 @@
-import type { Props, Tag } from "./vocabulary.js";
+import type { RenderOptions } from "./extension.js";
+import type { Props, Tag, DialectElements } from "./vocabulary.js";
 import type { Rules } from "./style.js";
 
 export type Source = Readonly<{ fileName: string; lineNumber: number; columnNumber: number }>;
@@ -13,6 +14,8 @@ export type NodeMeta = Readonly<{
 export type ElementNode = Readonly<{
   kind: "element";
   tag: string;
+  extensions?: NonNullable<RenderOptions["extensions"]>;
+  layer?: Readonly<{ name?: string; locked?: boolean }>;
   attrs: Readonly<Record<string, unknown>>;
   children: readonly VNode[];
 }>;
@@ -28,6 +31,18 @@ export const sources = new WeakMap<VNode, Source>();
 type Iteration = Readonly<{ id: string | undefined; key: string }>;
 export const iterations = new WeakMap<VNode, readonly Iteration[]>();
 
+export function revise(
+  node: ElementNode,
+  { attrs = node.attrs, children = node.children }: Partial<Pick<ElementNode, "attrs" | "children">>,
+): ElementNode {
+  const copy = Object.freeze({ ...node, attrs: Object.freeze({ ...attrs }), children: Object.freeze([...children]) });
+  const source = sources.get(node);
+  if (source) sources.set(copy, source);
+  const scope = iterations.get(node);
+  if (scope) iterations.set(copy, scope);
+  return copy;
+}
+
 export function iteration(children: Child, id: string | undefined, key: string): readonly VNode[] {
   return Fragment({ children }).map((node) => {
     const copy = Object.freeze({ ...node });
@@ -40,7 +55,7 @@ export function iteration(children: Child, id: string | undefined, key: string):
 
 export declare namespace JSX {
   type Element = Document;
-  type IntrinsicElements = { [K in Tag]: Props<K> };
+  type IntrinsicElements = { [K in Tag]: Props<K> } & DialectElements;
   interface ElementChildrenAttribute {
     children: unknown;
   }

@@ -1,3 +1,4 @@
+import type { RenderOptions } from "./extension.js";
 import { preRender, type Occurrence, type PreRender } from "./normalize.js";
 import type { Document } from "./vnode.js";
 
@@ -62,7 +63,7 @@ function render(
   const prefix = inline ? "" : indent + "  ";
   const body = [...children];
   if (!indent && !preserve && tag === "svg") {
-    for (const name of ["title", "desc", "defs"]) {
+    for (const name of ["title", "desc", "metadata", "defs"]) {
       for (const child of children) {
         if (child.kind === "element" && child.tag === name) {
           lines.push(render(child, prefix, inline, []));
@@ -76,13 +77,13 @@ function render(
   return [open, ...lines, (inline ? "" : indent) + "</" + tag + ">"].join(inline ? "" : "\n");
 }
 
-export function renderSVG(document: Document, options?: { precision?: number }): PreRender & { svg: string } {
+export function renderSVG(document: Document, options?: RenderOptions): PreRender & { svg: string } {
   const tree = preRender(document, options);
   const lines = tree.prolog.map((node) => render(node, "", false, []));
   lines.push(render(tree.root, "", false, tree.rules));
   return { ...tree, svg: lines.join("\n") + "\n" };
 }
 
-export function exportSVG(document: Document, options?: { precision?: number }): string {
+export function exportSVG(document: Document, options?: RenderOptions): string {
   return renderSVG(document, options).svg;
 }

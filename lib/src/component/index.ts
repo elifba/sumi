@@ -1,3 +1,4 @@
+import type { RenderOptions } from "../core/extension.js";
 import type { Canvas } from "../canvas/index.js";
 import type { Document, ElementNode } from "../core/vnode.js";
 import { element } from "../core/vnode.js";
@@ -7,20 +8,24 @@ import { hatch, type Line, type Point, type Rect } from "../geometry/index.js";
 export { Repeat } from "./repeat.js";
 
 const sheets = new WeakMap<ElementNode, Canvas>();
-type SVGProps = Omit<Props<"svg">, "width" | "height" | "viewBox" | "xmlns" | "x" | "y"> & { canvas: Canvas };
+type SVGProps = Omit<Props<"svg">, "width" | "height" | "viewBox" | "xmlns" | "x" | "y"> & { canvas: Canvas } & Pick<
+    RenderOptions,
+    "extensions"
+  >;
 
-export function SVG({ canvas, ...props }: SVGProps): ElementNode {
+export function SVG({ canvas, extensions, ...props }: SVGProps): ElementNode {
   for (const name of ["width", "height", "viewBox", "xmlns", "x", "y"]) {
     if (Object.hasOwn(props, name)) throw new TypeError(`Set ${name} through Canvas.`);
   }
   const { x, y, width, height } = canvas.bleed;
-  const node = element("svg", {
+  const root = element("svg", {
     xmlns: "http://www.w3.org/2000/svg",
     width: `${width}${canvas.unit}`,
     height: `${height}${canvas.unit}`,
     viewBox: [x, y, width, height],
     ...props,
   });
+  const node = extensions ? Object.freeze({ ...root, extensions: Object.freeze([...extensions]) }) : root;
   sheets.set(node, canvas);
   return node;
 }
@@ -36,8 +41,13 @@ export function isDrawing(value: unknown): value is Document {
   return !!root && typeof root === "object" && sheets.has(authoredRoot(root));
 }
 
-export function Layer(props: Props<"g"> & { id: string }): ElementNode {
-  return element("g", props);
+export function Layer({
+  name,
+  locked,
+  ...props
+}: Props<"g"> & { id: string; name?: string; locked?: boolean }): ElementNode {
+  const layer = Object.freeze({ ...(name && { name }), ...(locked && { locked }) });
+  return Object.freeze({ ...element("g", props), layer });
 }
 
 type PathProps = Omit<Props<"path">, "d"> & { line: Line };

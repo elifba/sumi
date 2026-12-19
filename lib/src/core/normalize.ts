@@ -1,3 +1,4 @@
+import { dialects, type RenderOptions } from "./extension.js";
 import { decimal, length, list } from "./number.js";
 import { declarations, isGeometric, paint, type Rule } from "./style.js";
 import { parsePath, type PathData } from "./path.js";
@@ -7,7 +8,7 @@ import { sources, iterations, type Document, type ElementNode, type NodeMeta, ty
 type Leaf = Extract<VNode, { text: string }>;
 export type Occurrence = {
   kind: "element";
-  tag: Tag;
+  tag: string;
   original: ElementNode;
   path?: PathData;
   strokeWidth?: number;
@@ -23,6 +24,7 @@ export type PreRender = {
   original: ElementNode;
   ids: Map<string, Occurrence>;
   rules: Rule[];
+  warnings: string[];
 };
 
 function resolve(name: string, scope: string[]): string {
@@ -103,7 +105,7 @@ function format(tag: Tag, key: string, value: unknown, scope: string[], precisio
   return xml(value);
 }
 
-function accepts(tag: Tag, child: string): boolean {
+function accepts(tag: string, child: string): boolean {
   if (tag === "title" || tag === "desc") return false;
   if (child === "title" || child === "desc") return true;
   if (tag === "text" || tag === "tspan") return child === "tspan";
@@ -182,7 +184,10 @@ function cascade(root: Occurrence, rules: Rule[]): void {
   visit(root);
 }
 
-export function preRender(document: Document, { precision = 4 }: { precision?: number } = {}): PreRender {
+export function preRender(
+  document: Document,
+  { precision = 4, extensions: extra = [] }: RenderOptions = {},
+): PreRender {
   if (!Number.isInteger(precision) || precision < 0 || precision > 100)
     throw new RangeError("Precision must be an integer from 0 to 100.");
   const nodes = "kind" in document ? [document] : document;
@@ -193,19 +198,60 @@ export function preRender(document: Document, { precision = 4 }: { precision?: n
       throw new TypeError("Invalid document prolog.");
     return leaf(node);
   });
+  const extensions = [...(original.extensions ?? []), ...extra];
+  const grammar = dialects(original, extensions);
+  let tree = normalize(grammar.document, precision, prolog, grammar);
+  if (!extensions.length) return tree;
+  protect(tree.root);
+  for (const { transform } of extensions) {
+    if (!transform) continue;
+    const root = transform(tree);
+    if (root.tag !== "svg") throw new TypeError("Expected one SVG root.");
+    if (root !== tree.root.original) {
+      tree = normalize(root, precision, prolog, grammar);
+      protect(tree.root);
+    }
+  }
+  for (const extension of extensions) extension.validate?.(tree);
+  for (const extension of extensions) if (extension.lint) tree.warnings.push(...extension.lint(tree));
+  return { ...tree, original };
+}
+
+// Hooks replace immutable subtrees. In-place edits would bypass the next validation pass.
+function protect(node: Occurrence): void {
+  for (const child of node.children) if (child.kind === "element") protect(child);
+  Object.freeze(node.meta);
+  Object.freeze(node.css);
+  Object.freeze(node.attrs);
+  Object.freeze(node.children);
+  Object.freeze(node);
+}
+
+function normalize(
+  original: ElementNode,
+  precision: number,
+  prolog: Leaf[],
+  grammar: ReturnType<typeof dialects>,
+): PreRender {
+  for (const [name, uri] of Object.entries(grammar.namespaces))
+    if (original.attrs[name] !== uri) throw new TypeError(`Missing dialect namespace ${name}.`);
   const ids = new Map<string, Occurrence>();
   const rules: Rule[] = [];
   const xlink = original.attrs["xmlns:xlink"];
   function visit(node: ElementNode, scope: string[], path: string): Occurrence {
     const { tag } = node;
-    if (!tagName(tag)) throw new TypeError(`Unsupported SVG element <${tag}>.`);
+    if (!tagName(tag) && !grammar.elements.has(tag)) throw new TypeError(`Unsupported SVG element <${tag}>.`);
     const attrs: Record<string, string> = {};
     let data: PathData | undefined;
     const stroke = node.attrs["stroke-width"];
     const bound = isGeometric(stroke) ? stroke : undefined;
     for (const [key, value] of Object.entries(node.attrs)) {
       if (key === "xlink:href" && !xlink) throw new TypeError("Declare xmlns:xlink on the root.");
-      if (tag === "path" && key === "d") {
+      if (grammar.attributes.has(key) || !tagName(tag)) {
+        if (!grammar.attributes.has(key) || typeof value !== "string")
+          throw new TypeError(`Invalid dialect attribute ${key}.`);
+        attrs[key] = xml(value);
+      } else if (tag === "path" && key === "d") {
         data = parsePath(value, precision);
         attrs.d = data.text;
       } else attrs[key] = format(tag, key, key === "stroke-width" && bound ? bound.width : value, scope, precision);
@@ -253,7 +299,9 @@ export function preRender(document: Document, { precision = 4 }: { precision?: n
           });
         }
       } else if (child.kind === "element") {
-        if (!accepts(tag, child.tag)) throw new TypeError(`Cannot put <${child.tag}> in <${tag}>.`);
+        if (child.tag === "metadata" && node !== original) throw new TypeError("Expected root metadata.");
+        if (!grammar.elements.has(tag) && !accepts(tag, child.tag))
+          throw new TypeError(`Cannot put <${child.tag}> in <${tag}>.`);
         const index = seen.get(child.tag) ?? 0;
         seen.set(child.tag, index + 1);
         result.children.push(
@@ -266,7 +314,10 @@ export function preRender(document: Document, { precision = 4 }: { precision?: n
       } else {
         if (
           child.kind === "xml-decl" ||
-          (!["title", "desc", "text", "tspan"].includes(tag) && child.kind !== "comment" && child.text.trim())
+          (!grammar.elements.has(tag) &&
+            !["title", "desc", "text", "tspan"].includes(tag) &&
+            child.kind !== "comment" &&
+            child.text.trim())
         )
           throw new TypeError(`Invalid content in <${tag}>.`);
         result.children.push(leaf(child));
@@ -277,5 +328,5 @@ export function preRender(document: Document, { precision = 4 }: { precision?: n
   const root = visit(original, [], "/svg");
   checkReferences(root, ids);
   cascade(root, rules);
-  return { precision, prolog, original, root, ids, rules };
+  return { precision, prolog, original, root, ids, rules, warnings: [] };
 }

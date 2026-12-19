@@ -55,6 +55,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
   assert.equal(result.complete, true);
   const spread = check(cli, "run", "spread.tsx");
   assert.match(spread, /<use id="copy" xlink:href="#dot"\/>/);
+  assert.match(spread, /inkscape:label="Shapes"/);
   assert.match(spread, /xmlns:xlink="http:\/\/www.w3.org\/1999\/xlink"/);
 
   for (const jsx of ["react-jsx", "react-jsxdev"]) {

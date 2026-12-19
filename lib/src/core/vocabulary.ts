@@ -60,7 +60,9 @@ type Value<K> = K extends "number"
 type Attributes<T extends Tag> = typeof common &
   (typeof vocabulary)[T] &
   (T extends "svg" ? Record<`xmlns:${string}`, "string"> : unknown);
-export type Props<T extends Tag> = {
+export interface DialectElements {}
+export interface DialectAttributes {}
+export type Props<T extends Tag> = DialectAttributes & {
   readonly [K in keyof Attributes<T>]?: Value<Attributes<T>[K]> | (K extends "stroke-width" ? Geometric : never);
 } & {
   readonly key?: string | number;

@@ -8,6 +8,7 @@ import * as geometry from "moyo/geometry";
 import * as matrix from "moyo/matrix";
 import * as canvas from "moyo/canvas";
 import * as component from "moyo/component";
+import * as extension from "moyo/extension";
 import * as scene from "moyo/scene";
 import { resolve, source, type Sources } from "./resolve.js";
 
@@ -33,6 +34,7 @@ const modules = {
   "moyo/matrix": matrix,
   "moyo/canvas": canvas,
   "moyo/component": component,
+  "moyo/extension": extension,
   "moyo/scene": scene,
 };
 

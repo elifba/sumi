@@ -121,7 +121,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       if (target) include(visit(target, stableKey + "/", x("x"), y("y"), paint, hidden));
     } else if (tag === "svg" || tag === "g" || tag === "symbol") {
       for (const child of node.children)
-        if (child.kind === "element" && !["title", "desc", "symbol", "mask", "defs"].includes(child.tag))
+        if (child.kind === "element" && !["title", "desc", "metadata", "symbol", "mask", "defs"].includes(child.tag))
           include(visit(child, prefix, tx, ty, paint, hidden));
     } else {
       if (tag === "path" && node.path) {
