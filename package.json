@@ -39,6 +39,7 @@
   },
   "scripts": {
     "setup": "node cli/setup.ts",
+    "prebuild": "rm -rf .local/var/js/build/lib .local/var/js/build/cli",
     "build": ".local/var/js/node_modules/typescript/bin/tsc && node lib/prelude.ts && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.dom.json && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.cli.json && chmod +x .local/var/js/build/cli/index.js",
     "pack": "npm run build && node cli/pack.ts",
     "benchmark": "npm run pack && node --test cli/test/consumer.ts",
