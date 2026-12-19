@@ -30,7 +30,12 @@ function range(a: number, b: number, c: number, d: number): [number, number] {
   return [Math.min(...values), Math.max(...values)];
 }
 
-function ellipse(from: Point, to: Point, { rx, ry, angle, large, sweep }: Arc, map: Affine) {
+export function arcGeometry(
+  from: Point,
+  to: Point,
+  { rx, ry, angle, large, sweep }: Arc,
+  map: Affine = identity,
+): Readonly<{ start: number; span: number; center: Point; u: Point; v: Point; p: Point; q: Point }> {
   if (!(rx > 0 && ry > 0) || (from.x === to.x && from.y === to.y)) throw new RangeError("Invalid arc.");
   // Convert the endpoint form to a unit circle in the ellipse's rotated frame.
   const phi = ((angle % 360) * Math.PI) / 180,
@@ -63,7 +68,7 @@ function ellipse(from: Point, to: Point, { rx, ry, angle, large, sweep }: Arc, m
 }
 
 function arcBounds(from: Point, to: Point, arc: Arc, map: Affine): Rect {
-  const { start, span, center, u, v, p, q } = ellipse(from, to, arc, map);
+  const { start, span, center, u, v, p, q } = arcGeometry(from, to, arc, map);
   function axis(key: "x" | "y"): [number, number] {
     const peak = Math.atan2(v[key], u[key]);
     const values = [p[key], q[key]];
@@ -102,7 +107,7 @@ export function curvePoint(from: Point, to: Point, curve: Bezier | Arc, t: numbe
     if (![from, first, last, to].every(finite)) throw new RangeError("Invalid curve coordinate.");
     return { x: cubic(from.x, first.x, last.x, to.x, t), y: cubic(from.y, first.y, last.y, to.y, t) };
   }
-  const { start, span, u, v } = ellipse(from, to, curve, identity);
+  const { start, span, u, v } = arcGeometry(from, to, curve);
   if (t === 0 || t === 1) return t === 0 ? from : to;
   const half = (span * t) / 2;
   const dx = -2 * Math.sin(start + half) * Math.sin(half);
@@ -156,7 +161,7 @@ export function curveLength(
     if (![from, curve.first, curve.last, to].every(finite)) throw new RangeError("Invalid curve coordinate.");
     return cubicLength({ x: 0, y: 0 }, relative(curve.first), relative(curve.last), relative(to), tolerance, depth);
   }
-  const { start, span, u, v } = ellipse(from, to, curve, map);
+  const { start, span, u, v } = arcGeometry(from, to, curve, map);
   function speed(angle: number): number {
     const c = Math.cos(angle),
       s = Math.sin(angle);

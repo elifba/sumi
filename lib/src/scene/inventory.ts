@@ -90,7 +90,7 @@ function runs({ path, map, shape, ellipse }: Mark): Run[] | undefined {
     const result: Run[] = [];
     const error = 0.001 / path.segments.length;
     let edges: Edge[] = [];
-    for (const { from, to, curve, start, close } of path.segments) {
+    for (const { from, to, curve, start, command } of path.segments) {
       if (start && edges.length) {
         result.push({ edges, closed: false });
         edges = [];
@@ -102,7 +102,7 @@ function runs({ path, map, shape, ellipse }: Mark): Run[] | undefined {
           curve: { length: curveLength(from, to, curve, error, map), key: key(line, curve, map) },
         });
       else edges.push(line);
-      if (close) {
+      if (command === "Z") {
         result.push({ edges, closed: true });
         edges = [];
       }

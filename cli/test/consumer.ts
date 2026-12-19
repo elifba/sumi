@@ -108,6 +108,8 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     assert.deepEqual(consumer.gaps, measured);
     assert.equal(consumer.copperplate, copperplate);
     assert.deepEqual(consumer.inventory, inventory);
+    assert.equal(consumer.snapshot.schemaVersion, "moyo.scene/1");
+    assert.equal(consumer.snapshot.nodes.length, 74);
     assert.deepEqual(await consumer.guideHashes, guideHashes);
     const { geometryHash, styleHash } = result.provenance;
     assert.deepEqual(await consumer.digests, { geometryHash, styleHash });
@@ -207,6 +209,7 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
           hashes: await module.digests,
           copperplate: module.copperplate,
           inventory: module.inventory,
+          snapshot: module.snapshot,
           guideHashes: await module.guideHashes,
         };
       },
@@ -223,6 +226,8 @@ test("The packed headless consumer renders the same SVG on Node, Bun and Chromiu
     assert.deepEqual(rendered.gaps, measured);
     assert.equal(rendered.copperplate, copperplate);
     assert.deepEqual(rendered.inventory, inventory);
+    assert.equal(rendered.snapshot.nodes.length, 74);
+    assert.equal(rendered.snapshot.nodes.at(-1).strokeWidthParam, "frameWidth");
     assert.deepEqual(rendered.guideHashes, guideHashes);
     const { geometryHash, styleHash } = result.provenance;
     assert.deepEqual(rendered.hashes, { geometryHash, styleHash });

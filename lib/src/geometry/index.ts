@@ -1,6 +1,6 @@
 import { rotate } from "./affine.js";
 export { apply, compose, inverse, rotate, translate, identity, type Affine } from "./affine.js";
-export { curveBounds, curveLength, curvePoint, type Arc, type Bezier } from "./curve.js";
+export { arcGeometry, curveBounds, curveLength, curvePoint, type Arc, type Bezier } from "./curve.js";
 export { pitch } from "./pitch.js";
 export type Point = Readonly<{ x: number; y: number }>;
 export type Line = Readonly<{ from: Point; to: Point }>;

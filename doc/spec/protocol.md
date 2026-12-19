@@ -77,6 +77,18 @@ or `null`. The corresponding `bboxKind` record has `geometry`, `stroke`, and `in
 known bound from an unknown one by kind. Mark conservative bounds explicitly. Never certify a result from an
 approximation that can change the decision.
 
+Call `scene.snapshot({ sourceSha256, inputsSha256 })` with the available fingerprints, or `scene.snapshot()` if neither
+is available. The result contains `schemaVersion: "moyo.scene/1"`, the serializable Canvas fields, the fingerprints, and
+`nodes` in document order. Use `decodeScene(value)` from `moyo/scene` or `moyo/wire` to validate a parsed JSON value.
+Only the SVG root has `parent: null`. Each other `parent` refers to an earlier `stableKey`.
+
+Each node includes its `localToMm` transform and resolved `style`. The `pointsMm` list holds line endpoints, polygon or
+polyline vertices, rectangle corners, or the center and positive axis endpoints of a circle or ellipse. Rounded
+rectangles append both tangent points at the top left. Text and placements record their position. Path nodes use
+`segments` instead. Each segment has an uppercase `command`, a subpath `start` flag, and absolute `fromMm` and `toMm`
+points. A `bezier` stores the two cubic controls. An `arc` stores `centerMm`, the axis vectors `uMm` and `vMm`, and the
+`large` and `sweep` flags. Keep the original numeric precision through these transforms.
+
 Expand [placements](drawing.md#structural-ids-scope-and-stablekey) for measurement. Keep the definition link. Count each
 painted leaf once. Keep hidden geometry available for Locks but omit hidden and construction-only content from
 production totals. Intersect visible ink with clips and masks where supported. Propagate unknown extents only to

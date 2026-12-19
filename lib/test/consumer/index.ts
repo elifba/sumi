@@ -3,6 +3,7 @@ import sheet from "./copperplate.js";
 import { exportSVG, preRender } from "moyo/core";
 import { canvasOf } from "moyo/component";
 import { hashes, inspectScene } from "moyo/scene";
+import { decodeScene, type SceneSnapshot } from "moyo/wire";
 
 export { decompile } from "moyo/derender";
 export { roundtrip, rejected } from "./imports.js";
@@ -11,7 +12,9 @@ const document = sheet.render();
 const guide = preRender(document);
 export const copperplate = exportSVG(document);
 export const guideHashes = hashes(guide, canvasOf(guide.original));
-export const inventory = inspectScene(guide, canvasOf(guide.original)).inventory();
+const scene = inspectScene(guide, canvasOf(guide.original));
+export const inventory = scene.inventory();
+export const snapshot: SceneSnapshot = decodeScene(JSON.parse(JSON.stringify(scene.snapshot())));
 const tree = preRender(drawing);
 export const digests = hashes(tree, canvasOf(tree.original));
 export const gaps = inspectScene(tree, canvasOf(tree.original)).distance("#dot-1", "#dot-2");
