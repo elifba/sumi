@@ -1,6 +1,6 @@
 import type { Circle, Line, Point } from "../geometry/index.js";
 
-type Outline = { edges: readonly Line[]; closed: boolean; evenodd?: boolean };
+type Outline = { edges: readonly Line[]; closed: boolean; evenodd?: boolean; compound?: boolean };
 type Disk = Circle & { inner?: number };
 export type Shape = Outline | Disk;
 
@@ -100,15 +100,52 @@ function crosses(a: Line, b: Line): boolean {
   return side(a, b.from) * side(a, b.to) < 0 && side(b, a.from) * side(b, a.to) < 0;
 }
 
-function radial(center: Point, shape: Outline): [number, number] {
-  let min = Infinity,
-    max = 0;
-  for (const edge of shape.edges) {
-    min = Math.min(min, nearest(edge, center));
-    max = Math.max(max, length(center, edge.from), length(center, edge.to));
+// Sample both sides of a boundary without crossing another edge.
+function sides(edge: Line, p: Point, a: Outline, b?: Outline): Point[] {
+  const size = length(edge.from, edge.to);
+  let step = size / 2;
+  for (const shape of b ? [a, b] : [a])
+    for (const other of shape.edges) {
+      if (other === edge) continue;
+      if (!side(other, p)) {
+        const t = project(other, p);
+        if (t >= 0 && t <= 1) continue;
+      }
+      step = Math.min(step, nearest(other, p) / 2);
+    }
+  const dx = (edge.from.y - edge.to.y) * (step / size),
+    dy = (edge.to.x - edge.from.x) * (step / size);
+  return [
+    { x: p.x + dx, y: p.y + dy },
+    { x: p.x - dx, y: p.y - dy },
+  ];
+}
+
+export function contours(edges: readonly Line[], evenodd: boolean): Outline | undefined {
+  if (edges.length * edges.length > 200000) return;
+  const shape = { edges, closed: true, evenodd };
+  const boundary: Line[] = [];
+  for (const edge of edges) {
+    for (const other of edges) {
+      if (edge === other) continue;
+      if (crosses(edge, other)) return;
+      if (!side(edge, other.from) && !side(edge, other.to)) {
+        const u = project(edge, other.from),
+          v = project(edge, other.to);
+        if (Math.min(u, v) < 1 && Math.max(u, v) > 0) return;
+      }
+      if (!side(edge, other.from)) {
+        const t = project(edge, other.from);
+        if (t > 0 && t < 1) return;
+      }
+    }
+    // Same-winding nested contours need not separate the interior from the exterior.
+    const samples = sides(edge, at(edge, 0.5), shape).map((p) => position(shape, p));
+    if (samples.includes(0)) return;
+    if (samples[0] !== samples[1]) boundary.push(edge);
   }
-  if (shape.closed && position(shape, center) > 0) min = 0;
-  return [min, max];
+  if (!boundary.length) return;
+  return { edges: boundary, closed: true, evenodd: true, compound: true };
 }
 
 function gap(disk: Disk, other: Shape): number {
@@ -120,8 +157,16 @@ function gap(disk: Disk, other: Shape): number {
       (other.inner ?? 0) - d - disk.radius,
     );
   }
-  const [min, max] = radial(disk.center, other);
-  return Math.max(min - disk.radius, (disk.inner ?? 0) - max);
+  const { center, radius, inner = 0 } = disk;
+  // If no boundary crosses the annulus, one interior point decides containment.
+  const sample = inner ? { x: center.x + (inner + radius) / 2, y: center.y } : center;
+  if (other.closed && position(other, sample) > 0) return inner - radius;
+  let min = Infinity;
+  for (const edge of other.edges) {
+    const far = Math.max(length(center, edge.from), length(center, edge.to));
+    min = Math.min(min, Math.max(nearest(edge, center) - radius, inner - far));
+  }
+  return min;
 }
 
 export function distance(a: Shape, b: Shape): number {
@@ -166,13 +211,20 @@ function* spans(line: Line, shape: Outline): Generator<Point> {
 export function contains(a: Shape, b: Shape): boolean {
   if ("center" in a) {
     if ("center" in b) return length(a.center, b.center) + b.radius <= a.radius;
-    return radial(a.center, b)[1] <= a.radius;
+    return b.edges.every(({ from, to }) => length(a.center, from) <= a.radius && length(a.center, to) <= a.radius);
   }
   if ("center" in b) return position(a, b.center) > 0 && a.edges.every((edge) => nearest(edge, b.center) >= b.radius);
   if (!a.closed && b.closed) return false;
   for (const edge of b.edges) {
     if (position(a, edge.from) < 0 || position(a, edge.to) < 0) return false;
     for (const p of spans(edge, a)) if (position(a, p) < 0) return false;
+  }
+  // The target can cover an entire hole without its own outline ever entering the hole.
+  if (a.compound && b.closed) {
+    for (const edge of a.edges)
+      for (const p of spans(edge, b)) {
+        if (sides(edge, p, a, b).some((q) => position(a, q) < 0 && position(b, q) > 0)) return false;
+      }
   }
   return true;
 }
@@ -183,22 +235,7 @@ function enters(a: Outline, b: Outline): boolean {
       const where = position(b, p);
       if (where > 0) return true;
       if (where === 0 && a.closed) {
-        // On a shared edge, test the nearest open interval on each side of its normal.
-        const x = edge.from.y - edge.to.y,
-          y = edge.to.x - edge.from.x;
-        const normal = { from: p, to: { x: p.x + x, y: p.y + y } };
-        let step = 1;
-        for (const shape of [a, b])
-          for (const other of shape.edges) {
-            if (!side(other, p)) continue;
-            const u = side(normal, other.from),
-              v = side(normal, other.to);
-            if (u * v <= 0 && u !== v) step = Math.min(step, Math.abs(project(normal, at(other, u / (u - v)))) / 2);
-          }
-        for (const t of [step, -step]) {
-          const sample = at(normal, t);
-          if (position(a, sample) > 0 && position(b, sample) > 0) return true;
-        }
+        if (sides(edge, p, a, b).some((q) => position(a, q) > 0 && position(b, q) > 0)) return true;
       }
     }
   }

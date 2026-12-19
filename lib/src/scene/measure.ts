@@ -20,7 +20,7 @@ import { appearance } from "./paint.js";
 import { snapshot, type Placement } from "./snapshot.js";
 import { descriptors, type HandleDescriptor } from "./handle.js";
 import type { Fingerprints, SceneSnapshot } from "./schema.js";
-import { contains, distance, hasArea, overlaps, polygon, ink, type Shape } from "./contact.js";
+import { contains, contours, distance, hasArea, overlaps, polygon, ink, type Shape } from "./contact.js";
 import { bounds, union, type Box } from "./bounds.js";
 
 type Stroke = Line & { width?: number };
@@ -337,12 +337,12 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         !butt || !pattern.length || pattern.length % 2 === 1 || pattern.some((n, i) => i % 2 === 0 && n > 0);
       if ((outlined && !uniform) || !Number.isFinite(width) || (width > 0 && lines.length && !butt))
         record.bboxKind.stroke = "unknown";
-      if (lines.length && !node.path?.segments.some((edge) => edge.curve || (compound && edge.command === "Z"))) {
-        shape = {
-          edges: lines,
-          closed: tag === "polygon" || !!node.path?.closed,
-          evenodd: paint["fill-rule"] === "evenodd",
-        };
+      if (lines.length && !node.path?.segments.some((edge) => edge.curve)) {
+        const closed = tag === "polygon" || !!node.path?.closed;
+        const evenodd = paint["fill-rule"] === "evenodd";
+        if (compound && closed) shape = contours(lines, evenodd);
+        else if (!compound || !node.path?.segments.some((edge) => edge.command === "Z"))
+          shape = { edges: lines, closed, evenodd };
       }
       if (record.geometryBboxMm) part.geometry = shape ? [shape] : undefined;
       let stroke: Shape | undefined;
@@ -389,7 +389,10 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         if (record.inkBboxMm && !clipped && record.bboxKind.stroke === "analytic") {
           part.ink = stroke
             ? ink(stroke, false, width, false)
-            : shape && !(pattern.length && painted) && !(filled && compound) && !(tag === "rect" && width > 0 && !miter)
+            : shape &&
+                !(pattern.length && painted) &&
+                !(filled && compound && !node.path?.closed) &&
+                !(tag === "rect" && width > 0 && !miter)
               ? ink(shape, filled, painted ? width : 0, tag === "rect")
               : undefined;
         }

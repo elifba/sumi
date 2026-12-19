@@ -198,6 +198,8 @@ test("Ink distance respects hollow strokes, butt caps, hidden paint and unknown 
       children: [
         element("circle", { id: "dot", cx: 10, cy: 10, r: 2 }),
         element("circle", { id: "ring", cx: 10, cy: 10, r: 8, fill: "none", stroke: "black", "stroke-width": 2 }),
+        element("path", { id: "islands", d: "M9 9H11V11H9Z M21 9H23V11H21Z" }),
+        element("rect", { id: "sheet", width: 24, height: 24 }),
         element("rect", {
           id: "frame",
           x: 2,
@@ -216,6 +218,8 @@ test("Ink distance respects hollow strokes, butt caps, hidden paint and unknown 
     }),
   );
   assert.equal(scene.distance("#ring", "#dot")[0]?.distanceMm, 0);
+  assert.equal(scene.distance("#ring", "#islands", "ink")[0]?.distanceMm, 2);
+  assert.equal(scene.distance("#ring", "#sheet", "ink")[0]?.distanceMm, 0);
   for (const id of ["#ring", "#frame"]) assert.equal(scene.distance(id, "#dot", "ink")[0]?.distanceMm, 5);
   assert.equal(scene.distance("#line", "#dot", "ink")[0]?.distanceMm, 3);
   assert.equal(scene.contains("#hidden", "#dot")[0]?.contains, true);
@@ -242,8 +246,42 @@ test("Straight paths distinguish crossings, shared endpoints and separate subpat
   assert.equal(scene.overlaps("#bar", "#end")[0]?.overlaps, false);
   assert.equal(scene.distance("#split", "#cross")[0]?.distanceMm, 2);
   assert.equal(scene.contains("#split", "#bar")[0]?.contains, false);
-  assert.equal(scene.contains("#compound", "#bar")[0]?.contains, "needs-dom");
+  assert.equal(scene.contains("#compound", "#bar")[0]?.contains, true);
   assert.equal(scene.overlaps("#far", "#compound")[0]?.overlaps, false);
+});
+
+test("Compound polygons respect holes, nested winding and disconnected islands", () => {
+  const outer = "M1 1H19V19H1Z",
+    inner = "M5 5H15V15H5Z";
+  const scene = inspectScene(
+    SVG({
+      canvas: Canvas({ width: 25, height: 25 }),
+      children: [
+        element("path", { id: "same", d: outer + inner }),
+        element("path", { id: "ring", d: outer + inner, "fill-rule": "evenodd" }),
+        element("path", { id: "reverse", d: outer + "M5 5V15H15V5Z" }),
+        element("path", { id: "crossing", d: outer + "M10 10H20V20H10Z" }),
+        element("path", { id: "islands", d: "M1 1H4V4H1Z M16 16H19V19H16Z" }),
+        element("rect", { id: "sheet", x: 2, y: 2, width: 16, height: 16 }),
+        element("rect", { id: "hole", x: 5, y: 5, width: 10, height: 10 }),
+        element("circle", { id: "dot", cx: 10, cy: 10, r: 2 }),
+        element("circle", { id: "wide", cx: 10, cy: 10, r: 7 }),
+      ],
+    }),
+  );
+  for (const ring of ["#ring", "#reverse"]) {
+    assert.equal(scene.contains(ring, "#sheet")[0]?.contains, false);
+    assert.equal(scene.contains(ring, "#hole")[0]?.contains, false);
+    assert.equal(scene.contains(ring, "#islands")[0]?.contains, true);
+    assert.equal(scene.overlaps(ring, "#hole")[0]?.overlaps, false);
+    assert.equal(scene.distance(ring, "#dot", "ink")[0]?.distanceMm, 3);
+    assert.equal(scene.overlaps(ring, "#dot")[0]?.overlaps, false);
+    assert.equal(scene.overlaps(ring, "#wide")[0]?.overlaps, true);
+  }
+  assert.equal(scene.contains("#same", "#wide")[0]?.contains, true);
+  assert.equal(scene.contains("#crossing", "#dot")[0]?.contains, "needs-dom");
+  assert.equal(scene.contains("#ring", "#reverse")[0]?.contains, true);
+  assert.equal(scene.overlaps("#islands", "#dot")[0]?.overlaps, false);
 });
 
 test("A large selection stops before expanding more than 200,000 pairs", () => {
