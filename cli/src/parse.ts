@@ -5,7 +5,7 @@ import { Failure, detail } from "./error.js";
 export type Options = {
   input: string;
   output: string | undefined;
-  precision: number;
+  precision: number | undefined;
   overwrite: boolean;
   params: Readonly<Record<string, string>>;
   profile: string | undefined;
@@ -34,6 +34,7 @@ export function parse(command: string, args: string[]): Options {
         format: { type: "string" },
         precision: { type: "string" },
         set: { type: "string", multiple: true },
+        variant: { type: "string" },
         profile: { type: "string" },
         target: { type: "string" },
         keep: { type: "string" },
@@ -45,7 +46,13 @@ export function parse(command: string, args: string[]): Options {
         if (token.name !== "set" && seen.has(token.name)) invalid(`Duplicate --${token.name}.`);
         seen.add(token.name);
       }
-    const [input, query] = positionals;
+    const [operand, query] = positionals;
+    if (values.variant !== undefined) {
+      if (command === "derender" || query === "matrix") invalid("Unsupported --variant flag.");
+      if (operand || !/\.json$/i.test(values.variant))
+        throw new Failure("invalid-input", "Use --variant FILE.json without a positional input.");
+    }
+    const input = operand ?? values.variant;
     if (!input || positionals.length > (command === "inspect" ? 2 : 1)) invalid("Expected one input.");
     if (command === "derender") {
       if (["set", "profile", "precision", "format"].some((name) => seen.has(name)))
@@ -79,8 +86,9 @@ export function parse(command: string, args: string[]): Options {
     if (!["svg", "png", "pdf"].includes(format) || (inferred && format !== inferred))
       invalid("Invalid or conflicting format.");
     if (values.save) output = input.slice(0, input.length - suffix.length) + "." + format;
-    const precision = values.precision ?? "4";
-    if (!/^\d+$/.test(precision) || Number(precision) > 100) invalid("Precision must be an integer from 0 to 100.");
+    const precision = values.precision;
+    if (precision !== undefined && (!/^\d+$/.test(precision) || Number(precision) > 100))
+      invalid("Precision must be an integer from 0 to 100.");
     if (format !== "svg") {
       if (!output) invalid("Specify an output for PNG or PDF.");
       throw new Failure("backend-unavailable", `No ${format} encoder is available.`, 6);
@@ -93,7 +101,7 @@ export function parse(command: string, args: string[]): Options {
       ...(values.keep === "ids" && { keep: values.keep }),
       query,
       output,
-      precision: Number(precision),
+      precision: precision === undefined ? undefined : Number(precision),
       overwrite: values.overwrite ?? false,
     };
   } catch (error) {

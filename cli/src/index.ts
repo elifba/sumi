@@ -14,7 +14,7 @@ try {
       JSON.stringify({
         version: pkg.version,
         runtime: process.versions.bun ? "bun" : "node",
-        contracts: ["moyo.scene/1", "moyo.baseline/1"],
+        contracts: ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1"],
         dependencies: pkg.dependencies,
       }),
     );
@@ -23,14 +23,19 @@ try {
     ((command === "run" || machine) && args.length === 1 && args[0] === "--help")
   ) {
     const flags = "[--set NAME=VALUE] [--profile NAME]";
+    const input = "(INPUT | --variant FILE.json)";
     if (command === "--help" || command === "derender")
       console.log("moyo derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite] [--jsonl]");
     if (command === "--help" || command === "inspect")
-      console.log(`moyo inspect INPUT [QUERY] ${flags} [--output FILE] [--overwrite] [--jsonl]`);
+      console.log(
+        `moyo inspect (INPUT [QUERY] | --variant FILE.json) ${flags} [--output FILE] [--overwrite] [--jsonl]`,
+      );
     if (command === "--help" || command === "render")
-      console.log(`moyo render INPUT ${flags} [--precision N] [--format svg] [--output FILE] [--overwrite] [--jsonl]`);
+      console.log(
+        `moyo render ${input} ${flags} [--precision N] [--format svg] [--output FILE] [--overwrite] [--jsonl]`,
+      );
     if (command === "--help" || command === "run")
-      console.log(`moyo run INPUT ${flags} [--precision N] [--format svg] [--output FILE | --save] [--overwrite]`);
+      console.log(`moyo run ${input} ${flags} [--precision N] [--format svg] [--output FILE | --save] [--overwrite]`);
   } else {
     const options = parse(command, args);
     if (command === "derender") {

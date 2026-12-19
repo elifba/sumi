@@ -18,6 +18,8 @@ import { decompile } from "moyo/derender";
 import { sample } from "../../lib/test/consumer/imports.ts";
 import pkg from "#manifest" with { type: "json" };
 import { decodeBaseline } from "../src/baseline.ts";
+import { hash } from "moyo";
+import { decodeVariant } from "moyo/wire";
 
 function setup(t: TestContext) {
   mkdirSync(".local/tmp", { recursive: true });
@@ -35,6 +37,120 @@ function setup(t: TestContext) {
 }
 
 const sha = (content: string) => createHash("sha256").update(content).digest("hex");
+
+test("Replay verifies the saved precision and effective inputs before edits", async (t) => {
+  const { run, read, write, cwd } = setup(t);
+  const input = "copperplate.tsx";
+  const drawing = "../" + input;
+  const file = "saved/guide.json";
+  mkdirSync(join(cwd, "saved"));
+  const precision = 6;
+  const profile = "outlined";
+  const params = { cols: 15, rows: 10, slant: 55, step: 5, unit: 6, frameWidth: 0.6 };
+  const style = { ".angle": { stroke: "blue" }, ".slant": { stroke: "red" } };
+  function styled(digits: number, slant = 55, selected = profile) {
+    write(
+      "styled.tsx",
+      `import guide from "./copperplate.js";
+      import { withStyles } from "moyo";
+      export default withStyles(guide.render({ slant: ${slant} }, "${selected}"), undefined, ${JSON.stringify(style)});`,
+    );
+    const output = run("render", "styled.tsx", "--precision", String(digits));
+    assert.equal(output.status, 0, output.stderr);
+    return JSON.parse(output.stdout);
+  }
+  const tree = styled(precision);
+  const result = JSON.parse(run("render", input, "--precision=6", "--profile=outlined").stdout);
+  const provenance = {
+    ...result.provenance,
+    drawing,
+    styleHash: tree.provenance.styleHash,
+    inputsSha256: await hash([null, params, profile, style, precision]),
+  };
+  const saved = decodeVariant({
+    schemaVersion: "moyo.variant/1",
+    drawing,
+    params,
+    profile,
+    precision,
+    style,
+    provenance,
+  });
+  write(file, JSON.stringify(saved));
+  const first = run("render", "--variant", file);
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(JSON.parse(first.stdout).svg, tree.svg);
+  assert.deepEqual(JSON.parse(first.stdout).provenance, { ...provenance, drawing: input });
+  write(file, JSON.stringify({ ...saved, style: { ".slant": style[".slant"], ".angle": style[".angle"] } }));
+  assert.equal(run("run", file).stdout, tree.svg);
+  const four = run("run", file, "--precision=4");
+  assert.notEqual(four.stdout, tree.svg);
+  assert.equal(four.stdout, styled(4).svg);
+  const edited = run("run", file, "--set=slant=58", "--profile=filled");
+  assert.equal(edited.stdout, styled(precision, 58, "filled").svg);
+  const snapshot = JSON.parse(run("inspect", file, "snapshot").stdout);
+  assert.equal(snapshot.snapshot.inputsSha256, provenance.inputsSha256);
+  const original = read(file);
+  assert.equal(run("inspect", file, "snapshot", "--output", file, "--overwrite").status, 6);
+  assert.equal(read(file), original);
+  write("out.svg", "original");
+  for (const change of [
+    { params: { ...params, slant: 58 } },
+    { params: { ...params, slant: 90 } },
+    { params: {} },
+    { precision: 4 },
+    { provenance: { ...provenance, moyoVersion: "0.0.1" } },
+    { provenance: { ...provenance, styleHash: "1".repeat(64) } },
+  ]) {
+    write(file, JSON.stringify({ ...saved, ...change }));
+    const failed = run("render", file, "--precision=6", "--set=slant=55", "--output", "out.svg", "--overwrite");
+    assert.equal(failed.status, 2);
+    assert.equal(JSON.parse(failed.stdout).diagnostics[0].code, "replay-mismatch");
+    assert.equal(read("out.svg"), "original");
+  }
+});
+
+test("Replay checks transitive source drift and reuses a single unedited render", (t) => {
+  const { run, write, read } = setup(t);
+  const drawing = "sheet.tsx";
+  write("size.ts", "export const radius = 4;");
+  write(
+    drawing,
+    `import { Canvas, SVG, drawing } from "moyo";
+    import { radius } from "./size.js";
+    let calls = 0;
+    export default drawing({ params: {}, render() {
+      if (++calls > 1) throw Error("Rendered twice.");
+      return <SVG canvas={Canvas({ width: 30, height: 20 })}><circle r={radius} /></SVG>;
+    }});`,
+  );
+  const original = run("render", drawing);
+  assert.equal(original.status, 0, original.stderr);
+  const { provenance } = JSON.parse(original.stdout);
+  const saved = {
+    schemaVersion: "moyo.variant/1",
+    drawing,
+    precision: 4,
+    params: {},
+    profile: null,
+    style: {},
+    provenance,
+  };
+  write("sheet.json", JSON.stringify(saved));
+  assert.equal(run("render", "sheet.json").stdout, original.stdout);
+  write("size.ts", read("size.ts") + "\n");
+  const failed = run("render", "sheet.json");
+  assert.equal(failed.status, 2);
+  assert.match(failed.stderr, /replay-mismatch.*sourceSha256/);
+  write(drawing, 'throw Error("Unexpected module load.");');
+  for (const update of [{ extra: true }, { schemaVersion: "moyo.variant/2" }]) {
+    write("sheet.json", JSON.stringify({ ...saved, ...update }));
+    const rejected = run("render", "sheet.json");
+    assert.equal(rejected.status, 2);
+    assert.match(rejected.stderr, /invalid-input|unsupported-version/);
+  }
+  assert.equal(run("render", "sheet.json", "--variant", "sheet.json").status, 2);
+});
 
 test("CLI Params use the Drawing schema and fingerprint serialized Paper values", (t) => {
   const { run } = setup(t);

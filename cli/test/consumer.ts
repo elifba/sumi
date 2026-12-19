@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { decompile, evaluate, extract } from "moyo/derender";
 import { exportSVG } from "moyo/core";
-import { decodeScene } from "moyo/wire";
+import { decodeScene, decodeVariant } from "moyo/wire";
 import { roundtrip, sample, unsafe } from "../../lib/test/consumer/imports.ts";
 import pkg from "#manifest" with { type: "json" };
 
@@ -76,6 +76,16 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const lineNumber = 1 + lines.findIndex((line) => line.includes('id="dot-2"'));
   assert.equal(nodes.find((n) => n.stableKey === "#dot-2")?.source?.lineNumber, lineNumber);
   const result = JSON.parse(baseline);
+  const savedVariant = decodeVariant({
+    schemaVersion: "moyo.variant/1",
+    drawing: "pacman.tsx",
+    precision: 4,
+    params: {},
+    profile: null,
+    style: {},
+    provenance: result.provenance,
+  });
+  writeFileSync(join(isolated, "pacman.json"), JSON.stringify(savedVariant));
   const query = "distance(#dot-1,#dot-2)";
   const measured = JSON.parse(check(cli, "inspect", "pacman.tsx", query)).result;
   assert.equal(measured.length, 1);
@@ -155,7 +165,8 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   for (const binary of [cli, standalone]) {
     assert.equal(check(binary, ...labelArgs), labelReport);
     const contracts = JSON.parse(check(binary, "--version")).contracts;
-    for (const version of ["moyo.scene/1", "moyo.baseline/1"]) assert.ok(contracts.includes(version));
+    for (const version of ["moyo.scene/1", "moyo.baseline/1", "moyo.variant/1"]) assert.ok(contracts.includes(version));
+    assert.equal(check(binary, "render", "--variant", "pacman.json"), baseline);
     const inline = check(binary, "inspect", "pacman.tsx", "snapshot");
     assert.equal(check(binary, "inspect", "pacman.tsx", "snapshot"), inline);
     const current = JSON.parse(inline);
@@ -231,11 +242,12 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     );
     await page.goto("https://moyo.test/");
     const rendered = await page.evaluate(
-      async ({ url, input }) => {
+      async ({ url, input, variant }) => {
         const module = await import(url);
         return {
           svg: module.svg,
           mounts: module.mounts(),
+          variant: module.decodeVariant(variant),
           measurements: await module.measurements(),
           gaps: module.gaps,
           imported: module.roundtrip(input),
@@ -249,7 +261,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
           guideHashes: await module.guideHashes,
         };
       },
-      { url: "https://moyo.test/browser.js", input: sample },
+      { url: "https://moyo.test/browser.js", input: sample, variant: savedVariant },
     );
     const keys = ["#left_rib", "#right_rib", "#copy"];
     assert.deepEqual(rendered.mounts, {
@@ -262,6 +274,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       origin: "derendered",
     });
     assert.equal(rendered.imported, roundtrip(sample));
+    assert.deepEqual(rendered.variant, savedVariant);
     const { before, after, snapshot, expected: label, mismatch, stale } = rendered.measurements;
     assert.deepEqual(before, ["needs-dom"]);
     assert.equal(rendered.measurements.hidden, "unknown");

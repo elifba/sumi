@@ -6,6 +6,7 @@ import { hashes, inspectScene } from "moyo/scene";
 import { decodeScene, type SceneSnapshot } from "moyo/wire";
 
 export { decompile } from "moyo/derender";
+export { decodeVariant } from "moyo/wire";
 export { roundtrip, rejected } from "./imports.js";
 export const svg = exportSVG(drawing);
 const document = sheet.render();
