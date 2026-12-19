@@ -413,15 +413,17 @@ Moyo separates document primitives, pure sheet builders, TSX drawing components,
   `xmlns:inkscape` and `xmlns:sodipodi` on `<SVG>` and admits `inkscape:groupmode`, `inkscape:label`, and
   `sodipodi:insensitive` attributes. Without `inkscape()`, `<Layer>` emits `<g id="...">` with pure W3C attributes. With
   `inkscape()`, `<Layer>` adds `inkscape:groupmode="layer"`, `inkscape:label` when named, and
-  `sodipodi:insensitive="true"` when locked. Private namespaces such as `xmlns:_` stay outside `inkscape()`. Built-in
-  extensions and external third-party extensions (such as `axidraw()` and `toji()`) use the exact same boundary. Callers
-  pass them explicitly via `<SVG extensions={[...]}>` or `exportSVG(doc, { extensions: [...] })`. An `Extension`
-  provides `name` plus optional post-normalize `transform`, `validate`, and `lint` hooks. Run `transform` hooks once in
-  declared order. If a transform changes the tree, resolve affected scopes, references, and occurrence `NodeMeta` again
-  and re-run `PreRender` validation before measurement, hashing, mounting, or serialization. Any transform that
-  duplicates an ID or breaks a reference fails on every public output path. A `Dialect` specializes `Extension` for
-  XML/SVG markup extensions by adding `namespaces`, permitted `elements` and `attributes` for `PreRender`, and optional
-  root `metadata` injection. Compile-time JSX types extend via TypeScript module augmentation.
+  `sodipodi:insensitive="true"` when locked. Private namespaces such as `xmlns:_` stay outside `inkscape()`. `rdf(meta)`
+  uses `rdf:Description` by default. Set `node: "cc:Work"` to identify the document as a work and declare the Creative
+  Commons namespace. In either case, `type` supplies the resource URI for `dc:type`. Built-in extensions and external
+  third-party extensions (such as `axidraw()` and `toji()`) use the exact same boundary. Callers pass them explicitly
+  via `<SVG extensions={[...]}>` or `exportSVG(doc, { extensions: [...] })`. An `Extension` provides `name` plus
+  optional post-normalize `transform`, `validate`, and `lint` hooks. Run `transform` hooks once in declared order. If a
+  transform changes the tree, resolve affected scopes, references, and occurrence `NodeMeta` again and re-run
+  `PreRender` validation before measurement, hashing, mounting, or serialization. Any transform that duplicates an ID or
+  breaks a reference fails on every public output path. A `Dialect` specializes `Extension` for XML/SVG markup
+  extensions by adding `namespaces`, permitted `elements` and `attributes` for `PreRender`, and optional root `metadata`
+  injection. Compile-time JSX types extend via TypeScript module augmentation.
 
 ## Derender
 

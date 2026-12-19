@@ -44,7 +44,13 @@ export function inkscape(): Dialect {
 }
 
 const fields = ["format", "title", "creator", "description", "language", "rights", "date"] as const;
-export function rdf(meta: Partial<Record<(typeof fields)[number] | "type", string>>): Dialect {
+type Metadata = Partial<Record<(typeof fields)[number] | "type", string>> & {
+  node?: "rdf:Description" | "cc:Work";
+};
+
+export function rdf(meta: Metadata): Dialect {
+  const { node = "rdf:Description" } = meta;
+  if (node !== "rdf:Description" && node !== "cc:Work") throw new TypeError("Unsupported RDF node.");
   const children = fields.flatMap((key) =>
     meta[key] === undefined ? [] : [element("dc:" + key, { children: meta[key] })],
   );
@@ -53,12 +59,13 @@ export function rdf(meta: Partial<Record<(typeof fields)[number] | "type", strin
     namespaces: {
       rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
       dc: "http://purl.org/dc/elements/1.1/",
+      ...(node === "cc:Work" && { cc: "http://creativecommons.org/ns#" }),
     },
-    elements: ["rdf:RDF", "rdf:Description", "dc:type", ...fields.map((key) => "dc:" + key)],
+    elements: ["rdf:RDF", node, "dc:type", ...fields.map((key) => "dc:" + key)],
     attributes: ["rdf:about", "rdf:resource"],
     metadata: element("metadata", {
       children: element("rdf:RDF", {
-        children: element("rdf:Description", {
+        children: element(node, {
           "rdf:about": "",
           children: [
             ...children,

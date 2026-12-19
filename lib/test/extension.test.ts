@@ -38,6 +38,7 @@ test("Dialects apply to one document and descriptive markup stays out of both ha
   ];
   const result = exportSVG(plain, { extensions });
   const reopened = exportSVG(evaluate(result));
+  assert.match(reopened, /<rdf:Description rdf:about="">/);
   assert.match(reopened, /<dc:language>en<\/dc:language>/);
   assert.match(reopened, /<dc:type rdf:resource="http:\/\/purl.org\/dc\/dcmitype\/StillImage"\/>/);
   assert.match(result, /xmlns:inkscape=/);
@@ -57,6 +58,14 @@ test("Dialects apply to one document and descriptive markup stays out of both ha
     /Unknown attribute/,
   );
   assert.throws(() => exportSVG(SVG({ canvas, "xmlns:inkscape": "wrong", extensions })), /Conflicting/);
+});
+
+test("A typed RDF work retains its class and Dublin Core resource on import", () => {
+  const work = rdf({ node: "cc:Work", type: "http://purl.org/dc/dcmitype/StillImage", title: "Arches" });
+  const svg = exportSVG(evaluate(exportSVG(plain, { extensions: [work] })));
+  assert.ok(svg.includes('xmlns:cc="http://creativecommons.org/ns#"'));
+  assert.match(svg, /<cc:Work rdf:about="">\s*<dc:title>Arches<\/dc:title>/);
+  assert.ok(svg.includes('<dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>'));
 });
 
 test("Successive transforms see resolved occurrences and preserve Repeat boundaries", () => {
