@@ -216,6 +216,19 @@ test("Offset tiles keep direct placements and restart row and column classes", (
       [28.734, 90],
     ],
   )
+  assert.ok(Object.isFrozen(tiles[0]?.attrs.class))
+  const dash = [1, 2]
+  const painted = Tile.X({
+    href: "#arch",
+    n: 2,
+    d: 3,
+    "stroke-dasharray": dash,
+    fill: ({ col }) => (col === 1 ? "red" : undefined),
+  })
+  dash[0] = 4
+  assert.deepEqual(painted[0]?.attrs["stroke-dasharray"], [1, 2])
+  assert.equal(painted[0]?.attrs.fill, "red")
+  assert.equal(Object.hasOwn(painted[1]?.attrs ?? {}, "fill"), false)
   assert.deepEqual(tiles[0]?.attrs.class, ["tile-row-1", "tile-row-first", "tile-col-1", "tile-col-first"])
   assert.throws(() => Tile.X({ href: "#arch", n: 1, d: 1, y: Infinity }), RangeError)
 })

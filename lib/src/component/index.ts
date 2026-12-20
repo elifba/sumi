@@ -2,7 +2,7 @@ import type { RenderOptions } from "../core/extension.js"
 import { Canvas, Paper, convertUnit, type Unit } from "../canvas/index.js"
 import { sheets } from "../canvas/sheet.js"
 import type { Document, ElementNode } from "../core/vnode.js"
-import { element, imported } from "../core/vnode.js"
+import { element, imported, attributeValue, makeElement } from "../core/vnode.js"
 import { authoredRoot } from "../core/style.js"
 import { presentation, type Props } from "../core/vocabulary.js"
 import { hatch, type Line, type Point, type Rect, type Region } from "../geometry/index.js"
@@ -192,33 +192,35 @@ function tile(
     !Number.isSafeInteger(cols) ||
     rows <= 0 ||
     cols <= 0 ||
-    !Number.isSafeInteger(rows * cols) ||
+    rows * cols + (def === undefined ? 0 : 1) >= 2 ** 32 ||
     !Number.isFinite(x + (cols - 1) * dx) ||
     !Number.isFinite(y + (rows - 1) * dy)
   )
     throw new RangeError("Invalid tile dimensions.")
   const columns: string[][] = []
-  let rowClasses: string[] = []
-  const uses = Array.from({ length: rows * cols }, (_, i) => {
-    const row = Math.floor(i / cols) + 1,
-      col = (i % cols) + 1
-    if (col === 1) rowClasses = classes("row", row, rows)
-    const colClasses = (columns[col] ??= classes("col", col, cols))
-    return element("use", {
-      ...(entries.length &&
-        Object.fromEntries(
-          entries.map(([name, value]) => [name, typeof value === "function" ? value({ row, col }) : value]),
-        )),
-      href: href ?? "#" + def,
-      id: id?.(row, col),
-      class: [...rowClasses, ...colClasses],
-      x: col === 1 && x === 0 ? undefined : x + (col - 1) * dx,
-      y: row === 1 && y === 0 ? undefined : y + (row - 1) * dy,
-    })
-  })
-  return Object.freeze(
-    def === undefined ? uses : [element("defs", { children: element("g", { id: def, children }) }), ...uses],
-  )
+  const uses: ElementNode[] = []
+  const target = attributeValue("href", href ?? "#" + def)
+  for (let row = 1; row <= rows; row++) {
+    const rowClasses = classes("row", row, rows)
+    const top = row === 1 && y === 0 ? undefined : y + (row - 1) * dy
+    for (let col = 1; col <= cols; col++) {
+      const colClasses = (columns[col] ??= classes("col", col, cols))
+      const attrs: Record<string, unknown> = {}
+      for (const [name, value] of entries) {
+        const input = attributeValue(name, typeof value === "function" ? value({ row, col }) : value)
+        if (input != null) attrs[name] = input
+      }
+      attrs.href = target
+      const key = id && attributeValue("id", id(row, col))
+      if (key != null) attrs.id = key
+      attrs.class = Object.freeze([...rowClasses, ...colClasses])
+      if (col !== 1 || x !== 0) attrs.x = x + (col - 1) * dx
+      if (top !== undefined) attrs.y = top
+      uses.push(makeElement("use", attrs))
+    }
+  }
+  if (def !== undefined) uses.unshift(element("defs", { children: element("g", { id: def, children }) }))
+  return Object.freeze(uses)
 }
 export const Tile = Object.assign(
   ({ nx, ny, d, ...props }: GridTile) =>
