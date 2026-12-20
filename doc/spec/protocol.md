@@ -181,6 +181,14 @@ Checks default to `"ink"` basis.
 `"needs-dom"` if geometry is unknown. `clearance` returns one result per occurrence in document order. Each result is a
 signed distance in millimeters, `null` for a known empty bound, or `"needs-dom"` for an unknown bound.
 
+Use `Scene.bbox("#id", { slant: 35 })` to measure a definition in source user units. The result is a read-only
+`{ x, y, width, height }` rectangle. The query includes the element's transform, its children and referenced geometry.
+It excludes ancestor transforms, placement outside the definition, stroke thickness and clipping. The root viewport
+resolves percentages. The optional slant in degrees must be strictly between −90 and 90. The default is zero. The query
+measures the transformed curves in coordinates `(x + y * tan(slant), y)`. The width is the horizontal span between two
+parallel lines at the given slant from vertical. A missing ID, empty subtree or unknown geometry raises `RangeError`.
+The Scene caches the result by ID and slant on demand. The query does not add occurrences to snapshots.
+
 `Scene.inventory()` converts all five `Canvas` units to physical millimeters and reports three profiles: plotter
 centerlines (`penDownMm`, `penUpMm`, `penLifts`, `passes`), laser cuts (`closedCount`, `openCount`, `cutLengthMm`,
 `duplicateSegments`, `nearClosedCount`), and print appearance (`minStrokeMm`, `minMarginMm`, `swatches`, `inkBoundsMm`).

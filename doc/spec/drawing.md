@@ -515,6 +515,9 @@ Sumi separates document primitives, pure sheet builders, TSX drawing components,
 
 ## Derender
 
+Use `inspectScene(evaluate(xml)).bbox("#id")` to measure source geometry, including definitions in hidden editor layers.
+See the [Scene contract](protocol.md) for slanted measurements and coordinate units.
+
 The `derender` module unifies external Inkscape and Adobe Illustrator SVG ingestion with SVG-to-TSX conversion over the
 same `VNode` representation without `eval`. It exports callable lowercase functions (`sanitize`, `evaluate`, `include`,
 `extract`, `decompile`) implementing the operations below:

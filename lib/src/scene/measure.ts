@@ -78,6 +78,7 @@ export type Scene = Readonly<{
   canvas: SceneCanvas
   handles: readonly HandleDescriptor[]
   nodes: readonly SceneNode[]
+  bbox: (selector: string, options?: { slant?: number }) => Readonly<Rect>
   inventory: () => Inventory
   ink: () => readonly Readonly<{
     stableKey: string
@@ -184,10 +185,7 @@ function centers(nodes: SceneNode[], axis: "x" | "y"): number[] | "needs-dom" {
   return positions.toSorted((a, b) => a - b)
 }
 
-export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene {
-  const tree = "root" in input ? input : preRender(input)
-  const root = viewport(tree.root, canvas)
-  const sheet = coordinates(canvas, root.map)
+function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
   const nodes: SceneNode[] = []
   const placements: Placement[] = []
   const parts = new Map<SceneNode, Parts>()
@@ -549,7 +547,16 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     }
     return record
   }
-  const document = visit(tree.root, "", null, root, {})
+  const document = visit(subject, "", null, space, {})
+  return { document, nodes, placements, parts, marks }
+}
+
+export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene {
+  const tree = "root" in input ? input : preRender(input)
+  const root = viewport(tree.root, canvas)
+  const sheet = coordinates(canvas, root.map)
+  const { document, nodes, placements, parts, marks } = measureSubtree(tree, tree.root, root)
+  const boxes = new Map<string, Readonly<Rect>>()
   const mm = convertUnit(1, canvas.unit, "mm") / canvas.scale
   function clearance(extent: Box | null, frame: Rect): number | null {
     if (!extent) return null
@@ -629,6 +636,23 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
   }
   return {
     canvas: sheet,
+    bbox(selector, { slant = 0 } = {}) {
+      if (!Number.isFinite(slant) || Math.abs(slant) >= 90)
+        throw new RangeError("Slant must be between -90 and 90 degrees.")
+      const subject = selector.startsWith("#") && tree.ids.get(selector.slice(1))
+      if (!subject) throw new RangeError(`Unknown definition: ${selector}`)
+      const key = `${slant}:${selector}`
+      const cached = boxes.get(key)
+      if (cached) return cached
+      // Shear the curves before finding extrema. Shearing their enclosing box overestimates the width.
+      const map: Affine = [1, 0, Math.tan((slant * Math.PI) / 180), 1, 0, 0]
+      const { geometryBboxMm } = measureSubtree(tree, subject, { width: root.width, height: root.height, map }).document
+      if (!geometryBboxMm) throw new RangeError(`No analytic geometry for ${selector}`)
+      const { x, y, w: width, h: height } = geometryBboxMm
+      const box = Object.freeze({ x, y, width, height })
+      boxes.set(key, box)
+      return box
+    },
     handles: descriptors(tree, root),
     isFor: (other) => tree.root.original === other.root.original && tree.precision === other.precision,
     snapshot: (fingerprints = {}) => snapshot(sheet, placements, fingerprints),

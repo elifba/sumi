@@ -28,6 +28,32 @@ test("Imported SVG preserves private strings, mixed text, declarations and the e
   assert.equal(inspectScene(tree).select("#ENTR").length, 7)
 })
 
+test("Definition bounds use local geometry, including curve extrema and transformed references", () => {
+  const scene = inspectScene(
+    evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 20 10">
+    <defs>
+      <path id="curve" d="M0 0 Q0 10 10 0" stroke="red" stroke-width="8"/>
+      <g transform="scale(4)" display="none">
+        <g id="pair" transform="translate(2 1)"><use href="#curve"/><use href="#curve" x="10"/></g>
+      </g>
+      <line id="line" x1="10" y1="0" x2="0" y2="10"/>
+      <g id="empty"/><text id="label">a</text>
+    </defs>
+    <use href="#pair" transform="scale(2)"/>
+  </svg>`),
+  )
+  const before = scene.snapshot()
+  assert.deepEqual(scene.bbox("#pair"), { x: 2, y: 1, width: 20, height: 5 })
+  const box = scene.bbox("#pair", { slant: 45 })
+  assert.ok(Math.abs(box.width - 20) < 1e-10)
+  assert.equal(scene.bbox("#pair", { slant: 45 }), box)
+  assert.ok(scene.bbox("#line", { slant: 45 }).width < 1e-10)
+  assert.equal(scene.bbox("#line").width, 10)
+  for (const id of ["pair", "#missing", "#empty", "#label"]) assert.throws(() => scene.bbox(id), RangeError)
+  for (const slant of [-90, 90, NaN]) assert.throws(() => scene.bbox("#pair", { slant }), RangeError)
+  assert.deepEqual(scene.snapshot(), before)
+})
+
 test("Descriptive RDF is inert and namespace-bound", () => {
   const data =
     '<svg xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><rdf:RDF><rdf:Description rdf:about="https://example.test/"><dc:title>Ink</dc:title></rdf:Description></rdf:RDF></metadata></svg>'
