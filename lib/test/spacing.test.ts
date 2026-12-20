@@ -50,3 +50,90 @@ test("Invalid or conflicting dimensions fail before expansion", () => {
   // @ts-expect-error A fixed step and a gap conflict.
   assert.throws(() => Tile.X({ ...led, span: 10, d: 4, size: 3, gap: 1 }))
 })
+
+test("Automatic size aligns the leading geometry edge and ignores stroke and sheet scale", () => {
+  const shape = element("circle", { r: 2, stroke: "red", "stroke-width": 5 })
+  const slots = Tile.X({ def: "dot", x: 1, size: "auto", span: 16, gap: 2, children: shape })
+  const expected = Tile.X({ def: "dot", x: 3, n: 3, d: 6, children: shape })
+  const sheet = { size: 200, unit: "px", viewBox: "0 0 20 20" } as const
+  assert.equal(exportSVG(SVG({ ...sheet, children: slots })), exportSVG(SVG({ ...sheet, children: expected })))
+})
+
+test("Forward references resolve in each Drawing and preserve transformed geometry and placement classes", () => {
+  const tiles = Tile.Y({ href: "#dot", span: 21, size: "auto", gap: 1, id: (row) => "spot-" + row })
+  for (const r of [2, 1]) {
+    const target = element("g", { id: "dot", transform: "scale(2)", children: element("circle", { r }) })
+    const svg = exportSVG(
+      SVG({
+        size: 50,
+        children: [element("g", { transform: "scale(3)", children: tiles }), element("defs", { children: target })],
+      }),
+    )
+    assert.equal(svg.match(/<use /g)?.length, r === 2 ? 2 : 4)
+    assert.match(svg, new RegExp(`id="spot-1"[^>]+y="${2 * r}"`))
+    assert.match(svg, /tile-row-last/)
+  }
+})
+
+test("Repeat uses measured widths, calls each candidate once and keeps scoped IDs", () => {
+  const calls: number[] = []
+  const items = Repeat.X({
+    id: "row",
+    span: 20,
+    size: "auto",
+    gap: 1,
+    start: 1,
+    align: "center",
+    children: (i) => {
+      calls.push(i)
+      return element("circle", { id: "./dot", r: i })
+    },
+  })
+  const svg = exportSVG(SVG({ size: 40, children: items }))
+  assert.deepEqual(calls, [1, 2, 3, 4])
+  assert.match(svg, /translate\(4 0\)[\s\S]*row-1_dot/)
+  assert.match(svg, /translate\(8 0\)[\s\S]*row-2_dot/)
+  assert.match(svg, /translate\(14 0\)[\s\S]*row-3_dot/)
+  assert.doesNotMatch(svg, /row-4_dot/)
+  const fixed = Repeat.Y({ span: 16, size: "auto", n: 3, children: dot })
+  assert.match(exportSVG(SVG({ size: 20, children: fixed })), /translate\(0 14\)/)
+})
+
+test("Only automatic sizing requires a measurable shape", () => {
+  const text = element("text", { children: "Sumi" })
+  const manual = Tile.X({ def: "text", size: 10, span: 30, gap: 1, children: text })
+  assert.equal(exportSVG(SVG({ size: 40, children: manual })).match(/<use /g)?.length, 2)
+  const automatic = Tile.X({ def: "text", size: "auto", span: 30, gap: 1, children: text })
+  assert.throws(() => SVG({ size: 40, children: automatic }), /numeric size/)
+  const vertical = element("line", { x1: 2, x2: 2, y2: 5 })
+  assert.throws(
+    () => SVG({ size: 40, children: Repeat.X({ span: 30, gap: 1, size: "auto", children: vertical }) }),
+    /positive/,
+  )
+})
+
+test("Measured children keep enclosing scopes and nested placements", () => {
+  const row = Repeat.X({
+    id: "./row",
+    span: 10,
+    gap: 2,
+    size: "auto",
+    children: element("circle", { id: "./dot", r: 2 }),
+  })
+  const cells = Repeat.Y({ id: "outer", n: 2, span: 20, size: "auto", children: row })
+  const svg = exportSVG(SVG({ size: 30, children: cells }))
+  assert.match(svg, /outer-1_row-1_dot/)
+  assert.match(svg, /translate\(0 18\)/)
+  assert.equal(svg.match(/<circle /g)?.length, 4)
+})
+
+test("Measured motifs can reuse a named child inside the same definition", () => {
+  const shape = element("g", {
+    id: "shape",
+    children: [element("circle", { id: "dot", r: 2 }), element("use", { href: "#dot", x: 6 })],
+  })
+  const rows = Tile.X({ href: "#shape", span: 22, gap: 2, size: "auto" })
+  const svg = exportSVG(SVG({ size: 30, children: [rows, element("defs", { children: shape })] }))
+  assert.equal(svg.match(/href="#shape"/g)?.length, 2)
+  assert.match(svg, /tile-col-last" x="14"/)
+})

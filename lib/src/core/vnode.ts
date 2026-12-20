@@ -74,14 +74,31 @@ function copySource({ fileName, lineNumber, columnNumber }: Source): Source {
   return Object.freeze({ fileName, lineNumber, columnNumber })
 }
 
+// Only trees with deferred children need a second pass at the SVG boundary.
+let pending: WeakSet<readonly VNode[]> | undefined
+export function defer(): readonly VNode[] {
+  const marker = Object.freeze([])
+  pending ??= new WeakSet()
+  pending.add(marker)
+  return marker
+}
+
+export function deferred(node: VNode): boolean {
+  if (!pending) return false
+  if (node.kind === "definition") node = node.node
+  return node.kind === "element" && pending.has(node.children)
+}
+
 export function revise(
   node: ElementNode,
   { attrs = node.attrs, children = node.children }: Partial<Pick<ElementNode, "attrs" | "children">>,
 ): ElementNode {
+  const copy = Object.freeze([...children])
+  if (pending && children.some(deferred)) pending.add(copy)
   const scope = scopeOf(node)
   const source = sourceOf(node)
   return locate(
-    { ...node, attrs: Object.freeze({ ...attrs }), children: Object.freeze([...children]) },
+    { ...node, attrs: Object.freeze({ ...attrs }), children: copy },
     scope ? Object.freeze({ ...scope, source }) : source,
   )
 }
@@ -125,8 +142,10 @@ function flatten(value: Child, nodes: VNode[]): void {
   if (typeof value === "string" || typeof value === "number") {
     if (typeof value === "number" && !Number.isFinite(value)) throw new RangeError("Expected finite text content.")
     nodes.push(Object.freeze({ kind: "text", text: String(value) }))
-  } else if ("kind" in value) nodes.push(value)
-  else for (const child of value) flatten(child, nodes)
+  } else if ("kind" in value) {
+    if (pending && deferred(value)) pending.add(nodes)
+    nodes.push(value)
+  } else for (const child of value) flatten(child, nodes)
 }
 
 const empty: readonly VNode[] = Object.freeze([])

@@ -6,6 +6,7 @@ import { element, imported, attributeValue, makeElement } from "../core/vnode.js
 import { authoredRoot } from "../core/style.js"
 import { presentation, type Props } from "../core/vocabulary.js"
 import { hatch, type Line, type Point, type Rect, type Region } from "../geometry/index.js"
+import { auto, layout as resolveLayout } from "./auto.js"
 import { grid, spacing, type Spacing, type GridSpacing } from "./spacing.js"
 export { Repeat } from "./repeat.js"
 
@@ -79,13 +80,15 @@ export function SVG(options: SVGProps): ElementNode {
     ),
   )
   const { x, y, width, height } = canvas.bleed
-  const root = element("svg", {
-    xmlns: "http://www.w3.org/2000/svg",
-    width: `${width / canvas.scale}${canvas.unit}`,
-    height: `${height / canvas.scale}${canvas.unit}`,
-    viewBox: viewBox ?? [x, y, width, height],
-    ...attributes,
-  })
+  const root = resolveLayout(
+    element("svg", {
+      xmlns: "http://www.w3.org/2000/svg",
+      width: `${width / canvas.scale}${canvas.unit}`,
+      height: `${height / canvas.scale}${canvas.unit}`,
+      viewBox: viewBox ?? [x, y, width, height],
+      ...attributes,
+    }),
+  )
   const node = extensions ? Object.freeze({ ...root, extensions: Object.freeze([...extensions]) }) : root
   sheets.set(node, canvas)
   return node
@@ -176,6 +179,14 @@ function classes(axis: string, index: number, total: number): string[] {
   const prefix = `tile-${axis}-`
   return [prefix + index, ...(index === 1 ? [prefix + "first"] : []), ...(index === total ? [prefix + "last"] : [])]
 }
+function tileTarget(href: string | undefined, def: string | undefined, children: TileProps["children"]) {
+  if (def !== undefined ? !def || href !== undefined || children == null : children !== undefined || !href)
+    throw new TypeError("Supply a definition and children or a reference.")
+  return href ?? "#" + def
+}
+function definition(id: string, children: TileProps["children"]) {
+  return element("defs", { children: element("g", { id, children }) })
+}
 function tile(
   { href, def, children, x = 0, y = 0, id, ...paint }: TileProps,
   cols: number,
@@ -183,8 +194,7 @@ function tile(
   dx: number,
   dy: number,
 ): readonly ElementNode[] {
-  if (def !== undefined ? !def || href !== undefined || children == null : children !== undefined || !href)
-    throw new TypeError("Supply a definition and children or a reference.")
+  const target = attributeValue("href", tileTarget(href, def, children))
   const entries = Object.entries(paint)
   for (const [key] of entries)
     if (!Object.hasOwn(presentation, key)) throw new TypeError(`Invalid Tile property ${key}.`)
@@ -200,7 +210,6 @@ function tile(
     throw new RangeError("Invalid tile dimensions.")
   const columns: string[][] = []
   const uses: ElementNode[] = []
-  const target = attributeValue("href", href ?? "#" + def)
   for (let row = 1; row <= rows; row++) {
     const rowClasses = classes("row", row, rows)
     const top = row === 1 && y === 0 ? undefined : y + (row - 1) * dy
@@ -220,15 +229,39 @@ function tile(
       uses.push(makeElement("use", attrs))
     }
   }
-  if (def !== undefined) uses.unshift(element("defs", { children: element("g", { id: def, children }) }))
+  if (def !== undefined) uses.unshift(definition(def, children))
   return Object.freeze(uses)
 }
 function axisTile(options: AxisTile, horizontal: boolean) {
   const { n, d, span, size, gap, align, ...props } = options
-  const layout = spacing({ n, d, span, size, gap, align })
-  if (!layout.n && size !== undefined) return Object.freeze([])
-  if (horizontal) return tile({ ...props, x: (props.x ?? 0) + layout.offset }, layout.n, 1, layout.d, 0)
-  return tile({ ...props, y: (props.y ?? 0) + layout.offset }, 1, layout.n, 0, layout.d)
+  if (size === "auto") {
+    const { def, href, children, ...rest } = props
+    const target = tileTarget(href, def, children)
+    const sample = element("use", { href: target })
+    const pending = auto((measure) => {
+      const extent = measure(sample, horizontal, target)
+      return placeTile(
+        { ...rest, href: target },
+        horizontal,
+        spacing({ n, d, span, size: extent.size, gap, align }),
+        extent.origin,
+      )
+    })
+    return Object.freeze(def === undefined ? [pending] : [definition(def, children), pending])
+  }
+  return placeTile(props, horizontal, spacing({ n, d, span, size, gap, align }), 0, size !== undefined)
+}
+
+function placeTile(
+  props: TileProps,
+  horizontal: boolean,
+  layout: ReturnType<typeof spacing>,
+  origin: number,
+  sized = true,
+) {
+  if (!layout.n && sized) return Object.freeze([])
+  if (horizontal) return tile({ ...props, x: (props.x ?? 0) + layout.offset - origin }, layout.n, 1, layout.d, 0)
+  return tile({ ...props, y: (props.y ?? 0) + layout.offset - origin }, 1, layout.n, 0, layout.d)
 }
 
 export const Tile = Object.assign(

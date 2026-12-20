@@ -482,13 +482,16 @@ Sumi separates document primitives, pure sheet builders, TSX drawing components,
   `Ruler`, `Grid`).
 - **Built-in `Component` tags (`component`):** Pure TSX drawing helpers built on `core`, `geometry`, and `canvas`
   (`<SVG>`, `<Layer>`, `<Repeat>`, `<Tile>`, `<Hatch>`, `<Path>`). `component` owns the public `<Repeat>` tag and
-  expands child subtrees eagerly in place using `core`'s iteration boundary hooks. `Tile` emits `<use>` placements
-  referencing a definition and assigns positional classes (`tile-row-first`, `tile-row-last`, `tile-col-first`,
-  `tile-col-last`, index classes) to separate primary patterns from repeats. Emit rows first and columns within each
-  row. Start at `(x, y)`, both zero by default. Use `d={[dx, dy]}` for separate steps and `d={step}` for equal steps.
-  Use `Tile.X` or `Tile.Y` for a single axis. Keep each placement a direct child of the same parent when several tiles
-  start at different positions. Number classes from one (`tile-row-1`, `tile-col-1`). A single position is both first
-  and last. Let authors supply an ID per placement for prepared controls. Without one, keep the placement anonymous.
+  expands child subtrees in place using `core`'s iteration boundary hooks. Only
+  [automatic sizing](authoring.md#fill-a-span) defers placement until the SVG root can resolve references. Measure each
+  distinct item with `scene` in local coordinates. Keep the measurement cache local to that root. Expand placements
+  before final validation and serialization. `Tile` emits `<use>` placements referencing a definition and assigns
+  positional classes (`tile-row-first`, `tile-row-last`, `tile-col-first`, `tile-col-last`, index classes) to separate
+  primary patterns from repeats. Emit rows first and columns within each row. Start at `(x, y)`, both zero by default.
+  Use `d={[dx, dy]}` for separate steps and `d={step}` for equal steps. Use `Tile.X` or `Tile.Y` for a single axis. Keep
+  each placement a direct child of the same parent when several tiles start at different positions. Number classes from
+  one (`tile-row-1`, `tile-col-1`). A single position is both first and last. Let authors supply an ID per placement for
+  prepared controls. Without one, keep the placement anonymous.
 - **`Extension` and `Dialect` (`core` contract, `extension` built-ins):** `core` defines the stateless `Extension` and
   `Dialect` interfaces and hook runner (staying pure W3C SVG with zero global registry), while `extension`
   (`lib/src/extension/`, exposed via `@roktas/sumi/extension`) provides the built-in `Dialect` implementations

@@ -1,4 +1,5 @@
-import { grid, spacing, type Spacing, type GridSpacing } from "./spacing.js"
+import { auto, type Measure } from "./auto.js"
+import { grid, spacing, offset, validate, type Spacing, type GridSpacing } from "./spacing.js"
 import { element, iteration, type Child, type VNode } from "../core/vnode.js"
 
 type RepeatProps = {
@@ -36,20 +37,68 @@ type GridRepeat = { id?: string; children: (col: number, row: number) => Child }
   | { nx: number; ny: number; d?: never; width?: never; height?: never }
 )
 type AxisRepeat = Omit<RepeatProps, "n"> & Spacing
-function axis(options: AxisRepeat, horizontal: boolean) {
-  const { children } = options
-  const layout = spacing(options)
+function translate(child: Child, distance: number, horizontal: boolean) {
+  return element("g", {
+    transform: horizontal ? `translate(${distance} 0)` : `translate(0 ${distance})`,
+    children: child,
+  })
+}
+
+function uniform(options: AxisRepeat, horizontal: boolean, layout: ReturnType<typeof spacing>, origin: number) {
+  const { children, start = 0 } = options
   return repeat({
     ...options,
     n: layout.n,
-    children: (i) => {
-      const offset = layout.offset + layout.d * (i - (options.start ?? 0))
-      return element("g", {
-        transform: horizontal ? `translate(${offset} 0)` : `translate(0 ${offset})`,
-        children: typeof children === "function" ? children(i) : children,
-      })
+    children: (i) =>
+      translate(
+        typeof children === "function" ? children(i) : children,
+        layout.offset + layout.d * (i - start) - origin,
+        horizontal,
+      ),
+  })
+}
+
+function measured(options: AxisRepeat, horizontal: boolean, measure: Measure) {
+  const { children, span, start = 0, n, gap = 0, d, align } = options
+  if (typeof children !== "function") {
+    const extent = measure(children, horizontal)
+    return uniform(options, horizontal, spacing({ ...options, size: extent.size }), extent.origin)
+  }
+  validate(options)
+  if (span === undefined || !Number.isSafeInteger(start) || start < 0) throw new RangeError("Invalid Repeat range.")
+  const items: { child: Child; position: number }[] = []
+  let next = 0,
+    end = 0
+  for (let i = 0; n === undefined ? next < span : i < n; i++) {
+    if (i >= 100000 || !Number.isSafeInteger(start + i)) throw new RangeError("Repeat measurement limit exceeded.")
+    const child = children(start + i)
+    const { size, origin } = measure(child, horizontal)
+    const edge = next + size
+    if (edge > span + Number.EPSILON * span) {
+      if (n !== undefined) throw new RangeError("The items do not fit in the span.")
+      break
+    }
+    items.push({ child, position: next - origin })
+    end = Math.max(end, edge)
+    next += d ?? size + gap
+  }
+  const rest = Math.max(0, span - end)
+  const extra = (n !== undefined || align === "between") && items.length > 1 ? rest / (items.length - 1) : 0
+  return repeat({
+    ...options,
+    n: items.length,
+    children: (index) => {
+      const i = index - start
+      const item = items[i]
+      if (!item) throw new RangeError("Missing Repeat item.")
+      return translate(item.child, item.position + (extra ? i * extra : offset(align, rest)), horizontal)
     },
   })
+}
+
+function axis(options: AxisRepeat, horizontal: boolean) {
+  if (options.size === "auto") return Object.freeze([auto((measure) => measured(options, horizontal, measure))])
+  return uniform(options, horizontal, spacing(options), 0)
 }
 function expand(options: RepeatProps): readonly VNode[]
 function expand(options: GridRepeat): readonly VNode[]

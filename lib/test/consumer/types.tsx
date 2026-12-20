@@ -36,6 +36,10 @@ const dial = SVG(
         <Tile.X def="led" n={p.count} d={p.unit} opacity={({ col }) => (col === 1 ? 1 : 0.2)}>
           <circle class="led" r={1} />
         </Tile.X>
+        <Tile width={18} ny={2} d={[4, 5]} href="#led" />
+        <Repeat.Y span={20} gap={1} size="auto">
+          {(i) => <circle r={i + 1} />}
+        </Repeat.Y>
         <Repeat nx={2} ny={3}>
           {(x, y) => <rect x={x} y={y} width={1} height={1} />}
         </Repeat>

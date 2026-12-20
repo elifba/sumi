@@ -228,6 +228,22 @@ For grids, replace `nx` with `width`, `ny` with `height`, or both. Each span use
 <Tile.X span={180} size={20} gap={4} align="center" href="#led" />
 ```
 
+Use `size="auto"` to measure the geometry along the selected axis. Sumi aligns the leading edge of each shape with the
+start of its slot. A circle with radius 5 and center at zero starts with its center at 5 on that axis. Stroke width does
+not change the result. For a numeric size, position the artwork inside the slot yourself.
+
+```svgx
+<Tile.X span={180} size="auto" gap={4} def="dot">
+  <circle r={5} />
+</Tile.X>
+```
+
+Sumi measures a fixed child or a referenced motif once per SVG. For a `Repeat` callback, it measures each candidate in
+order. With a step or gap, it stops at the first item that does not fit. The callback also runs for that item. With `n`,
+it distributes the space left after all items between them. The callback must be pure. A measured callback can produce
+up to 100,000 candidates. Use a numeric size for text, a zero extent, or geometry that needs a browser. Use document IDs
+for references to other elements during measurement.
+
 ## Placement and transforms
 
 Choose the origin where the parts meet. In Gear, `<SVG size={100} unit="px" origin="center">` puts the hub at `(0, 0)`.
