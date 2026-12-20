@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
   Canvas,
+  Repeat,
+  revise,
   convertUnit,
   SVG,
   Style,
@@ -55,6 +57,22 @@ test("Reused authored nodes keep independent IDs, anchors and source locations",
   assert.ok(Object.isFrozen(shared))
   assert.match(exportSVG(root), /<use href="#right_rib"\/>/)
   assert.equal(exportSVG(root), exportSVG(root))
+})
+
+test("Repeat preserves intrinsic and component locations through revisions", () => {
+  const inner = { fileName: "mark.tsx", lineNumber: 8, columnNumber: 12 }
+  const outer = { ...inner, lineNumber: 14 }
+  const mark = jsxDEV("circle", { id: "./mark", r: 1 }, undefined, false, inner)
+  const shared = jsxDEV(() => mark, {}, undefined, false, outer)
+  const label = jsxDEV(() => element("text", { id: "./label" }), {}, undefined, false, outer)
+  const copies = Repeat({ id: "row", n: 2, children: [shared, label] })
+  const revised = copies.map((node) => (node.kind === "element" ? revise(node, {}) : node))
+  const { ids } = preRender(drawing(revised))
+  assert.deepEqual(ids.get("row-0_mark")?.meta.source, inner)
+  assert.deepEqual(ids.get("row-1_label")?.meta.source, outer)
+  assert.deepEqual(copies[0], mark)
+  assert.ok(Object.isFrozen(ids.get("row-0_mark")?.meta.source))
+  assert.ok(preRender(drawing(shared)).ids.has("mark"))
 })
 
 test("Reference checks count anonymous descendants and repeated expansions", () => {

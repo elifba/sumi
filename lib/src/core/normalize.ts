@@ -7,8 +7,8 @@ import { attribute, tagName, type Tag } from "./vocabulary.js"
 import {
   element,
   imported,
-  sources,
-  iterations,
+  sourceOf,
+  scopeOf,
   type Document,
   type ElementNode,
   type HandleData,
@@ -60,7 +60,7 @@ function resolve(name: string, scope: string[]): string {
 
 function childScope(node: VNode, parent: string[]): string[] {
   let scope = parent
-  for (const { id, key } of iterations.get(node) ?? []) {
+  for (const { id, key } of scopeOf(node) ?? []) {
     const prefix = id === undefined ? (scope.at(-1) ?? "") : resolve(id, scope)
     scope = [...scope, prefix + "-" + key]
   }
@@ -373,7 +373,7 @@ function normalize(
     const { id } = attrs
     const stableKey = id ? "#" + id : path
     if (id) scope = [...scope, id]
-    const source = sources.get(node)
+    const source = sourceOf(node)
     const result: Occurrence = {
       kind: "element",
       tag,

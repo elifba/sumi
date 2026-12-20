@@ -40,21 +40,37 @@ export type Child = VNode | readonly Child[] | string | number | boolean | null 
 export type Component<P> = (props: P) => Document
 // Only the import filter registers immutable, screened nodes.
 export const imported = new WeakMap<ElementNode, { css: Record<string, string>; references: readonly string[] }>()
-export const sources = new WeakMap<VNode, Source>()
-
 type Iteration = Readonly<{ id: string | undefined; key: string }>
-export const iterations = new WeakMap<VNode, readonly Iteration[]>()
+type Origin = Readonly<{ source: Source | undefined; scope: readonly Iteration[] | undefined }>
+const origin = Symbol("origin")
+// Components can return an already frozen node without an intrinsic source location.
+const componentSources = new WeakMap<VNode, Source>()
+
+type Located = VNode & { [origin]?: Origin }
+
+export function scopeOf(node: Located) {
+  return node[origin]?.scope
+}
+
+export function sourceOf(node: Located) {
+  return node[origin]?.source ?? componentSources.get(node)
+}
+
+function locate<T extends VNode>(node: T, source: Source | undefined, scope?: readonly Iteration[]): T {
+  // Keep the immutable origin out of both attribute spreads and long-lived per-node maps.
+  if (source || scope) Object.defineProperty(node, origin, { value: Object.freeze({ source, scope }) })
+  return Object.freeze(node)
+}
 
 export function revise(
   node: ElementNode,
   { attrs = node.attrs, children = node.children }: Partial<Pick<ElementNode, "attrs" | "children">>,
 ): ElementNode {
-  const copy = Object.freeze({ ...node, attrs: Object.freeze({ ...attrs }), children: Object.freeze([...children]) })
-  const source = sources.get(node)
-  if (source) sources.set(copy, source)
-  const scope = iterations.get(node)
-  if (scope) iterations.set(copy, scope)
-  return copy
+  return locate(
+    { ...node, attrs: Object.freeze({ ...attrs }), children: Object.freeze([...children]) },
+    sourceOf(node),
+    scopeOf(node),
+  )
 }
 
 export function def(document: Document): VNode {
@@ -65,20 +81,19 @@ export function def(document: Document): VNode {
 }
 
 export function iteration(nodes: VNode[], children: Child, scope: readonly Iteration[]): void {
+  for (const step of scope) Object.freeze(step)
+  Object.freeze(scope)
   const start = nodes.length
   flatten(children, nodes)
   for (let i = start; i < nodes.length; i++) {
     const node = nodes[i]
     if (!node) throw new TypeError("Expected a VNode.")
-    const copy = Object.freeze({ ...node })
-    const source = sources.get(node)
-    if (source) sources.set(copy, source)
+    const nested = scopeOf(node)
+    const copy = locate({ ...node }, sourceOf(node), nested ? Object.freeze([...scope, ...nested]) : scope)
     if (node.kind === "element" && copy.kind === "element") {
       const evidence = imported.get(node)
       if (evidence) imported.set(copy, evidence)
     }
-    const nested = iterations.get(node)
-    iterations.set(copy, nested ? [...scope, ...nested] : scope)
     nodes[i] = copy
   }
 }
@@ -125,27 +140,43 @@ export function jsx<P extends Inputs>(tag: string | Component<P>, props: P, _key
 }
 
 export function element(tag: string, props: Inputs): ElementNode {
+  return intrinsic(tag, props)
+}
+
+function intrinsic(tag: string, props: Inputs, source?: Source): ElementNode {
   const content = props.children
   const attrs: Record<string, unknown> = {}
   for (const name of Object.keys(props)) {
     if (name === "children" || name === "key") continue
-    const input = resolve(name, props[name])
-    if (input == null) continue
-    const value =
-      name === "transform" && input instanceof TransformList
-        ? input.toString()
-        : Array.isArray(input)
-          ? Object.freeze([...input])
-          : input
+    const value = attributeValue(name, props[name])
+    if (value == null) continue
     if (name === "__proto__") Object.defineProperty(attrs, name, { value, enumerable: true })
     else attrs[name] = value
   }
-  return Object.freeze({
-    kind: "element",
-    tag,
-    attrs: Object.freeze(attrs),
-    children: Fragment({ children: content }),
-  })
+  return makeElement(tag, attrs, Fragment({ children: content }), source)
+}
+
+export function attributeValue(name: string, value: unknown) {
+  const input = resolve(name, value)
+  if (name === "transform" && input instanceof TransformList) return input.toString()
+  return Array.isArray(input) ? Object.freeze([...input]) : input
+}
+
+export function makeElement(
+  tag: string,
+  attrs: Record<string, unknown>,
+  children: readonly VNode[] = empty,
+  source?: Source,
+): ElementNode {
+  return locate(
+    {
+      kind: "element",
+      tag,
+      attrs: Object.freeze(attrs),
+      children,
+    },
+    source,
+  )
 }
 
 export function jsxDEV<P extends Inputs>(
@@ -156,8 +187,9 @@ export function jsxDEV<P extends Inputs>(
   source?: Source,
   _self?: unknown,
 ): Document {
+  if (typeof tag === "string") return intrinsic(tag, props, source && Object.freeze({ ...source }))
   const node = jsx(tag, props, key)
-  if (source && "kind" in node && !sources.has(node)) sources.set(node, Object.freeze({ ...source }))
+  if (source && "kind" in node && !sourceOf(node)) componentSources.set(node, Object.freeze({ ...source }))
   return node
 }
 
