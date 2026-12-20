@@ -245,6 +245,10 @@ test("Placement keys, coordinates and pitch use full precision in millimeters", 
   assert.throws(() => exportSVG(SVG({ canvas, children: jsx("path", { d: "M 1 2 L 0" }) })))
 })
 
+function unexpected(): never {
+  assert.fail("Unexpected iteration")
+}
+
 test("Repeat applies key scopes without wrappers or changes to the shared child", () => {
   const child = jsx("path", { id: "./rib", d: "M0 0L1 1" })
   const root = SVG({
@@ -267,6 +271,9 @@ test("Repeat applies key scopes without wrappers or changes to the shared child"
     ["cell-0-0-0_rib", "cell-0-1-0_rib", "cell-1-0-0_rib", "cell-1-1-0_rib"],
   )
   assert.throws(() => Repeat({ nx: -1, ny: 2, children: () => child }), RangeError)
+  assert.deepEqual(Repeat({ nx: 3, ny: 0, children: unexpected }), [])
+  assert.throws(() => Repeat({ n: 2 ** 32, children: unexpected }), RangeError)
+  assert.throws(() => Repeat({ nx: 1, ny: 2 ** 32, children: unexpected }), RangeError)
 })
 
 test("Geometric widths propagate and reject CSS or Profile changes before export", async () => {

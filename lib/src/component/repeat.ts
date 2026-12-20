@@ -8,14 +8,12 @@ type RepeatProps = {
   children: Child | ((index: number) => Child)
 }
 
+function validCount(n: number) {
+  return Number.isInteger(n) && n >= 0 && n < 2 ** 32
+}
+
 function repeat({ id, n, start = 0, keys, children }: RepeatProps): readonly VNode[] {
-  if (
-    !Number.isSafeInteger(n) ||
-    n < 0 ||
-    !Number.isSafeInteger(start) ||
-    start < 0 ||
-    !Number.isSafeInteger(n + start)
-  )
+  if (!validCount(n) || !Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(n + start))
     throw new RangeError("Expected a nonnegative repeat count and start.")
   if (
     keys &&
@@ -54,9 +52,9 @@ function expand(options: GridRepeat): readonly VNode[]
 function expand(options: RepeatProps | GridRepeat): readonly VNode[] {
   if ("n" in options) return repeat(options)
   const { nx, ny, id, children } = options
-  if (!Number.isSafeInteger(nx) || nx < 0 || !Number.isSafeInteger(ny) || ny < 0 || !Number.isSafeInteger(nx * ny))
-    throw new RangeError("Invalid Repeat grid.")
+  if (!validCount(nx) || !validCount(ny) || !Number.isSafeInteger(nx * ny)) throw new RangeError("Invalid Repeat grid.")
   const nodes: VNode[] = []
+  if (ny === 0) return Object.freeze(nodes)
   for (let col = 0; col < nx; col++) {
     const outer = { id, key: String(col) }
     for (let row = 0; row < ny; row++)
