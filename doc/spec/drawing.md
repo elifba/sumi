@@ -524,8 +524,9 @@ same `VNode` representation without `eval`. It exports callable lowercase functi
   namespace-bound editor data such as `sodipodi:nodetypes` on imported nodes through `PreRender`. This does not extend
   the authored vocabulary. Allow a root-level `sodipodi:namedview` with `inkscape:page` children and their page
   dimensions. Accept static font variants, stretch, style, text alignment, line height, writing direction and Inkscape
-  font descriptions in CSS. Preserve inert descriptive RDF in root `metadata`. Never dereference namespace names or
-  descriptive RDF identifiers.
+  font descriptions in CSS. Support word spacing, dominant baseline, stroke miter limits and selectors that require
+  multiple classes on one element, such as `.picture.label .text`. Preserve inert descriptive RDF in root `metadata`.
+  Never dereference namespace names or descriptive RDF identifiers.
 - **Decompile.** Encode all untrusted text and attribute values as string literals in JSX expressions. Represent
   comments, CDATA, and the declaration with the corresponding explicit nodes. Emit a loadable static Drawing as the
   default export. Preserve import origin through a Derender constructor for external markup, including inline CSS and

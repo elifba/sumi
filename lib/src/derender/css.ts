@@ -7,6 +7,8 @@ const identifier = /^[-_a-zA-Z][\w-]*$/
 
 const textProperties = new Set([
   "direction",
+  "dominant-baseline",
+  "word-spacing",
   "font-stretch",
   "font-style",
   "font-variant",
@@ -24,7 +26,7 @@ export function property(key: string, value: string, refs: Set<string>): void {
   if (
     !textProperties.has(key) &&
     !Object.hasOwn(presentation, key) &&
-    !["mask", "stop-color", "stop-opacity", "clip-path"].includes(key)
+    !["mask", "stop-color", "stop-opacity", "clip-path", "stroke-miterlimit"].includes(key)
   )
     throw new TypeError(`Unsupported CSS property ${key}.`)
   if (["mask", "clip-path", "fill", "stroke"].includes(key) && /^url\(#[\w.-]+\)$/.test(value)) {
@@ -70,8 +72,14 @@ export function stylesheet(text: string, sheet: Sheet, refs: Set<string>): void 
       if (sheet.length >= 512 || selector.length > 12) throw new RangeError("CSS work limit exceeded.")
       let rank = 0
       for (const token of selector) {
-        if (!/^(?:\*|[.#]?[-_a-zA-Z][\w-]*)$/.test(token)) throw new TypeError("Unsupported CSS selector.")
-        rank += token.startsWith("#") ? 256 : token.startsWith(".") ? 16 : token === "*" ? 0 : 1
+        if (token.startsWith(".")) {
+          const classes = token.slice(1).split(".")
+          if (classes.length > 12 || !classes.every((part) => identifier.test(part)))
+            throw new TypeError("Unsupported CSS selector.")
+          rank += 16 * classes.length
+        } else if (token.startsWith("#") && identifier.test(token.slice(1))) rank += 4096
+        else if (identifier.test(token)) rank++
+        else if (token !== "*") throw new TypeError("Unsupported CSS selector.")
       }
       sheet.push({ selector, rank, block })
     }
@@ -81,10 +89,13 @@ export function stylesheet(text: string, sheet: Sheet, refs: Set<string>): void 
 
 function matches(node: ElementNode, token: string): boolean {
   if (token.startsWith("#")) return node.attrs.id === token.slice(1)
-  if (token.startsWith("."))
-    return String(node.attrs.class ?? "")
-      .split(/\s+/)
-      .includes(token.slice(1))
+  if (token.startsWith(".")) {
+    const classes = String(node.attrs.class ?? "").split(/\s+/)
+    return token
+      .slice(1)
+      .split(".")
+      .every((part) => classes.includes(part))
+  }
   return token === "*" || node.tag === token
 }
 

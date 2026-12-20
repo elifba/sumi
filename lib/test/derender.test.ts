@@ -116,3 +116,16 @@ test("Typed profiles can override imported styles without changing the source", 
   assert.equal(preRender(original).ids.get("line")?.css.stroke, "red")
   assert.equal(roundtrip(exportSVG(styled)), exportSVG(styled))
 })
+
+test("Compound class selectors match a single ancestor and retain specificity", () => {
+  const tree = preRender(
+    evaluate(`<svg><style>
+ .picture.label .text {fill:blue;word-spacing:-0.5px}
+ .label .text {fill:red}
+ </style>
+ <g class="label picture"><text class="text" dominant-baseline="middle" id="a">A</text></g>
+ <g class="picture"><g class="label"><text class="text" id="b">B</text></g></g></svg>`),
+  )
+  assert.equal(tree.ids.get("a")?.css.fill, "blue")
+  assert.equal(tree.ids.get("b")?.css.fill, "red")
+})
