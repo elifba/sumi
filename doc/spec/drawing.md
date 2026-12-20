@@ -60,10 +60,10 @@ export default (
 ```
 
 Keep related geometry and its calculations together. Use a named `Component` for a recognizable part of the drawing. Use
-`Tile` for placements of one definition or `Repeat` for a sequence of related shapes. Keep the repeat count and spacing
-visible at the call site. Expose adjustable inputs through [`SVG(...)`](matrix.md#authoring-api) when callers need them.
-Static drawings need no parameter schema, `Matrix`, or generated `VNode` records in the source. These are authoring
-guidelines. `PreRender` checks the resulting document.
+`Tile` for placements of one definition or `Repeat` for a sequence of related shapes. Keep the count or
+[span](authoring.md#fill-a-span) and spacing visible at the call site. Expose adjustable inputs through
+[`SVG(...)`](matrix.md#authoring-api) when callers need them. Static drawings need no parameter schema, `Matrix`, or
+generated `VNode` records in the source. These are authoring guidelines. `PreRender` checks the resulting document.
 
 ### Prelude
 

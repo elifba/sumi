@@ -6,6 +6,7 @@ import { element, imported, attributeValue, makeElement } from "../core/vnode.js
 import { authoredRoot } from "../core/style.js"
 import { presentation, type Props } from "../core/vocabulary.js"
 import { hatch, type Line, type Point, type Rect, type Region } from "../geometry/index.js"
+import { grid, spacing, type Spacing, type GridSpacing } from "./spacing.js"
 export { Repeat } from "./repeat.js"
 
 import { list } from "../core/number.js"
@@ -169,8 +170,8 @@ type TileProps = (
   id?: (row: number, col: number) => string
 } & { [K in PaintKeys]?: Props<"use">[K] | ((position: Placement) => Props<"use">[K]) }
 
-type AxisTile = TileProps & { n: number; d: number }
-type GridTile = TileProps & { nx: number; ny: number; d: Dimensions }
+type AxisTile = TileProps & Spacing
+type GridTile = TileProps & GridSpacing
 function classes(axis: string, index: number, total: number): string[] {
   const prefix = `tile-${axis}-`
   return [prefix + index, ...(index === 1 ? [prefix + "first"] : []), ...(index === total ? [prefix + "last"] : [])]
@@ -222,11 +223,22 @@ function tile(
   if (def !== undefined) uses.unshift(element("defs", { children: element("g", { id: def, children }) }))
   return Object.freeze(uses)
 }
+function axisTile(options: AxisTile, horizontal: boolean) {
+  const { n, d, span, size, gap, align, ...props } = options
+  const layout = spacing({ n, d, span, size, gap, align })
+  if (!layout.n && size !== undefined) return Object.freeze([])
+  if (horizontal) return tile({ ...props, x: (props.x ?? 0) + layout.offset }, layout.n, 1, layout.d, 0)
+  return tile({ ...props, y: (props.y ?? 0) + layout.offset }, 1, layout.n, 0, layout.d)
+}
+
 export const Tile = Object.assign(
-  ({ nx, ny, d, ...props }: GridTile) =>
-    typeof d === "number" ? tile(props, nx, ny, d, d) : tile(props, nx, ny, d[0], d[1]),
+  (options: GridTile) => {
+    const { nx, ny, width, height, d, ...props } = options
+    const { cols, rows, dx, dy } = grid({ nx, ny, width, height, d })
+    return tile(props, cols, rows, dx, dy)
+  },
   {
-    X: ({ n, d, ...props }: AxisTile) => tile(props, n, 1, d, 0),
-    Y: ({ n, d, ...props }: AxisTile) => tile(props, 1, n, 0, d),
+    X: (options: AxisTile) => axisTile(options, true),
+    Y: (options: AxisTile) => axisTile(options, false),
   },
 )

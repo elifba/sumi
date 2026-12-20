@@ -1,0 +1,67 @@
+type Alignment = "start" | "center" | "end" | "between"
+type Sized = { span: number; size: number; align?: Alignment }
+export type Spacing =
+  | { n: number; d: number; span?: never; size?: never; gap?: never; align?: never }
+  | { span: number; d: number; size?: never; gap?: never; n?: never; align?: never }
+  | (Sized &
+      (
+        | { d: number; gap?: never; n?: never }
+        | { gap: number; d?: never; n?: never }
+        | { n: number; d?: never; gap?: never }
+      ))
+
+type Step = number | readonly [number, number]
+export type GridSpacing = { d: Step } & ({ nx: number; width?: never } | { width: number; nx?: never }) &
+  ({ ny: number; height?: never } | { height: number; ny?: never })
+
+type Inputs<T> = { [K in keyof T & string]?: T[K] | undefined }
+
+function positive(value: number) {
+  return Number.isFinite(value) && value > 0
+}
+
+function count(n: number | undefined, span: number | undefined, d: number): number {
+  if (!Number.isFinite(d)) throw new RangeError("Expected a finite step.")
+  if (span === undefined && n !== undefined) return n
+  if (n !== undefined || span === undefined || !positive(span) || d <= 0)
+    throw new RangeError("Supply a count or a positive span and step.")
+  // Keep the exact quotient. Cropped patterns can start just inside the boundary.
+  return Math.ceil(span / d)
+}
+
+export function grid({ nx, ny, width, height, d }: Inputs<GridSpacing> & { d: Step }) {
+  const [dx, dy] = typeof d === "number" ? [d, d] : d
+  return { cols: count(nx, width, dx), rows: count(ny, height, dy), dx, dy }
+}
+
+export function spacing({ n, d, size, gap, span, align }: Inputs<Spacing>) {
+  if (size === undefined) {
+    if (gap !== undefined || align !== undefined || d === undefined) throw new TypeError("Invalid spacing.")
+    return { n: count(n, span, d), d, offset: 0 }
+  }
+  if (
+    span === undefined ||
+    !positive(size) ||
+    !positive(span) ||
+    [n, d, gap].filter((v) => v !== undefined).length !== 1
+  )
+    throw new RangeError("Supply a positive span and size with one count, step or gap.")
+  if (n !== undefined) {
+    if (!Number.isSafeInteger(n) || n < 1 || n * size > span + Number.EPSILON * span)
+      throw new RangeError("The items do not fit in the span.")
+    d = n > 1 ? (span - size) / (n - 1) : 0
+  } else {
+    if (gap !== undefined) {
+      if (!Number.isFinite(gap) || gap < 0) throw new RangeError("Expected a nonnegative gap.")
+      d = size + gap
+    }
+    if (d === undefined || !positive(d)) throw new RangeError("Expected a positive step.")
+    const steps = (span - size) / d
+    n = size > span ? 0 : 1 + Math.floor(steps + Number.EPSILON * Math.max(1, steps))
+  }
+  if (align !== undefined && !["start", "center", "end", "between"].includes(align))
+    throw new TypeError("Invalid alignment.")
+  const rest = Math.max(0, span - size - (n - 1) * d)
+  if (align === "between" && n > 1) d = (span - size) / (n - 1)
+  return { n, d, offset: align === "end" ? rest : align === "center" ? rest / 2 : 0 }
+}

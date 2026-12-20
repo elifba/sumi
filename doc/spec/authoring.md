@@ -203,6 +203,31 @@ and `d`. Each iteration has a translated group so child transforms stay intact.
 Follow the [axis rule](../spec.md#naming-conventions). `Tile.X` advances horizontally and `Tile.Y` vertically. For a
 grid, `<Tile nx={10} ny={5} d={5} href="#dot" />` uses equal spacing. Use `d={[dx, dy]}` for separate steps.
 
+### Fill a span
+
+For `Tile.X`, `Tile.Y`, `Repeat.X` and `Repeat.Y`, supply a positive `span` in local coordinates to set the available
+length. The span starts at the first placement origin. The component does not clip the result.
+
+| Inputs                | Placement                                                                     |
+| --------------------- | ----------------------------------------------------------------------------- |
+| `n`, `d`              | Place `n` items at step `d`.                                                  |
+| `span`, `d`           | Place `ceil(span / d)` items. The last item can extend past the edge.         |
+| `span`, `size`, `d`   | Fit whole slots of length `size` at step `d`. The slots can overlap.          |
+| `span`, `size`, `gap` | Leave a nonnegative gap between whole slots.                                  |
+| `span`, `size`, `n`   | Distribute `n` whole slots from edge to edge. Reject a count that cannot fit. |
+
+A numeric `size` reserves space from each origin. It does not scale or measure the artwork. If no whole slot fits at a
+given step or gap, the result is empty. With a size, `align` can be `"start"` (default), `"center"`, `"end"` or
+`"between"`. The last option distributes the remaining space between slots and leaves a single slot at the start.
+
+For grids, replace `nx` with `width`, `ny` with `height`, or both. Each span uses its own positive step. With `d`,
+`Repeat` translates each cell. Without `d`, the callback positions the cells.
+
+```svgx
+<Tile width={180} ny={8} d={[29.734, 30]} href="#arch" />
+<Tile.X span={180} size={20} gap={4} align="center" href="#led" />
+```
+
 ## Placement and transforms
 
 Choose the origin where the parts meet. In Gear, `<SVG size={100} unit="px" origin="center">` puts the hub at `(0, 0)`.
