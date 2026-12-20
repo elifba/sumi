@@ -17,9 +17,6 @@ Read [the Moyo specification](doc/spec.md), [the dictionary](DICT.md), and the c
 | CLI commands, `run` shebang mode, flags, JSON/JSONL output, exit codes, file writes, loaders, and MCP                                                     | [CLI specification](doc/spec/cli.md)           |
 | Phased milestones, validation benchmarks, and open tasks                                                                                                  | `.local/doc/plan.md` (when available)          |
 
-Treat [NOTE.md](NOTE.md) as historical Turkish design context only, not as a specification. Retire it after Phase 1
-implementation and tests land. Accepted contracts live in `DICT.md` and `doc/spec/`.
-
 Use canonical terms from `DICT.md` across code, CLI flags, schemas, and docs. Reject avoided synonyms (`template`,
 `recipe`, `skin`, `freeze`, `mixture`, `spec`, `catalog`). If code and a specification disagree, identify the difference
 before changing the specification. When a contract changes, update the owning documents and make sure that relative
