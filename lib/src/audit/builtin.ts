@@ -135,6 +135,27 @@ export function noOverlap(a: string, b = a): SceneCheck {
   })
 }
 
+export function noOcclusion(a: string, b = a): SceneCheck {
+  matches(a)
+  matches(b)
+  return standard({
+    id: "noOcclusion",
+    title: "Keep marks visible",
+    scope: "scene",
+    thresholds: { a, b },
+    run({ scene }) {
+      if (!scene.select(a).length || !scene.select(b).length)
+        return report("fail", [], "Missing target.", null, "pairs")
+      const pairs = scene.occluded(a, b)
+      const hits = pairs.filter((pair) => pair.occluded === true)
+      const unknown = pairs.filter((pair) => pair.occluded === "needs-dom")
+      const keys = [...new Set((hits.length ? hits : unknown).flatMap((pair) => [pair.a, pair.b]))]
+      if (!hits.length && unknown.length) return report("needs-dom", keys, "Unknown paint coverage.", null, "pairs")
+      return report(hits.length ? "fail" : "pass", keys, "Fully covered pairs.", hits.length, "pairs")
+    },
+  })
+}
+
 export function hierarchy(primary: string, secondary: string, ratio: number): SceneCheck {
   matches(primary)
   matches(secondary)

@@ -15,6 +15,7 @@ export {
   minMargin,
   maxTravel,
   noOverlap,
+  noOcclusion,
   hierarchy,
   minContrast,
 } from "./builtin.js"

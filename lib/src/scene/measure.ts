@@ -26,7 +26,7 @@ import {
   type Rect,
 } from "../geometry/index.js"
 import { dashed, inventory, type Mark, type Inventory } from "./inventory.js"
-import { appearance, inheritance, type Appearance } from "./paint.js"
+import { appearance, inheritance, opaque, type Appearance } from "./paint.js"
 import { snapshot, type Placement } from "./snapshot.js"
 import { descriptors, type HandleDescriptor } from "./handle.js"
 import type { Fingerprints, SceneSnapshot } from "./schema.js"
@@ -49,6 +49,10 @@ import { alignedGap, curvePieces, ellipsePieces } from "./nearest.js"
 
 type Stroke = Line & { width?: number }
 type Parts = {
+  order: number
+  last: number
+  opaque?: boolean
+  layer: number
   lines: Stroke[]
   geometry: Shape[] | undefined
   ink: Shape[] | undefined
@@ -85,6 +89,7 @@ export type Scene = Readonly<{
   select: (selector: Selection) => SceneNode[]
   distance: (a: string, b: string, basis?: "centerline" | "ink") => Pair<{ distanceMm: number | null | "needs-dom" }>[]
   contains: (a: string, b: string) => Pair<{ contains: boolean | "needs-dom" }>[]
+  occluded: (a: string, b?: string) => Pair<{ occluded: boolean | "needs-dom" }>[]
   overlaps: (a: string, b?: string) => Pair<{ overlaps: boolean | "needs-dom" }>[]
   pitch: (selector: Selection, basis?: "centerline" | "ink") => number[]
   aligned: (selector: string, axis: "x" | "y", tolerance?: number) => boolean | [] | "needs-dom"
@@ -194,6 +199,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     hidden = false,
     clipped: boolean | Rect = false,
     use?: Occurrence,
+    layer = 0,
   ): SceneNode {
     const { tag, attrs, original } = node
     const frame = node !== tree.root && (tag === "svg" || tag === "symbol")
@@ -205,6 +211,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     const paint = appearance(node, parent)
     if (node.strokeWidth !== undefined) paint["stroke-width"] = String(node.strokeWidth)
     if (node.dash) paint["stroke-dasharray"] = node.dash.join(" ")
+    if (Number(paint.opacity ?? 1) < 1) layer = nodes.length + 1
     hidden ||= paint.display === "none" || paint.opacity === "0"
     const mask = node.css.mask ?? attrs.mask,
       clip = node.css["clip-path"] ?? attrs["clip-path"]
@@ -240,7 +247,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     }
     nodes.push(record)
     const lines: Stroke[] = []
-    const part: Parts = { lines, geometry: [], ink: [] }
+    const part: Parts = { order: nodes.length, last: nodes.length, layer, lines, geometry: [], ink: [] }
     parts.set(record, part)
     const size = (key: string, span: number) => local(original.attrs[key] ?? 0, span)
     const x = (key: string) => size(key, view.width)
@@ -274,6 +281,11 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       if (!source) throw new Error("Missing child measurement.")
       part.members ??= []
       part.members.push(source)
+      part.last = source.last
+      if (part.members.length === 1 && source.opaque !== undefined) {
+        part.opaque = source.opaque
+        part.layer = source.layer
+      } else delete part.opaque
       for (const line of source.lines) lines.push(line)
       for (const key of ["geometry", "ink"] as const) {
         const shapes = source[key]
@@ -291,7 +303,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       const target = tree.ids.get(href.slice(1))
       if (target) {
         const placement = { ...view, map: compose(map, translate(x("x"), y("y"))) }
-        include(visit(target, stableKey + "/", stableKey, placement, paint, hidden, clipped, node))
+        include(visit(target, stableKey + "/", stableKey, placement, paint, hidden, clipped, node, layer))
       }
     } else if (tag === "svg" || tag === "g" || tag === "symbol") {
       for (const child of node.children)
@@ -299,7 +311,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           child.kind === "element" &&
           !["title", "desc", "metadata", "style", "symbol", "mask", "clipPath", "defs"].includes(child.tag)
         )
-          include(visit(child, prefix, stableKey, view, paint, hidden, clipped))
+          include(visit(child, prefix, stableKey, view, paint, hidden, clipped, undefined, layer))
     } else {
       let shape: Shape | undefined
       let ellipse: Ellipse | undefined
@@ -408,7 +420,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         if (tag === "text" || tag === "tspan") {
           for (const child of node.children)
             if (child.kind === "element" && child.tag === "tspan")
-              include(visit(child, prefix, stableKey, view, paint, hidden, clipped))
+              include(visit(child, prefix, stableKey, view, paint, hidden, clipped, undefined, layer))
         }
       }
       const dash = paint["stroke-dasharray"]
@@ -454,6 +466,11 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           paint.fill !== "none" &&
           paint["fill-opacity"] !== "0" &&
           (!lines.length || hasArea(node.path?.segments ?? lines))
+        const channels = []
+        if (filled) channels.push(opaque(paint, "fill"))
+        if (painted && width > 0) channels.push(opaque(paint, "stroke"))
+        if (channels.every((value) => value === false)) part.opaque = false
+        else if (channels.every(Boolean)) part.opaque = true
         record.inkBboxMm = union(record.strokeBboxMm, filled ? record.geometryBboxMm : null)
         if (record.inkBboxMm && record.bboxKind.stroke === "analytic") {
           part.ink = stroke
@@ -506,6 +523,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       record.bboxKind.ink = "unknown"
     }
     if (hidden) record.bboxKind.ink = "analytic"
+    if (mask && mask !== "none") delete part.opaque
     if (record.bboxKind.ink === "unknown") {
       record.inkBboxMm = null
       part.ink = undefined
@@ -653,6 +671,52 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           if (!contains(group, y)) return { contains: false }
         }
         return { contains: true }
+      })
+    },
+    occluded(a, b = a) {
+      return pairs(a, b, (first, second) => {
+        const target = parts.get(first),
+          cover = parts.get(second)
+        const unknown = { occluded: "needs-dom" as const }
+        if (!target || !cover) return unknown
+        if (
+          target.order >= cover.order ||
+          cover.layer > target.order ||
+          cover.opaque === false ||
+          target.ink?.length === 0 ||
+          cover.ink?.length === 0
+        )
+          return { occluded: false }
+        const inner = first.inkBboxMm,
+          outer = second.inkBboxMm
+        if (
+          inner &&
+          outer &&
+          (inner.x < outer.x ||
+            inner.y < outer.y ||
+            inner.x + inner.w > outer.x + outer.w ||
+            inner.y + inner.h > outer.y + outer.h)
+        )
+          return { occluded: false }
+        if (!target.ink || !cover.ink || cover.opaque === undefined || target.last >= cover.order) return unknown
+        const regions = cover.ink
+        for (const mark of target.ink) {
+          if (
+            regions.some(
+              (region) =>
+                contains(region, mark) &&
+                !(
+                  "center" in region &&
+                  region.inner &&
+                  overlaps({ center: region.center, radius: region.inner }, mark)
+                ),
+            )
+          )
+            continue
+          if (regions.length > 1 && regions.some((region) => overlaps(region, mark))) return unknown
+          return { occluded: false }
+        }
+        return { occluded: true }
       })
     },
     overlaps(a, b = a) {

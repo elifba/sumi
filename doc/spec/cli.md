@@ -205,10 +205,11 @@ For selectors, treat a dot after `#` literally (`#ZIGZ.DOWN`). A leading dot sel
 matches zero or more characters within one ID (`#*_rib`, `#slant-row-*`). Accept exact occurrence paths such as
 `/svg/path[0]` and `#Squares/path[0]`. Empty matches return `[]` in JSON.
 
-Accepted predicate calls are `distance`, `pitch`, `contains`, `overlaps`, `aligned`, `spacing`, and `clearance`. Pass
-comma-separated selectors, finite numeric literals, axis tokens (`x` or `y`), box tokens (`inner`, `trim`, or `bleed`),
-or `basis` tokens (`centerline` or `ink`). Because XML `NCName` values cannot contain `#`, `,`, `(`, `)`, or whitespace,
-unquoted selectors stay unambiguous. Reject nested calls and unknown tokens with exit code `2` (`invalid-query`).
+Accepted predicate calls are `distance`, `pitch`, `contains`, `overlaps`, `occluded`, `aligned`, `spacing`, and
+`clearance`. Pass comma-separated selectors, finite numeric literals, axis tokens (`x` or `y`), box tokens (`inner`,
+`trim`, or `bleed`), or `basis` tokens (`centerline` or `ink`). Because XML `NCName` values cannot contain `#`, `,`,
+`(`, `)`, or whitespace, unquoted selectors stay unambiguous. Reject nested calls and unknown tokens with exit code `2`
+(`invalid-query`).
 
 For a parametric Drawing, a saved Variant, or each selected Matrix cell, use these queries to compare trial renders with
 the effective input after overrides. Each trial changes one numeric Param and keeps the other values fixed. The result

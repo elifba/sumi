@@ -117,13 +117,14 @@ coordinates or with `maskUnits="userSpaceOnUse"`. Keep the target geometry avail
 
 ### Spatial predicates and physical inventory
 
-One shared library of seven spatial predicates in physical millimeters powers `inspect` queries, `Policy` checks, and
+One shared library of eight spatial predicates in physical millimeters powers `inspect` queries, `Policy` checks, and
 unit tests:
 
 - `distance(a, b, basis = "centerline")` (`basis` is `"centerline"` or `"ink"`)
 - `pitch(a, basis = "centerline")` (perpendicular separation between parallel supporting lines, including clipped lines)
 - `contains(a, b)`
 - `overlaps(a, b?)` (pairwise within `a`, or between `a` and `b`)
+- `occluded(a, b?)` (full ink coverage by a later occurrence)
 - `aligned(a, axis, tol = 0.01)` (`axis` is `"x"` or `"y"`)
 - `spacing(a, axis)` (`axis` is `"x"` or `"y"`)
 - `clearance(a, box = "trim", basis = "centerline")` (`box` is `"inner"`, `"trim"`, or `"bleed"`, negative on overflow)
@@ -144,8 +145,13 @@ occurrence of each unordered pair. Reject queries that produce more than 200,000
 - `overlaps` returns `overlaps`. It is true if the interiors intersect. For two segments, a crossing or a shared span
   counts as overlap. A shared endpoint alone does not.
 
-Both boolean results are false for an empty shape. If the available measurements cannot decide a pair, set its result
-field to `"needs-dom"`. Keep the results for the other pairs.
+- `occluded` returns `occluded`. It is true when the second occurrence paints opaque ink over all ink of the first
+  occurrence later in document order. Omit the second selector to compare earlier and later members of one selection.
+  Respect holes in strokes and group opacity. A partially covered target remains visible. Report `"needs-dom"` if
+  geometry, masks, compositing or the union of several painted regions prevents a decision.
+
+Boolean results are false for an empty shape. If the available measurements cannot decide a pair, set its result field
+to `"needs-dom"`. Keep the results for the other pairs.
 
 For an ellipse or a single Bézier or arc segment, measure the gap in the coordinate system of the test line. Check where
 the curve crosses the segment and where the perpendicular distance reaches an extremum. If the projection extends beyond
@@ -216,7 +222,7 @@ validation:
 
 - **Reusable `Policy` profiles:** `builtin.print`, `builtin.plotter`, and `builtin.laser` expose composable builders
   (`minStroke`, `maxStroke`, `minMargin`, `withinCanvas`, `noFill`, `maxTravel`, `minContrast`, `noOverlap`,
-  `duplicateSegments`, `hierarchy`, `check`) with `.extend({ override, add, disable })`.
+  `noOcclusion`, `duplicateSegments`, `hierarchy`, `check`) with `.extend({ override, add, disable })`.
 - **Single-render Checks (`scope: "scene"`).** Each callback receives `{ params, scene, style }` for one render.
   Drawing-local `checks`, such as minimum perpendicular slant clearance, accept only this scope. A Policy can run the
   same Check on each cell independently.
@@ -315,6 +321,8 @@ Import the builders from `moyo/audit`. Use `withinCanvas(box)` for ink clearance
 Use `noFill()` for visible fills and `duplicateSegments(max)` for cuts. The default maximum is zero. `minStroke(mm)`,
 `maxStroke(mm)`, and `minMargin(mm)` use physical widths and the signed ink margin to trim. `maxTravel(mm)` limits
 pen-up travel. `noOverlap(a, b)` uses the Scene geometry predicate. Omit `b` to compare the members of one selection.
+`noOcclusion(a, b?)` fails for a fully covered pair or a missing selector target. If no pair fails and coverage remains
+uncertain, report `needs-dom`.
 
 `hierarchy(primary, secondary, ratio)` compares the narrowest primary stroke with the widest secondary stroke. Supply
 selectors for stroked marks. `minContrast(ratio, background)` compares the relative luminance of each print swatch with

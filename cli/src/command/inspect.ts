@@ -22,6 +22,9 @@ function queryScene(scene: Scene, query: string): unknown {
     case "contains":
       if (second && third === undefined) return scene.contains(selector, second)
       break
+    case "occluded":
+      if (third === undefined) return scene.occluded(selector, second)
+      break
     case "overlaps":
       if (third === undefined) return scene.overlaps(selector, second)
       break

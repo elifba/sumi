@@ -12,6 +12,7 @@ import {
   minMargin,
   minStroke,
   noOverlap,
+  noOcclusion,
   policy,
   verify,
   withinCanvas,
@@ -91,4 +92,26 @@ test("Explicit limits use millimeters, pen-up distance, swatch contrast and stro
   assert.throws(() => minStroke(NaN))
   assert.throws(() => duplicateSegments(-1))
   assert.throws(() => maxTravel(-1))
+})
+
+test("Occlusion requires full coverage by opaque ink later in paint order", () => {
+  const spot = element("circle", { id: "spot", cx: 10, cy: 10, r: 2 })
+  const cover = element("rect", { id: "cover", x: 7, y: 7, width: 6, height: 6, fill: "#fff" })
+  const drawing = input([spot, cover])
+  const check = noOcclusion("#spot", "#cover")
+  assert.equal(verify(drawing, { checks: [check] }).findings[0]?.status, "fail")
+  assert.deepEqual(drawing.scene.occluded("#*"), [{ a: "#spot", b: "#cover", occluded: true }])
+  assert.equal(drawing.scene.occluded("#cover", "#spot")[0]?.occluded, false)
+  for (const other of [
+    element("g", { opacity: 0.5, children: cover }),
+    element("circle", { id: "cover", cx: 10, cy: 10, r: 4, stroke: "black", fill: "none" }),
+    element("rect", { id: "cover", width: 20, height: 20, fill: "#0008" }),
+    element("rect", { id: "cover", width: 10, height: 20 }),
+    element("polygon", { id: "cover", points: [0, 0, 20, 0, 0, 20] }),
+  ])
+    assert.equal(verify(input([spot, other]), { checks: [check] }).findings[0]?.status, "pass")
+  const group = element("g", { opacity: 0.5, children: [spot, cover] })
+  assert.equal(input(group).scene.occluded("#spot", "#cover")[0]?.occluded, true)
+  const text = element("text", { id: "spot", children: "A" })
+  assert.equal(verify(input([text, cover]), { checks: [check] }).findings[0]?.status, "needs-dom")
 })
