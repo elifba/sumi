@@ -21,7 +21,7 @@ const result = object(
     targets: list(name),
     detail: name,
   },
-  { suggest: list(object({ label: name, patch })) },
+  { suggest: list(object({ label: name, patch })), membership: object({ added: list(name), removed: list(name) }) },
 )
 
 function finding(item: Check, outcome: Result): Finding {

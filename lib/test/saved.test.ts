@@ -103,3 +103,24 @@ test("Pitch measures successive ink gaps and clearance keeps its sign", () => {
   assert.equal(run([row(2), element("line", { class: "row", x1: 0, y1: 0, x2: 5, y2: 0 })], pitch)[0]?.status, "fail")
   assert.equal(run(element("text", { class: "row", children: "A" }), clearance)[0]?.status, "needs-dom")
 })
+
+test("Saved membership compares each run with the approved keys and measures new group members", () => {
+  const keys = ["#bar2", "#bar12", "#bar22"]
+  const group = { ...spacing, targets: { ...targets, keys } }
+  const checks = decodeChecks({ schemaVersion, checks: [group] })
+  keys.pop()
+  const inspect = (xs: number[]) => {
+    const scene = inspectScene(SVG({ canvas: Canvas({ width: 50, height: 30 }), children: xs.map(row) }))
+    return verify({ params: {}, scene, style: {} }, { checks }).findings[0]
+  }
+  const moved = inspect([42, 22, 32])
+  assert.deepEqual(moved?.membership, { added: ["#bar42", "#bar32"], removed: ["#bar2", "#bar12"] })
+  assert.equal(moved?.status, "pass")
+  assert.equal(inspect([2, 12, 22, 33])?.status, "fail")
+  assert.deepEqual(inspect([22, 12, 2])?.membership, { added: [], removed: [] })
+  assert.deepEqual(inspect([2])?.membership, { added: [], removed: ["#bar12", "#bar22"] })
+  assert.throws(() => decodeChecks({ schemaVersion, checks: [group] }))
+  assert.throws(() =>
+    decodeChecks({ schemaVersion, checks: [{ ...spacing, targets: { ...targets, keys: ["#a", "#a", "#b"] } }] }),
+  )
+})

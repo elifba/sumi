@@ -14,6 +14,7 @@ export type Result = Readonly<{
   measured: Readonly<{ value: number | readonly number[] | null; unit: string }>
   targets: readonly string[]
   detail: string
+  membership?: Readonly<{ added: readonly string[]; removed: readonly string[] }>
   suggest?: readonly Suggestion[]
 }>
 

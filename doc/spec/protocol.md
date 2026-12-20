@@ -245,10 +245,17 @@ validation:
 
   - `{ "kind": "fixed", "keys": string[] }` requires unique, non-empty `stableKey` values. Reject lists shorter than the
     relation minimum. On each run, fail the Check if any key is missing or ambiguous.
-  - `{ "kind": "group", "selector": string, "minCount"?: integer }` accepts one [inspect selector](cli.md#inspect) (ID,
-    ID pattern, class, or exact occurrence path). Reject other syntax. The optional `minCount` defaults to the relation
-    minimum. Reject smaller values. On each run, fail the Check if fewer than `minCount` distinct occurrences match,
-    even if the group is nonempty.
+  - `{ "kind": "group", "selector": string, "minCount"?: integer, "keys"?: string[] }` accepts one
+    [inspect selector](cli.md#inspect) (ID, ID pattern, class, or exact occurrence path). Reject other syntax. The
+    optional `minCount` defaults to the relation minimum. Reject smaller values. On each run, fail the Check if fewer
+    than `minCount` distinct occurrences match, even if the group is nonempty. To compare membership, copy the approved
+    Finding's `targets` into `keys`. Require at least `minCount` distinct keys. Continue to measure every current match,
+    including new members.
+
+  When either form supplies `keys`, report `Finding.membership.added` in document order and `Finding.membership.removed`
+  in saved order. Empty arrays mean that the sets match. A group can change membership and still pass the relation and
+  minimum count. Each run compares with the saved keys. It never updates them. Omit `membership` for groups without
+  saved keys.
 
   Each relation accepts only its own fields.
 

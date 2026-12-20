@@ -14,7 +14,7 @@ export function decodeChecks(value: unknown): readonly SceneCheck[] {
     ids.add(id)
     const spec = {
       ...entry,
-      targets: targets.kind === "fixed" ? { ...targets, keys: [...targets.keys] } : { ...targets },
+      targets: targets.keys ? { ...targets, keys: [...targets.keys] } : { ...targets },
     }
     return {
       id,
@@ -31,11 +31,17 @@ function evaluate(scene: Scene, entry: Saved): Result {
   const nodes = scene.select(targets.kind === "fixed" ? targets.keys : targets.selector)
   const keys = nodes.map((node) => node.stableKey)
   const selected = targets.kind === "fixed" ? targets.keys : keys
+  const current = new Set(keys)
+  const approved = targets.keys && new Set(targets.keys)
+  const membership = approved && {
+    added: [...current].filter((key) => !approved.has(key)),
+    removed: [...approved].filter((key) => !current.has(key)),
+  }
   function outcome(status: Result["status"], detail: string, value: Result["measured"]["value"] = null): Result {
-    return { status, detail, targets: selected, measured: { value, unit: "mm" } }
+    return { status, detail, targets: selected, measured: { value, unit: "mm" }, ...(membership && { membership }) }
   }
   const count = targets.kind === "fixed" ? targets.keys.length : (targets.minCount ?? minimum[relation])
-  if (keys.length < count || new Set(keys).size !== keys.length)
+  if (keys.length < count || current.size !== keys.length)
     return outcome("fail", "Missing or ambiguous target occurrences.")
   if (relation === "minInkClearance") {
     const values = scene.clearance(keys, entry.box, "ink")

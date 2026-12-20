@@ -2,7 +2,7 @@ import { finite, index, list, name, object, oneOf, tagged, type Decoded, type Gu
 import { matches } from "../scene/selector.js"
 
 const fixed = object({ kind: oneOf("fixed"), keys: list(name) })
-const group = object({ kind: oneOf("group"), selector: name }, { minCount: index })
+const group = object({ kind: oneOf("group"), selector: name }, { minCount: index, keys: list(name) })
 const selection = tagged("kind", { fixed, group })
 const fields = { id: name, title: name, targets: selection }
 const toleranceMm: Guard<number> = (value, path): value is number => finite(value, path) && value >= 0
@@ -30,14 +30,12 @@ export const constraint: Guard<Saved> = (value, path): value is Saved => {
   if (!saved(value, path)) return false
   if (value.relation === "perpendicularPitch" && value.nominalMm <= 0) return false
   const { id, targets } = value
-  const count = minimum[value.relation]
-  if (targets.kind === "fixed") {
-    if (new Set(targets.keys).size !== targets.keys.length || targets.keys.length < count)
-      throw new TypeError("Expected distinct keys for " + id + ".")
-  } else {
-    matches(targets.selector)
-    if ((targets.minCount ?? count) < count) throw new TypeError("Invalid minCount for " + id + ".")
-  }
+  const required = minimum[value.relation]
+  const count = targets.kind === "group" ? (targets.minCount ?? required) : required
+  if (targets.kind === "group") matches(targets.selector)
+  if (count < required) throw new TypeError("Invalid minCount for " + id + ".")
+  if (targets.keys && (new Set(targets.keys).size !== targets.keys.length || targets.keys.length < count))
+    throw new TypeError("Expected distinct keys for " + id + ".")
 
   return true
 }
