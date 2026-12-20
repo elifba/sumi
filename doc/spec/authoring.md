@@ -9,6 +9,10 @@ updated: 2026-12-20
 Use the [Prelude](drawing.md#prelude) in Drawing files. See [Matrix](matrix.md#parametric-drawing-contract) for
 variation and [CLI](cli.md#invocation-and-input-kinds) for running files.
 
+The [examples](../examples) use the Prelude. Run `moyo run doc/examples/fan.tsx` to print SVG. Use
+`moyo run doc/examples/copperplate.tsx --set slant=60 --style ink=navy --precision 6` to change the guide angle and
+frame color. Use six decimal places when comparing with the Sumi showcase.
+
 ## One SVG root
 
 Start with a static document. Use ordinary SVG attributes on its children.
