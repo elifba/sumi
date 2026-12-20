@@ -25,9 +25,7 @@ function repeat({ id, n, start = 0, keys, children }: RepeatProps): readonly VNo
   const nodes: VNode[] = []
   for (let i = 0; i < n; i++) {
     const index = start + i
-    iteration(nodes, typeof children === "function" ? children(index) : children, [
-      { id, key: keys?.[i] ?? String(index) },
-    ])
+    iteration(nodes, typeof children === "function" ? children(index) : children, id, keys?.[i] ?? String(index))
   }
   return Object.freeze(nodes)
 }
@@ -56,9 +54,8 @@ function expand(options: RepeatProps | GridRepeat): readonly VNode[] {
   const nodes: VNode[] = []
   if (ny === 0) return Object.freeze(nodes)
   for (let col = 0; col < nx; col++) {
-    const outer = { id, key: String(col) }
-    for (let row = 0; row < ny; row++)
-      iteration(nodes, children(col, row), [outer, { id: undefined, key: String(row) }])
+    const key = String(col)
+    for (let row = 0; row < ny; row++) iteration(nodes, children(col, row), id, key, row)
   }
   return Object.freeze(nodes)
 }

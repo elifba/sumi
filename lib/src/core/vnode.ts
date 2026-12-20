@@ -40,8 +40,14 @@ export type Child = VNode | readonly Child[] | string | number | boolean | null 
 export type Component<P> = (props: P) => Document
 // Only the import filter registers immutable, screened nodes.
 export const imported = new WeakMap<ElementNode, { css: Record<string, string>; references: readonly string[] }>()
-type Iteration = Readonly<{ id: string | undefined; key: string }>
-type Origin = Readonly<{ source: Source | undefined; scope: readonly Iteration[] | undefined }>
+type Iteration = Readonly<{
+  id: string | undefined
+  key: string
+  row: number | undefined
+  nested: Iteration | undefined
+  source: Source | undefined
+}>
+type Origin = Source | Iteration
 const origin = Symbol("origin")
 // Components can return an already frozen node without an intrinsic source location.
 const componentSources = new WeakMap<VNode, Source>()
@@ -49,27 +55,34 @@ const componentSources = new WeakMap<VNode, Source>()
 type Located = VNode & { [origin]?: Origin }
 
 export function scopeOf(node: Located) {
-  return node[origin]?.scope
+  const value = node[origin]
+  return value && "key" in value ? value : undefined
 }
 
 export function sourceOf(node: Located) {
-  return node[origin]?.source ?? componentSources.get(node)
+  const value = node[origin]
+  return (value && "key" in value ? value.source : value) ?? componentSources.get(node)
 }
 
-function locate<T extends VNode>(node: T, source: Source | undefined, scope?: readonly Iteration[]): T {
+function locate<T extends VNode>(node: T, value?: Origin): T {
   // Keep the immutable origin out of both attribute spreads and long-lived per-node maps.
-  if (source || scope) Object.defineProperty(node, origin, { value: Object.freeze({ source, scope }) })
+  if (value) Object.defineProperty(node, origin, { value })
   return Object.freeze(node)
+}
+
+function copySource({ fileName, lineNumber, columnNumber }: Source): Source {
+  return Object.freeze({ fileName, lineNumber, columnNumber })
 }
 
 export function revise(
   node: ElementNode,
   { attrs = node.attrs, children = node.children }: Partial<Pick<ElementNode, "attrs" | "children">>,
 ): ElementNode {
+  const scope = scopeOf(node)
+  const source = sourceOf(node)
   return locate(
     { ...node, attrs: Object.freeze({ ...attrs }), children: Object.freeze([...children]) },
-    sourceOf(node),
-    scopeOf(node),
+    scope ? Object.freeze({ ...scope, source }) : source,
   )
 }
 
@@ -80,16 +93,14 @@ export function def(document: Document): VNode {
   return Object.freeze({ kind: "definition", node })
 }
 
-export function iteration(nodes: VNode[], children: Child, scope: readonly Iteration[]): void {
-  for (const step of scope) Object.freeze(step)
-  Object.freeze(scope)
+export function iteration(nodes: VNode[], children: Child, id: string | undefined, key: string, row?: number): void {
   const start = nodes.length
   flatten(children, nodes)
   for (let i = start; i < nodes.length; i++) {
     const node = nodes[i]
     if (!node) throw new TypeError("Expected a VNode.")
-    const nested = scopeOf(node)
-    const copy = locate({ ...node }, sourceOf(node), nested ? Object.freeze([...scope, ...nested]) : scope)
+    const scope = Object.freeze({ id, key, row, nested: scopeOf(node), source: sourceOf(node) })
+    const copy = locate({ ...node }, scope)
     if (node.kind === "element" && copy.kind === "element") {
       const evidence = imported.get(node)
       if (evidence) imported.set(copy, evidence)
@@ -187,9 +198,9 @@ export function jsxDEV<P extends Inputs>(
   source?: Source,
   _self?: unknown,
 ): Document {
-  if (typeof tag === "string") return intrinsic(tag, props, source && Object.freeze({ ...source }))
+  if (typeof tag === "string") return intrinsic(tag, props, source && copySource(source))
   const node = jsx(tag, props, key)
-  if (source && "kind" in node && !sourceOf(node)) componentSources.set(node, Object.freeze({ ...source }))
+  if (source && "kind" in node && !sourceOf(node)) componentSources.set(node, copySource(source))
   return node
 }
 

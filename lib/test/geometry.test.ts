@@ -216,6 +216,7 @@ test("Offset tiles keep direct placements and restart row and column classes", (
       [28.734, 90],
     ],
   )
+  assert.throws(() => Tile({ href: "#arch", nx: 65536, ny: 65536, d: 1 }), RangeError)
   assert.ok(Object.isFrozen(tiles[0]?.attrs.class))
   const dash = [1, 2]
   const painted = Tile.X({
@@ -282,6 +283,11 @@ test("Repeat applies key scopes without wrappers or changes to the shared child"
   assert.deepEqual(
     [...preRender(SVG({ canvas, children: grid })).ids.keys()],
     ["cell-0-0-0_rib", "cell-0-1-0_rib", "cell-1-0-0_rib", "cell-1-1-0_rib"],
+  )
+  const columns = Repeat({ id: "column", nx: 2, ny: 1, children: () => jsx("circle", { id: "../center" }) })
+  assert.deepEqual(
+    [...preRender(SVG({ canvas, children: columns })).ids.keys()],
+    ["column-0_center", "column-1_center"],
   )
   assert.throws(() => Repeat({ nx: -1, ny: 2, children: () => child }), RangeError)
   assert.deepEqual(Repeat({ nx: 3, ny: 0, children: unexpected }), [])

@@ -59,10 +59,15 @@ function resolve(name: string, scope: string[]): string {
 }
 
 function childScope(node: VNode, parent: string[]): string[] {
-  let scope = parent
-  for (const { id, key } of scopeOf(node) ?? []) {
-    const prefix = id === undefined ? (scope.at(-1) ?? "") : resolve(id, scope)
-    scope = [...scope, prefix + "-" + key]
+  let step = scopeOf(node)
+  if (!step) return parent
+  const scope = [...parent]
+  while (step) {
+    const prefix = step.id === undefined ? (scope.at(-1) ?? "") : resolve(step.id, scope)
+    const name = prefix + "-" + step.key
+    scope.push(name)
+    if (step.row !== undefined) scope.push(name + "-" + step.row)
+    step = step.nested
   }
   return scope
 }
