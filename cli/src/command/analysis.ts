@@ -1,4 +1,6 @@
-import { inspectScene, parameters } from "moyo"
+import { inspectScene, parameters, type Scene } from "moyo"
+import { verify } from "moyo/audit"
+import { detail, Failure } from "../error.js"
 import { numeric } from "../parse.js"
 import type { Prepared } from "./render.js"
 
@@ -8,8 +10,10 @@ const limit = 1000
 function samples({ schema, selection }: Prepared, query: string): Sample[] {
   const values = selection.params
   const trials: Sample[] = []
-  if (query === "sensitivity()") {
+  const sensitivity = /^sensitivity\(\s*([^,()\s]*)\s*\)$/.exec(query)
+  if (sensitivity) {
     for (const [param, field] of Object.entries(schema)) {
+      if (sensitivity[1] && sensitivity[1] !== param) continue
       const current = values[param]
       if (typeof current !== "number" || field.kind === "bool" || field.kind === "enum" || field.kind === "paper")
         continue
@@ -54,13 +58,33 @@ function samples({ schema, selection }: Prepared, query: string): Sample[] {
   return trials
 }
 
+export function assessment(source: Prepared | undefined, scene: Scene) {
+  const { params, style } = source?.selection ?? { params: {}, style: {} }
+  try {
+    return verify(
+      { params, style, scene },
+      { checks: source?.checks ?? [], ...(source?.policy && { policy: source.policy }) },
+    )
+  } catch (error) {
+    throw new Failure("invalid-input", detail(error))
+  }
+}
+
 export async function analyze(source: Prepared, query: string, signal?: AbortSignal) {
   const result = []
-  for (const { param, value } of samples(source, query)) {
+  const trials = samples(source, query)
+  const baseline = inspectScene(source.tree)
+  const { findings, uncertifiedChecks } = assessment(source, baseline)
+  const failed = new Set(findings.filter((item) => item.status === "fail").map((item) => item.id))
+  for (const { param, value } of trials) {
     signal?.throwIfAborted()
     const base = source.selection.params[param]
     const trial = base === value ? source : await source.revise({ params: { [param]: value } })
-    const root = inspectScene(trial.tree).nodes[0]
+    const scene = trial === source ? baseline : inspectScene(trial.tree)
+    const current = trial === source ? findings : assessment(trial, scene).findings
+    const newFailures = current.filter((item) => item.status === "fail" && !failed.has(item.id))
+    const unresolved = current.filter((item) => item.status === "needs-dom").map((item) => item.checkId)
+    const root = scene.nodes[0]
     result.push({
       param,
       base,
@@ -70,6 +94,9 @@ export async function analyze(source: Prepared, query: string, signal?: AbortSig
       geometryBboxMm: root?.geometryBboxMm,
       inkBboxMm: root?.inkBboxMm,
       bboxKind: root?.bboxKind,
+      newFailures,
+      unresolved,
+      uncertifiedChecks,
     })
   }
   return result

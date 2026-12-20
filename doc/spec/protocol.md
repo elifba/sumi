@@ -207,12 +207,13 @@ remaining error can change the pass count at a clip boundary or the end of a sub
 lifts, and pen-up travel. Retain the pen-down length when it meets the tolerance.
 
 To respect agent context windows, `inspect` supports three token-budgeted tiers: concise `brief` (~300 tokens default,
-reporting canvas box, anchors summary, node counts, `bboxKind` summary, and unresolved targets), `anchors` (summarizing
-`<Repeat>` runs like `#slant-row-0..9`), and `nodes` (expanding only the queried subtree with full `stableKey`,
-`fillable`, `strokeWidthLocked`, optional `strokeWidthParam`, boxes, and `bboxKind`). `scene` exposes resolved
-`<Handle />` positions and guides for parametric renders while solver callbacks stay in `matrix`. The CLI and root
-facade route `inspect INPUT matrix` directly to `matrix` so static SVG inspection stays independent of parametric
-execution.
+reporting canvas boxes, revision, node and anchor counts, `bboxKind` summary, unresolved counts and Check counts),
+`anchors` (summarizing numbered keys), and `nodes` (expanding the queried subtree with full `stableKey`, `fillable`,
+`strokeWidthLocked`, optional `strokeWidthParam`, boxes, and `bboxKind`). `Scene.subtree(selector)` uses the occurrence
+hierarchy, including placements. The [trace query](cli.md#inspect) follows the parent chain and reports a binding only
+when the author supplied it. `scene` exposes resolved `<Handle />` positions and guides for parametric renders while
+solver callbacks stay in `matrix`. The CLI and root facade route `inspect INPUT matrix` directly to `matrix` so static
+SVG inspection stays independent of parametric execution.
 
 ## Policy, Check, and Finding
 

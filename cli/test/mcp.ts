@@ -70,6 +70,11 @@ export async function session(binary: string, cwd: string) {
     assert.deepEqual(await request("ping"), {})
     await call("derender", { input: "sample.svg", target: "#ZIGZ" }, ["sample.svg", "--target=#ZIGZ"])
     await call("derender", { input: "sample.svg" }, ["sample.svg"])
+    const trace = await call("inspect", { input: "copperplate.tsx", query: "trace(#frame)" }, [
+      "copperplate.tsx",
+      "trace(#frame)",
+    ])
+    assert.equal(trace.result.binding.param, "frameWidth")
     const view = await call("render", { input: "cell.json", crop: "0,0,20,20,4" }, ["cell.json", "--crop=0,0,20,20,4"])
     assert.equal(view.crop.zoom, 4)
     for (const query of ["sensitivity()", "sweep(slantStep,4..6,1)"]) {

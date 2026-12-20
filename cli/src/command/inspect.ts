@@ -2,19 +2,83 @@ import { basename } from "node:path"
 import { hash, inspectScene, isMatrix, recoverSpacing, type Scene } from "moyo"
 import { load, type Sources } from "../loader/resolve.js"
 import { decodeBaseline } from "../baseline.js"
-import { analyze } from "./analysis.js"
-import { prepare, type Selected } from "./render.js"
+import { analyze, assessment } from "./analysis.js"
+import { prepare, type Prepared, type Selected } from "./render.js"
 import { detail, Failure } from "../error.js"
 import { install, response } from "../output.js"
-import type { Options } from "../parse.js"
+import { numeric, type Options } from "../parse.js"
 
-function queryScene(scene: Scene, query: string): unknown {
+function unresolved(nodes: Scene["nodes"]) {
+  return nodes.filter((node) => Object.values(node.bboxKind).includes("unknown")).map((node) => node.stableKey)
+}
+
+function anchors(nodes: Scene["nodes"]) {
+  const result: (string | { first: string; last: string; count: number })[] = []
+  let previous: string | undefined
+  for (const { id, stableKey } of nodes) {
+    if (!id) continue
+    const match = /^(.*-)(0|[1-9]\d*)(_.*)?$/.exec(stableKey)
+    const index = Number(match?.[2])
+    if (match && Number.isSafeInteger(index) && previous === match[1] + String(index - 1) + (match[3] ?? "")) {
+      const prior = result.at(-1)
+      if (typeof prior === "string") result[result.length - 1] = { first: prior, last: stableKey, count: 2 }
+      else if (prior) {
+        prior.last = stableKey
+        prior.count++
+      }
+    } else result.push(stableKey)
+    previous = stableKey
+  }
+  return result
+}
+
+function trace(scene: Scene, selector: string, source?: Prepared) {
+  const selected = scene.select(selector)
+  if (selected.length !== 1) throw new RangeError("Select exactly one occurrence to trace.")
+  const { nodes } = scene.snapshot()
+  const byKey = new Map(nodes.map((node) => [node.stableKey, node]))
+  const node = byKey.get(selected[0]?.stableKey ?? "")
+  if (!node) throw new RangeError("Missing occurrence.")
+  const ancestors = []
+  let current = node.parent
+  while (current) {
+    const parent = byKey.get(current)
+    if (!parent) throw new RangeError("Missing parent occurrence.")
+    const { stableKey, tag, href, localToMm, source: location } = parent
+    ancestors.push({ stableKey, tag, href, localToMm, source: location })
+    current = parent.parent
+  }
+  const key = node.strokeWidthParam
+  const binding =
+    key && source && Object.hasOwn(source.schema, key)
+      ? { param: key, declaration: source.schema[key], value: source.selection.params[key] }
+      : undefined
+  return { node, ancestors: ancestors.toReversed(), binding }
+}
+
+function queryScene(scene: Scene, query: string, source?: Prepared): unknown {
   const call = /^([a-z]+)\(([^()]*)\)$/.exec(query)
   if (!call) return scene.select(query)
   const args = call[2]?.split(",").map((token) => token.trim()) ?? []
   const [selector, second, third] = args
   if (!selector || args.length > 3 || args.includes("")) throw new TypeError("Invalid predicate arguments.")
   switch (call[1]) {
+    case "trace":
+      if (!second) return trace(scene, selector, source)
+      break
+    case "anchors":
+      if (!second)
+        return scene
+          .subtree(selector)
+          .filter((node) => node.id)
+          .map((node) => node.stableKey)
+      break
+    case "nodes":
+      if (!second) return scene.subtree(selector)
+      break
+    case "unresolved":
+      if (!second) return unresolved(scene.subtree(selector))
+      break
     case "distance":
       if (second && (third === undefined || third === "centerline" || third === "ink"))
         return scene.distance(selector, second, third)
@@ -33,10 +97,7 @@ function queryScene(scene: Scene, query: string): unknown {
         return scene.pitch(selector, second)
       break
     case "aligned":
-      if (
-        (second === "x" || second === "y") &&
-        (third === undefined || /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(third))
-      )
+      if ((second === "x" || second === "y") && (third === undefined || Number.isFinite(numeric(third))))
         return scene.aligned(selector, second, third === undefined ? undefined : Number(third))
       break
     case "recover":
@@ -92,14 +153,16 @@ export async function inspect(options: Options, moyoVersion: string, selected?: 
       throw new Failure("invalid-query", detail(error))
     }
   }
-  const { tree, provenance, files } = /\.svg$/i.test(options.input)
+  const input = /\.svg$/i.test(options.input)
     ? await (await import("./derender.js")).reopen(options)
     : await prepare(options, moyoVersion, selected)
+  const { tree, provenance, files } = input
+  const source = "selection" in input ? input : undefined
   const scene = inspectScene(tree)
+  const sourceSha256 = async () =>
+    provenance?.sourceSha256 ?? (await hash(Array.from(files, ([file, digest]) => [basename(file), digest])))
   if (query === "snapshot") {
-    const fingerprints = provenance ?? {
-      sourceSha256: await hash(Array.from(files, ([file, digest]) => [basename(file), digest])),
-    }
+    const fingerprints = provenance ?? { sourceSha256: await sourceSha256() }
     try {
       const snapshot = scene.snapshot(fingerprints)
       if (!output) return { snapshot, provenance }
@@ -122,27 +185,45 @@ export async function inspect(options: Options, moyoVersion: string, selected?: 
       case "meta":
         result = { canvas, provenance }
         break
+      case "findings":
+        result = assessment(source, scene)
+        break
+      case "unresolved":
+        result = unresolved(nodes)
+        break
       case "nodes":
         result = nodes
         break
       case "anchors":
-        result = nodes.filter((n) => n.id).map((n) => n.stableKey)
+        result = anchors(nodes)
         break
       case "brief": {
         const { unit, origin, trim, inner, bleed } = canvas
+        const { findings, uncertifiedChecks } = assessment(source, scene)
         result = {
+          input: options.input,
+          ...(provenance && "matrix" in provenance && { variantId: provenance.variantId }),
+          sourceSha256: await sourceSha256(),
+          inputsSha256: provenance?.inputsSha256,
           canvas: { unit, scale: canvas.scale, origin, trim, inner, bleed },
           nodes: nodes.length,
           anchors: nodes.filter((n) => n.id).length,
           bboxKind: nodes[0]?.bboxKind,
-          unresolved: nodes.filter((n) => n.bboxKind.geometry === "unknown").map((n) => n.stableKey),
+          unresolved: unresolved(nodes).length,
+          findings: {
+            total: findings.length,
+            failed: findings.filter((f) => f.status === "fail").length,
+            unresolved: findings.filter((f) => f.status === "needs-dom").length,
+            uncertified: uncertifiedChecks?.length ?? 0,
+          },
         }
         break
       }
       default:
-        result = queryScene(scene, query)
+        result = queryScene(scene, query, source)
     }
   } catch (error) {
+    if (error instanceof Failure) throw error
     throw new Failure("invalid-query", detail(error))
   }
   return report(result, files)

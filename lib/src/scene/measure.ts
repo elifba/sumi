@@ -87,6 +87,7 @@ export type Scene = Readonly<{
   }>[]
   snapshot: (fingerprints?: Fingerprints) => SceneSnapshot
   select: (selector: Selection) => SceneNode[]
+  subtree: (selector: Selection) => SceneNode[]
   distance: (a: string, b: string, basis?: "centerline" | "ink") => Pair<{ distanceMm: number | null | "needs-dom" }>[]
   contains: (a: string, b: string) => Pair<{ contains: boolean | "needs-dom" }>[]
   occluded: (a: string, b?: string) => Pair<{ occluded: boolean | "needs-dom" }>[]
@@ -614,6 +615,20 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     snapshot: (fingerprints = {}) => snapshot(sheet, placements, fingerprints),
     nodes,
     select,
+    subtree(selector) {
+      const result: SceneNode[] = []
+      let end = 0
+      for (const node of select(selector)) {
+        const part = parts.get(node)
+        if (!part || part.order <= end) continue
+        for (let i = part.order - 1; i < part.last; i++) {
+          const member = nodes[i]
+          if (member) result.push(member)
+        }
+        end = part.last
+      }
+      return result
+    },
     inventory: () => inventory(marks, document, clearance(document.inkBboxMm, canvas.trim)),
     ink: () =>
       marks.map(({ stableKey, filled, inkClipped, width, scale, painted }) => ({

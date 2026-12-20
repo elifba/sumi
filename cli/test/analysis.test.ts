@@ -69,3 +69,67 @@ test("Static SVG recovery reports observations without selecting a rule", (t) =>
   const occlusion = run("inspect", "row.svg", "occluded(#a,#cover)")
   assert.deepEqual(JSON.parse(occlusion.stdout).result, [{ a: "#a", b: "#cover", occluded: true }])
 })
+
+test("Brief keeps unknown geometry bounded and scopes follow-up queries to real descendants", (t) => {
+  const { run, write } = setup(t)
+  write(
+    "chart.tsx",
+    `export default <SVG canvas={Canvas(Paper.a4)}>
+    <g id="labels"><Repeat n={80}>{i=><text id={"key-"+i}>{i}</text>}</Repeat></g>
+    <text id="other">Unrelated</text>
+  </SVG>`,
+  )
+  const inspect = (query: string) => {
+    const result = run("inspect", "chart.tsx", query)
+    assert.equal(result.status, 0, result.stderr)
+    return JSON.parse(result.stdout).result
+  }
+  const brief = inspect("brief")
+  assert.equal(brief.unresolved, 83)
+  assert.equal(brief.sourceSha256, JSON.parse(run("inspect", "chart.tsx", "snapshot").stdout).snapshot.sourceSha256)
+  assert.equal(inspect("unresolved").length, 83)
+  assert.equal(inspect("unresolved(#labels)").length, 81)
+  assert.equal(inspect("nodes(#labels)").at(-1).id, "key-79")
+  assert.equal(inspect("nodes(#*)").length, 82)
+  assert.deepEqual(inspect("anchors"), ["#labels", { first: "#key-0", last: "#key-79", count: 80 }, "#other"])
+  assert.equal(inspect("anchors(#labels)").length, 81)
+})
+
+test("A Finding leads to a declared geometric binding and an isolated trial", (t) => {
+  const { run, write, read } = setup(t)
+  write(
+    "board.tsx",
+    read("copperplate.tsx").replace(
+      "  params: {",
+      `  checks:[{
+    id:"width",scope:"scene",title:"Frame width",
+    run({params}){return {status:params.frameWidth>0.6?"fail":"pass",targets:["#frame"],detail:"Maximum width.",measured:{unit:"mm",value:params.frameWidth}}}
+  }],
+  params: {`,
+    ),
+  )
+  const inspect = (query: string, ...args: string[]) => {
+    const report = run("inspect", "board.tsx", query, ...args)
+    assert.equal(report.status, 0, report.stderr)
+    return JSON.parse(report.stdout).result
+  }
+  const [trial] = inspect("sensitivity(frameWidth)")
+  assert.equal(trial.newFailures[0].checkId, "width")
+  assert.equal(trial.geometryChanged, true)
+  const override = "--set=frameWidth=0.8"
+  assert.equal(inspect("brief", override).findings.failed, 1)
+  const [finding] = inspect("findings", override).findings
+  const { node, binding } = inspect("trace(" + finding.targets[0] + ")", override)
+  assert.equal(node.strokeWidthLocked, true)
+  assert.equal(node.strokeWidthMm, 0.8)
+  assert.match(node.source.fileName, /board.tsx$/)
+  assert.equal(binding.param, "frameWidth")
+  assert.equal(binding.value, 0.8)
+  assert.deepEqual(binding.declaration.range, [0.1, 1.2])
+  const placed = inspect("trace(#slant-row-2/#slant-row/path[0])")
+  assert.equal(placed.ancestors.at(-2).href, "#slant-row")
+  assert.equal(placed.node.localToMm[5], 30)
+  assert.equal(placed.binding, undefined)
+  assert.equal(run("inspect", "board.tsx", "trace(.slant)").status, 2)
+  assert.equal(inspect("brief").findings.failed, 0)
+})

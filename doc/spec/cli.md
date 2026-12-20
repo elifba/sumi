@@ -177,7 +177,22 @@ millimeters), and `snapshot` (full-precision `SceneSnapshot` `moyo.scene/1` pair
 available).
 
 For a single document, `inspect INPUT meta` includes the [coordinate transforms](drawing.md#canvas-paper-and-margin) in
-`canvas`. The `brief` summary includes the unit, scale, origin, and positioned boxes.
+`canvas`. The `brief` summary identifies the input, selected cell when applicable, source and input fingerprints, unit,
+scale, origin, and positioned boxes. Use the section names below to expand its counts.
+
+- `nodes` returns the full list. `nodes(#Guides)` returns matching occurrences and their descendants in document order,
+  once per occurrence. Named descendants can have independent IDs.
+- `anchors` returns named occurrence keys. Consecutive numbered keys form a record with `first`, `last`, and `count`.
+  This summarizes names only. Use `anchors(#Guides)` for the individual keys in a subtree.
+- `unresolved` lists keys with an unknown geometry, stroke, or ink bound. Use `unresolved(#Guides)` to narrow the list.
+- `findings` returns the declared Checks and their results. The summary counts evaluated, failed, unresolved and
+  uncertified Checks. Only scene Checks from the Drawing and its declared Policy run here. Use `verify` to apply
+  external requirements and `verify --matrix` to certify whole-set Checks.
+
+Pass one target from a Finding to `trace(#frame)` to get its snapshot node and ancestor chain. These include placement
+references, transforms, physical measurements and available source locations. Select exactly one occurrence. If a
+geometric stroke names a declared Param, `binding` reports its name, declaration and effective value. A locked stroke
+cannot be changed through Style. Use the Param for a trial edit.
 
 `inspect INPUT matrix` reports the Matrix `kind`, pre-exclusion cell `limit`, `axes`, `rules` with their `targets`, and
 `cells` in expansion order. Each cell lists the original `row`, `variantId`, and `renderOrderIndex`. Include
@@ -218,10 +233,13 @@ fixed count or pitch to the author.
 For a parametric Drawing, a saved Variant, or each selected Matrix cell, use these queries to compare trial renders with
 the effective input after overrides. Each trial changes one numeric Param and keeps the other values fixed. The result
 lists `param`, `base`, `value`, `geometryChanged`, `styleChanged`, root geometry and ink bounds in millimeters, and
-`bboxKind`. The two change flags compare hashes. They describe observations and cannot establish a binding.
+`bboxKind`. The two change flags compare hashes. They describe observations and cannot establish a binding. Each trial
+lists `newFailures` by comparison with the original failing Finding IDs, `unresolved` Check IDs and any whole-set
+`uncertifiedChecks`. Inspect the baseline with `findings` for pre-existing failures.
 
 - `sensitivity()` advances each variable numeric Param by its declared step. The default step is 1 for integers and 1%
-  of the larger of 1 and the absolute value otherwise. Stop at the upper bound. At that bound, step down instead.
+  of the larger of 1 and the absolute value otherwise. Stop at the upper bound. At that bound, step down instead. Use
+  `sensitivity(frameWidth)` for a single Param.
 - `sweep(nib, 3..6, 0.5)` tests evenly spaced values in ascending order. Include the upper bound if a step reaches it.
   Require a positive step and valid Param values.
 
