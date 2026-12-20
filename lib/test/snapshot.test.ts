@@ -44,6 +44,28 @@ test("A snapshot retains sub-precision motion and locked width before SVG serial
   assert.equal(scene.snapshot().nodes[1]?.style.stroke, "black")
 })
 
+test("Repeated placements inherit paint independently and keep their own coordinates", () => {
+  const { nodes } = inspectScene(
+    evaluate(`<svg width="20mm" height="10mm" viewBox="0 0 20 10">
+      <defs><g id="unit"><circle r="1" cx="2" cy="3"/></g></defs>
+      <g fill="red" opacity="0.5">
+        <use href="#unit"/><use href="#unit" x="4"/>
+        <use href="#unit" x="8" fill="blue"/><use href="#unit" x="12"/>
+      </g>
+    </svg>`),
+  ).snapshot()
+  const dots = nodes.filter((node) => node.tag === "circle")
+  assert.deepEqual(
+    dots.map((node) => node.style.fill),
+    ["red", "red", "blue", "red"],
+  )
+  assert.deepEqual(
+    dots.map((node) => node.geometryBboxMm?.x),
+    [1, 5, 9, 13],
+  )
+  assert.ok(dots.every((node) => node.style.opacity === undefined))
+})
+
 test("Reusable paths keep document-space control points, arc axes, subpaths and inherited paint", () => {
   const scene = inspectScene(
     evaluate(`<svg width="20mm" height="10mm" viewBox="0 0 10 5">

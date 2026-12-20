@@ -17,9 +17,11 @@ function alpha(color: string): number | undefined {
 
 export function opacity(paint: Appearance, channel: "fill" | "stroke"): number | undefined {
   const color = paint[channel] ?? (channel === "fill" ? "black" : "none")
-  const amount = Number(paint[channel + "-opacity"] ?? 1)
+  if (color === "none" || color === "transparent") return 0
+  const amount = Number(paint[channel === "fill" ? "fill-opacity" : "stroke-opacity"] ?? 1)
   if (amount <= 0) return 0
-  const value = alpha((color.toLowerCase() === "currentcolor" ? (paint.color ?? "black") : color).toLowerCase())
+  const lower = color.toLowerCase()
+  const value = alpha(lower === "currentcolor" ? (paint.color ?? "black").toLowerCase() : lower)
   if (value !== undefined) return Math.max(0, Math.min(1, value)) * Math.min(1, amount)
 }
 
@@ -35,19 +37,31 @@ export function inheritance(root: Occurrence): Map<Occurrence, Appearance> {
 }
 
 export function appearance(node: Occurrence, parent: Appearance): Appearance {
-  const {
-    display: _display,
-    opacity: _opacity,
-    overflow: _overflow,
-    mask: _mask,
-    "clip-path": _clip,
-    ...inherited
-  } = parent
-  const result: Appearance = inherited
+  let result: Appearance | undefined
+  if (
+    parent.display !== undefined ||
+    parent.opacity !== undefined ||
+    parent.overflow !== undefined ||
+    parent.mask !== undefined ||
+    parent["clip-path"] !== undefined
+  ) {
+    const {
+      display: _display,
+      opacity: _opacity,
+      overflow: _overflow,
+      mask: _mask,
+      "clip-path": _clip,
+      ...inherited
+    } = parent
+    result = inherited
+  }
   for (const key in node.attrs) {
     if (!Object.hasOwn(presentation, key) || !Object.hasOwn(node.attrs, key)) continue
     const value = node.attrs[key]
-    if (value !== undefined) result[key] = value
+    if (value === undefined) continue
+    result ??= { ...parent }
+    result[key] = value
   }
-  return Object.assign(result, node.css)
+  if (Object.keys(node.css).length) return Object.assign(result ?? { ...parent }, node.css)
+  return result ?? parent
 }

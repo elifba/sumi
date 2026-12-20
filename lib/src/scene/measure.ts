@@ -102,12 +102,15 @@ export type Scene = Readonly<{
   ) => (number | null | "needs-dom")[]
 }>
 
-function ellipseBounds({ center, rx, ry }: Ellipse, map: Affine): Rect {
+function ellipseBounds({ center, rx, ry }: Ellipse, map: Affine, p = apply(map, center)): Rect {
   const [a, b, c, d] = map
-  const p = apply(map, center)
-  const dx = Math.hypot(a * rx, c * ry),
-    dy = Math.hypot(b * rx, d * ry)
+  const dx = c === 0 ? Math.abs(a * rx) : Math.hypot(a * rx, c * ry),
+    dy = b === 0 ? Math.abs(d * ry) : Math.hypot(b * rx, d * ry)
   return { x: p.x - dx, y: p.y - dy, width: 2 * dx, height: 2 * dy }
+}
+
+function radial(value: unknown, view: Viewport): number {
+  return typeof value === "number" ? value : local(value, Math.hypot(view.width, view.height) / Math.SQRT2)
 }
 
 function effectiveClip(clip: Rect | boolean, box: Box | null): Rect | boolean {
@@ -191,12 +194,23 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
   const marks: Mark[] = []
   let inherited: Map<Occurrence, Appearance> | undefined
   const dashBudget = { remaining: 200000 }
+  const styles = new Map<Occurrence, { parent: Appearance; paint: Appearance }>()
+  function resolvePaint(node: Occurrence, parent: Appearance, instance: boolean) {
+    const cached = instance && styles.get(node)
+    if (cached && cached.parent === parent) return cached.paint
+    let paint = appearance(node, parent)
+    if (paint === parent && (node.strokeWidth !== undefined || node.dash)) paint = { ...parent }
+    if (node.strokeWidth !== undefined) paint["stroke-width"] = String(node.strokeWidth)
+    if (node.dash) paint["stroke-dasharray"] = node.dash.join(" ")
+    if (instance) styles.set(node, { parent, paint })
+    return paint
+  }
   function visit(
     node: Occurrence,
     prefix: string,
     parentKey: string | null,
     parentView: Viewport,
-    parent: Record<string, string>,
+    parent: Appearance,
     hidden = false,
     clipped: boolean | Rect = false,
     use?: Occurrence,
@@ -209,9 +223,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     const [a, b, c, d] = map
     const scale = b === 0 ? Math.abs(a) : Math.hypot(a, b)
     const uniform = scale === (c === 0 ? Math.abs(d) : Math.hypot(c, d)) && a * c + b * d === 0
-    const paint = appearance(node, parent)
-    if (node.strokeWidth !== undefined) paint["stroke-width"] = String(node.strokeWidth)
-    if (node.dash) paint["stroke-dasharray"] = node.dash.join(" ")
+    const paint = resolvePaint(node, parent, !!prefix)
     if (Number(paint.opacity ?? 1) < 1) layer = nodes.length + 1
     hidden ||= paint.display === "none" || Number(paint.opacity) <= 0
     const mask = node.css.mask ?? attrs.mask,
@@ -253,8 +265,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     const size = (key: string, span: number) => local(original.attrs[key] ?? 0, span)
     const x = (key: string) => size(key, view.width)
     const y = (key: string) => size(key, view.height)
-    const diagonal = Math.hypot(view.width, view.height) / Math.SQRT2
-    const weight = local(paint["stroke-width"] ?? 1, diagonal) * scale
+    const weight = radial(paint["stroke-width"] ?? 1, view) * scale
     const strokeOpacity = opacity(paint, "stroke")
     const outlined = strokeOpacity !== 0
     const width = outlined ? weight : 0
@@ -387,7 +398,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           if (!attrs.rx && !attrs.ry && a * d !== b * c) shape = polygon(corners)
           if ((a * b || c * d) && (attrs.rx || attrs.ry)) record.bboxKind.geometry = "unknown"
         } else {
-          const radius = size("r", diagonal)
+          const radius = radial(original.attrs.r ?? 0, view)
           const rx = tag === "circle" ? radius : x("rx"),
             ry = tag === "circle" ? radius : y("ry")
           const localCenter = { x: x("cx"), y: y("cy") }
@@ -400,7 +411,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           if (!(rx > 0 && ry > 0)) return record
           const oval = { center: localCenter, rx, ry }
           ellipse = oval
-          const box = ellipseBounds(oval, map)
+          const box = ellipseBounds(oval, map, center)
           record.geometryBboxMm = { x: box.x, y: box.y, w: box.width, h: box.height }
           if (uniform && rx === ry && box.width > 0) shape = { center, radius: box.width / 2 }
           else
