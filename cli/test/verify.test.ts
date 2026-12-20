@@ -242,3 +242,23 @@ test("Copperplate exposes the same coincident cuts under print and plotter revie
     )
   }
 })
+
+test("Failure counts use original Matrix axes and include successful peers", (t) => {
+  const { run, write, read } = setup(t)
+  write(
+    "tiles.tsx",
+    `export default matrix({
+    params:{x:param.mm(1),y:param.mm(1)}, axes:{x:[1,9],y:[1,2]},
+    render({x,y}){return <SVG canvas={Canvas({width:10,height:10})}><rect x={x} y={y} width={2} height={1}/></SVG>}
+  })`,
+  )
+  const result = run("verify", "tiles.tsx", "--matrix", "--policy=print", "--jsonl", "--output=report.json")
+  assert.equal(result.status, 4, result.stderr)
+  const { summary } = JSON.parse(read("report.json"))
+  assert.deepEqual(summary.byAxis, [
+    { axis: "x", value: 9, failed: 2, total: 2 },
+    { axis: "y", value: 1, failed: 1, total: 2 },
+    { axis: "y", value: 2, failed: 1, total: 2 },
+  ])
+  assert.deepEqual(JSON.parse(result.stdout.trim().split("\n").at(-1) ?? "").byAxis, summary.byAxis)
+})

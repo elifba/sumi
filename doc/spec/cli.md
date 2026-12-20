@@ -284,7 +284,10 @@ cells carry `patched: false` and omit `variant`. If all required Checks can run 
 `verify INPUT --variant ID --fix --output FILE.json` to save its repair. `verify` never modifies `.tsx` source files in
 place.
 
-Basic `--matrix` verification ships in Phase 1. Axis-clustered failure summaries wait for Phase 2.
+When a cell fails, `verify --matrix` includes `summary.byAxis` in JSON and the same `byAxis` list in the JSON Lines
+summary. Group completed cells by each original Axis value in expansion order. Each group with a failure reports `axis`,
+`value`, `failed`, and `total`. Count a failed cell once per Axis after any repair. Keep whole-set Findings separate.
+Overrides do not change the original groups.
 
 ### `diff`
 

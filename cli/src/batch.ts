@@ -42,8 +42,10 @@ export async function execute(command: "render" | "inspect" | "verify" | "diff",
   if (!isMatrix(definition)) throw new Failure("invalid-input", "Expected a Matrix.")
   const controller = new AbortController()
   let selections: Selected[]
+  let expansion
   try {
-    selections = definition.expand().cells.map((cell) => ({
+    expansion = definition.expand()
+    selections = expansion.cells.map((cell) => ({
       cell,
       files,
       selection: select(cell, options),
@@ -57,6 +59,7 @@ export async function execute(command: "render" | "inspect" | "verify" | "diff",
     command === "verify"
       ? await (await import("./command/verify.js")).verification(options, version, selections)
       : undefined
+  const matrix = audit ? { axes: Object.keys(expansion.axes), cells: expansion.cells } : undefined
   const sources = audit ? new Map([...files, ...audit.files]) : files
   const pair = command === "diff" ? (await import("./command/diff.js")).sequence(options, version) : undefined
   if (output && command !== "render") preflight(output, overwrite, sources)
@@ -113,16 +116,17 @@ export async function execute(command: "render" | "inspect" | "verify" | "diff",
         options.fix
           ? { patched: !cancelled && !!fixed?.patched, ...(fixed?.rejection && { rejection: fixed.rejection }) }
           : undefined,
+        matrix,
       )
     } catch (error) {
-      if (error instanceof Failure) return aggregate(command, items, error)
+      if (error instanceof Failure) return aggregate(command, items, error, [], undefined, matrix)
       throw error
     }
     if (output && ((batch.ok && command === "inspect") || ((audit || pair) && [0, 3, 4, 5].includes(batch.exitCode)))) {
       try {
         install(output, JSON.stringify(batch) + "\n", overwrite, sources)
       } catch (error) {
-        if (error instanceof Failure) return aggregate(command, items, error, batch.setFindings)
+        if (error instanceof Failure) return aggregate(command, items, error, batch.setFindings, undefined, matrix)
         throw error
       }
     }

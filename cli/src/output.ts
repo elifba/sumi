@@ -15,7 +15,8 @@ import {
 import { dirname, join } from "node:path"
 import { Failure, detail } from "./error.js"
 import type { Sources } from "./loader/resolve.js"
-import type { Finding } from "moyo/matrix"
+import { canonical } from "#codec"
+import type { Cell, Finding } from "moyo/matrix"
 
 function script(path: string): boolean {
   if (/\.(?:tsx?|m?js)$/i.test(path)) return true
@@ -99,12 +100,29 @@ export type Item = Omit<ReturnType<typeof response>, "command"> & { index: numbe
     | { variantId: string }
     | { a: string; b: string }
   )
+function clusters(items: Item[], axes: readonly string[], cells: readonly Cell[]) {
+  return axes.flatMap((axis) => {
+    const groups = new Map<string, { axis: string; value: Cell["row"][string]; failed: number; total: number }>()
+    for (const item of items) {
+      const value = cells[item.index]?.row[axis]
+      if (value === undefined) continue
+      const key = canonical(value)
+      const group = groups.get(key) ?? { axis, value, failed: 0, total: 0 }
+      group.total++
+      if (!item.ok) group.failed++
+      groups.set(key, group)
+    }
+    return [...groups.values()].filter((group) => group.failed)
+  })
+}
+
 export function aggregate(
   command: string,
   items: Item[],
   error?: Failure,
   setFindings: readonly Finding[] = [],
   patch?: { patched: boolean; rejection?: string },
+  matrix?: { axes: readonly string[]; cells: readonly Cell[] },
 ) {
   const failed = items.filter((item) => !item.ok).length
   const setFailed = setFindings.filter((item) => item.status === "fail").length
@@ -128,6 +146,7 @@ export function aggregate(
       failed,
       exitCode,
       ...(command === "verify" && { setFailed, setIncomplete }),
+      ...(matrix && failed > 0 && { byAxis: clusters(items, matrix.axes, matrix.cells) }),
     },
   }
 }
