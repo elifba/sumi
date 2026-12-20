@@ -11,6 +11,7 @@ Read [the Moyo specification](doc/spec.md), [the dictionary](DICT.md), and the c
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | Canonical terms and avoided synonyms                                                                                                                      | [Dictionary](DICT.md)                          |
 | Module layout, package subpaths, naming conventions, and top-level boundaries                                                                             | [Moyo specification](doc/spec.md)              |
+| Next authoring API, including callable Drawings, Prelude inputs, placement, and script entries                                                            | [Authoring](doc/spec/authoring.md)             |
 | TSX runtime, `VNode`, IDs, W3C SVG vocabulary and `PreRender`, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` | [Drawing specification](doc/spec/drawing.md)   |
 | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant`, `Matrix`, `Axis`, and `Rule`                                                             | [Matrix specification](doc/spec/matrix.md)     |
 | `Scene`, `Policy`, `Check`, `Finding`, `Lock`, `SemanticDiff`, `<Handle />`, and wire packets                                                             | [Protocol specification](doc/spec/protocol.md) |

@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Dictionary
@@ -29,8 +29,8 @@ Validation rule, lint rule
 **Dialect** A specialized `Extension` that adds XML namespaces, permitted element or attribute grammar, and optional
 root metadata (such as `inkscape` or `rdf`) to pure W3C SVG.
 
-**Drawing** A loadable module with one default entry, either a static SVG document or a parametric `drawing(...)`
-definition. Authors can share named Components and helpers in the same module. _Avoid_: Template, sheet
+**Drawing** The default entry of a drawing file, either a static SVG document or a parametric definition that produces
+one. Authors can share named Components and helpers in the same file. _Avoid_: Template, sheet
 
 **Extension** A stateless document pipeline hook passed explicitly to `core` (such as a post-normalize transform, lint
 pass, or XML `Dialect`) with zero global registry. _Avoid_: Mixture, plugin

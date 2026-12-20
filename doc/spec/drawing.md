@@ -8,7 +8,8 @@ updated: 2026-12-20
 
 This document specifies the `core`, `geometry`, `canvas`, `extension`, `component`, `derender`, and `export` boundaries
 for a pure 2D SVG `Drawing`. Parametric `Variant` definitions and multi-variant `Matrix` expansion live in the
-[Matrix specification](matrix.md).
+[Matrix specification](matrix.md). For the next API, see [Drawing authoring](authoring.md), including
+[repetition](authoring.md#reuse-and-repetition) and [placement](authoring.md#placement-and-transforms).
 
 - [Ownership and boundaries](#ownership-and-boundaries)
 - [Authoring in TSX](#authoring-in-tsx)

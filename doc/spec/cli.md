@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-17
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # CLI specification
@@ -9,7 +9,8 @@ updated: 2026-12-19
 This document specifies the `moyo` command-line executable (`cli/`), the `run` script runner, and the stateless stdio
 MCP adapter (`mcp`). Top-level boundaries and naming live in the [Moyo specification](../spec.md). Core SVG rules live
 in the [Drawing specification](drawing.md). Variation models live in the [Matrix specification](matrix.md). Measurement,
-verification, `Lock`, `SemanticDiff`, and wire payloads live in the [Protocol specification](protocol.md).
+verification, `Lock`, `SemanticDiff`, and wire payloads live in the [Protocol specification](protocol.md). For the next
+API, see [entry files](authoring.md#entry-files) and [named Style edits](authoring.md#named-style).
 
 - [Commands](#commands)
 - [Invocation and input kinds](#invocation-and-input-kinds)

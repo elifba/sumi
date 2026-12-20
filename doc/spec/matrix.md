@@ -1,14 +1,15 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Matrix specification
 
 This document specifies parameterized `Drawing` authoring, `Params` versus `Style` hashes, portable `Variant` files,
 `Matrix` expansion models, `Axis` semantics, and `Rule` definitions. Client protocols, inspection, and `SemanticDiff`
-live in the [Protocol specification](protocol.md).
+live in the [Protocol specification](protocol.md). For the next API, see [callable Drawings](authoring.md#one-svg-root),
+[editable inputs](authoring.md#editable-inputs), and [named Style](authoring.md#named-style).
 
 - [Ownership and boundaries](#ownership-and-boundaries)
 - [Parametric Drawing contract](#parametric-drawing-contract)

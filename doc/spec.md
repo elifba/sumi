@@ -11,13 +11,14 @@ Moyo is a public Zero-React TypeScript and TSX engine for deterministic 2D param
 
 Read this overview for module boundaries and canonical vocabulary. Then read the specification owner for each subsystem.
 
-| Document                     | Owns                                                                                                                                                |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Dictionary](../DICT.md)     | Canonical terms and avoided synonyms across `moyo`                                                                                                  |
-| [Drawing](spec/drawing.md)   | TSX runtime, `VNode` tree, structural IDs, W3C standard, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` |
-| [Matrix](spec/matrix.md)     | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant` portability, `Matrix` expansion models, `Axis`, and `Rule`                          |
-| [Protocol](spec/protocol.md) | `Scene` and `SceneSnapshot`, `Policy` and `Finding`, `Lock`, `SemanticDiff`, `Handle`, and `FeedbackPacket`                                         |
-| [CLI](spec/cli.md)           | Command syntax, `run` shebang mode, `cli/` layout, JSON and JSON Lines output, exit codes, file writes, loaders, and MCP                            |
+| Document                       | Owns                                                                                                                                                |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Dictionary](../DICT.md)       | Canonical terms and avoided synonyms across `moyo`                                                                                                  |
+| [Authoring](spec/authoring.md) | Accepted design for the next Drawing API, from source files to SVG documents                                                                        |
+| [Drawing](spec/drawing.md)     | TSX runtime, `VNode` tree, structural IDs, W3C standard, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` |
+| [Matrix](spec/matrix.md)       | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant` portability, `Matrix` expansion models, `Axis`, and `Rule`                          |
+| [Protocol](spec/protocol.md)   | `Scene` and `SceneSnapshot`, `Policy` and `Finding`, `Lock`, `SemanticDiff`, `Handle`, and `FeedbackPacket`                                         |
+| [CLI](spec/cli.md)             | Command syntax, `run` shebang mode, `cli/` layout, JSON and JSON Lines output, exit codes, file writes, loaders, and MCP                            |
 
 ## Core design boundaries
 
