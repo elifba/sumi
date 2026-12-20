@@ -29,6 +29,9 @@ Validation rule, lint rule
 **Dialect** A specialized `Extension` that adds XML namespaces, permitted element or attribute grammar, and optional
 root metadata (such as `inkscape` or `rdf`) to pure W3C SVG.
 
+**doc** Author-provided text that explains design intent, terminology or editing constraints for a file, group or
+element. The SVG source spelling is `_:doc`.
+
 **Drawing** The default entry of a drawing file, either a static SVG document or a parametric definition that produces
 one. Authors can share named Components and helpers in the same file. _Avoid_: Template, sheet
 
