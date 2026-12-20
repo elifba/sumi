@@ -11,10 +11,10 @@ function qualified(key: string): string {
 }
 export function attributeOrder(attrs: Readonly<Record<string, unknown>>, imported: boolean): string[] {
   const keys = Object.keys(attrs)
-  const namespaces: string[] = []
+  const priority: string[] = []
   const rest: string[] = []
   for (const key of keys) {
-    if (key.startsWith("xmlns:")) namespaces.push(key)
+    if (key.startsWith("xmlns:")) priority.push(key)
     else if (key !== "xmlns" && key !== "id" && key !== "href" && key !== "xlink:href" && key !== "class")
       rest.push(key)
   }
@@ -23,7 +23,7 @@ export function attributeOrder(attrs: Readonly<Record<string, unknown>>, importe
       return qualified(a) < qualified(b) ? -1 : qualified(a) > qualified(b) ? 1 : 0
     })
   if (rest.length === keys.length) return rest
-  const priority = namespaces.sort()
+  priority.sort()
   if (Object.hasOwn(attrs, "xmlns")) priority.unshift("xmlns")
   for (const key of ["id", "href", "xlink:href", "class"]) if (Object.hasOwn(attrs, key)) priority.push(key)
   return priority.concat(rest)
