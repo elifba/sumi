@@ -92,6 +92,20 @@ test("Mixed XML content, zero, namespaces, scoped selectors and ordered styles",
   assert.deepEqual(preRender(doc).ids.get("copy")?.meta.source, source)
 })
 
+test("A group combines fillability from a shape and a local use", () => {
+  const shape = jsx("line", { id: "bar", x2: 3 })
+  const root = SVG({
+    canvas,
+    children: [
+      jsx("defs", { children: shape }),
+      jsx("g", { id: "both", children: [jsx("rect", { width: 2, height: 2 }), jsx("use", { href: "#bar" })] }),
+    ],
+  })
+  const tree = preRender(root)
+  assert.equal(tree.ids.get("bar")?.meta.fillable, false)
+  assert.equal(tree.ids.get("both")?.meta.fillable, "mixed")
+})
+
 test("Validation runs before public serialization", () => {
   const circle = jsx("circle", { id: "dot" })
   for (const child of [

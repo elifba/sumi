@@ -88,7 +88,10 @@ function format(tag: Tag, key: string, value: unknown, scope: string[], precisio
   if (!kind) throw new TypeError(`Unknown attribute ${key} on <${tag}>.`)
   if (kind === "length") {
     const text = length(value, precision)
-    if (["width", "height", "r", "rx", "ry", "stroke-width"].includes(key) && parseFloat(String(value)) < 0)
+    if (
+      ["width", "height", "r", "rx", "ry", "stroke-width"].includes(key) &&
+      (typeof value === "number" ? value : parseFloat(String(value))) < 0
+    )
       throw new RangeError(`Negative ${key}.`)
     return text
   }
@@ -147,47 +150,48 @@ function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
     }
     active.add(node)
     const { tag, attrs, children } = node
-    const fills = new Set<boolean | "mixed">()
-    if (node.path) fills.add(node.path.closed)
-    if (["rect", "circle", "ellipse", "polygon"].includes(tag)) fills.add(true)
-    if (["line", "polyline"].includes(tag)) fills.add(false)
+    let fillable: NodeMeta["fillable"] = node.path?.closed
+    if (["rect", "circle", "ellipse", "polygon"].includes(tag)) fillable = true
+    if (["line", "polyline"].includes(tag)) fillable = false
+    function include(value: boolean | "mixed") {
+      fillable = fillable === undefined || fillable === value ? value : "mixed"
+    }
     for (const child of children) {
       if (child.kind !== "element") continue
       follow(child)
       if (!["defs", "mask", "symbol", "clipPath"].includes(child.tag) && child.meta.fillable !== undefined)
-        fills.add(child.meta.fillable)
+        include(child.meta.fillable)
     }
     const href = attrs.href ?? attrs["xlink:href"]
     if (tag === "textPath" && !href) throw new TypeError("Missing text path.")
     if (tag === "use" && !href) throw new TypeError("Missing use reference.")
     const mask = (node.css.mask ?? attrs.mask)?.slice(4, -1)
     const clip = (node.css["clip-path"] ?? attrs["clip-path"])?.slice(4, -1)
-    const paints = [attrs.fill, attrs.stroke].filter((v) => v?.startsWith("url(#")).map((v) => v?.slice(4, -1))
-    for (const ref of new Set([
-      ...paints,
-      attrs.href,
-      attrs["xlink:href"],
-      mask,
-      clip,
-      ...(imported.get(node.original)?.references ?? []),
-    ])) {
-      if (!ref) continue
+    const fill = attrs.fill?.startsWith("url(#") ? attrs.fill.slice(4, -1) : undefined
+    const stroke = attrs.stroke?.startsWith("url(#") ? attrs.stroke.slice(4, -1) : undefined
+    const extra = imported.get(node.original)?.references
+    if (fill || stroke || mask || clip || extra?.length || attrs["xlink:href"]) {
+      for (const ref of new Set([fill, stroke, attrs.href, attrs["xlink:href"], mask, clip, ...(extra ?? [])])) {
+        if (ref) reference(ref)
+      }
+    } else if (href) reference(href)
+    function reference(ref: string) {
       const target = ids.get(ref.slice(1))
       if (!target) throw new TypeError(`Unresolved reference ${ref}.`)
-      if (paints.includes(ref) && !["radialGradient", "linearGradient", "pattern"].includes(target.tag))
+      if ((ref === fill || ref === stroke) && !["radialGradient", "linearGradient", "pattern"].includes(target.tag))
         throw new TypeError("Expected a paint server.")
       if (tag === "textPath" && ref === href && target.tag !== "path") throw new TypeError("Expected a text path.")
       if (ref === mask && target.tag !== "mask") throw new TypeError("Expected a mask.")
       if (ref === clip && target.tag !== "clipPath") throw new TypeError("Expected a clipPath.")
       follow(target)
       if (ref === href && target.meta.strokeWidthLocked) inheritLock(node, target.meta)
-      if (ref === href && target.meta.fillable !== undefined) fills.add(target.meta.fillable)
+      if (ref === href && target.meta.fillable !== undefined) include(target.meta.fillable)
     }
-    const [fillable] = fills
-    if (fillable !== undefined) node.meta = { ...node.meta, fillable: fills.size > 1 ? "mixed" : fillable }
+    if (fillable !== undefined) node.meta = { ...node.meta, fillable }
     active.delete(node)
-    done.set(node, { count, depth })
-    return { count, depth }
+    const result = { count, depth }
+    done.set(node, result)
+    return result
   }
   visit(root)
 }
@@ -207,12 +211,12 @@ function cascade(root: Occurrence, rules: Rule[]): void {
   const sorted = rules.toSorted((a, b) => specificity(a) - specificity(b))
   function visit(node: Occurrence, parent?: NodeMeta): void {
     if (parent?.strokeWidthLocked && node.attrs["stroke-width"] === undefined) inheritLock(node, parent)
-    const classes = node.attrs.class?.split(/\s+/) ?? []
+    const classes = sorted.length ? node.attrs.class?.split(/\s+/) : undefined
     for (const { selector, strokeWidth, dash, declarations: values } of sorted) {
       if (
         selector === "*" ||
         selector === node.tag ||
-        (selector.startsWith(".") && classes.includes(selector.slice(1))) ||
+        (selector.startsWith(".") && classes?.includes(selector.slice(1))) ||
         (node.attrs.id && selector === "#" + node.attrs.id)
       ) {
         if (node.meta.strokeWidthLocked && values["stroke-width"] !== undefined)
@@ -380,6 +384,7 @@ function normalize(
         ...(bound?.param && { strokeWidthParam: bound.param }),
       },
     }
+    if (!node.children.length) return result
     const counts = new Map<string, number>()
     for (const child of node.children)
       if (child.kind === "element") counts.set(child.tag, (counts.get(child.tag) ?? 0) + 1)

@@ -11,29 +11,34 @@ function qualified(key: string): string {
 }
 export function attributeOrder(attrs: Readonly<Record<string, unknown>>, imported: boolean): string[] {
   const keys = Object.keys(attrs)
-  const priority = [
-    "xmlns",
-    ...keys.filter((key) => key.startsWith("xmlns:")).toSorted(),
-    "id",
-    "href",
-    "xlink:href",
-    "class",
-  ]
-  const rest = keys.filter((key) => !priority.includes(key))
+  const namespaces: string[] = []
+  const rest: string[] = []
+  for (const key of keys) {
+    if (key.startsWith("xmlns:")) namespaces.push(key)
+    else if (key !== "xmlns" && key !== "id" && key !== "href" && key !== "xlink:href" && key !== "class")
+      rest.push(key)
+  }
   if (imported)
     rest.sort((a, b) => {
       return qualified(a) < qualified(b) ? -1 : qualified(a) > qualified(b) ? 1 : 0
     })
-  return [...priority.filter((key) => Object.hasOwn(attrs, key)), ...rest]
+  if (rest.length === keys.length) return rest
+  const priority = namespaces.sort()
+  if (Object.hasOwn(attrs, "xmlns")) priority.unshift("xmlns")
+  for (const key of ["id", "href", "xlink:href", "class"]) if (Object.hasOwn(attrs, key)) priority.push(key)
+  return priority.concat(rest)
 }
 
 function attributes({ attrs, meta }: Occurrence): string[] {
-  return attributeOrder(attrs, meta.origin === "derendered").flatMap((key) => {
-    const value = attrs[key]
-    return value === undefined
-      ? []
-      : [key + '="' + escape(value).replaceAll('"', "&quot;").replaceAll("\n", "&#10;").replaceAll("\t", "&#9;") + '"']
-  })
+  const parts: string[] = []
+  for (const key of attributeOrder(attrs, meta.origin === "derendered")) {
+    let value = attrs[key]
+    if (value === undefined) continue
+    if (/[&<>"\r\n\t]/.test(value))
+      value = escape(value).replaceAll('"', "&quot;").replaceAll("\n", "&#10;").replaceAll("\t", "&#9;")
+    parts.push(key + '="' + value + '"')
+  }
+  return parts
 }
 
 export function cssText(rules: PreRender["rules"]): string {
@@ -61,8 +66,8 @@ function render(
   const start = indent + "<" + tag
   const end = children.length || rules.length ? ">" : "/>"
   const parts = attributes(node)
-  let open = [start, ...parts].join(" ") + end
-  if (parts.length && [...open].length > 120)
+  let open = start + (parts.length ? " " + parts.join(" ") : "") + end
+  if (parts.length && open.length > 120 && /^.{121}/su.test(open))
     open = [start, ...parts.map((s) => indent + "  " + s), indent + end].join("\n")
   if (end === "/>") return open
   const inline =
@@ -73,8 +78,9 @@ function render(
     children.some((child) => child.kind === "text" || child.kind === "cdata")
   const lines: string[] = []
   const prefix = inline ? "" : indent + "  "
-  const body = [...children]
+  let body = children
   if (!indent && !preserve && tag === "svg" && node.meta.origin === "authored") {
+    body = [...children]
     for (const name of ["title", "desc", "metadata", "defs"]) {
       for (const child of children) {
         if (child.kind === "element" && child.tag === name) {
