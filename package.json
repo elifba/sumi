@@ -48,7 +48,7 @@
     "prebuild": "rm -rf .local/var/js/build/lib .local/var/js/build/cli",
     "build": ".local/var/js/node_modules/typescript/bin/tsc && node lib/prelude.ts && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.dom.json && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.export.json && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.cli.json && chmod +x .local/var/js/build/cli/index.js",
     "pack": "npm run build && node cli/pack.ts",
-    "latency": "npm run build && node --import moyo/register cli/test/latency.tsx",
+    "latency": "npm run build && node --import moyo/register cli/test/interactive.ts",
     "benchmark": "npm run pack && node --test cli/test/consumer.ts",
     "test": "npm run build && .local/var/js/node_modules/typescript/bin/tsc -p doc/examples && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.test.json && node --test lib/test/*.test.ts cli/test/*.test.ts",
     "format": ".local/var/js/node_modules/oxfmt/bin/oxfmt .",
