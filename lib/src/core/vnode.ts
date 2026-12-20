@@ -64,8 +64,12 @@ export function def(document: Document): VNode {
   return Object.freeze({ kind: "definition", node })
 }
 
-export function iteration(children: Child, id: string | undefined, key: string): readonly VNode[] {
-  return Fragment({ children }).map((node) => {
+export function iteration(nodes: VNode[], children: Child, scope: readonly Iteration[]): void {
+  const start = nodes.length
+  flatten(children, nodes)
+  for (let i = start; i < nodes.length; i++) {
+    const node = nodes[i]
+    if (!node) throw new TypeError("Expected a VNode.")
     const copy = Object.freeze({ ...node })
     const source = sources.get(node)
     if (source) sources.set(copy, source)
@@ -73,9 +77,10 @@ export function iteration(children: Child, id: string | undefined, key: string):
       const evidence = imported.get(node)
       if (evidence) imported.set(copy, evidence)
     }
-    iterations.set(copy, [{ id, key }, ...(iterations.get(node) ?? [])])
-    return copy
-  })
+    const nested = iterations.get(node)
+    iterations.set(copy, nested ? [...scope, ...nested] : scope)
+    nodes[i] = copy
+  }
 }
 
 export declare namespace JSX {
@@ -98,9 +103,12 @@ function flatten(value: Child, nodes: VNode[]): void {
   else for (const child of value) flatten(child, nodes)
 }
 
+const empty: readonly VNode[] = Object.freeze([])
 export function Fragment(props: { children?: Child }): readonly VNode[] {
+  const child = props.children
+  if (child == null) return empty
   const nodes: VNode[] = []
-  flatten(props.children, nodes)
+  flatten(child, nodes)
   return Object.freeze(nodes)
 }
 
@@ -117,20 +125,20 @@ export function jsx<P extends Inputs>(tag: string | Component<P>, props: P, _key
 }
 
 export function element(tag: string, props: Inputs): ElementNode {
-  const { children: content, key: _, ...attributes } = props
+  const content = props.children
   const attrs: Record<string, unknown> = {}
-  for (const [name, input] of Object.entries(attributes)) {
-    const value = resolve(name, input)
-    if (value != null)
-      Object.defineProperty(attrs, name, {
-        value:
-          name === "transform" && value instanceof TransformList
-            ? value.toString()
-            : Array.isArray(value)
-              ? Object.freeze([...value])
-              : value,
-        enumerable: true,
-      })
+  for (const name of Object.keys(props)) {
+    if (name === "children" || name === "key") continue
+    const input = resolve(name, props[name])
+    if (input == null) continue
+    const value =
+      name === "transform" && input instanceof TransformList
+        ? input.toString()
+        : Array.isArray(input)
+          ? Object.freeze([...input])
+          : input
+    if (name === "__proto__") Object.defineProperty(attrs, name, { value, enumerable: true })
+    else attrs[name] = value
   }
   return Object.freeze({
     kind: "element",

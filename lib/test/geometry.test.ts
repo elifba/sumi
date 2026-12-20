@@ -256,6 +256,12 @@ test("Repeat applies key scopes without wrappers or changes to the shared child"
   )
   assert.equal(exportSVG(root).match(/<g /g)?.length, 1)
   assert.throws(() => Repeat({ n: 2, keys: ["a", "a"], children: child }))
+  const grid = Repeat({ id: "cell", nx: 2, ny: 2, children: () => [null, Repeat({ n: 1, children: child })] })
+  assert.deepEqual(
+    [...preRender(SVG({ canvas, children: grid })).ids.keys()],
+    ["cell-0-0-0_rib", "cell-0-1-0_rib", "cell-1-0-0_rib", "cell-1-1-0_rib"],
+  )
+  assert.throws(() => Repeat({ nx: -1, ny: 2, children: () => child }), RangeError)
 })
 
 test("Geometric widths propagate and reject CSS or Profile changes before export", async () => {

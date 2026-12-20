@@ -24,11 +24,14 @@ function repeat({ id, n, start = 0, keys, children }: RepeatProps): readonly VNo
       Array.from(keys).some((key) => typeof key !== "string" || !/^[a-zA-Z0-9-]+$/.test(key)))
   )
     throw new TypeError("Expected one distinct repeat key per iteration.")
-  return Object.freeze(
-    Array.from({ length: n }, (_, i) =>
-      iteration(typeof children === "function" ? children(start + i) : children, id, keys?.[i] ?? String(start + i)),
-    ).flat(),
-  )
+  const nodes: VNode[] = []
+  for (let i = 0; i < n; i++) {
+    const index = start + i
+    iteration(nodes, typeof children === "function" ? children(index) : children, [
+      { id, key: keys?.[i] ?? String(index) },
+    ])
+  }
+  return Object.freeze(nodes)
 }
 
 type GridRepeat = { id?: string; nx: number; ny: number; children: (col: number, row: number) => Child }
@@ -51,13 +54,15 @@ function expand(options: GridRepeat): readonly VNode[]
 function expand(options: RepeatProps | GridRepeat): readonly VNode[] {
   if ("n" in options) return repeat(options)
   const { nx, ny, id, children } = options
-  if (!Number.isSafeInteger(ny) || ny < 0 || !Number.isSafeInteger(nx * ny))
+  if (!Number.isSafeInteger(nx) || nx < 0 || !Number.isSafeInteger(ny) || ny < 0 || !Number.isSafeInteger(nx * ny))
     throw new RangeError("Invalid Repeat grid.")
-  return repeat({
-    ...(id !== undefined && { id }),
-    n: nx,
-    children: (col) => repeat({ n: ny, children: (row) => children(col, row) }),
-  })
+  const nodes: VNode[] = []
+  for (let col = 0; col < nx; col++) {
+    const outer = { id, key: String(col) }
+    for (let row = 0; row < ny; row++)
+      iteration(nodes, children(col, row), [outer, { id: undefined, key: String(row) }])
+  }
+  return Object.freeze(nodes)
 }
 export const Repeat = Object.assign(expand, {
   X: (options: AxisRepeat) => axis(options, true),

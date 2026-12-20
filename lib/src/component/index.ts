@@ -197,16 +197,21 @@ function tile(
     !Number.isFinite(y + (rows - 1) * dy)
   )
     throw new RangeError("Invalid tile dimensions.")
+  const columns: string[][] = []
+  let rowClasses: string[] = []
   const uses = Array.from({ length: rows * cols }, (_, i) => {
     const row = Math.floor(i / cols) + 1,
       col = (i % cols) + 1
+    if (col === 1) rowClasses = classes("row", row, rows)
+    const colClasses = (columns[col] ??= classes("col", col, cols))
     return element("use", {
-      ...Object.fromEntries(
-        entries.map(([name, value]) => [name, typeof value === "function" ? value({ row, col }) : value]),
-      ),
+      ...(entries.length &&
+        Object.fromEntries(
+          entries.map(([name, value]) => [name, typeof value === "function" ? value({ row, col }) : value]),
+        )),
       href: href ?? "#" + def,
       id: id?.(row, col),
-      class: [...classes("row", row, rows), ...classes("col", col, cols)],
+      class: [...rowClasses, ...colClasses],
       x: col === 1 && x === 0 ? undefined : x + (col - 1) * dx,
       y: row === 1 && y === 0 ? undefined : y + (row - 1) * dy,
     })
