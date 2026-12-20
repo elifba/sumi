@@ -1,6 +1,6 @@
 import type { Affine, Circle, Line, Point, Rect } from "../geometry/index.js"
 import { bounds, union, type Box } from "./bounds.js"
-import { finiteGap, type Piece } from "./nearest.js"
+import { finiteGap, radialRange, type Piece } from "./nearest.js"
 
 type Outline = { edges: readonly Line[]; closed: boolean; evenodd?: boolean; compound?: boolean }
 type Disk = Circle & { inner?: number }
@@ -8,7 +8,7 @@ export type Shape = Outline | Disk
 export type Projection = {
   bounds: (map: Affine) => Rect
   pieces: (map: Affine) => Piece[]
-  closed: boolean
+  inside?: (point: Point) => boolean
 }
 
 function relative(curve: Projection, { from, to }: Line) {
@@ -34,18 +34,34 @@ function relative(curve: Projection, { from, to }: Line) {
   }
 }
 
-export function curveGap(curve: Projection, shapes: readonly Shape[] | undefined): number | undefined {
-  const shape = shapes?.[0]
-  if (!shape || shapes.length !== 1 || !("edges" in shape) || shape.closed || shape.edges.length !== 1) return
-  const line = shape.edges[0]
-  if (!line) return
+export function curveGap(curve: Projection, shape: Shape): number | undefined {
+  if ("center" in shape) {
+    const { center, radius, inner = 0 } = shape
+    const { near, far } = radialRange(curve.pieces([1, 0, 0, 1, -center.x, -center.y]))
+    const gap = Math.max((curve.inside?.(center) ? 0 : near) - radius, inner - far)
+    if (!Number.isFinite(gap)) return
+    const error = 16 * Number.EPSILON * (Math.abs(center.x) + Math.abs(center.y) + far + radius)
+    return Math.abs(gap) <= error ? 0 : gap
+  }
+  if (shape.closed) return
+  let min = Infinity
+  for (const edge of shape.edges) {
+    const gap = lineGap(curve, edge)
+    if (gap === undefined) return
+    min = Math.min(min, gap)
+    if (min < 0) break
+  }
+  return Number.isFinite(min) ? min : undefined
+}
+
+function lineGap(curve: Projection, line: Line): number | undefined {
   const { covered, min, max, axes, size, along, error, box } = relative(curve, line)
   if (!min && !max) {
     const separation = Math.max(box.x - size, -box.x - box.width)
     return separation > along || (separation < -along && box.width > along) ? separation : 0
   }
   if (covered) return Math.max(min, -max)
-  return finiteGap(curve.pieces(axes), size, along, error, curve.closed && min < 0 && max > 0)
+  return finiteGap(curve.pieces(axes), size, along, error, !!curve.inside && min < 0 && max > 0)
 }
 
 export function containsCurve(shape: Shape, curve: Projection): boolean | undefined {
@@ -275,7 +291,7 @@ export function clipInk(shapes: readonly Shape[] | undefined, clip: Rect, filled
   return { visible, box, fill, stroke }
 }
 
-function gap(disk: Disk, other: Shape): number {
+function diskGap(disk: Disk, other: Shape): number {
   if ("center" in other) {
     const d = length(disk.center, other.center)
     return Math.max(
@@ -297,8 +313,8 @@ function gap(disk: Disk, other: Shape): number {
 }
 
 export function distance(a: Shape, b: Shape): number {
-  if ("center" in a) return Math.max(0, gap(a, b))
-  if ("center" in b) return Math.max(0, gap(b, a))
+  if ("center" in a) return Math.max(0, diskGap(a, b))
+  if ("center" in b) return Math.max(0, diskGap(b, a))
   if (a.closed && b.edges.some((edge) => position(a, edge.from) >= 0)) return 0
   let min = Infinity
   for (const edge of a.edges) {
@@ -374,8 +390,8 @@ function enters(a: Outline, b: Outline): boolean {
 }
 
 export function overlaps(a: Shape, b: Shape): boolean {
-  if ("center" in a) return gap(a, b) < 0
-  if ("center" in b) return gap(b, a) < 0
+  if ("center" in a) return diskGap(a, b) < 0
+  if ("center" in b) return diskGap(b, a) < 0
   if (a.closed || b.closed) return (b.closed && enters(a, b)) || (a.closed && enters(b, a))
   return a.edges.some((edge) =>
     b.edges.some((other) => {

@@ -225,7 +225,42 @@ test("Ink distance respects hollow strokes, butt caps, hidden paint and unknown 
   assert.equal(scene.contains("#hidden", "#dot")[0]?.contains, true)
   assert.equal(scene.distance("#hidden", "#dot", "ink")[0]?.distanceMm, null)
   assert.equal(scene.distance("#label", "#dot")[0]?.distanceMm, "needs-dom")
-  assert.equal(scene.overlaps("#dot", "#arc")[0]?.overlaps, "needs-dom")
+  assert.equal(scene.overlaps("#dot", "#arc")[0]?.overlaps, false)
+  const gap = scene.distance("#dot", "#arc")[0]?.distanceMm
+  assert.ok(typeof gap === "number" && Math.abs(gap - 8) < 1e-12)
+})
+
+test("Curve distances use radial extrema, group members and visible stroke widths", () => {
+  const scene = inspectScene(
+    SVG({
+      canvas: Canvas({ width: 50, height: 50 }),
+      children: [
+        element("g", {
+          id: "pair",
+          children: [
+            element("ellipse", { id: "oval", cx: 10, cy: 10, rx: 4, ry: 2, stroke: "blue", "stroke-width": 2 }),
+            element("rect", { x: 1, y: 1, width: 2, height: 2 }),
+          ],
+        }),
+        element("path", { id: "arch", d: "M6 4Q10 8 14 4" }),
+        element("circle", { id: "tangent", cx: 10, cy: 7, r: 1 }),
+        element("circle", { id: "inside", cx: 10, cy: 10, r: 1 }),
+        element("circle", { id: "ring", cx: 10, cy: 10, r: 8, stroke: "black", "stroke-width": 2, fill: "none" }),
+        element("circle", { id: "right", cx: 20, cy: 10, r: 2 }),
+        element("ellipse", { id: "next", cx: 25, cy: 10, rx: 3, ry: 2 }),
+        element("text", { id: "label", children: "?" }),
+      ],
+    }),
+  )
+  assert.equal(scene.distance("#arch", "#oval")[0]?.distanceMm, 2)
+  assert.equal(scene.distance("#arch", "#tangent")[0]?.distanceMm, 0)
+  assert.equal(scene.overlaps("#arch", "#tangent")[0]?.overlaps, false)
+  assert.equal(scene.overlaps("#inside", "#pair")[0]?.overlaps, true)
+  assert.equal(scene.distance("#right", "#pair")[0]?.distanceMm, 4)
+  assert.equal(scene.distance("#pair", "#right", "ink")[0]?.distanceMm, 3)
+  assert.equal(scene.distance("#oval", "#ring", "ink")[0]?.distanceMm, 2)
+  assert.equal(scene.distance("#next", "#oval", "ink")[0]?.distanceMm, 7)
+  assert.equal(scene.distance("#pair", "#label")[0]?.distanceMm, "needs-dom")
 })
 
 test("A spanning segment measures curve extrema, crossings and tangencies in its own frame", () => {

@@ -85,6 +85,54 @@ function samples(p: number[]): number[] {
   return result
 }
 
+function velocity(p: number[], weight: number[]) {
+  const correction = product(p, derivative(weight))
+  return product(derivative(p), weight).map((c, i) => c - (correction[i] ?? 0))
+}
+
+function normals(x: number[], dx: number[], vertical: number[]) {
+  return samples(product(x, dx).map((c, i) => c + (vertical[i] ?? 0)))
+}
+
+function extrema(pieces: Piece[]) {
+  return pieces.flatMap(({ x, y, weight }) =>
+    [...samples(velocity(x, weight)), ...samples(velocity(y, weight))].map((t) => {
+      const w = value(weight, t)
+      return { x: value(x, t) / w, y: value(y, t) / w }
+    }),
+  )
+}
+
+// The box gap is exact only when two points on the curves attain it.
+export function alignedGap(first: Piece[], second: Piece[]) {
+  const a = extrema(first),
+    b = extrema(second)
+  function gap(axis: "x" | "y") {
+    const left = a.map((p) => p[axis]),
+      right = b.map((p) => p[axis])
+    return Math.max(0, Math.min(...left) - Math.max(...right), Math.min(...right) - Math.max(...left))
+  }
+  const lower = Math.hypot(gap("x"), gap("y"))
+  if (!lower || !Number.isFinite(lower)) return
+  for (const p of a)
+    for (const q of b) {
+      if (Math.hypot(p.x - q.x, p.y - q.y) === lower) return lower
+    }
+}
+
+export function radialRange(pieces: Piece[]) {
+  let near = Infinity,
+    far = 0
+  for (const { x, y, weight } of pieces) {
+    for (const t of normals(x, velocity(x, weight), product(y, velocity(y, weight)))) {
+      const radius = Math.hypot(value(x, t), value(y, t)) / value(weight, t)
+      near = Math.min(near, radius)
+      far = Math.max(far, radius)
+    }
+  }
+  return { near, far }
+}
+
 // A negative result indicates an interior intersection. Only disjoint pairs need a magnitude.
 export function finiteGap(
   pieces: Piece[],
@@ -105,12 +153,8 @@ export function finiteGap(
     return u > along && u < size - along
   }
   for (const { x, y, weight } of pieces) {
-    const velocity = (p: number[]) => {
-      const correction = product(p, derivative(weight))
-      return product(derivative(p), weight).map((c, i) => c - (correction[i] ?? 0))
-    }
-    const dx = velocity(x),
-      dy = velocity(y)
+    const dx = velocity(x, weight),
+      dy = velocity(y, weight)
     const turns = samples(dy)
     const candidates = [...turns]
     let previous = 0
@@ -137,8 +181,7 @@ export function finiteGap(
     // Outside the segment projection, a nearest point has a normal through an endpoint.
     for (const end of [0, size]) {
       const offset = x.map((c, i) => c - end * (weight[i] ?? 0))
-      const dot = product(offset, dx).map((c, i) => c + (vertical[i] ?? 0))
-      candidates.push(...samples(dot))
+      candidates.push(...normals(offset, dx, vertical))
     }
     for (const t of candidates) {
       const w = value(weight, t)

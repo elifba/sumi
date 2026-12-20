@@ -14,6 +14,7 @@ import {
 import {
   apply,
   compose,
+  identity,
   translate,
   curveBounds,
   pitch,
@@ -44,10 +45,17 @@ import {
   type Projection,
 } from "./contact.js"
 import { bounds, union, type Box } from "./bounds.js"
-import { curvePieces, ellipsePieces } from "./nearest.js"
+import { alignedGap, curvePieces, ellipsePieces } from "./nearest.js"
 
 type Stroke = Line & { width?: number }
-type Parts = { lines: Stroke[]; geometry: Shape[] | undefined; ink: Shape[] | undefined; projection?: Projection }
+type Parts = {
+  lines: Stroke[]
+  geometry: Shape[] | undefined
+  ink: Shape[] | undefined
+  projection?: Projection
+  members?: Parts[]
+  outset?: number
+}
 
 type Selection = string | readonly string[]
 type Pair<T> = { a: string; b: string } & T
@@ -264,6 +272,8 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     function include(child: SceneNode): void {
       const source = parts.get(child)
       if (!source) throw new Error("Missing child measurement.")
+      part.members ??= []
+      part.members.push(source)
       for (const line of source.lines) lines.push(line)
       for (const key of ["geometry", "ink"] as const) {
         const shapes = source[key]
@@ -304,7 +314,6 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
               part.projection = {
                 bounds: (axes) => curveBounds(from, to, curve, compose(axes, map)),
                 pieces: (axes) => curvePieces(from, to, curve, compose(axes, map)),
-                closed: false,
               }
             const { x: left, y: top, width: w, height: h } = curveBounds(from, to, curve, map)
             record.geometryBboxMm = union(record.geometryBboxMm, { x: left, y: top, w, h })
@@ -377,7 +386,11 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
             part.projection = {
               bounds: (axes) => ellipseBounds(oval, compose(axes, map)),
               pieces: (axes) => ellipsePieces(oval, compose(axes, map)),
-              closed: true,
+              inside: (point) => {
+                const dx = point.x - center.x,
+                  dy = point.y - center.y
+                return Math.hypot((d * dx - c * dy) / rx, (a * dy - b * dx) / ry) < Math.abs(a * d - b * c)
+              },
             }
         }
         const box = record.geometryBboxMm
@@ -456,6 +469,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         const inkClip = effectiveClip(clipped, known ? record.inkBboxMm : null)
         const crop =
           typeof inkClip === "object" && known ? clipInk(part.ink, inkClip, filled, painted ? width : 0) : undefined
+        if (known && !inkClip && filled && !pattern.length && part.projection?.inside) part.outset = width / 2
         if (crop) {
           record.inkBboxMm = crop.box
           part.ink = crop.visible
@@ -532,11 +546,49 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     }
     return result
   }
-  function separation(first: SceneNode, second: SceneNode): number | undefined {
+  function separation(first: SceneNode, second: SceneNode, key: "geometry" | "ink" | "overlap") {
+    const basis = key === "ink" ? "ink" : "geometry"
+    let min = Infinity,
+      unknown = false
+    function compare(a: Parts, b: Parts): void {
+      const left = a[basis],
+        right = b[basis]
+      if (min < 0 || left?.length === 0 || right?.length === 0) return
+      if (a.members) {
+        for (const child of a.members) compare(child, b)
+      } else if (b.members) {
+        for (const child of b.members) compare(a, child)
+      } else if (left && right) {
+        for (const x of left)
+          for (const y of right) {
+            if (key === "overlap") min = overlaps(x, y) ? -1 : Math.min(min, 0)
+            else min = Math.min(min, distance(x, y))
+          }
+      } else if (a.projection && b.projection) {
+        const gap = alignedGap(a.projection.pieces(identity), b.projection.pieces(identity))
+        if (gap === undefined) unknown = true
+        else if (key !== "ink") min = Math.min(min, gap)
+        else if (a.outset !== undefined && b.outset !== undefined) min = Math.min(min, gap - a.outset - b.outset)
+        else unknown = true
+      } else {
+        const curve = left ? b : a
+        const shapes = left ?? right
+        const outset = key === "ink" ? curve.outset : 0
+        if (!curve.projection || !shapes || outset === undefined) {
+          unknown = true
+          return
+        }
+        for (const shape of shapes) {
+          const gap = curveGap(curve.projection, shape)
+          if (gap === undefined) unknown = true
+          else min = Math.min(min, gap - outset)
+        }
+      }
+    }
     const a = parts.get(first),
       b = parts.get(second)
-    if (a?.projection) return curveGap(a.projection, b?.geometry)
-    if (b?.projection) return curveGap(b.projection, a?.geometry)
+    if (a && b) compare(a, b)
+    if (Number.isFinite(min) && (!unknown || min < 0 || (min === 0 && key !== "overlap"))) return min
   }
   return {
     canvas: sheet,
@@ -562,7 +614,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           right = parts.get(second)?.[key]
         if (left?.length === 0 || right?.length === 0) return { distanceMm: null }
         if (!left || !right) {
-          const gap = basis === "centerline" ? separation(first, second) : undefined
+          const gap = separation(first, second, key)
           return { distanceMm: gap === undefined ? ("needs-dom" as const) : Math.max(0, gap) }
         }
         let min = Infinity
@@ -617,7 +669,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         )
           return { overlaps: false }
         if (!left || !right) {
-          const gap = separation(first, second)
+          const gap = separation(first, second, "overlap")
           return { overlaps: gap === undefined ? ("needs-dom" as const) : gap < 0 }
         }
         return { overlaps: left.some((x) => right.some((y) => overlaps(x, y))) }
