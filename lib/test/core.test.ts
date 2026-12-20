@@ -57,6 +57,18 @@ test("Reused authored nodes keep independent IDs, anchors and source locations",
   assert.equal(exportSVG(root), exportSVG(root))
 })
 
+test("Reference checks count anonymous descendants and repeated expansions", () => {
+  const ref = element("use", { href: "#unit" })
+  const cycle = element("g", { id: "unit", children: element("g", { children: ref }) })
+  assert.throws(() => preRender(drawing(cycle)), /Cyclic SVG reference/)
+  let nested = element("circle", { r: 1 })
+  for (let i = 0; i < 126; i++) nested = element("g", { children: nested })
+  preRender(drawing(nested))
+  assert.throws(() => preRender(drawing(element("g", { children: nested }))), RangeError)
+  const unit = element("g", { id: "unit", children: Array(500).fill(element("circle", { r: 1 })) })
+  assert.throws(() => preRender(drawing([unit, Array(400).fill(ref)])), /SVG expansion limit/)
+})
+
 test("Mixed XML content, zero, namespaces, scoped selectors and ordered styles", () => {
   const source = { fileName: "draw.tsx", lineNumber: 1, columnNumber: 2 }
   const root = SVG({

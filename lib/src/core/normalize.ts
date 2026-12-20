@@ -135,20 +135,24 @@ function accepts(tag: string, child: string): boolean {
 function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
   const active = new Set<Occurrence>()
   const done = new Map<Occurrence, { count: number; depth: number }>()
-  function visit(node: Occurrence): { count: number; depth: number } {
-    if (active.has(node)) throw new TypeError("Cyclic SVG reference.")
-    const known = done.get(node)
-    if (known) return known
-    if (active.size >= 128) throw new RangeError("SVG reference depth limit exceeded.")
+  function visit(node: Occurrence, level: number): { count: number; depth: number } {
+    // Only named elements can be reached again through a reference.
+    const named = node.attrs.id
+    if (named) {
+      if (active.has(node)) throw new TypeError("Cyclic SVG reference.")
+      const known = done.get(node)
+      if (known) return known
+      active.add(node)
+    }
+    if (level >= 128) throw new RangeError("SVG reference depth limit exceeded.")
     let count = 1,
       depth = 1
     function follow(next: Occurrence): void {
-      const subtree = visit(next)
+      const subtree = visit(next, level + 1)
       count += subtree.count
       depth = Math.max(depth, subtree.depth + 1)
       if (count > 200000 || depth > 128) throw new RangeError("SVG expansion limit exceeded.")
     }
-    active.add(node)
     const { tag, attrs, children } = node
     let fillable: NodeMeta["fillable"] = node.path?.closed
     if (["rect", "circle", "ellipse", "polygon"].includes(tag)) fillable = true
@@ -188,12 +192,14 @@ function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
       if (ref === href && target.meta.fillable !== undefined) include(target.meta.fillable)
     }
     if (fillable !== undefined) node.meta = { ...node.meta, fillable }
-    active.delete(node)
     const result = { count, depth }
-    done.set(node, result)
+    if (named) {
+      active.delete(node)
+      done.set(node, result)
+    }
     return result
   }
-  visit(root)
+  visit(root, 0)
 }
 
 function inheritLock(node: Occurrence, parent: NodeMeta): void {
@@ -296,6 +302,7 @@ function normalize(
   const definitions = new Map<string, { node: Occurrence; rules: Rule[] }>()
   const collected: Occurrence[] = []
   const rules: Rule[] = []
+  let locked = false
   const xlink = original.attrs["xmlns:xlink"]
   function visit(node: ElementNode, scope: string[], path: string): Occurrence {
     const { tag } = node
@@ -308,7 +315,9 @@ function normalize(
     let operations: readonly Transform[] | undefined
     const stroke = node.attrs["stroke-width"]
     const bound = isGeometric(stroke) ? stroke : undefined
-    for (const [key, value] of Object.entries(node.attrs)) {
+    if (bound) locked = true
+    for (const key of Object.keys(node.attrs)) {
+      const value = node.attrs[key]
       if (!external && key === "xlink:href" && !xlink) throw new TypeError("Declare xmlns:xlink on the root.")
       if (
         key === "transform" ||
@@ -477,6 +486,6 @@ function normalize(
   }
   register(root)
   checkReferences(root, ids)
-  cascade(root, rules)
+  if (locked || rules.length) cascade(root, rules)
   return { precision, prolog, original, root, ids, handles, rules, warnings: [] }
 }
