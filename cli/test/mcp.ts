@@ -70,6 +70,12 @@ export async function session(binary: string, cwd: string) {
     assert.deepEqual(await request("ping"), {})
     await call("derender", { input: "sample.svg", target: "#ZIGZ" }, ["sample.svg", "--target=#ZIGZ"])
     await call("derender", { input: "sample.svg" }, ["sample.svg"])
+    const view = await call("render", { input: "cell.json", crop: "0,0,20,20,4" }, ["cell.json", "--crop=0,0,20,20,4"])
+    assert.equal(view.crop.zoom, 4)
+    for (const query of ["sensitivity()", "sweep(slantStep,4..6,1)"]) {
+      const trials = await call("inspect", { input: "cell.json", query }, ["cell.json", query])
+      assert.ok(trials.result.length >= 3)
+    }
     const sheetProof = await call("render", { input: "cell.json", proof: true, profile: "filled" }, [
       "cell.json",
       "--proof",

@@ -42,7 +42,9 @@ test("Proof maps asymmetric trim and bleed in all Canvas units without moving ar
   const { run, write } = setup(t)
   for (const unit of ["mm", "cm", "in", "pt", "px"] as const) {
     const local = (mm: number) => convertUnit(mm, "mm", unit)
+    const scale = unit === "cm" ? 50 : 1
     const canvas = {
+      scale,
       width: local(80),
       height: local(40),
       unit,
@@ -52,7 +54,7 @@ test("Proof maps asymmetric trim and bleed in all Canvas units without moving ar
     write(
       "sheet.tsx",
       `export default <SVG canvas={Canvas(${JSON.stringify(canvas)})}>
-      <circle cx={${local(-3)}} cy={${local(1)}} r={${local(1)}}/></SVG>;`,
+      <circle cx={${local(-3) * scale}} cy={${local(1) * scale}} r={${local(1) * scale}}/></SVG>;`,
     )
     const result = run("render", "sheet.tsx", "--proof", "--precision=8")
     assert.equal(result.status, 0, result.stderr)
@@ -78,7 +80,7 @@ test("Proof maps asymmetric trim and bleed in all Canvas units without moving ar
     for (const [index, [, x, y, w, h, fill]] of rects.entries()) {
       assert.equal(fill, index === 4 ? "white" : "black")
       assert.equal(w, h)
-      assert.ok(Math.abs(Number(w) - local(index === 4 ? 1 : 3)) < 1e-7)
+      assert.ok(Math.abs(Number(w) - local(index === 4 ? 1 : 3) * scale) < 1e-7)
       const center = { x: Number(x) + Number(w) / 2, y: Number(y) + Number(h) / 2 }
       const marker = proof.markers[index % 4]
       const mapped = apply(localToMm, center)
