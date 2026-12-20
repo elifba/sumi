@@ -41,11 +41,11 @@ function measure(host: HTMLElement | undefined, name: string, draw: (step: numbe
   const samples = { drawing: [] as number[], svg: [] as number[], scene: [] as number[], total: [] as number[] }
   const expected = renderSVG(draw(0)).svg
   if (renderSVG(draw(1)).svg === expected) throw new Error(`${name} did not change.`)
-  const frames = 120
+  const frames = 600
   let nodes = 0
   for (let i = -30; i < frames; i++) {
     const start = performance.now()
-    const doc = draw(Math.abs(i))
+    const doc = draw(Math.abs(i) % 120)
     const built = performance.now()
     const tree = host ? mountVNode(doc, host).tree : renderSVG(doc)
     const formatted = performance.now()
@@ -65,7 +65,7 @@ function measure(host: HTMLElement | undefined, name: string, draw: (step: numbe
 export function latency() {
   const host = typeof document === "undefined" ? undefined : document.body.appendChild(document.createElement("div"))
   return [
-    `Drawing nodes TSX ${host ? "Mount" : "SVG"} Scene total (median/p95/p99 ms, 120 updates)`,
+    `Drawing nodes TSX ${host ? "Mount" : "SVG"} Scene total (median/p95/p99 ms, 600 updates)`,
     ...Object.entries(drawings).map(([name, draw]) => measure(host, name, draw)),
     "TSX only (median/p95/p99 ms, 500 updates)",
     ...Object.entries(drawings).map(([name, draw]) => name + " " + execution(draw)),
