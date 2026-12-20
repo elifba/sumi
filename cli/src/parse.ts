@@ -10,6 +10,7 @@ export type Options = {
   params: Readonly<Record<string, string>>
   profile: string | undefined
   proof: boolean
+  crop?: { x: number; y: number; width: number; height: number; zoom: number }
   format: "svg" | "png"
   query: string | undefined
   variantId?: string
@@ -55,6 +56,7 @@ export function parse(command: string, args: string[]): Options {
         checks: { type: "string", multiple: true },
         profile: { type: "string" },
         proof: { type: "boolean" },
+        crop: { type: "string" },
         target: { type: "string" },
         keep: { type: "string" },
       },
@@ -67,6 +69,25 @@ export function parse(command: string, args: string[]): Options {
         seen.add(token.name)
       }
     const [operand, query] = positionals
+    let crop
+    if (values.crop !== undefined) {
+      if (command !== "render" || values.proof) invalid("Use --crop with render and without --proof.")
+      const parts = values.crop.split(",").map((token) => numeric(token.trim()))
+      const [x, y, width, height, zoom = 1] = parts
+      if (
+        parts.length > 5 ||
+        !parts.every(Number.isFinite) ||
+        x === undefined ||
+        y === undefined ||
+        !width ||
+        width < 0 ||
+        !height ||
+        height < 0 ||
+        zoom <= 0
+      )
+        invalid("Use --crop x,y,width,height[,zoom] with positive dimensions and zoom.")
+      crop = { x, y, width, height, zoom }
+    }
     if (values.proof && command !== "render") invalid("Use --proof with render.")
     if (values.fix && (command !== "verify" || (values.matrix && values.output !== undefined)))
       invalid("Use --fix with verify. Omit --output for Matrix repairs.")
@@ -171,6 +192,7 @@ export function parse(command: string, args: string[]): Options {
     if (format === "pdf") throw new Failure("backend-unavailable", "No PDF encoder is available.", 6)
     return {
       input,
+      ...(crop && { crop }),
       format,
       checks: values.checks ?? [],
       ...(values.policy !== undefined && { policy: values.policy }),

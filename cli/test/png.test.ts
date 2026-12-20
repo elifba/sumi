@@ -52,6 +52,23 @@ test("The host encoder writes reproducible PNGs for drawings, run and Matrix Pro
   const png = file("face.png")
   assert.deepEqual(dimensions(png), [180, 90])
   assert.equal(JSON.parse(result.stdout).bytes, png.length)
+  write(
+    "sheet.tsx",
+    `export default <SVG canvas={Canvas({width:100,height:60,margin:4,bleed:2,scale:50})}>
+    <rect x={2500} width="50%" height="100%" fill="red"/>
+  </SVG>`,
+  )
+  const crop = run("render", "sheet.tsx", "--crop=60,20,5,4,8", "--output=detail.png")
+  assert.equal(crop.status, 0, crop.stderr)
+  assert.deepEqual(dimensions(file("detail.png")), [152, 121])
+  write(
+    "solid.tsx",
+    `export default <SVG canvas={Canvas({width:40,height:32})}>
+    <rect width="100%" height="100%" fill="red"/>
+  </SVG>`,
+  )
+  assert.equal(run("render", "solid.tsx", "--output=solid.png").status, 0)
+  assert.deepEqual(file("detail.png"), file("solid.png"))
   const saved = run("run", "pacman.tsx", "--format=png", "--save")
   assert.equal(saved.status, 0, saved.stderr)
   assert.equal(saved.stdout, "")

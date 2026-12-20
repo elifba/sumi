@@ -55,7 +55,7 @@ try {
       )
     if (command === "--help" || command === "render")
       console.log(
-        `moyo render ${input} ${flags} [--proof] [--precision N] [--format svg|png|pdf] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,
+        `moyo render ${input} ${flags} [--proof | --crop X,Y,W,H[,ZOOM]] [--precision N] [--format svg|png|pdf] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,
       )
     if (command === "--help" || command === "run")
       console.log(

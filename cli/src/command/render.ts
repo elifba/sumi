@@ -8,6 +8,8 @@ import {
   isParametric,
   parameters,
   renderSVG,
+  revise,
+  decimal,
   withOverrides,
   hash,
   hashes,
@@ -247,6 +249,27 @@ async function registration(clean: Prepared, override: string | undefined) {
   }
 }
 
+function crop({ original, prolog, precision }: PreRender, { x, y, width, height, zoom }: NonNullable<Options["crop"]>) {
+  const canvas = canvasOf(original)
+  const { trim, bleed } = canvas
+  const drawingLength = (mm: number) => canvas.toUnit(mm, "mm")
+  const viewBox = [trim.x + drawingLength(x), trim.y + drawingLength(y), drawingLength(width), drawingLength(height)]
+  const paper = (mm: number) => decimal(mm * zoom, precision) + "mm"
+  if ([width, height].some((mm) => paper(mm) === "0mm" || decimal(drawingLength(mm), precision) === "0"))
+    throw new RangeError("Increase precision to represent the crop.")
+  // Keep the original viewport for percentage lengths and nested SVG content.
+  const sheet = revise(original, { attrs: { ...original.attrs, ...bleed } })
+  const namespaces = Object.fromEntries(
+    Object.entries(original.attrs).filter(([key]) => key === "xmlns" || key.startsWith("xmlns:")),
+  )
+  const frame = revise(original, {
+    attrs: { ...namespaces, width: paper(width), height: paper(height), viewBox },
+    children: [sheet],
+  })
+  const document = [...prolog, frame]
+  return { document, svg: renderSVG(document, { precision }).svg }
+}
+
 export async function render(
   options: Options,
   moyoVersion: string,
@@ -261,7 +284,13 @@ export async function render(
       payload: { complete: false, provenance },
       failure: new Failure("incomplete-proof", "Cannot measure the clearance for Proof marks.", 3),
     }
-  const svg = result?.svg ?? clean.tree.svg
+  let frame
+  try {
+    if (options.crop) frame = crop(clean.tree, options.crop)
+  } catch (error) {
+    throw new Failure("validation-error", detail(error))
+  }
+  const svg = frame?.svg ?? result?.svg ?? clean.tree.svg
   const { output, overwrite } = options
   selected?.signal.throwIfAborted()
   let content: string | Uint8Array = svg
@@ -269,7 +298,7 @@ export async function render(
     const { exportPNG, BackendUnavailable } = await import("moyo/export")
     const { prolog, original, precision } = clean.tree
     try {
-      content = await exportPNG(result?.document ?? [...prolog, original], { precision })
+      content = await exportPNG(frame?.document ?? result?.document ?? [...prolog, original], { precision })
     } catch (error) {
       if (error instanceof BackendUnavailable) throw new Failure("backend-unavailable", detail(error), 6)
       if (error instanceof RangeError || error instanceof TypeError)
@@ -285,6 +314,7 @@ export async function render(
       complete: true,
       provenance,
       ...(result && { proof: result.proof }),
+      ...(options.crop && { crop: options.crop }),
       ...(output ? { output, bytes: Buffer.byteLength(content) } : { svg }),
     },
   }

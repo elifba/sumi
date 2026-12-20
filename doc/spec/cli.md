@@ -26,7 +26,7 @@ no underscores, and no short single-letter aliases such as `-h`, `-v`, or `-o`.
 
 | Command                       | Accepted flags                                                                                                                               | Success on stdout                                                                                  |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `moyo render INPUT`           | `--format`, `--output`, `--overwrite`, `--variant`, `--matrix`, `--set`, `--profile`, `--proof`, `--precision`, `--jsonl`                    | JSON with inline `svg` (when `--output` is absent) or `output`, `provenance`, and optional `proof` |
+| `moyo render INPUT`           | `--format`, `--output`, `--overwrite`, `--variant`, `--matrix`, `--set`, `--profile`, `--proof`, `--crop`, `--precision`, `--jsonl`          | JSON with inline `svg` (when `--output` is absent) or `output`, `provenance`, and optional `proof` |
 | `moyo inspect INPUT [QUERY]`  | `--variant`, `--matrix`, `--set`, `--profile`, `--output`, `--overwrite`, `--jsonl`                                                          | JSON for `brief` (default), section, selector, or predicate call                                   |
 | `moyo verify INPUT`           | `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`, `--variant`, `--matrix`, `--set`, `--profile`, `--output`, `--overwrite`, `--jsonl` | JSON report with effective checks, `findings`, optional `relaxedFrom`, and optional `variant`      |
 | `moyo diff INPUT_A [INPUT_B]` | `--baseline`, `--sequence`, `--lock`, `--output`, `--overwrite`, `--jsonl`                                                                   | JSON wrapping `SemanticDiff` (`moyo.diff/1`)                                                       |
@@ -156,8 +156,14 @@ cell. Continue to install complete Proofs for other cells on exit `3`.
 `--proof`, `--profile` selects the review appearance only while the clean `Profile` and `Provenance` remain unchanged.
 Include the proof registration record for each completed Proof in stdout JSON, including when writing to `--output`.
 
-Phase 1 keeps extra PNG and PDF controls (such as DPI, imposition, and embedded label fonts) in the `moyo/export`
-library API. Phase 1 rejects `--crop` and `--embed`.
+Use `--crop x,y,width,height[,zoom]` for a detail view. Specify the rectangle in document millimeters from the trim
+origin. Width, height, and zoom must be positive. Zoom defaults to 1. For example, `--crop=10,20,5,4,8` shows a 5 × 4 mm
+area at 8× on a 40 × 32 mm viewport. Retain the original sheet viewport inside the detail view. Return `crop` with these
+five values and the original Provenance. This applies to SVG and PNG, including Matrix cells. Proof registration needs
+the full sheet, so reject `--proof` with `--crop`. MCP accepts the same string in `crop`.
+
+Keep extra PNG and PDF controls (such as DPI, imposition, and embedded label fonts) in the `moyo/export` library API.
+Reject `--embed`.
 
 ### `inspect`
 
@@ -363,8 +369,8 @@ for a single `Drawing` input. Reject `--save` on `Matrix` or `Variant` inputs, a
 When you pass `--save` or `--output`, stdout stays empty on success and the file follows the no-clobber (`--overwrite`),
 source-protection, and atomic installation rules. The `png` and `pdf` formats require `--output` or `--save`.
 
-Reject `--matrix`, `--jsonl`, `--proof`, `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`, `--sequence`,
-`--target`, and `--keep` with exit code `2`.
+Reject `--matrix`, `--jsonl`, `--proof`, `--crop`, `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`,
+`--sequence`, `--target`, and `--keep` with exit code `2`.
 
 On validation, operational, or cancellation failures (exit codes `2`, `6`, or `130`), stdout stays empty so shell
 redirection such as `./copperplate > out.svg` never writes error text or JSON into the SVG file. Write the human

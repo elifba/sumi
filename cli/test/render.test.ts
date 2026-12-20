@@ -756,3 +756,25 @@ test("derender rejects invalid flags and unsafe data before writing TSX", (t) =>
   assert.equal(JSON.parse(run("derender", "bad.svg").stdout).diagnostics[0].code, "invalid-input")
   assert.equal(run("derender", "missing.svg").status, 6)
 })
+
+test("Crop uses trim millimeters and retains the original viewport for relative lengths", (t) => {
+  const { run, write } = setup(t)
+  write(
+    "detail.tsx",
+    `export default <SVG canvas={Canvas({width:100,height:60,margin:4,bleed:2,scale:50})}>
+    <rect width="50%" height="100%"/>
+  </SVG>`,
+  )
+  const args = ["render", "detail.tsx"]
+  const result = run(...args, "--crop=10,20,5,4,8")
+  assert.equal(result.status, 0, result.stderr)
+  const { crop, svg, provenance } = JSON.parse(result.stdout)
+  assert.deepEqual(crop, { x: 10, y: 20, width: 5, height: 4, zoom: 8 })
+  assert.deepEqual(provenance, JSON.parse(run(...args).stdout).provenance)
+  assert.match(svg, /width="40mm" height="32mm" viewBox="300 800 250 200"/)
+  assert.match(svg, /width="5200" height="3200" viewBox="-300 -300 5200 3200"/)
+  assert.match(svg, /width="50%" height="100%"/)
+  for (const value of ["0,1,2", "1,2,-1,2", "1,2,3,4,0", "NaN,0,1,2"])
+    assert.equal(run(...args, "--crop=" + value).status, 2)
+  assert.equal(run(...args, "--proof", "--crop=0,0,1,1").status, 2)
+})
