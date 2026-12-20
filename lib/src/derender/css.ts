@@ -5,15 +5,37 @@ type Block = { values: Record<string, string>; important: Record<string, string>
 export type Sheet = { selector: string[]; rank: number; block: Block }[]
 const identifier = /^[-_a-zA-Z][\w-]*$/
 
+const textProperties = new Set([
+  "direction",
+  "font-stretch",
+  "font-style",
+  "font-variant",
+  "font-variant-caps",
+  "font-variant-east-asian",
+  "font-variant-ligatures",
+  "font-variant-numeric",
+  "line-height",
+  "text-align",
+  "writing-mode",
+  "-inkscape-font-specification",
+])
+
 export function property(key: string, value: string, refs: Set<string>): void {
-  if (!Object.hasOwn(presentation, key) && !["mask", "stop-color", "stop-opacity", "clip-path"].includes(key))
+  if (
+    !textProperties.has(key) &&
+    !Object.hasOwn(presentation, key) &&
+    !["mask", "stop-color", "stop-opacity", "clip-path"].includes(key)
+  )
     throw new TypeError(`Unsupported CSS property ${key}.`)
   if (["mask", "clip-path", "fill", "stroke"].includes(key) && /^url\(#[\w.-]+\)$/.test(value)) {
     refs.add(value.slice(4, -1))
     return
   }
   if (["fill", "stroke", "color", "stop-color"].includes(key)) paint(value)
-  else if (!/^[\w.,% +#-]+$/.test(value) && !(key === "font-family" && /^(?:"[\w -]+"|'[\w -]+')$/.test(value)))
+  else if (
+    !/^[\w.,% +#-]+$/.test(value) &&
+    !((key === "font-family" || key === "-inkscape-font-specification") && /^(?:"[\w, -]+"|'[\w, -]+')$/.test(value))
+  )
     throw new TypeError(`Unsupported CSS value for ${key}.`)
 }
 

@@ -522,7 +522,9 @@ same `VNode` representation without `eval`. It exports callable lowercase functi
   declaration, artboard dimensions, allowed CSS, and external IDs. Read the declaration from source before DOM
   conversion. Preserve mixed text order and whitespace. Compare parsed semantics across hosts. Keep screened,
   namespace-bound editor data such as `sodipodi:nodetypes` on imported nodes through `PreRender`. This does not extend
-  the authored vocabulary. Preserve inert descriptive RDF in root `metadata`. Never dereference namespace names or
+  the authored vocabulary. Allow a root-level `sodipodi:namedview` with `inkscape:page` children and their page
+  dimensions. Accept static font variants, stretch, style, text alignment, line height, writing direction and Inkscape
+  font descriptions in CSS. Preserve inert descriptive RDF in root `metadata`. Never dereference namespace names or
   descriptive RDF identifiers.
 - **Decompile.** Encode all untrusted text and attribute values as string literals in JSX expressions. Represent
   comments, CDATA, and the declaration with the corresponding explicit nodes. Emit a loadable static Drawing as the

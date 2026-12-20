@@ -75,3 +75,19 @@ test("TSX keeps reachable editor IDs and screens constructed nodes again", () =>
   assert.throws(() => Derender({ children: Markup.svg({ onload: "alert(1)" }) }), /Event/)
   assert.throws(() => decompile("<svg><script/></svg>"))
 })
+
+test("Inkscape page metadata and typography survive static SVG import", () => {
+  const input = `<svg xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+ xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">
+ <sodipodi:namedview pagecolor="#fff"><inkscape:page width="210" height="297"/></sodipodi:namedview>
+ <style>.title {font-stretch:normal; font-style:normal; text-align:center}</style>
+ <text class="title" style="line-height:1.3;-inkscape-font-specification:'Adobe Jenson Pro, Light'">Title</text>
+ </svg>`
+  const svg = roundtrip(input)
+  assert.match(svg, /<inkscape:page/)
+  assert.match(svg, /font-stretch:normal/)
+  assert.equal(roundtrip(svg), svg)
+  assert.throws(() => evaluate(input.replace("width=", 'href="outside.svg" width=')))
+  assert.throws(() => evaluate(input.replace("font-style:normal", "font-style:url(outside)")))
+  assert.throws(() => evaluate(input.replace("inkscape:page", "script")))
+})

@@ -32,12 +32,17 @@ const descriptive = new Set([
   "dc:subject",
   "dc:publisher",
 ])
+const view = "sodipodi:namedview"
+const page = "inkscape:page"
 const extra = new Set(["style", "metadata", "linearGradient", "radialGradient", "stop"])
 const name = /^[_\p{L}][\p{L}\p{N}\p{M}_.\u00B7-]*$/u
 
 function content(tag: string, parent?: string): void {
   if (!parent) {
     if (tag !== "svg") throw new TypeError("Expected an SVG document.")
+  } else if (tag === view || tag === page || parent === view || parent === page) {
+    if (!((tag === view && parent === "svg") || (tag === page && parent === view)))
+      throw new TypeError("Invalid editor page metadata.")
   } else if (parent === "metadata" || descriptive.has(parent)) {
     if (!descriptive.has(tag)) throw new TypeError("Unsupported metadata.")
   } else if (
@@ -75,6 +80,12 @@ function check(tag: string, key: string, value: string, refs: Set<string>, bindi
   }
   if (key === "id") {
     if (!name.test(value)) throw new TypeError("Invalid SVG ID.")
+    return
+  }
+  if (tag === view || tag === page) {
+    const allowed =
+      tag === view ? ["pagecolor", "bordercolor", "borderopacity"] : ["x", "y", "width", "height", "margin", "bleed"]
+    if (!allowed.includes(key) || !/^[#\w.,% +-]+$/.test(value)) throw new TypeError("Invalid editor page attribute.")
     return
   }
   if (key === "href" || key === "xlink:href") {
@@ -169,7 +180,8 @@ export function sanitize(document: Document): Document {
       if ((key === "class" || key === "id") && value.length > 4096) throw new RangeError("SVG name limit exceeded.")
       if (key.startsWith("xmlns:")) bindings[key] = value
     }
-    if (descriptive.has(tag) && !bindings["xmlns:" + tag.split(":")[0]]) throw new TypeError("Unbound metadata prefix.")
+    if ((tag === view || tag === page || descriptive.has(tag)) && !bindings["xmlns:" + tag.split(":")[0]])
+      throw new TypeError("Unbound metadata prefix.")
     for (const [key, value] of Object.entries(node.attrs)) {
       if (typeof value !== "string") throw new TypeError("Expected a string attribute.")
       check(tag, key, value, refs, bindings)
