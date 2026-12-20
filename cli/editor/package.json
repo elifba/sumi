@@ -1,0 +1,29 @@
+{
+  "name": "svgx",
+  "displayName": "Sumi SVGX",
+  "version": "0.1.0",
+  "description": "Edit SVGX drawings with TypeScript, Oxfmt and Oxlint.",
+  "publisher": "roktas",
+  "main": "./extension.cjs",
+  "contributes": {
+    "languages": [
+      {
+        "id": "typescriptreact",
+        "extensions": [
+          ".svgx"
+        ]
+      }
+    ]
+  },
+  "activationEvents": [
+    "onLanguage:typescriptreact"
+  ],
+  "engines": {
+    "vscode": "^1.110.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  }
+}
