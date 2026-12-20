@@ -14,8 +14,8 @@ export type Reader = {
 }
 
 export function operations(evaluate: (input: string) => Document) {
-  function include(xml: string, target?: string): ElementNode {
-    return fragment(evaluate(xml), target)
+  function include(xml: string, options?: Parameters<typeof fragment>[1]): ElementNode {
+    return fragment(evaluate(xml), options)
   }
   function decompile(input: string | Document, options?: Options): string {
     return source(typeof input === "string" ? evaluate(input) : sanitize(input), options)

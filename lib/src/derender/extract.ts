@@ -19,6 +19,32 @@ export function references(node: ElementNode): string[] {
   return refs
 }
 
+function copy(node: Occurrence, inherited: Record<string, unknown>, prefix = ""): ElementNode {
+  const attrs: Record<string, unknown> = { ...inherited, ...node.original.attrs }
+  // Materialize the matched rules because ancestor selectors no longer have their context.
+  if (Object.keys(node.css).length)
+    attrs.style = Object.entries(node.css)
+      .map(([name, value]) => name + ":" + value)
+      .join(";")
+  if (prefix) {
+    for (const [key, value] of Object.entries(attrs)) {
+      if (typeof value !== "string") continue
+      if (key === "id") attrs[key] = prefix + value
+      else if (key === "href" || key === "xlink:href") attrs[key] = "#" + prefix + value.slice(1)
+      else if (key === "aria-labelledby" || key === "aria-describedby")
+        attrs[key] = value.replace(/\S+/g, (id) => prefix + id)
+      else if (["fill", "stroke", "mask", "clip-path", "style"].includes(key))
+        attrs[key] = value.replaceAll("url(#", "url(#" + prefix)
+    }
+  }
+  const children: VNode[] = []
+  for (const child of node.children) {
+    if (child.kind !== "element") children.push(child)
+    else if (child.tag !== "style") children.push(copy(child, {}, prefix))
+  }
+  return element(node.tag, { ...attrs, children })
+}
+
 export function extract(document: Document, target: string): Document {
   const verified = sanitize(document)
   const { root, ids, prolog } = preRender(verified)
@@ -64,26 +90,16 @@ export function extract(document: Document, target: string): Document {
       pending.push(dep)
     }
   }
-  function copy(node: Occurrence, top: boolean): ElementNode {
-    const attrs: Record<string, unknown> = { ...(top && inherited(node)), ...node.original.attrs }
-    // Materialize the matched rules because ancestor selectors no longer have their context.
-    if (Object.keys(node.css).length)
-      attrs.style = Object.entries(node.css)
-        .map(([name, value]) => name + ":" + value)
-        .join(";")
-    const children: VNode[] = []
-    for (const child of node.children) {
-      if (child.kind !== "element") children.push(child)
-      else if (child.tag !== "style") children.push(copy(child, false))
-    }
-    return element(node.tag, { ...attrs, children })
-  }
   const dependencies: ElementNode[] = []
   for (const node of ids.values()) {
     const parent = parents.get(node)
-    if (node !== selected && needed.has(node) && !(parent && needed.has(parent))) dependencies.push(copy(node, true))
+    if (node !== selected && needed.has(node) && !(parent && needed.has(parent)))
+      dependencies.push(copy(node, inherited(node)))
   }
-  const children = [...(dependencies.length ? [element("defs", { children: dependencies })] : []), copy(selected, true)]
+  const children = [
+    ...(dependencies.length ? [element("defs", { children: dependencies })] : []),
+    copy(selected, inherited(selected)),
+  ]
   const attrs: Record<string, unknown> = { ...root.original.attrs }
   for (const key of Object.keys(presentation)) delete attrs[key]
   delete attrs.style
@@ -92,8 +108,18 @@ export function extract(document: Document, target: string): Document {
   return sanitize([...prolog, element("svg", { ...attrs, children })])
 }
 
-export function fragment(document: Document, target?: string): ElementNode {
-  const result = target === undefined ? document : extract(document, target)
+export function fragment(document: Document, options?: string | { target?: string; prefix: string }): ElementNode {
+  const target = typeof options === "object" ? options.target : options
+  let result = target === undefined ? document : extract(document, target)
+  if (typeof options === "object") {
+    if (
+      typeof options.prefix !== "string" ||
+      !/^[A-Za-z][A-Za-z0-9-]*$/.test(options.prefix) ||
+      options.prefix.length > 128
+    )
+      throw new TypeError("Invalid SVG ID prefix.")
+    result = sanitize(copy(preRender(result).root, {}, options.prefix + "-"))
+  }
   const root = "kind" in result ? result : result.at(-1)
   if (root?.kind !== "element") throw new TypeError("Expected an SVG document.")
   return root

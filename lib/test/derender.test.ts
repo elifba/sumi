@@ -91,3 +91,20 @@ test("Inkscape page metadata and typography survive static SVG import", () => {
   assert.throws(() => evaluate(input.replace("font-style:normal", "font-style:url(outside)")))
   assert.throws(() => evaluate(input.replace("inkscape:page", "script")))
 })
+
+test("Included drawings can share source IDs without sharing selectors", () => {
+  const xml = `<svg><style>#shape {fill:url(#ink)}</style><defs>
+ <linearGradient id="ink"><stop offset="0" stop-color="red"/></linearGradient>
+ <path id="shape" d="M0 0L1 1"/></defs>
+ <use id="copy" aria-labelledby="shape" href="#shape"/></svg>`
+  const left = include(xml, { prefix: "Left" })
+  const right = include(xml, { prefix: "Right", target: "#copy" })
+  const sheet = SVG({ size: 20, children: [left, right] })
+  const tree = preRender(sheet)
+  for (const side of ["Left", "Right"]) {
+    assert.equal(tree.ids.get(side + "-copy")?.attrs.href, "#" + side + "-shape")
+    assert.equal(tree.ids.get(side + "-copy")?.attrs["aria-labelledby"], side + "-shape")
+    assert.equal(tree.ids.get(side + "-shape")?.css.fill, "url(#" + side + "-ink)")
+  }
+  assert.doesNotMatch(exportSVG(sheet), /<style/)
+})

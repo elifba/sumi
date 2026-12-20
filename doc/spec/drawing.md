@@ -538,6 +538,11 @@ same `VNode` representation without `eval`. It exports callable lowercase functi
   selected subtree once in the body. Preserve its ID. Do not invent a crop or copy unrelated siblings. For Kata `#ZIGZ`,
   retain 1 `#ENTR` definition, 2 direct `<use>` references inside `#ZIGS`, and 4 rendered occurrences under `#ZIGZ`.
 
+To place several imported SVGs on one sheet, call `include(xml, { prefix: "Left" })`. Each ID and its local references
+receive the prefix and a hyphen. For example, `#Curve` becomes `#Left-Curve`. Use a distinct prefix for each copy.
+Supply `target` in the same options object to select a fragment by its original ID. The importer resolves the source
+stylesheet into inline styles before placement so its selectors cannot affect other drawings.
+
 By default, `Decompile` removes auto-generated Inkscape IDs matching
 `^(path|rect|circle|ellipse|line|polygon|polyline|g|use|text|tspan)\d+$` when reachability is certain and no reference
 exists. References include `url(#...)`, `href="#..."`, `xlink:href="#..."`, CSS `#id`, ARIA ID lists, and the selected
