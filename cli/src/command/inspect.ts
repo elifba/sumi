@@ -2,6 +2,7 @@ import { basename } from "node:path"
 import { hash, inspectScene, isMatrix, type Scene } from "moyo"
 import { load, type Sources } from "../loader/resolve.js"
 import { decodeBaseline } from "../baseline.js"
+import { analyze } from "./analysis.js"
 import { prepare, type Selected } from "./render.js"
 import { detail, Failure } from "../error.js"
 import { install, response } from "../output.js"
@@ -70,6 +71,16 @@ export async function inspect(options: Options, moyoVersion: string, selected?: 
     } catch (error) {
       if (error instanceof Failure) throw error
       throw new Failure("invalid-input", detail(error))
+    }
+  }
+  if (/^(?:sensitivity|sweep)\(/.test(query)) {
+    if (/\.svg$/i.test(options.input)) throw new Failure("invalid-query", "Expected a parametric Drawing.")
+    const source = await prepare(options, moyoVersion, selected)
+    try {
+      return report(await analyze(source, query, selected?.signal), source.files)
+    } catch (error) {
+      if (error instanceof Failure) throw error
+      throw new Failure("invalid-query", detail(error))
     }
   }
   const { tree, provenance, files } = /\.svg$/i.test(options.input)

@@ -171,7 +171,7 @@ millimeters), and `snapshot` (full-precision `SceneSnapshot` `moyo.scene/1` pair
 available).
 
 For a single document, `inspect INPUT meta` includes the [coordinate transforms](drawing.md#canvas-paper-and-margin) in
-`canvas`. The `brief` summary includes the unit, origin, and positioned boxes.
+`canvas`. The `brief` summary includes the unit, scale, origin, and positioned boxes.
 
 `inspect INPUT matrix` reports the Matrix `kind`, pre-exclusion cell `limit`, `axes`, `rules` with their `targets`, and
 `cells` in expansion order. Each cell lists the original `row`, `variantId`, and `renderOrderIndex`. Include
@@ -202,8 +202,20 @@ matches zero or more characters within one ID (`#*_rib`, `#slant-row-*`). Accept
 Accepted predicate calls are `distance`, `pitch`, `contains`, `overlaps`, `aligned`, `spacing`, and `clearance`. Pass
 comma-separated selectors, finite numeric literals, axis tokens (`x` or `y`), box tokens (`inner`, `trim`, or `bleed`),
 or `basis` tokens (`centerline` or `ink`). Because XML `NCName` values cannot contain `#`, `,`, `(`, `)`, or whitespace,
-unquoted selectors stay unambiguous. Reject nested calls and unknown tokens with exit code `2` (`invalid-query`). Phase
-2 adds `sensitivity()` and `sweep(...)`.
+unquoted selectors stay unambiguous. Reject nested calls and unknown tokens with exit code `2` (`invalid-query`).
+
+For a parametric Drawing, a saved Variant, or each selected Matrix cell, use these queries to compare trial renders with
+the effective input after overrides. Each trial changes one numeric Param and keeps the other values fixed. The result
+lists `param`, `base`, `value`, `geometryChanged`, `styleChanged`, root geometry and ink bounds in millimeters, and
+`bboxKind`. The two change flags compare hashes. They describe observations and cannot establish a binding.
+
+- `sensitivity()` advances each variable numeric Param by its declared step. The default step is 1 for integers and 1%
+  of the larger of 1 and the absolute value otherwise. Stop at the upper bound. At that bound, step down instead.
+- `sweep(nib, 3..6, 0.5)` tests evenly spaced values in ascending order. Include the upper bound if a step reaches it.
+  Require a positive step and valid Param values.
+
+Each query requires 1 to 1000 trials per input. The geometric [sweep](drawing.md#two-dimensional-geometry) is
+independent.
 
 Quote shell queries that contain globs or brackets. For example, `moyo inspect sheet.tsx 'clearance(#frame,trim)'` maps
 to MCP `inspect` with `{"input":"sheet.tsx","query":"clearance(#frame,trim)"}`. Likewise,

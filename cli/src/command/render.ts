@@ -64,6 +64,7 @@ export type Prepared = {
   provenance: Provenance
   files: Sources
   selection: Selection
+  schema: Cell["schema"]
   checks: Cell["checks"]
   policy: Cell["policy"]
   saved?: Variant
@@ -190,6 +191,7 @@ export async function prepare(
         ...(saved && { saved }),
         files: saved ? new Map([...files, ...records]) : files,
         selection,
+        schema: cell?.schema ?? (isParametric(definition) ? definition.params : {}),
         revise: (patch) => build(edits, { before: selection, patch }),
         policy: cell?.policy,
         checks: cell?.checks ?? (isParametric(definition) ? definition.checks : []),

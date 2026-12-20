@@ -196,3 +196,7 @@ export function parse(command: string, args: string[]): Options {
     invalid(detail(error))
   }
 }
+
+export function numeric(text: string | undefined) {
+  return text && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text) ? Number(text) : NaN
+}
