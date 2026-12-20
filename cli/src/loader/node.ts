@@ -1,4 +1,3 @@
-import { script } from "./script.js"
 import { registerHooks } from "node:module"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { extname } from "node:path"
@@ -8,7 +7,7 @@ import { dependency, source, type Sources } from "./resolve.js"
 
 const inject = Object.fromEntries(prelude.map((name): [string, [string, string]] => [name, ["moyo", name]]))
 
-export function register(entry?: string, files: Sources = new Map()) {
+export function register(entry?: string, files: Sources = new Map(), script?: (code: string) => string) {
   const modules = new Set(entry ? [pathToFileURL(entry).href] : [])
   return registerHooks({
     resolve(name, context, next) {
@@ -33,7 +32,7 @@ export function register(entry?: string, files: Sources = new Map()) {
       const ext = extname(path).toLowerCase()
       if ([".js", ".mjs"].includes(ext)) return { source: code, format: "module", shortCircuit: true }
       if (ext === ".json") return next(url, context)
-      const result = transformSync(path, path === entry && !ext ? script(code) : code, {
+      const result = transformSync(path, path === entry && script ? script(code) : code, {
         inject,
         lang: ext === ".ts" ? "ts" : "tsx",
         sourceType: "module",
@@ -47,7 +46,8 @@ export function register(entry?: string, files: Sources = new Map()) {
 
 export async function drawing(entry: string, files: Sources): Promise<unknown> {
   const start = pathToFileURL(entry).href
-  const hooks = register(entry, files)
+  const script = extname(entry) ? undefined : (await import("./script.js")).script
+  const hooks = register(entry, files, script)
   try {
     return (await import(start)).default
   } finally {
