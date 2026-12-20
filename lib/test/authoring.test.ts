@@ -13,6 +13,7 @@ import {
   exportSVG,
   inspectScene,
   place,
+  solveHandle,
 } from "moyo"
 
 test("Root dimensions and independent viewBox preserve physical coordinates", () => {
@@ -37,13 +38,24 @@ test("Axis tiling preserves direct placements and scoped repeated lines", () => 
   assert.equal(svg.match(/<use /g)?.length, 3)
   assert.match(svg, /fill-opacity="0.3"[^>]*x="10"/)
   const line = { from: { x: 1, y: 2 }, to: { x: 3, y: 4 } }
+  assert.deepEqual(Path({ lines: [] }), [])
+  // @ts-expect-error A shared path ID is invalid even for untyped callers.
+  assert.throws(() => Path({ lines: [line], id: "shared" }), /shared ID/)
   assert.deepEqual(Path({ lines: [line, line] }), [Path({ line }), Path({ line })])
   const children = Repeat({
     nx: 2,
     ny: 2,
     children: (x: number, y: number) => element("circle", { cx: x, cy: y, r: 1 }),
   })
-  assert.equal(children.length, 4)
+  assert.deepEqual(
+    children.map((node) => node.kind === "element" && [node.attrs.cx, node.attrs.cy]),
+    [
+      [0, 0],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ],
+  )
   assert.match(exportSVG(SVG({ size: 20, children: Repeat.Y({ n: 2, d: 4, children }) })), /translate\(0 4\)/)
 })
 
@@ -91,6 +103,44 @@ import {
   preRender,
   canvasOf,
 } from "moyo"
+
+test("Handles accept placed points and keep methods out of the Scene", () => {
+  const start = place({ x: 1, y: 1 }, 0, 0)
+  const drawing = SVG({ size: 20, params: { x: mm(5) } }, ({ x }, _, { Handle }) =>
+    Handle({
+      id: "mark",
+      at: start.right(x),
+      guide: {
+        from: start,
+        to: start.right(10),
+        curve: { kind: "bezier", first: start.down(2), last: start.right(10).down(2) },
+      },
+      vary: ["x"],
+    }),
+  )
+  const preview = solveHandle({ drawing, revision: "r1" }, "mark", start.right(7), {
+    ptrMm: start.right(5),
+    params: { x: 5 },
+  })
+  assert.equal(preview.params.x, 7)
+  const handle = inspectScene(drawing()).handles[0]
+  assert.ok(handle)
+  assert.deepEqual(Reflect.ownKeys(handle.pos), ["x", "y"])
+})
+
+test("A prolog belongs to the serialized document only", () => {
+  const declaration = XMLDecl({ standalone: "no" })
+  const note = Comment({ children: "sheet" })
+  const shape = element("rect", { width: 1, height: 1 })
+  const body = () => shape
+  const sheet = SVG({ size: 2, params: {}, prolog: [declaration, note] }, body)
+  assert.deepEqual(
+    inspectScene(sheet()).nodes.map((node) => node.tag),
+    ["svg", "rect"],
+  )
+  assert.throws(() => SVG({ size: 2, prolog: [note, declaration] }, body), /prolog/)
+  assert.throws(() => SVG({ size: 2, prolog: body() }, body), /prolog/)
+})
 
 test("Callable Drawings preserve the prolog, typed units and independent appearance controls", async () => {
   const panel = SVG(

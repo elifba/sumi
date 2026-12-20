@@ -1,6 +1,6 @@
 import { decode, finite, flag, list, name, object, oneOf, text } from "../core/codec.js"
 import type { Document, HandleData, VNode } from "../core/vnode.js"
-import type { Point } from "../geometry/index.js"
+import { isPlaced, type Point } from "../geometry/point.js"
 import { isNumeric, type Schema, type Values } from "./param.js"
 
 type NumericParamKey<P> = {
@@ -22,12 +22,15 @@ export type HandleProps<P> = HandleData &
   ({ vary: Vary<NumericParamKey<P>>; solve?: never } | { solve: (drag: DragEvent<P>) => Partial<P>; vary?: never })
 
 export type RenderContext<S extends Schema> = Readonly<{ Handle: (props: HandleProps<Values<S>>) => VNode }>
-export const point = object({ x: finite, y: finite })
+const coordinates = object({ x: finite, y: finite })
+export function point(value: unknown, path: string): value is Point {
+  return isPlaced(value) || coordinates(value, path)
+}
 const bezier = object({ kind: oneOf("bezier"), first: point, last: point })
 const arc = object({ kind: oneOf("arc"), rx: finite, ry: finite, angle: finite, large: flag, sweep: flag })
 
 function position(value: Point): Point {
-  return Object.freeze({ ...decode(point, { ...value }) })
+  return Object.freeze({ ...decode(point, value) })
 }
 
 function guideOf({ from, to, curve }: NonNullable<HandleData["guide"]>) {

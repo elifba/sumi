@@ -1,4 +1,4 @@
-import { Canvas, SVG, Style, XMLDecl, element, inspectScene } from "moyo"
+import { Comment, SVG, Style, XMLDecl, element, inspectScene } from "moyo"
 import { enrichWithDOM, mountVNode } from "moyo/dom"
 import { evaluate } from "moyo/derender"
 import { decodeScene } from "moyo/wire"
@@ -75,23 +75,23 @@ export async function measurements() {
 export function mounts() {
   const rib = element("circle", { id: "./rib", class: "mark", r: 1 })
   function draw(fill: string, width: number) {
-    return [
-      XMLDecl({}),
-      SVG({
-        canvas: Canvas({ width: 40, height: 20, unit: "mm" }),
-        children: [
-          Style({ rules: { ".mark": { fill } } }),
-          element("g", { id: "left", children: rib }),
-          element("use", { id: "copy", href: "#bar" }),
-          element("defs", { children: element("rect", { id: "bar", width, height: 1 }) }),
-          element("g", { id: "right", children: rib }),
-        ],
-      }),
-    ]
+    return SVG({ size: [40, 20], params: {}, prolog: [XMLDecl({}), Comment({ children: "sheet" })] }, () => [
+      Style({ rules: { ".mark": { fill } } }),
+      element("g", { id: "left", children: rib }),
+      element("use", { id: "copy", href: "#bar" }),
+      element("defs", { children: element("rect", { id: "bar", width, height: 1 }) }),
+      element("g", { id: "right", children: rib }),
+    ])()
   }
   const first = host()
   const a = mountVNode(draw("red", 5), first)
   const b = mountVNode(draw("blue", 9), host())
+  if (
+    first.shadowRoot?.childNodes.length !== 1 ||
+    first.shadowRoot.firstChild !== a.root ||
+    a.root.innerHTML.includes("<!--sheet-->")
+  )
+    throw new Error("The SVG prolog reached the mount.")
   const samples = [a, b].map(({ root, meta }) => {
     const circles = Array.from(root.querySelectorAll("circle"))
     const copy = root.querySelector("use")

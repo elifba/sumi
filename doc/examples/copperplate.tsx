@@ -2,6 +2,7 @@ import { params, rules, Squares } from "./squared.js"
 
 export default SVG(
   {
+    prolog: <XMLDecl standalone="no" />,
     params: { ...params, slant: deg(55, [45, 65]) },
     size: (p) => [p.cols * p.unit, p.rows * p.unit],
     "shape-rendering": "geometricPrecision",
