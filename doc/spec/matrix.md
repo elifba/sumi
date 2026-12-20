@@ -38,8 +38,8 @@ helpers. A parametric `Drawing` declares typed `params`, optional `style` defaul
 drawing-local `checks`, and a pure body that returns the root children. Iris reads these schemas to build its controls.
 
 `matrix` owns the parametric definition, Param builders, `Profile`, `<Handle />` with `solveHandle`, `matrix(...)`,
-`Axis`, `Rule`, `exclude`, and `Variant` (`moyo.variant/1` strict decoding via `core`'s shared `codec` plus single-pass
-replay).
+`Axis`, `Rule`, `exclude`, and `Variant` (strict decoding of `moyo.variant/1` and `moyo.variant/2` via `core`'s shared
+`codec` plus single-pass replay).
 
 `matrix` defines the structural types for `Check`, `Finding`, and `Policy` and retains the declarations. The
 [Check scope](protocol.md#policy-check-and-finding) determines the callback input. Drawing-local Checks receive inferred

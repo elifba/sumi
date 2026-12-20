@@ -106,7 +106,10 @@ geometry. Check text length separately from physical fit. A fit Check that lacks
 
 Validate defaults, bounds, steps, and CLI overrides in the declared unit. Preserve the declared values and units for
 inspection and Variant replay. Convert once for the callbacks. Keep drawing scale separate. At 1:50 on a millimeter
-sheet, 10 drawing units print at 0.2 mm. Use `canvas.toUnit` for a length measured on paper.
+sheet, 10 drawing units print at 0.2 mm. Use `canvas.toUnit` for a length measured on paper when the Canvas sets the
+viewBox. An independent `viewBox` maps those coordinates to the viewport after unit conversion. For example, `px(4)`
+supplies 4 on a pixel Canvas. With a 24 px square viewport and a 96-unit square `viewBox`, this prints as 1 CSS pixel.
+With `preserveAspectRatio="none"` and a 24 × 48 px viewport, the same length spans 1 pixel on x and 2 pixels on y.
 
 ## Named Style
 
@@ -122,7 +125,8 @@ a Style value or Profile must preserve `geometryHash`.
 Use `--set radius=25` for Params and repeatable `--style ink=navy` for named Style edits. Apply defaults, the selected
 Profile, saved Variant overrides, then explicit edits in that order. A direct call accepts the same edits, for example
 `circle({}, { profile: "print", style: { ink: "navy" } })`. Preserve the selector rules in
-[`moyo.variant/1`](matrix.md#variant-and-provenance). Its `style` field cannot carry arbitrary named fields.
+[`moyo.variant/1`](matrix.md#variant-and-provenance). Store named edits in the separate `named` field of
+`moyo.variant/2`.
 
 ### One rule for a set of fields
 

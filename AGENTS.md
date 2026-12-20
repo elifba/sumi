@@ -98,10 +98,10 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 - Treat TSX `Drawing`, `Matrix`, and file `Policy` modules as host-authorized executable code. Keep all external SVG
   inputs ingested through `Derender` strictly on the untrusted data path under W3C SVG2 secure static mode without
   `eval`.
-- Decode every versioned public payload (`moyo.variant/1`, `moyo.scene/1`, `moyo.diff/1`, `moyo.feedback/1`,
-  `moyo.overlay/1`, `moyo.attention/1`) through `core`'s shared strict runtime JSON `codec` (`core/codec.ts`, with each
-  producer module owning its schema while `moyo/wire` re-exports all six decoders for thin clients), rejecting unknown
-  keys, nonfinite numbers, and unsupported `schemaVersion` values.
+- Decode every versioned public payload (`moyo.variant/1`, `moyo.variant/2`, `moyo.scene/1`, `moyo.diff/1`,
+  `moyo.feedback/1`, `moyo.overlay/1`, `moyo.attention/1`) through `core`'s shared strict runtime JSON `codec`
+  (`core/codec.ts`, with each producer module owning its schema while `moyo/wire` re-exports all six decoders for thin
+  clients), rejecting unknown keys, nonfinite numbers, and unsupported `schemaVersion` values.
 - Reserve CLI stdout for deterministic JSON or `--jsonl` output on the five machine verbs (`render`, `inspect`,
   `verify`, `diff`, `derender`), raw formatted SVG on `run` (empty with `--output` or `--save`), and JSON-RPC frames on
   `mcp`. Send human diagnostics to stderr. Write files only when `--output` or `run --save` is given, keep a no-clobber

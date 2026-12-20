@@ -306,7 +306,7 @@ missing coverage. Use `verify INPUT --matrix --fix` to evaluate the repair with 
 - If at least one candidate patch applies and the combined proof passes, set `patched: true`. Return `findings`,
   `setFindings` when applicable, and `exitCode` for the final state. A measurable partial improvement can still leave a
   Check failing with exit code `4`. For a single document, emit the repaired `variant` even for a bare Drawing. With
-  `--output`, rebase the source path and write the same `moyo.variant/1` object to the file.
+  `--output`, rebase the source path and write the same [Variant](matrix.md#variant-and-provenance) object to the file.
 - If no candidate patch exists, patches conflict, or the combined proof fails, set `patched: false`, omit `variant`, and
   write no `--output` file (preserving any existing destination even when `--overwrite` is set). When a candidate
   combination failed, attach diagnostic `repair-rejected` explaining why. Return `findings`, `setFindings`, and
@@ -342,7 +342,7 @@ before loading modules:
 
 On both `verify` and `diff`, prefix Git revisions on `--baseline` with `git:` (for example `git:HEAD~1` or `git:main`)
 so branch or tag names never collide with filesystem paths. An unprefixed `--baseline` value is always a filesystem path
-(a `moyo.baseline/1` file, a bare `moyo.scene/1` file, an `.svg` file, a `moyo.variant/1` file, or a source module). Git
+(a `moyo.baseline/1` file, a bare `moyo.scene/1` file, an `.svg` file, a saved Variant, or a source module). Git
 execution stays strictly inside `cli/` and never enters `lib/`. To resolve `git:<ref>`:
 
 1. Select the entry file from the current input's canonical path (or the referenced `drawing` or `matrix` entry of a

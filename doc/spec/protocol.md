@@ -33,15 +33,15 @@ live in the [Matrix specification](matrix.md).
    `OverlayPacket`, `LiveAttention`, and `Variant`) carries `schemaVersion`, shares `core`'s strict runtime JSON
    `codec`, and reports omitted-versus-empty fields and version mismatches explicitly. Internally, `core` keeps JSX,
    XML, `Style`, scope resolution, W3C tables, and the JSON `codec` separated. Each producer module owns its own
-   lightweight schema module (`matrix` for `moyo.variant/1`, `scene` for `moyo.scene/1`, `audit` for `moyo.diff/1`, and
-   `wire` for `moyo.feedback/1`, `moyo.overlay/1`, and `moyo.attention/1`). `wire` imports and re-exports each decoder
-   directly from its owner's schema module so a thin client decoding a packet never initializes the renderer, handle
-   solver, or an encoder, while browser DOM types stay confined to `moyo/dom`. Reject unsupported versions before
-   applying updates. Omission supplies no information. An empty list explicitly reports no entries. Only documented
-   nullable fields accept `null`. Decode Variants with the [Matrix schema](matrix.md#variant-and-provenance). Two
-   additional strict file-exchange records share the same codec outside `moyo/wire`: `moyo.checks/1` (owned by `audit`
-   for persisted data-only Checks) and `moyo.baseline/1` (owned by `cli` to pair a `SceneSnapshot` with its separate
-   `Provenance`).
+   lightweight schema module (`matrix` for `moyo.variant/1` and `moyo.variant/2`, `scene` for `moyo.scene/1`, `audit`
+   for `moyo.diff/1`, and `wire` for `moyo.feedback/1`, `moyo.overlay/1`, and `moyo.attention/1`). `wire` imports and
+   re-exports each decoder directly from its owner's schema module so a thin client decoding a packet never initializes
+   the renderer, handle solver, or an encoder, while browser DOM types stay confined to `moyo/dom`. Reject unsupported
+   versions before applying updates. Omission supplies no information. An empty list explicitly reports no entries. Only
+   documented nullable fields accept `null`. Decode Variants with the [Matrix schema](matrix.md#variant-and-provenance).
+   Two additional strict file-exchange records share the same codec outside `moyo/wire`: `moyo.checks/1` (owned by
+   `audit` for persisted data-only Checks) and `moyo.baseline/1` (owned by `cli` to pair a `SceneSnapshot` with its
+   separate `Provenance`).
 
 A host assigns an opaque `revision` to the active state. Change it on source, input, resource, or baseline changes.
 Scope targets by revision and one source identity: `{ drawing }`, `{ matrix, variantId }`, `{ matrix }`, or `{ svg }`
