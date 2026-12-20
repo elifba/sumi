@@ -23,7 +23,7 @@ function Guides({ grid, slant, unit }: { grid: Grid; slant: number; unit: number
             <Hatch box={grid.row} angle={180 - slant} step={unit} class="angle slant" />
           </g>
         </defs>
-        <Tile href="#slant-row" rows={grid.rows} dy={grid.row.height} id={(row) => `slant-row-${row}`} />
+        <Tile.Y href="#slant-row" n={grid.rows} d={grid.row.height} id={(row) => `slant-row-${row}`} />
       </Layer>
       <Layer id="Squares">
         {grid.minor.horizontal.map((line) => (

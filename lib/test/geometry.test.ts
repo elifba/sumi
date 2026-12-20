@@ -201,7 +201,7 @@ test("Clipped fragments on the same carrier count once in either direction", () 
 })
 
 test("Offset tiles keep direct placements and restart row and column classes", () => {
-  const tiles = Tile({ href: "#arch", x: -1, y: 60, rows: 2, cols: 2, dx: 29.734, dy: 30 })
+  const tiles = Tile({ href: "#arch", x: -1, y: 60, ny: 2, nx: 2, d: [29.734, 30] })
   assert.deepEqual(
     tiles.map(({ attrs }) => [attrs.x, attrs.y]),
     [
@@ -212,7 +212,7 @@ test("Offset tiles keep direct placements and restart row and column classes", (
     ],
   )
   assert.deepEqual(tiles[0]?.attrs.class, ["tile-row-1", "tile-row-first", "tile-col-1", "tile-col-first"])
-  assert.throws(() => Tile({ href: "#arch", y: Infinity }), RangeError)
+  assert.throws(() => Tile.X({ href: "#arch", n: 1, d: 1, y: Infinity }), RangeError)
 })
 
 test("Placement keys, coordinates and pitch use full precision in millimeters", () => {
@@ -222,7 +222,7 @@ test("Placement keys, coordinates and pitch use full precision in millimeters", 
     canvas: sheet,
     children: [
       jsx("defs", { children: jsx("g", { id: "pair", children: path }) }),
-      Tile({ href: "#pair", rows: 2, dy: 1, id: (row) => "row-" + row }),
+      Tile.Y({ href: "#pair", n: 2, d: 1, id: (row) => "row-" + row }),
     ],
   })
   const tree = preRender(doc, { precision: 1 })

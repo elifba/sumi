@@ -10,12 +10,26 @@ export type Polygon = Readonly<{ points: readonly Point[]; closed: true }>
 export type Polyline = Readonly<{ points: readonly Point[]; closed: false }>
 export type Parallelogram = Readonly<{ points: readonly [Point, Point, Point, Point]; closed: true }>
 
-export function place(origin: Point, dx: number, dy: number): Point {
+type OffsetPoint = Point & { readonly [K in "left" | "right" | "up" | "down"]: (d: number) => OffsetPoint }
+function offset(origin: Point, dx: number, dy: number): OffsetPoint {
   const x = origin.x + dx,
     y = origin.y + dy
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new RangeError("Expected finite coordinates.")
-  return Object.freeze({ x, y })
+  const point = { x, y }
+  return Object.freeze(
+    Object.defineProperties(point, {
+      left: { value: (d: number) => offset(point, -d, 0) },
+      right: { value: (d: number) => offset(point, d, 0) },
+      up: { value: (d: number) => offset(point, 0, -d) },
+      down: { value: (d: number) => offset(point, 0, d) },
+    }),
+  ) as OffsetPoint
 }
+
+export const place = Object.assign(offset, {
+  X: (p: Point, dx: number) => offset(p, dx, 0),
+  Y: (p: Point, dy: number) => offset(p, 0, dy),
+})
 
 export function inset(box: Rect, amount: number): Rect {
   const width = box.width - 2 * amount,

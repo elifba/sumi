@@ -191,8 +191,9 @@ each `use` a direct child of the parent. Preserve the [placement classes and IDs
 Placement callbacks see one-based rows and columns. Omit placement IDs unless the author supplies them.
 
 Use `Repeat` for independent subtrees. `<Repeat n={n}>{item}</Repeat>` passes a zero-based index by default.
-`<Repeat nx={cols} ny={rows}>{cell}</Repeat>` passes zero-based column and row indices. The callback controls the
-geometry. For automatic spacing along one axis, use `Repeat.X` or `Repeat.Y` with `n` and `d`.
+`<Repeat nx={cols} ny={rows}>{cell}</Repeat>` passes zero-based column and row indices, visiting each column from top to
+bottom. The callback controls the geometry. For automatic spacing along one axis, use `Repeat.X` or `Repeat.Y` with `n`
+and `d`. Each iteration has a translated group so child transforms stay intact.
 
 Follow the [axis rule](../spec.md#naming-conventions). `Tile.X` advances horizontally and `Tile.Y` vertically. For a
 grid, `<Tile nx={10} ny={5} d={5} href="#dot" />` uses equal spacing. Use `d={[dx, dy]}` for separate steps.

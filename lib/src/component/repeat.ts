@@ -1,4 +1,4 @@
-import { iteration, type Child, type VNode } from "../core/vnode.js"
+import { element, iteration, type Child, type VNode } from "../core/vnode.js"
 
 type RepeatProps = {
   id?: string
@@ -8,7 +8,7 @@ type RepeatProps = {
   children: Child | ((index: number) => Child)
 }
 
-export function Repeat({ id, n, start = 0, keys, children }: RepeatProps): readonly VNode[] {
+function repeat({ id, n, start = 0, keys, children }: RepeatProps): readonly VNode[] {
   if (
     !Number.isSafeInteger(n) ||
     n < 0 ||
@@ -30,3 +30,36 @@ export function Repeat({ id, n, start = 0, keys, children }: RepeatProps): reado
     ).flat(),
   )
 }
+
+type GridRepeat = { id?: string; nx: number; ny: number; children: (col: number, row: number) => Child }
+type AxisRepeat = RepeatProps & { d: number }
+function axis({ d, children, ...options }: AxisRepeat, horizontal: boolean) {
+  if (!Number.isFinite(d)) throw new RangeError("Invalid Repeat spacing.")
+  return repeat({
+    ...options,
+    children: (i) => {
+      const offset = d * (i - (options.start ?? 0))
+      return element("g", {
+        transform: horizontal ? `translate(${offset} 0)` : `translate(0 ${offset})`,
+        children: typeof children === "function" ? children(i) : children,
+      })
+    },
+  })
+}
+function expand(options: RepeatProps): readonly VNode[]
+function expand(options: GridRepeat): readonly VNode[]
+function expand(options: RepeatProps | GridRepeat): readonly VNode[] {
+  if ("n" in options) return repeat(options)
+  const { nx, ny, id, children } = options
+  if (!Number.isSafeInteger(ny) || ny < 0 || !Number.isSafeInteger(nx * ny))
+    throw new RangeError("Invalid Repeat grid.")
+  return repeat({
+    ...(id !== undefined && { id }),
+    n: nx,
+    children: (col) => repeat({ n: ny, children: (row) => children(col, row) }),
+  })
+}
+export const Repeat = Object.assign(expand, {
+  X: (options: AxisRepeat) => axis(options, true),
+  Y: (options: AxisRepeat) => axis(options, false),
+})

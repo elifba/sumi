@@ -35,3 +35,45 @@ export function transforms(value: unknown, precision: number): { text: string; o
   }
   return { text: parts.join(" "), operations }
 }
+
+type Position = { readonly x: number; readonly y: number }
+type Target = Position | (Position & { width: number; height: number })
+function center(p: Target): Position {
+  return "width" in p ? { x: p.x + p.width / 2, y: p.y + p.height / 2 } : p
+}
+
+export class TransformList {
+  readonly #text: string
+  constructor(text: string) {
+    this.#text = text
+    Object.freeze(this)
+  }
+  toString(): string {
+    return this.#text
+  }
+  #append(name: string, ...values: number[]): TransformList {
+    if (!values.every(Number.isFinite)) throw new RangeError("Expected finite transform values.")
+    return new TransformList((this.#text ? this.#text + " " : "") + name + "(" + values.join(" ") + ")")
+  }
+  readonly Translate = Object.assign((x: number, y = 0) => this.#append("translate", x, y), {
+    X: (x: number) => this.Translate(x, 0),
+    Y: (y: number) => this.Translate(0, y),
+  })
+  readonly Scale = Object.assign((x: number, y = x) => this.#append("scale", x, y), {
+    X: (x: number) => this.Scale(x, 1),
+    Y: (y: number) => this.Scale(1, y),
+  })
+  readonly Rotate = (angle: number, pivot?: Position): TransformList =>
+    pivot ? this.#append("rotate", angle, pivot.x, pivot.y) : this.#append("rotate", angle)
+  readonly Flip = Object.freeze({ X: () => this.Scale(-1, 1), Y: () => this.Scale(1, -1) })
+  readonly Skew = Object.freeze({
+    X: (angle: number) => this.#append("skewX", angle),
+    Y: (angle: number) => this.#append("skewY", angle),
+  })
+  readonly Align = (from: Target, to: Target): TransformList => {
+    const a = center(from),
+      b = center(to)
+    return this.Translate(b.x - a.x, b.y - a.y)
+  }
+}
+export const { Translate, Scale, Rotate, Flip, Skew, Align } = new TransformList("")

@@ -379,9 +379,10 @@ facing spreads, and content sizing:
   with `Canvas({ ...Paper.a4, margin: [5, 10] })`.
 - **Positioned boxes (`inner`, `trim`, `bleed`):** `Canvas` exposes `inner`, `trim`, and `bleed` as positioned `Rect`
   values in active units. After conversion to PDF points, they supply the PDF `ArtBox` (`inner`), `TrimBox` (`trim`),
-  and `MediaBox` (`bleed`). On `<SVG canvas={canvas}>`, use the bleed box for the viewport and `viewBox`. Divide its
-  width and height by `scale` for the physical viewport and its `x y width height` as unitless `viewBox` values. With
-  zero bleed, this box equals `trim`, including the offset from `origin`.
+  and `MediaBox` (`bleed`). Use the bleed box for the viewport and default `viewBox`. An explicit
+  [viewBox](authoring.md#canvas-and-coordinates) maps local coordinates into this viewport. Divide its width and height
+  by `scale` for the physical viewport and its `x y width height` as unitless `viewBox` values. With zero bleed, this
+  box equals `trim`, including the offset from `origin`.
 - **First-class `origin`:** `Canvas` stores `origin` to set the top-left coordinate of `trim`. Allowed values are
   `"inner"` (default, `(-left, -top)` so `inner` starts at `(0, 0)`), `"paper"` (`(0, 0)`), `"center"`
   (`(-width / 2, -height / 2)`), or `[ox, oy]`.
@@ -477,10 +478,10 @@ Moyo separates document primitives, pure sheet builders, TSX drawing components,
   expands child subtrees eagerly in place using `core`'s iteration boundary hooks. `Tile` emits `<use>` placements
   referencing a definition and assigns positional classes (`tile-row-first`, `tile-row-last`, `tile-col-first`,
   `tile-col-last`, index classes) to separate primary patterns from repeats. Emit rows first and columns within each
-  row. Start at `(x, y)`, both zero by default. Advance by `dx` per column and `dy` per row. Keep each placement a
-  direct child of the same parent when several tiles start at different positions. Number classes from one
-  (`tile-row-1`, `tile-col-1`). A single position is both first and last. Let authors supply an ID per placement for
-  prepared controls. Without one, keep the placement anonymous.
+  row. Start at `(x, y)`, both zero by default. Use `d={[dx, dy]}` for separate steps and `d={step}` for equal steps.
+  Use `Tile.X` or `Tile.Y` for a single axis. Keep each placement a direct child of the same parent when several tiles
+  start at different positions. Number classes from one (`tile-row-1`, `tile-col-1`). A single position is both first
+  and last. Let authors supply an ID per placement for prepared controls. Without one, keep the placement anonymous.
 - **`Extension` and `Dialect` (`core` contract, `extension` built-ins):** `core` defines the stateless `Extension` and
   `Dialect` interfaces and hook runner (staying pure W3C SVG with zero global registry), while `extension`
   (`lib/src/extension/`, exposed via `moyo/extension`) provides the built-in `Dialect` implementations (`inkscape()` and

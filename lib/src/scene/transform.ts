@@ -201,8 +201,22 @@ export function trimSize({ trim, unit, scale = 1 }: Pick<Canvas, "trim" | "unit"
 export function viewport(root: Occurrence, canvas: Canvas): Viewport {
   const mm = convertUnit(1, canvas.unit, "mm") / canvas.scale
   const { width, height } = canvas.bleed
-  if (root.meta.origin === "authored")
-    return { width, height, map: [mm, 0, 0, mm, -canvas.trim.x * mm, -canvas.trim.y * mm] }
+  if (root.meta.origin === "authored") {
+    const box = root.original.attrs.viewBox
+    if (
+      Array.isArray(box) &&
+      box[0] === canvas.bleed.x &&
+      box[1] === canvas.bleed.y &&
+      box[2] === width &&
+      box[3] === height
+    )
+      return { width, height, map: [mm, 0, 0, mm, -canvas.trim.x * mm, -canvas.trim.y * mm] }
+    const view = frame(root, width * mm, height * mm, mm)
+    return {
+      ...view,
+      map: compose(translate((canvas.bleed.x - canvas.trim.x) * mm, (canvas.bleed.y - canvas.trim.y) * mm), view.map),
+    }
+  }
   return frame(root, width * mm, height * mm, convertUnit(1, "px", "mm"))
 }
 

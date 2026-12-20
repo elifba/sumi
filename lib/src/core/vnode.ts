@@ -1,3 +1,4 @@
+import { TransformList } from "./transform.js"
 import type { RenderOptions } from "./extension.js"
 import type { Props, Tag, DialectElements } from "./vocabulary.js"
 import type { Rules } from "./style.js"
@@ -120,7 +121,12 @@ export function element(tag: string, props: Inputs): ElementNode {
   for (const [name, value] of Object.entries(attributes)) {
     if (value != null)
       Object.defineProperty(attrs, name, {
-        value: Array.isArray(value) ? Object.freeze([...value]) : value,
+        value:
+          name === "transform" && value instanceof TransformList
+            ? value.toString()
+            : Array.isArray(value)
+              ? Object.freeze([...value])
+              : value,
         enumerable: true,
       })
   }

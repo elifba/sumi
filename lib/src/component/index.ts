@@ -1,29 +1,89 @@
 import type { RenderOptions } from "../core/extension.js"
-import { Canvas, convertUnit, type Unit } from "../canvas/index.js"
+import { Canvas, Paper, convertUnit, type Unit } from "../canvas/index.js"
 import { sheets } from "../canvas/sheet.js"
 import type { Document, ElementNode } from "../core/vnode.js"
 import { element, imported } from "../core/vnode.js"
 import { authoredRoot } from "../core/style.js"
-import type { Props } from "../core/vocabulary.js"
+import { presentation, type Props } from "../core/vocabulary.js"
 import { hatch, type Line, type Point, type Rect, type Region } from "../geometry/index.js"
 export { Repeat } from "./repeat.js"
 
-type SVGProps = Omit<Props<"svg">, "width" | "height" | "viewBox" | "xmlns" | "x" | "y"> & { canvas: Canvas } & Pick<
-    RenderOptions,
-    "extensions"
-  >
+import { list } from "../core/number.js"
+export type Dimensions = number | readonly [number, number]
+type Box = string | readonly [number, number, number, number]
+type Layout = Pick<Parameters<typeof Canvas>[0], "margin" | "origin" | "bleed" | "scale" | "unit">
+type Sheet =
+  | ({ canvas: Canvas; size?: never; paper?: never; width?: never; height?: never } & Partial<
+      Record<keyof Layout, never>
+    >)
+  | (Layout &
+      ({ canvas?: never } & (
+        | { size: Dimensions; width?: never; height?: never; paper?: never }
+        | { paper: Paper | keyof typeof Paper; size?: never; width?: never; height?: never }
+        | { width: number; height: number; size?: never; paper?: never }
+        | { viewBox: Box; size?: never; paper?: never; width?: never; height?: never }
+      )))
+export type SVGProps = Omit<Props<"svg">, "width" | "height" | "viewBox" | "xmlns" | "x" | "y"> &
+  Sheet & { viewBox?: Box } & Pick<RenderOptions, "extensions">
 
-export function SVG({ canvas, extensions, ...props }: SVGProps): ElementNode {
-  for (const name of ["width", "height", "viewBox", "xmlns", "x", "y"]) {
-    if (Object.hasOwn(props, name)) throw new TypeError(`Set ${name} through Canvas.`)
-  }
+export function sheet({
+  canvas,
+  size,
+  paper,
+  width,
+  height,
+  unit,
+  origin,
+  scale,
+  margin,
+  bleed,
+  viewBox,
+}: SVGProps): Canvas {
+  if (
+    [canvas, size, paper, width ?? height].filter((v) => v !== undefined).length > 1 ||
+    (canvas && [unit, origin, scale, margin, bleed].some((v) => v !== undefined))
+  )
+    throw new TypeError("Conflicting sheet dimensions.")
+  const box = viewBox === undefined ? undefined : list(viewBox, 16).values
+  if (box && (box.length !== 4 || !(Number(box[2]) > 0 && Number(box[3]) > 0))) throw new RangeError("Invalid viewBox.")
+  if (canvas) return canvas
+  const preset = typeof paper === "string" ? (Object.hasOwn(Paper, paper) ? Paper[paper] : undefined) : paper
+  if (paper !== undefined && (!preset || (unit !== undefined && unit !== preset.unit)))
+    throw new TypeError("Invalid Paper or unit.")
+  if (size !== undefined && typeof size !== "number" && (!Array.isArray(size) || size.length !== 2))
+    throw new TypeError("Expected a square or a pair of dimensions.")
+  const [w, h] =
+    typeof size === "number"
+      ? [size, size]
+      : (size ?? (width !== undefined || height !== undefined ? [width, height] : [box?.[2], box?.[3]]))
+  return Canvas({
+    ...(preset ?? { width: w ?? 0, height: h ?? 0 }),
+    ...(unit !== undefined && { unit }),
+    ...(origin !== undefined && { origin }),
+    ...(scale !== undefined && { scale }),
+    ...(margin !== undefined && { margin }),
+    ...(bleed !== undefined && { bleed }),
+  })
+}
+
+export function SVG(options: SVGProps): ElementNode {
+  const { extensions, viewBox, ...props } = options
+  const canvas = sheet(options)
+  for (const name of ["xmlns", "x", "y"])
+    if (Object.hasOwn(props, name)) throw new TypeError(`Invalid root attribute ${name}.`)
+  const attributes = Object.fromEntries(
+    Object.entries(props).filter(
+      ([key]) =>
+        !["canvas", "paper", "size", "width", "height", "unit", "origin", "margin", "bleed", "scale"].includes(key),
+    ),
+  )
   const { x, y, width, height } = canvas.bleed
   const root = element("svg", {
     xmlns: "http://www.w3.org/2000/svg",
     width: `${width / canvas.scale}${canvas.unit}`,
     height: `${height / canvas.scale}${canvas.unit}`,
-    viewBox: [x, y, width, height],
-    ...props,
+    viewBox: viewBox ?? [x, y, width, height],
+    ...attributes,
   })
   const node = extensions ? Object.freeze({ ...root, extensions: Object.freeze([...extensions]) }) : root
   sheets.set(node, canvas)
@@ -32,7 +92,7 @@ export function SVG({ canvas, extensions, ...props }: SVGProps): ElementNode {
 
 export type HostViewport = Readonly<{ width: number; height: number; unit: Unit }>
 
-function size(value: unknown, axis: "width" | "height", host?: HostViewport): [number, Unit] {
+function dimension(value: unknown, axis: "width" | "height", host?: HostViewport): [number, Unit] {
   if (value === undefined) return host ? [host[axis], host.unit] : [axis === "width" ? 300 : 150, "px"]
   if (typeof value !== "string") throw new TypeError("Invalid SVG length.")
   if (value.endsWith("%")) {
@@ -46,8 +106,8 @@ function size(value: unknown, axis: "width" | "height", host?: HostViewport): [n
 export function canvasOf(root: ElementNode, host?: HostViewport): Canvas {
   const canvas = sheets.get(authoredRoot(root))
   if (!canvas && imported.has(root)) {
-    const [width, unit] = size(root.attrs.width, "width", host)
-    const [height, other] = size(root.attrs.height, "height", host)
+    const [width, unit] = dimension(root.attrs.width, "width", host)
+    const [height, other] = dimension(root.attrs.height, "height", host)
     return Canvas({ width, height: convertUnit(height, other, unit), unit })
   }
   if (!canvas) throw new TypeError("Expected an SVG component.")
@@ -70,43 +130,63 @@ export function Layer({
   return Object.freeze({ ...element("g", props), layer })
 }
 
-type PathProps = Omit<Props<"path">, "d"> & { line: Line }
-export function Path({ line: { from, to }, ...props }: PathProps): ElementNode {
+type PathProps = Omit<Props<"path">, "d"> & { line: Line; lines?: never }
+type Lines = Omit<Props<"path">, "d" | "id"> & { lines: readonly Line[]; line?: never; id?: never }
+export function Path(options: Lines): readonly ElementNode[]
+export function Path(options: PathProps): ElementNode
+export function Path(options: PathProps | Lines): ElementNode | readonly ElementNode[] {
+  if ("lines" in options) {
+    const { lines, ...attrs } = options
+    if (!Array.isArray(lines) || "line" in options || "id" in options)
+      throw new TypeError("Expected independent lines without a shared ID.")
+    return Object.freeze(lines.map((line) => Path({ ...attrs, line })))
+  }
+  const {
+    line: { from, to },
+    ...props
+  } = options
   return element("path", { ...props, d: `M ${from.x} ${from.y} L ${to.x} ${to.y}` })
 }
 
-type HatchProps = Omit<PathProps, "line" | "id"> & { angle: number; step: number; origin?: Point; limit?: number } & (
-    | { box: Rect; region?: never }
-    | { region: Region; box?: never }
-  )
+type HatchProps = Omit<PathProps, "line" | "lines" | "id"> & {
+  angle: number
+  step: number
+  origin?: Point
+  limit?: number
+} & ({ box: Rect; region?: never } | { region: Region; box?: never })
 export function Hatch({ box, region, angle, step, origin, limit, ...props }: HatchProps): readonly ElementNode[] {
   return Object.freeze(hatch(region ?? box, angle, step, origin, limit).map((line) => Path({ ...props, line })))
 }
 
-type TileProps = {
-  href: string
+type Placement = { row: number; col: number }
+type PaintKeys = keyof typeof import("../core/vocabulary.js").presentation
+type TileProps = (
+  | { href: string; def?: never; children?: never }
+  | { def: string; children: NonNullable<Props<"g">["children"]>; href?: never }
+) & {
   x?: number
   y?: number
-  rows?: number
-  cols?: number
-  dx?: number
-  dy?: number
   id?: (row: number, col: number) => string
-}
+} & { [K in PaintKeys]?: Props<"use">[K] | ((position: Placement) => Props<"use">[K]) }
+
+type AxisTile = TileProps & { n: number; d: number }
+type GridTile = TileProps & { nx: number; ny: number; d: Dimensions }
 function classes(axis: string, index: number, total: number): string[] {
   const prefix = `tile-${axis}-`
   return [prefix + index, ...(index === 1 ? [prefix + "first"] : []), ...(index === total ? [prefix + "last"] : [])]
 }
-export function Tile({
-  href,
-  x = 0,
-  y = 0,
-  rows = 1,
-  cols = 1,
-  dx = 0,
-  dy = 0,
-  id,
-}: TileProps): readonly ElementNode[] {
+function tile(
+  { href, def, children, x = 0, y = 0, id, ...paint }: TileProps,
+  cols: number,
+  rows: number,
+  dx: number,
+  dy: number,
+): readonly ElementNode[] {
+  if (def !== undefined ? !def || href !== undefined || children == null : children !== undefined || !href)
+    throw new TypeError("Supply a definition and children or a reference.")
+  const entries = Object.entries(paint)
+  for (const [key] of entries)
+    if (!Object.hasOwn(presentation, key)) throw new TypeError(`Invalid Tile property ${key}.`)
   if (
     !Number.isSafeInteger(rows) ||
     !Number.isSafeInteger(cols) ||
@@ -117,17 +197,29 @@ export function Tile({
     !Number.isFinite(y + (rows - 1) * dy)
   )
     throw new RangeError("Invalid tile dimensions.")
+  const uses = Array.from({ length: rows * cols }, (_, i) => {
+    const row = Math.floor(i / cols) + 1,
+      col = (i % cols) + 1
+    return element("use", {
+      ...Object.fromEntries(
+        entries.map(([name, value]) => [name, typeof value === "function" ? value({ row, col }) : value]),
+      ),
+      href: href ?? "#" + def,
+      id: id?.(row, col),
+      class: [...classes("row", row, rows), ...classes("col", col, cols)],
+      x: col === 1 && x === 0 ? undefined : x + (col - 1) * dx,
+      y: row === 1 && y === 0 ? undefined : y + (row - 1) * dy,
+    })
+  })
   return Object.freeze(
-    Array.from({ length: rows * cols }, (_, i) => {
-      const row = Math.floor(i / cols) + 1,
-        col = (i % cols) + 1
-      return element("use", {
-        href,
-        id: id?.(row, col),
-        class: [...classes("row", row, rows), ...classes("col", col, cols)],
-        x: col === 1 && x === 0 ? undefined : x + (col - 1) * dx,
-        y: row === 1 && y === 0 ? undefined : y + (row - 1) * dy,
-      })
-    }),
+    def === undefined ? uses : [element("defs", { children: element("g", { id: def, children }) }), ...uses],
   )
 }
+export const Tile = Object.assign(
+  ({ nx, ny, d, ...props }: GridTile) =>
+    typeof d === "number" ? tile(props, nx, ny, d, d) : tile(props, nx, ny, d[0], d[1]),
+  {
+    X: ({ n, d, ...props }: AxisTile) => tile(props, n, 1, d, 0),
+    Y: ({ n, d, ...props }: AxisTile) => tile(props, 1, n, 0, d),
+  },
+)

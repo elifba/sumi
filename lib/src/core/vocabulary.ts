@@ -1,3 +1,4 @@
+import type { TransformList } from "./transform.js"
 import type { Child } from "./vnode.js"
 import type { Geometric } from "./style.js"
 
@@ -73,7 +74,9 @@ type Attributes<T extends Tag> = typeof common &
 export interface DialectElements {}
 export interface DialectAttributes {}
 export type Props<T extends Tag> = DialectAttributes & {
-  readonly [K in keyof Attributes<T>]?: Value<Attributes<T>[K]> | (K extends "stroke-width" ? Geometric : never)
+  readonly [K in keyof Attributes<T>]?:
+    | Value<Attributes<T>[K]>
+    | (K extends "stroke-width" ? Geometric : K extends "transform" ? TransformList : never)
 } & {
   readonly key?: string | number
   readonly children?: Child

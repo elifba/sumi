@@ -23,7 +23,7 @@ function placements(id: string, width = 180) {
             element("g", {
               id: "Tile",
               "clip-path": "url(#" + id + ")",
-              children: Tile({ href: "#shape", rows: 8, cols: 7, dx: 29.734, dy: 30 }),
+              children: Tile({ href: "#shape", ny: 8, nx: 7, d: [29.734, 30] }),
             }),
           ],
         }),
