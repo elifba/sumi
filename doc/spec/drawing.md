@@ -367,7 +367,7 @@ their local scope. Preserve imported child order during round trips.
 
 ## Canvas, Paper, and Margin
 
-`Paper`, `Margin`, and `Canvas` are immutable value objects derived from `sumi` with explicit layout boxes, origins,
+`Paper`, `Margin`, and `Canvas` are immutable value objects derived from `onyx` with explicit layout boxes, origins,
 facing spreads, and content sizing:
 
 - **Validation, defaults, and rotation:** `Paper` `width` and `height` must be finite and positive (default
@@ -425,7 +425,7 @@ Exclude screen zoom from both mappings.
 
 ## Two-dimensional geometry
 
-The `geometry` module remains pure TypeScript on top of `sumi-geometry` algebraic values (`Point`, `Vec`, `Segment`,
+The `geometry` module remains pure TypeScript on top of `onyx-geometry` algebraic values (`Point`, `Vec`, `Segment`,
 `Line`, `Rect`, `Parallelogram`, `Circle`, `Ellipse`, `Arc`, `Polygon`, `Polyline`, `Bezier`, `Equation`, `Sweep`) plus
 `inset`, anchors, and `place` helpers. Angles use clockwise degrees in SVG y-down coordinates. `Line` is finite and
 directed, `Segment` carries length and angle, and `Equation` represents an infinite carrier.

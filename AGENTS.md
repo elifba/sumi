@@ -39,21 +39,21 @@ Load only the skills whose guidance applies to the active task.
 | `mint`           | Only when the user explicitly requests a repository history reset                        |
 
 UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `good-css`, `modern-css`,
-`modern-web-guidance`) belong to `../iris`. The `ruby` skill is not needed for read-only inspection of `../sumi` or
+`modern-web-guidance`) belong to `../iris`. The `ruby` skill is not needed for read-only inspection of `../onyx` or
 `../kata`.
 
 ## Sibling repositories
 
 | Repository | Role                                                        | Key contracts and references                                                                 |
 | ---------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `../sumi`  | Predecessor Ruby SVG toolkit                                | `../sumi/geometry/`, `../sumi/standard/`, `../sumi/derender/`, `../sumi/showcase/srv/`       |
+| `../onyx`  | Predecessor Ruby SVG toolkit                                | `../onyx/geometry/`, `../onyx/standard/`, `../onyx/derender/`, `../onyx/showcase/srv/`       |
 | `../iris`  | Companion Svelte 5 workbench, bridge, and hardware host     | [Iris spec](../iris/doc/spec.md), `../iris/.local/doc/dict.md`, `../iris/.local/doc/plan.md` |
 | `../kata`  | Primary production consumer and corpus fixture source       | [Kata README](../kata/README.md), `../kata/.local/doc/todo.md`, `../kata/src/`               |
 | `../toji`  | Downstream PDF processor, SVG Imprinter, and Node reference | [SVG declarations](../toji/doc/spec/lib.md#svg-declarations), `../toji/web/package.json`     |
 
-- In `../sumi`, read `../sumi/geometry/lib/sumi/geometry/`, `../sumi/standard/lib/sumi/standard/`, and
-  `../sumi/derender/lib/sumi/derender/` for mathematical and serialization reference. Use
-  `../sumi/showcase/srv/pacman.{sumi,svg,yml}` and `../sumi/showcase/srv/copperplate.{sumi,svg,yml}` as Phase 1
+- In `../onyx`, read `../onyx/geometry/lib/onyx/geometry/`, `../onyx/standard/lib/onyx/standard/`, and
+  `../onyx/derender/lib/onyx/derender/` for mathematical and serialization reference. Use
+  `../onyx/showcase/srv/pacman.{orb,svg,yml}` and `../onyx/showcase/srv/copperplate.{orb,svg,yml}` as Phase 1
   benchmarks. Preserve math and output semantics, not Ruby execution scope (`method_missing`, `instance_eval`, global
   mutable `Paper` registries, or multi-gem packaging).
 - `../iris` consumes `moyo/*` subpaths, `moyo/dom`, `solveHandle`, `Proof` registration, and versioned wire packets
@@ -127,8 +127,8 @@ Keep host PNG rasterization (`rsvg-convert` or browser `<canvas>`) and the stati
 optional encoder is absent.
 
 When `.local/doc/plan.md` is available, follow its validation ladder, benchmarks, and three early experiments. Compare
-Moyo against `../sumi` and `../kata` by declared dimensions, geometry, and independent rendered appearance rather than
-raw SVG byte equality (Sumi writes up to six decimal places and nested CSS, while Moyo defaults to four decimal places
+Moyo against `../onyx` and `../kata` by declared dimensions, geometry, and independent rendered appearance rather than
+raw SVG byte equality (Onyx writes up to six decimal places and nested CSS, while Moyo defaults to four decimal places
 and hoisted typed CSS). Require exact byte equality across repeated Moyo runs with fixed inputs.
 
 ## Local layout
