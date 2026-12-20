@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { canvasOf, exportSVG, preRender, element, SVG, Canvas, inspectScene } from "moyo"
+import { withStyles, canvasOf, exportSVG, preRender, element, SVG, Canvas, inspectScene } from "moyo"
 import { Derender, SVG as Markup, decompile, evaluate, extract, include, sanitize } from "moyo/derender"
 import { sample, unsafe, roundtrip } from "./consumer/imports.ts"
 
@@ -107,4 +107,12 @@ test("Included drawings can share source IDs without sharing selectors", () => {
     assert.equal(tree.ids.get(side + "-shape")?.css.fill, "url(#" + side + "-ink)")
   }
   assert.doesNotMatch(exportSVG(sheet), /<style/)
+})
+
+test("Typed profiles can override imported styles without changing the source", () => {
+  const original = include('<svg><style>.ink {stroke:red}</style><path id="line" class="ink" d="M0 0L1 0"/></svg>')
+  const styled = sanitize(withStyles(original, undefined, { ".ink": { stroke: "blue", strokeWidth: 2 } }))
+  assert.equal(preRender(styled).ids.get("line")?.css.stroke, "blue")
+  assert.equal(preRender(original).ids.get("line")?.css.stroke, "red")
+  assert.equal(roundtrip(exportSVG(styled)), exportSVG(styled))
 })

@@ -543,6 +543,10 @@ receive the prefix and a hyphen. For example, `#Curve` becomes `#Left-Curve`. Us
 Supply `target` in the same options object to select a fragment by its original ID. The importer resolves the source
 stylesheet into inline styles before placement so its selectors cannot affect other drawings.
 
+To apply a typed Profile after the source styles, use `sanitize(withStyles(include(xml), undefined, profile))`. The
+filter converts typed Style blocks to CSS in document order and checks the resulting selectors, declarations, and
+references before export.
+
 By default, `Decompile` removes auto-generated Inkscape IDs matching
 `^(path|rect|circle|ellipse|line|polygon|polyline|g|use|text|tspan)\d+$` when reachability is certain and no reference
 exists. References include `url(#...)`, `href="#..."`, `xlink:href="#..."`, CSS `#id`, ARIA ID lists, and the selected

@@ -1,4 +1,5 @@
-import { preRender, type Document, type ElementNode, type VNode } from "../core/index.js"
+import { cssText } from "../core/format.js"
+import { element, preRender, type Document, type ElementNode, type VNode } from "../core/index.js"
 import { imported } from "../core/vnode.js"
 import { attribute, tagName } from "../core/vocabulary.js"
 import { cascade, declarations, property, stylesheet, type Sheet } from "./css.js"
@@ -151,7 +152,15 @@ export function sanitize(document: Document): Document {
   const nodes = "kind" in document ? [document] : document
   const root = nodes.at(-1)
   if (root?.kind !== "element" || root.tag !== "svg") throw new TypeError("Expected an SVG root.")
+  const styles = new Map<VNode, ElementNode>()
   function collect(node: VNode, depth: number): void {
+    if (node.kind === "style") {
+      const { rules } = preRender(element("svg", { children: node }))
+      const style = element("style", { children: cssText(rules) })
+      styles.set(node, style)
+      collect(style, depth)
+      return
+    }
     if (++count > 50000 || depth > 96) throw new RangeError("SVG tree limit exceeded.")
     if (node.kind === "element") {
       if (node.tag === "style") {
@@ -199,7 +208,8 @@ export function sanitize(document: Document): Document {
       attrs["xml:space"] === "preserve" ||
       ["text", "tspan", "title", "desc", "style"].includes(tag) ||
       node.children.some((child) => child.kind === "cdata" || (child.kind === "text" && child.text.trim()))
-    for (const child of node.children) {
+    for (const original of node.children) {
+      const child = styles.get(original) ?? original
       if (child.kind === "element") children.push(visit(child, bindings, preserve || attrs["xml:space"] === "preserve"))
       else if (!("text" in child) || child.kind === "xml-decl") throw new TypeError("Unexpected SVG content.")
       else if (mixed || child.kind !== "text" || child.text.trim()) {

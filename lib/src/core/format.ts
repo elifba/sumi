@@ -36,14 +36,14 @@ function attributes({ attrs, meta }: Occurrence): string[] {
   })
 }
 
-function stylesheet(rules: PreRender["rules"]): string {
-  const lines = ["  <style>"]
+export function cssText(rules: PreRender["rules"]): string {
+  const lines: string[] = []
   for (const { selector, declarations } of rules) {
     lines.push("    " + selector + " {")
-    for (const [name, value] of Object.entries(declarations)) lines.push(`      ${name}: ${escape(value)};`)
+    for (const [name, value] of Object.entries(declarations)) lines.push(`      ${name}: ${value};`)
     lines.push("    }")
   }
-  return [...lines, "  </style>"].join("\n")
+  return lines.join("\n")
 }
 
 function render(
@@ -83,7 +83,7 @@ function render(
         }
       }
     }
-    if (rules.length) lines.push(stylesheet(rules))
+    if (rules.length) lines.push("  <style>", escape(cssText(rules)), "  </style>")
   }
   for (const child of body) lines.push(render(child, prefix, inline, []))
   return [open, ...lines, (inline ? "" : indent) + "</" + tag + ">"].join(inline ? "" : "\n")
