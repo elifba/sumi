@@ -1,3 +1,4 @@
+import type { Appearance, Edits } from "./appearance.js"
 import { canonical, decode, dictionary, list, name, type Decoded } from "../core/codec.js"
 import type { Document, Profile } from "../core/index.js"
 import { drawing, isParametric, withOverrides, type Drawing, type Render } from "./drawing.js"
@@ -9,7 +10,7 @@ type Value = Decoded<typeof parameter>
 type Row = Readonly<Record<string, Value | null>> & { readonly profile: string | null }
 type Params = Readonly<Record<string, Value>>
 type Patch = Decoded<typeof patch>
-type Selection = Readonly<{ params: Params; profile: string | null; style: Profile }>
+type Selection = Readonly<{ params: Params; profile: string | null; style: Profile; named?: Edits }>
 type Choices<T> = readonly T[] | Readonly<{ values: readonly T[]; candidates: readonly T[] }>
 export type Axis = Readonly<{ origin: "values" | "computed"; values: readonly Value[]; candidates?: readonly Value[] }>
 export function axis<const T extends Value>(values: readonly T[], { candidates }: { candidates: readonly T[] }) {
@@ -54,6 +55,7 @@ export type Cell = Readonly<{
   renderOrderIndex: number
   row: Row
   schema: Schema
+  appearance: Appearance
   checks: readonly SceneCheck[]
   policy?: Policy
   resolve: (edits?: Patch, saved?: Selection) => Selection
@@ -232,6 +234,7 @@ function expand<K extends Record<string, string>>(
         renderOrderIndex: cells.length,
         row,
         schema: item.params,
+        appearance: item.style,
         checks: item.checks,
         ...(config.policy && { policy: config.policy }),
         resolve(edits, saved) {
@@ -253,14 +256,20 @@ function expand<K extends Record<string, string>>(
           if (saved) {
             if (Object.keys(saved.params).length !== Object.keys(params).length)
               throw new TypeError("Expected all saved Params.")
-            apply(saved)
+            apply({ params: saved.params, style: saved.style, profile: saved.profile })
           } else for (const entry of matches) apply(entry.apply(current))
           if (edits) apply(edits)
           if (excluded(current)) throw new TypeError("Excluded Matrix cell.")
-          return effective
+          return saved?.named ? { ...effective, named: saved.named } : effective
         },
-        render({ params: values, profile: selectedProfile, style }) {
-          return withOverrides(item.render(values, selectedProfile ?? undefined), style)
+        render({ params: values, profile: selectedProfile, style, named }) {
+          return withOverrides(
+            item(values, {
+              ...(selectedProfile !== null && { profile: selectedProfile }),
+              ...(named && { style: named }),
+            }),
+            style,
+          )
         },
       })
     }

@@ -54,6 +54,7 @@
     "lint": ".local/var/js/node_modules/oxlint/bin/oxlint ."
   },
   "dependencies": {
+    "@babel/parser": "^7.29.21",
     "oxc-transform": "^0.163.0",
     "saxes": "^6.0.0"
   },

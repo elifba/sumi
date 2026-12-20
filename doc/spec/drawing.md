@@ -8,7 +8,7 @@ updated: 2026-12-20
 
 This document specifies the `core`, `geometry`, `canvas`, `extension`, `component`, `derender`, and `export` boundaries
 for a pure 2D SVG `Drawing`. Parametric `Variant` definitions and multi-variant `Matrix` expansion live in the
-[Matrix specification](matrix.md). For the next API, see [Drawing authoring](authoring.md), including
+[Matrix specification](matrix.md). See [Drawing authoring](authoring.md), including
 [repetition](authoring.md#reuse-and-repetition) and [placement](authoring.md#placement-and-transforms).
 
 - [Ownership and boundaries](#ownership-and-boundaries)
@@ -31,7 +31,7 @@ for a pure 2D SVG `Drawing`. Parametric `Variant` definitions and multi-variant 
 1. **Pure 2D vector scope:** `moyo` targets print, pen plotters, laser or vinyl cutters, and 2D vector graphics. Solid
    3D modeling is out of scope.
 2. **Side-effect-free drawing files:** A `Drawing` module exports one default static `<SVG />` tree or parameterized
-   `drawing(...)` definition with no disk writes.
+   `SVG(...)` definition with no disk writes.
 3. **Zero output pollution:** `exportSVG(vnode)` writes pure W3C SVG only. It never writes synthetic IDs or
    `data-moyo-*` attributes.
 
@@ -61,9 +61,9 @@ export default (
 
 Keep related geometry and its calculations together. Use a named `Component` for a recognizable part of the drawing. Use
 `Tile` for placements of one definition or `Repeat` for a sequence of related shapes. Keep the repeat count and spacing
-visible at the call site. Expose adjustable inputs through [`drawing(...)`](matrix.md#authoring-api) when callers need
-them. Static drawings need no parameter schema, `Matrix`, or generated `VNode` records in the source. These are
-authoring guidelines. `PreRender` checks the resulting document.
+visible at the call site. Expose adjustable inputs through [`SVG(...)`](matrix.md#authoring-api) when callers need them.
+Static drawings need no parameter schema, `Matrix`, or generated `VNode` records in the source. These are authoring
+guidelines. `PreRender` checks the resulting document.
 
 ### Prelude
 
@@ -77,7 +77,7 @@ members.
 
 - Use `Canvas`, `Paper`, `Margin`, `Grid`, and `Ruler` for the sheet and layout.
 - Use `SVG`, `Layer`, `Path`, `Hatch`, `Repeat`, `Tile`, `Style`, `XMLDecl`, `CDATA`, and `def` for content.
-- Use `place`, `inset`, and `geometric` for geometry and `drawing` and `param` for parametric inputs.
+- Use `place`, `inset`, and `geometric` for geometry and the [input builders](authoring.md#editable-inputs) for Params.
 - Use `matrix`, `axis`, and `rule` for [Matrix expansion](matrix.md#matrix-expansion-models).
 
 For editor support and type checks, install `moyo` and give the Drawing directory its own `tsconfig.json`.
@@ -390,9 +390,9 @@ facing spreads, and content sizing:
   `left = inside` and `right = outside`. `verso` maps `right = inside` and `left = outside`.
 - **Units and physical protocol coordinates:** Bare numbers inside a `Drawing` use `canvas.unit` (`"mm"`, `"cm"`,
   `"in"`, `"pt"`, `"px"`, default `"mm"`). Convert mixed units explicitly with `convertUnit(value, from, to)` or
-  `canvas.toUnit(value, from)` using exact constants (`1 in = 25.4 mm = 72 pt = 96 px`, `1 cm = 10 mm`). `param.mm`
-  values stay in millimeters until the author converts them. Protocol points ending in `Mm` measure millimeters from
-  `trim`'s top-left corner (`x` right, `y` down). Every `Scene` publishes forward and inverse transforms between local
+  `canvas.toUnit(value, from)` using exact constants (`1 in = 25.4 mm = 72 pt = 96 px`, `1 cm = 10 mm`). Length Params
+  convert to Canvas units before the body runs. Protocol points ending in `Mm` measure millimeters from `trim`'s
+  top-left corner (`x` right, `y` down). Every `Scene` publishes forward and inverse transforms between local
   coordinates, document millimeters, and PDF points (bottom-left origin relative to `MediaBox`). Use
   `apply(matrix, point)` with the `Scene.canvas` matrices `localToMm`, `mmToLocal`, `mmToPDF`, and `pdfToMm`. Local
   coordinates use the root SVG user space.

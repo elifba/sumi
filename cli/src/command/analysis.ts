@@ -1,4 +1,4 @@
-import { inspectScene, parameters, type Scene } from "moyo"
+import { isNumeric, inspectScene, parameters, type Scene } from "moyo"
 import { verify } from "moyo/audit"
 import { detail, Failure } from "../error.js"
 import { numeric } from "../parse.js"
@@ -15,8 +15,7 @@ function samples({ schema, selection }: Prepared, query: string): Sample[] {
     for (const [param, field] of Object.entries(schema)) {
       if (sensitivity[1] && sensitivity[1] !== param) continue
       const current = values[param]
-      if (typeof current !== "number" || field.kind === "bool" || field.kind === "enum" || field.kind === "paper")
-        continue
+      if (typeof current !== "number" || !isNumeric(field)) continue
       const step = field.step ?? (field.kind === "int" ? 1 : Math.max(1, Math.abs(current)) / 100)
       const [lo, hi] =
         field.range ??

@@ -36,9 +36,10 @@ async function read(input: string, files: Sources): Promise<string> {
 export async function reopen({
   input,
   params,
+  style,
   profile,
 }: Options): Promise<{ tree: PreRender; provenance: null; files: Sources }> {
-  if (Object.keys(params).length || profile !== undefined)
+  if (style || Object.keys(params).length || profile !== undefined)
     throw new Failure("invalid-input", "An SVG has no Params or Profiles.")
   const files: Sources = new Map()
   const xml = await read(input, files)

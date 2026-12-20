@@ -43,8 +43,8 @@ test("Handle positions and guides inherit scope and transforms without changing 
       })
     },
   })
-  const a = box.render(),
-    b = box.render({ visible: false })
+  const a = box(),
+    b = box({ visible: false })
   assert.equal(exportSVG(a), exportSVG(b))
   assert.deepEqual(await hashes(preRender(a), sheet), await hashes(preRender(b), sheet))
   const scene = inspectScene(a)
@@ -72,8 +72,8 @@ test("Handle IDs are unique after scope resolution and vary accepts distinct num
       return SVG({ canvas: sheet, children: [grip, grip] })
     },
   })
-  assert.throws(() => exportSVG(source.render()), /Duplicate Handle ID grip/)
-  assert.throws(() => source.render({ flag: false }), /numeric Params/)
+  assert.throws(() => exportSVG(source()), /Duplicate Handle ID grip/)
+  assert.throws(() => source({ flag: false }), /numeric Params/)
 })
 
 test("A custom solver sees a frozen local start and clamps only the returned patch", () => {
@@ -105,7 +105,7 @@ test("A custom solver sees a frozen local start and clamps only the returned pat
   const next = solveHandle({ ...target, params: first.params }, "row_grip", { x: 20, y: 140 }, start)
   assert.deepEqual(next.params, { x: 5, n: 10, flag: true })
   assert.equal(start.params.x, 2)
-  assert.throws(() => box.render({ x: 6 }))
+  assert.throws(() => box({ x: 6 }))
   assert.throws(() => param.int(2, [1, 3], 0.5))
   assert.throws(() => param.mm(2, [1, 3], 0))
 })

@@ -17,7 +17,8 @@ const selection = {
   variant: string,
   matrix: toggle,
   profile: string,
-  set: { type: "object", additionalProperties: { type: ["string", "number", "boolean", "object"] } },
+  style: { type: "object", additionalProperties: { type: ["string", "number", "boolean"] } },
+  set: { type: "object", additionalProperties: { type: ["string", "number", "boolean", "object", "array"] } },
 }
 const locks = { baseline: string, lock: list }
 function schema(
@@ -112,10 +113,10 @@ function args(tool: (typeof tools)[number], values: RecordValue): string[] {
       case "object":
         if (!object(value)) invalid()
         for (const [param, item] of Object.entries(value)) {
-          if (!param || /[=\0]/.test(param) || item === null || Array.isArray(item)) invalid()
+          if (!param || /[=\0]/.test(param) || item === null || (key === "style" && typeof item === "object")) invalid()
           const text = typeof item === "string" ? item : JSON.stringify(item)
           if (text.includes("\0")) invalid()
-          flags.push("--set=" + param + "=" + text)
+          flags.push("--" + key + "=" + param + "=" + text)
         }
     }
   }

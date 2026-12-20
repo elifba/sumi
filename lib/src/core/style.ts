@@ -1,3 +1,4 @@
+import { resolve, type Slot } from "./reference.js"
 import { decimal, list } from "./number.js"
 import { sources, type Document, type ElementNode, type VNode } from "./vnode.js"
 
@@ -92,9 +93,11 @@ export function validateProfile(profile: Profile): void {
   }
 }
 
-export function Style({ rules }: { rules: Rules }): VNode {
+type Block = Paint & Layout
+type Authored = Readonly<Record<string, { [K in keyof Block]?: Block[K] | Slot<K> }>>
+export function Style({ rules }: { rules: Authored }): VNode {
   const blocks = Object.entries(rules).map(([selector, props]) => {
-    const copy = { ...props }
+    const copy = Object.fromEntries(Object.entries(props).map(([k, v]) => [k, resolve(k, v)]))
     if (Array.isArray(props.dash)) Object.assign(copy, { dash: Object.freeze([...props.dash]) })
     return [selector, Object.freeze(copy)]
   })

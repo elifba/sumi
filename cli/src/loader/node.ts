@@ -1,3 +1,4 @@
+import { script } from "./script.js"
 import { registerHooks } from "node:module"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { extname } from "node:path"
@@ -30,7 +31,7 @@ export async function drawing(entry: string, files: Sources): Promise<unknown> {
       const ext = extname(path).toLowerCase()
       if ([".js", ".mjs"].includes(ext)) return { source: code, format: "module", shortCircuit: true }
       if (ext === ".json") return next(url, context)
-      const result = transformSync(path, code, {
+      const result = transformSync(path, path === entry && !ext ? script(code) : code, {
         inject,
         lang: ext === ".ts" ? "ts" : "tsx",
         sourceType: "module",

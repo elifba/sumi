@@ -5,7 +5,7 @@ import { authoredRoot } from "../core/style.js"
 import { apply, inverse, type Point } from "../geometry/index.js"
 import { locate } from "../scene/handle.js"
 import { viewport } from "../scene/transform.js"
-import type { Drawing } from "./drawing.js"
+import { isParametric, type Drawing } from "./drawing.js"
 import type { Matrix } from "./expand.js"
 import { bindings, point } from "./handle.js"
 import { isNumeric, parameters, snap, type Schema, type Values } from "./param.js"
@@ -66,7 +66,10 @@ export function solveHandle(target: Target<Schema>, id: string, pointMm: Point, 
   const cancelled = { revision, status: "cancelled", params: current } as const
   const selection = cell?.resolve()
   function render(params: Params): Document {
-    if (target.drawing) return target.drawing.render(params, target.profile)
+    if (target.drawing) {
+      if (!isParametric(target.drawing)) throw new TypeError("Invalid Drawing.")
+      return target.drawing(params, target.profile === undefined ? {} : { profile: target.profile })
+    }
     if (!cell || !selection) throw new TypeError("Missing Matrix cell.")
     return cell.render(cell.resolve(undefined, { ...selection, params, profile: target.profile ?? selection.profile }))
   }

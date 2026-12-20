@@ -301,6 +301,11 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(check(binary, "run", "implicit.tsx", ...labelArgs.slice(2)), JSON.parse(labelReport).svg)
     rmSync(join(isolated, "label.svg"), { force: true })
     assert.equal(check(binary, "run", "label", "--save"), "")
+    writeFileSync(
+      join(isolated, "dot"),
+      '#!/usr/bin/env -S moyo run\nSVG({size:10,params:{r:mm(2)},style:{ink:color("red")}},({r},{ink})=><circle r={r} fill={ink}/>)',
+    )
+    assert.match(check(binary, "run", "dot", "--style", "ink=navy"), /fill="#000080"/)
     const card = JSON.parse(check(binary, "render", "v1.2/card"))
     assert.equal(card.provenance.drawing, "v1.2/card")
     assert.match(card.svg, /<circle r="1"/)
@@ -400,7 +405,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     // @ts-expect-error The canvas prop requires a Canvas.
     <SVG canvas={12} />;
     // @ts-expect-error The label retains the inferred literal choices.
-    label.render({position:"top"});
+    label({position:"top"});
     drawing({
       params: { x: param.mm(4), y: param.int(2), mode: param.enum("a", ["a","b"]) },
       render({ x, y }, { Handle }) {

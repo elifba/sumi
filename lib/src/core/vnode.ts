@@ -1,3 +1,4 @@
+import { resolve } from "./reference.js"
 import { TransformList } from "./transform.js"
 import type { RenderOptions } from "./extension.js"
 import type { Props, Tag, DialectElements } from "./vocabulary.js"
@@ -118,7 +119,8 @@ export function jsx<P extends Inputs>(tag: string | Component<P>, props: P, _key
 export function element(tag: string, props: Inputs): ElementNode {
   const { children: content, key: _, ...attributes } = props
   const attrs: Record<string, unknown> = {}
-  for (const [name, value] of Object.entries(attributes)) {
+  for (const [name, input] of Object.entries(attributes)) {
+    const value = resolve(name, input)
     if (value != null)
       Object.defineProperty(attrs, name, {
         value:

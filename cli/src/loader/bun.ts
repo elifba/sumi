@@ -1,3 +1,4 @@
+import { script } from "./script.js"
 import { dirname, extname, resolve as absolute } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import * as moyo from "moyo"
@@ -106,7 +107,7 @@ export async function drawing(entry: string, files: Sources): Promise<unknown> {
     Bun.plugin({
       name: "shebang",
       setup(build) {
-        build.module(entry, () => tsx(source(entry, files)))
+        build.module(entry, () => tsx(script(source(entry, files))))
       },
     })
   }

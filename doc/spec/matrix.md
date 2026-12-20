@@ -8,7 +8,7 @@ updated: 2026-12-20
 
 This document specifies parameterized `Drawing` authoring, `Params` versus `Style` hashes, portable `Variant` files,
 `Matrix` expansion models, `Axis` semantics, and `Rule` definitions. Client protocols, inspection, and `SemanticDiff`
-live in the [Protocol specification](protocol.md). For the next API, see [callable Drawings](authoring.md#one-svg-root),
+live in the [Protocol specification](protocol.md). See [callable Drawings](authoring.md#one-svg-root),
 [editable inputs](authoring.md#editable-inputs), and [named Style](authoring.md#named-style).
 
 - [Ownership and boundaries](#ownership-and-boundaries)
@@ -24,7 +24,7 @@ live in the [Protocol specification](protocol.md). For the next API, see [callab
 
 ## Ownership and boundaries
 
-1. **One `Drawing` spectrum:** Static `<SVG />` files and parameterized `drawing(...)` modules share the same `Drawing`
+1. **One `Drawing` spectrum:** Static `<SVG />` files and parameterized `SVG(...)` modules share the same `Drawing`
    concept. Adding one parameter to a static file requires zero vocabulary shift.
 2. **Domain logic stays outside the engine:** Publication structures like chapters, books, product codes, and
    promotional wrappers belong in consumer projects like `kata`, never inside `moyo`.
@@ -35,11 +35,11 @@ live in the [Protocol specification](protocol.md). For the next API, see [callab
 
 A loadable `Drawing` or `Matrix` file exports one default entry, while authors share ordinary named components and
 helpers. A parametric `Drawing` declares typed `params`, optional `style` defaults, named `profiles`, optional
-drawing-local `checks`, and a pure `render(params, { Handle })` function (the second argument is optional for authors).
-Iris reads these schemas to build its controls.
+drawing-local `checks`, and a pure body that returns the root children. Iris reads these schemas to build its controls.
 
-`matrix` owns `drawing(...)`, `param.*`, `Profile`, `<Handle />` with `solveHandle`, `matrix(...)`, `Axis`, `Rule`,
-`exclude`, and `Variant` (`moyo.variant/1` strict decoding via `core`'s shared `codec` plus single-pass replay).
+`matrix` owns the parametric definition, Param builders, `Profile`, `<Handle />` with `solveHandle`, `matrix(...)`,
+`Axis`, `Rule`, `exclude`, and `Variant` (`moyo.variant/1` strict decoding via `core`'s shared `codec` plus single-pass
+replay).
 
 `matrix` defines the structural types for `Check`, `Finding`, and `Policy` and retains the declarations. The
 [Check scope](protocol.md#policy-check-and-finding) determines the callback input. Drawing-local Checks receive inferred
@@ -63,6 +63,10 @@ and zero change to `geometryHash`. Because a `Profile` can change visible ink bo
 reuse cached geometry and refresh affected print checks and inventory.
 
 ## Variant and Provenance
+
+Use `moyo.variant/2` for compound Params, empty text, or named Style edits. It adds one required field, `named`, a map
+of Style keys to scalar edits. Use `{}` for no edits. Both versions keep selector overrides in `style`. Append the
+normalized `named` map to the input fingerprint tuple only when the map has entries.
 
 A Variant captures one render. Exactly one source shape occurs at the top level and repeats unchanged in `provenance`. A
 standalone source uses `{ drawing }`. A cell uses `{ matrix, variantId }`, including cells with anonymous render
@@ -254,85 +258,45 @@ source authorization and acceptance. Recovery reads geometry only and leaves the
 
 ## Authoring API
 
-Authors define parametric drawings with `drawing(...)` using canonical `param.*` builders (`param.mm`, `param.deg`,
-`param.int`, `param.num`, `param.enum`, `param.bool`, `param.paper`). In JSON (`Variant` files and CLI `--set`),
-`param.paper(defaultPaper, choices?)` serializes as a preset name string (such as `"a6"`) or a
-`{ width, height, unit, name }` object. Preset names match exactly. Compare custom papers by all four fields. A custom
-paper remains distinct from a preset with the same size. Hydrate Paper before calling `render`.
+Use [`SVG(options, body)`](authoring.md#one-svg-root) and the [input builders](authoring.md#editable-inputs). In JSON,
+`paper("a4", "a5")` serializes as a preset name string or a `{ width, height, unit, name }` object. Preset names match
+exactly. Compare custom papers by all four fields. A custom paper remains distinct from a preset with the same size.
+Hydrate Paper before evaluating the body.
 
 Numeric builders accept a default, an optional inclusive range, and an optional positive drag step. For example,
-`param.mm(2, [1, 5], 0.25)` lets a [Handle](protocol.md#handle-interaction) select values from 1 through 5 in increments
-of 0.25. Count steps from the lower bound or from zero if the range is absent. For `param.int`, use an integer step and
-start at the first integer in the range. The step guides interactive edits and `inspect` sensitivity trials. It does not
-restrict authored values.
+`mm(2, [1, 5], 0.25)` lets a [Handle](protocol.md#handle-interaction) select values from 1 through 5 in increments of
+0.25. Count steps from the lower bound or from zero if the range is absent. For `int`, use an integer step and start at
+the first integer in the range. The step guides interactive edits and `inspect` sensitivity trials. It does not restrict
+authored values.
 
-Use `param.bool(false)` for a boolean and `param.enum("left", ["left", "right"])` for a string choice. Each choice list
-must contain the default and have distinct entries. The `render` callback receives the inferred string union, boolean,
-and live `Paper` values. Pass serialized values to `drawing.render(overrides)`. Call
-`parameters(drawing.params, overrides)` to validate external input and obtain the complete serialized values with
-defaults. For example, `Paper.a6` gives `"a6"`, while `Paper({ width: 105, height: 148, name: "a6" })` gives
-`{ width: 105, height: 148, unit: "mm", name: "a6" }`.
+Use `bool(false)` for a boolean and `choice("left", "right")` for a string choice. Each choice list must contain the
+default and have distinct entries. The body receives the inferred string union, boolean, and live `Paper` values. Pass
+serialized values to `drawing(overrides)`. Call `parameters(drawing.params, overrides)` to validate external input and
+obtain the complete serialized values with defaults. For example, `Paper.a6` gives `"a6"`, while
+`Paper({ width: 105, height: 148, name: "a6" })` gives `{ width: 105, height: 148, unit: "mm", name: "a6" }`.
 
 The [Prelude](drawing.md#prelude) supplies common builders and Components. The excerpts assume explicit imports for
 other names, including custom Components and Checks. Example module paths such as `copperplate.tsx`,
 `parallel-pen.matrix.ts`, and `laser-box.matrix.tsx` represent consumer paths outside Moyo's own source tree.
 
-Keep the [construction visible in TSX](drawing.md#authoring-in-tsx) as a Drawing gains parameters. In Copperplate,
-`Guides` builds the slanted lines and square grid. The `slant` angle controls the hatch direction, `unit` gives the
-perpendicular pitch in millimeters, and `step` counts minor intervals per major grid interval. One `frameWidth` sets
-both the stroke and its half-width inset. An author can change the frame color independently in `style`.
+In Copperplate, `unit` determines both the sheet dimensions and the grid pitch. The thickness of the frame also
+determines its inset. Use a typed stroke binding to protect that relationship.
 
 ```tsx
-// copperplate.tsx (standalone parametric Drawing)
-export default drawing({
-  params: {
-    cols: param.int(15, [5, 30]),
-    rows: param.int(10, [5, 30]),
-    slant: param.deg(55, [45, 65]),
-    step: param.int(5, [2, 10]),
-    unit: param.mm(6, [3, 12]),
-    frameWidth: param.mm(0.6, [0.1, 1.2]),
+export default SVG(
+  {
+    params: { cols: int(15), rows: int(10), unit: mm(6), frameWidth: mm(0.6) },
+    size: (p) => [p.cols * p.unit, p.rows * p.unit],
+    style: { ink: color("blue") },
   },
-  style: { ".angle": { stroke: "green", strokeWidth: 0.12 }, ".frame": { stroke: "blue" } },
-  profiles: { outlined: {}, filled: { ".frame": { fill: "#dbeafe" } } },
-  checks: [slantClearance],
-  render({ cols, rows, slant, step, unit, frameWidth }) {
-    const canvas = Canvas({ width: cols * unit, height: rows * unit })
-    return (
-      <SVG canvas={canvas}>
-        <Guides cols={cols} rows={rows} slant={slant} step={step} unit={unit} />
-        <rect
-          id="frame"
-          class="frame"
-          {...inset(canvas.inner, frameWidth / 2)}
-          stroke-width={geometric(frameWidth, "frameWidth")}
-          fill="none"
-        />
-      </SVG>
-    )
-  },
-})
+  (p, s, { canvas, stroke }) => (
+    <rect {...inset(canvas.inner, p.frameWidth / 2)} fill="none" stroke={s.ink} stroke-width={stroke.frameWidth} />
+  ),
+)
 ```
 
-The next modules show the three expansion models. Each has its own default export. The Parallel Pen Matrix produces 24
-candidates and excludes two. The remaining 22 cells include 12 thin-nib matches. The collection assumes both drawings
-declare `light` and `dark`. It produces four distinct IDs.
-
-```tsx
-// parallel-pen.tsx
-export default drawing({
-  params: {
-    nib: param.mm(4.5, [1.5, 6]),
-    paper: param.paper(Paper.a4, [Paper.a4, Paper.a5, Paper.a6]),
-    slant: param.deg(78, [65, 85]),
-    slantStep: param.mm(6, [2, 14]),
-  },
-  profiles: { outlined: {}, filled: { ".band": { fill: "#dbeafe" } } },
-  render(params) {
-    return <ParallelPenSheet {...params} />
-  },
-})
-```
+Use a parametric Drawing as a Matrix source. In the following example `ParallelPen` declares `nib`, `paper`, `slant`,
+and `slantStep`, with `outlined` and `filled` Profiles.
 
 ```ts
 // parallel-pen.matrix.ts
@@ -364,7 +328,7 @@ export default matrix({
 // laser-box.matrix.tsx (coupled assembly sharing params and cross-part policy)
 export default matrix({
   kind: "assembly",
-  params: { width: param.mm(120, [60, 240]), kerf: param.mm(0.15, [0.05, 0.3]) },
+  params: { width: mm(120, [60, 240]), kerf: mm(0.15, [0.05, 0.3]) },
   drawings: {
     front: (v) => <BoxPanel side="front" {...v} />,
     left: (v) => <BoxPanel side="left" {...v} />,

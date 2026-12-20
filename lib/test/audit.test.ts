@@ -89,10 +89,7 @@ test("Policy extensions preserve baseline thresholds and reject conflicting Chec
   assert.throws(() => policy([pair, pair]))
   assert.throws(
     () =>
-      verify(
-        { params: { width: 15 }, scene: inspectScene(card.render()), style: {} },
-        { checks: card.checks, policy: base },
-      ),
+      verify({ params: { width: 15 }, scene: inspectScene(card()), style: {} }, { checks: card.checks, policy: base }),
     /Duplicate/,
   )
 })

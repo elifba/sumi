@@ -23,6 +23,7 @@ try {
           "moyo.scene/1",
           "moyo.baseline/1",
           "moyo.variant/1",
+          "moyo.variant/2",
           "moyo.checks/1",
           "moyo.diff/1",
           "moyo.feedback/1",
@@ -36,7 +37,7 @@ try {
     (command === "--help" && !args.length) ||
     ((command === "run" || command === "mcp" || machine) && args.length === 1 && args[0] === "--help")
   ) {
-    const flags = "[--set NAME=VALUE] [--profile NAME]"
+    const flags = "[--set NAME=VALUE] [--style NAME=VALUE] [--profile NAME]"
     if (command === "--help" || command === "mcp") console.log("moyo mcp")
     const input = "(INPUT [--variant ID | --matrix] | --variant FILE.json)"
     if (command === "--help" || command === "diff")

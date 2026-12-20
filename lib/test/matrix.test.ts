@@ -82,8 +82,8 @@ test("Collections expand the drawing key first and assemblies hydrate shared Par
     params: { width: param.mm(15) },
     derive: ({ part }) => ({ side: part.toUpperCase() }),
     drawings: {
-      left: ({ width }) => box.render({ width: width / 3 }),
-      right: ({ width }) => box.render({ width: width / 5 }),
+      left: ({ width }) => box({ width: width / 3 }),
+      right: ({ width }) => box({ width: width / 5 }),
     },
   }).expand()
   assert.deepEqual(

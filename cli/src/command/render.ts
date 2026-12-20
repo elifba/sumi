@@ -8,6 +8,7 @@ import {
   isMatrix,
   isParametric,
   parameters,
+  styleEdits,
   renderSVG,
   revise,
   decimal,
@@ -32,10 +33,25 @@ function local(base: string, path: string): string {
   return relative(base, path).split(sep).join("/")
 }
 
-function parseValue(field: Param | undefined, text: string): Param["default"] {
+function parseValue(field: Param | Cell["appearance"][string] | undefined, text: string): Param["default"] {
   switch (field?.kind) {
+    case "color":
+    case "text":
+    case "font":
     case "enum":
       return text
+    case "ratio":
+      if (text.includes(":")) return text.split(":").map((part) => (part.trim() ? Number(part) : NaN))
+      return JSON.parse(text)
+    case "list":
+    case "choices":
+    case "margin":
+    case "point":
+    case "vector":
+    case "rect":
+    case "range":
+    case "size":
+      return JSON.parse(text)
     case "paper":
       return text.trimStart().startsWith("{") ? parameters({ paper: field }, { paper: JSON.parse(text) }).paper : text
     case "bool":
@@ -54,12 +70,20 @@ function changes(schema: Cell["schema"], overrides: Options["params"]) {
   )
 }
 
+function namedEdits(fields: Cell["appearance"], options?: Options, previous?: Selection["named"]) {
+  const updates = Object.entries(options?.style ?? {}).map(([key, value]) => [key, parseValue(fields[key], value)])
+  if (!previous && !updates.length) return undefined
+  return styleEdits(fields, { ...previous, ...Object.fromEntries(updates) })
+}
+
 export function select(cell: Cell, edits?: Options, saved?: Selection): Selection {
   const params = changes(cell.schema, edits?.params ?? {})
-  return cell.resolve(
+  const named = namedEdits(cell.appearance, edits, saved?.named)
+  const selection = cell.resolve(
     { params, ...(edits?.profile !== undefined && !edits.proof && { profile: edits.profile }) },
     saved,
   )
+  return named ? { ...selection, named } : selection
 }
 
 export type Prepared = {
@@ -119,6 +143,7 @@ export async function prepare(
     const precision = edits?.precision ?? saved?.precision ?? 4
     let profile = edits?.profile ?? saved?.profile ?? null
     let style = saved?.style ?? {}
+    let named: Selection["named"] = repair?.before.named ?? (saved && "named" in saved ? saved.named : undefined)
     const overrides = edits?.params ?? {}
     let drawing: unknown = definition
     let params: Readonly<Record<string, Param["default"]>> = {}
@@ -129,7 +154,8 @@ export async function prepare(
           ? cell.resolve(repair.patch, repair.before)
           : (selected?.selection ?? select(cell, edits, previous))
         ;({ params, profile, style } = selection)
-        drawing = cell.render(selection)
+        named = selection.named ?? named
+        drawing = cell.render({ ...selection, ...(named && { named }) })
       } else {
         if (repair) {
           const { before, patch } = repair
@@ -148,8 +174,11 @@ export async function prepare(
               ? { ...repair.before.params, ...repair.patch.params }
               : { ...saved?.params, ...changes(definition.params, overrides) },
           )
-          drawing = definition.render(params, profile ?? undefined)
+          named = namedEdits(definition.style, edits, named)
+          drawing = definition(params, { ...(profile !== null && { profile }), ...(named && { style: named }) })
         } else if (
+          named ||
+          edits?.style ||
           profile !== null ||
           Object.keys(overrides).length ||
           Object.keys(saved?.params ?? {}).length ||
@@ -171,15 +200,24 @@ export async function prepare(
           ? { matrix: local(base, entry), variantId: cell.variantId, renderOrderIndex: cell.renderOrderIndex }
           : { drawing: local(base, entry) }),
         sourceSha256: await hash(paths),
-        inputsSha256: await hash([cell?.variantId ?? null, params, profile, style, precision]),
+        inputsSha256: await hash([
+          cell?.variantId ?? null,
+          params,
+          profile,
+          style,
+          precision,
+          ...(named && Object.keys(named).length ? [named] : []),
+        ]),
         ...(await hashes(tree, canvasOf(tree.original))),
         moyoVersion,
       }
-      const selection = { params, profile, style }
+      const selection = { params, profile, style, ...(named && { named }) }
       const repaired =
         repair &&
         decodeVariant({
-          schemaVersion: "moyo.variant/1",
+          ...(named || Object.values(params).some((v) => Array.isArray(v) || (typeof v === "string" && !v.trim()))
+            ? { schemaVersion: "moyo.variant/2", named: named ?? {} }
+            : { schemaVersion: "moyo.variant/1" }),
           precision,
           ...selection,
           provenance,
@@ -212,6 +250,7 @@ export async function prepare(
     if (
       options.profile === undefined &&
       !Object.keys(options.params).length &&
+      !options.style &&
       (options.precision === undefined || options.precision === saved.precision)
     )
       return original

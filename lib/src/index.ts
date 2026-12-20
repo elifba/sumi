@@ -8,10 +8,46 @@ export * from "./core/index.js"
 export * from "./geometry/index.js"
 export * from "./matrix/index.js"
 export * from "./canvas/index.js"
-export * from "./component/index.js"
+export { Layer, Path, Repeat, Tile, Hatch, canvasOf, isDrawing, type HostViewport } from "./component/index.js"
+export { SVG } from "./svg.js"
+import { vector as polar, type Vec, type Segment } from "./geometry/index.js"
+import { displacement } from "./matrix/param.js"
+type Measure = Parameters<typeof displacement>[0]
+export function vector(segment: Segment): Vec
+export function vector(dx: Measure, dy: Measure): ReturnType<typeof displacement>
+export function vector(x: Segment | Measure, y?: Measure) {
+  if (typeof x === "object" && "angle" in x) return polar(x)
+  if (y === undefined) throw new TypeError("Expected two vector components.")
+  return displacement(x, y)
+}
 export * from "./scene/index.js"
 
 export const prelude = Object.freeze([
+  "color",
+  "vector",
+  "mm",
+  "cm",
+  "inch",
+  "pt",
+  "px",
+  "deg",
+  "rad",
+  "int",
+  "num",
+  "percent",
+  "bool",
+  "choice",
+  "choices",
+  "paper",
+  "text",
+  "font",
+  "point",
+  "size",
+  "rect",
+  "ratio",
+  "range",
+  "margin",
+  "list",
   "Canvas",
   "Grid",
   "Margin",

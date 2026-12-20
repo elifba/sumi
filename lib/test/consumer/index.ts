@@ -21,14 +21,14 @@ export const preview = solveHandle(
   { x: 100, y: 5 },
   { ptrMm: { x: 5, y: 5 }, params: { paper: "a6", landscape: false, position: "left" } },
 )
-const document = sheet.render()
+const document = sheet()
 const guide = preRender(document)
 export const copperplate = exportSVG(document)
 export const guideHashes = hashes(guide, canvasOf(guide.original))
 const scene = inspectScene(guide, canvasOf(guide.original))
 export const inventory = scene.inventory()
 export const snapshot: SceneSnapshot = decodeScene(JSON.parse(JSON.stringify(scene.snapshot())))
-const filled = preRender(sheet.render({}, "filled"))
+const filled = preRender(sheet({}, { profile: "filled" }))
 const comparison = diff(
   { snapshot, provenance: null },
   { snapshot: inspectScene(filled, canvasOf(filled.original)).snapshot(), provenance: null },

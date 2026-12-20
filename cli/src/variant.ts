@@ -34,7 +34,8 @@ export function variant(value: unknown): Variant {
       "schemaVersion" in value &&
       typeof value.schemaVersion === "string" &&
       value.schemaVersion.startsWith("moyo.variant/") &&
-      value.schemaVersion !== "moyo.variant/1"
+      value.schemaVersion !== "moyo.variant/1" &&
+      value.schemaVersion !== "moyo.variant/2"
     )
       throw new Failure("unsupported-version", "Unsupported Variant version.")
     return decodeVariant(value)

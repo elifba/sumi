@@ -1,5 +1,35 @@
+export { edits as styleEdits } from "./appearance.js"
+export { color } from "./color.js"
 export { drawing, isParametric, withOverrides, type Drawing } from "./drawing.js"
-export { param, parameters, type Param } from "./param.js"
+export {
+  mm,
+  cm,
+  inch,
+  pt,
+  px,
+  deg,
+  rad,
+  int,
+  num,
+  percent,
+  bool,
+  choice,
+  choices,
+  paper,
+  text,
+  font,
+  point,
+  size,
+  rect,
+  ratio,
+  range,
+  margin,
+  numbers as list,
+  isNumeric,
+  param,
+  parameters,
+  type Param,
+} from "./param.js"
 export type { HandleProps, DragEvent } from "./handle.js"
 export type { Check, SceneCheck, Finding, Policy, Inspection, CellInspection } from "./check.js"
 export { solveHandle } from "./solver.js"

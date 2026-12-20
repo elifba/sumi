@@ -271,7 +271,7 @@ test("Replay verifies the saved precision and effective inputs before edits", as
       "styled.tsx",
       `import guide from "./copperplate.js";
       import { withStyles } from "moyo";
-      export default withStyles(guide.render({ slant: ${slant} }, "${selected}"), undefined, ${JSON.stringify(style)});`,
+      export default withStyles(guide({ slant: ${slant} }, {profile:"${selected}"}), undefined, ${JSON.stringify(style)});`,
     )
     const output = run("render", "styled.tsx", "--precision", String(digits))
     assert.equal(output.status, 0, output.stderr)
@@ -796,4 +796,53 @@ test("Crop preserves screened SVG metadata, private attributes and the original 
   assert.match(svg, /^<svg[^>]*>\s*<metadata>[\s\S]*?<\/metadata>\s*<svg\s/)
   assert.match(svg, /_:width="12"/)
   assert.match(svg, /style="fill:red"/)
+})
+
+test("Extensionless Drawings preserve named edits and declared inputs across replay", (t) => {
+  const { write, run } = setup(t)
+  const entry = `#!/usr/bin/env -S moyo run
+const count=2
+SVG({params:{unit:cm(1),title:text("X",[1,2]),aspect:ratio(2,1)},size:p=>[p.unit*count,20],
+style:{ink:color("red"),opacity:percent(75)},profiles:{print:{ink:"black"}}},
+(p,s)=><text x={p.unit} y={p.aspect} fill={s.ink} opacity={s.opacity}>{p.title}</text>)`
+  write("poster", entry)
+  const flags = [
+    "--set",
+    "aspect=16:9",
+    "--set",
+    "title=👩‍🔬",
+    "--profile",
+    "print",
+    "--style",
+    "ink=navy",
+    "--style",
+    "opacity=40",
+  ]
+  const first = run("render", "poster", ...flags)
+  assert.equal(first.status, 0, first.stderr)
+  const { svg, provenance } = JSON.parse(first.stdout)
+  assert.match(svg, /x="10"/)
+  assert.match(svg, /y="1.7778"/)
+  assert.match(svg, /fill="#000080"/)
+  assert.match(svg, /opacity="0.4"/)
+  write(
+    "poster.json",
+    JSON.stringify({
+      schemaVersion: "moyo.variant/2",
+      drawing: "poster",
+      precision: 4,
+      params: { unit: 1, title: "👩‍🔬", aspect: [16, 9] },
+      style: {},
+      named: { ink: "#000080", opacity: 40 },
+      profile: "print",
+      provenance,
+    }),
+  )
+  const replay = run("run", "poster.json")
+  assert.equal(replay.status, 0, replay.stderr)
+  assert.equal(replay.stdout, svg)
+  assert.equal(run("run", "poster", "--style", "ink=redd").status, 2)
+  assert.equal(run("run", "poster", "--set", "title=long").status, 2)
+  write("dot", "#!/usr/bin/env -S moyo run\n<SVG size={10}><circle r={4}/></SVG>")
+  assert.match(run("run", "dot").stdout, /<circle r="4"/)
 })

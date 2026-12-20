@@ -278,15 +278,15 @@ test("Geometric widths propagate and reject CSS or Profile changes before export
       })
     },
   })
-  const a = preRender(draw.render())
+  const a = preRender(draw())
   assert.equal(a.ids.get("copy")?.meta.strokeWidthParam, "weight")
   assert.equal(a.ids.get("inner")?.meta.strokeWidthLocked, true)
   const first = await hashes(a, canvas)
-  const red = await hashes(preRender(draw.render({}, "red")), canvas)
+  const red = await hashes(preRender(draw({}, { profile: "red" })), canvas)
   assert.equal(first.geometryHash, red.geometryHash)
   assert.notEqual(first.styleHash, red.styleHash)
-  assert.throws(() => exportSVG(draw.render({}, "bad")), /geometric/)
-  assert.throws(() => draw.render({ weight: 4 }))
+  assert.throws(() => exportSVG(draw({}, { profile: "bad" })), /geometric/)
+  assert.throws(() => draw({ weight: 4 }))
   assert.throws(
     () =>
       exportSVG(

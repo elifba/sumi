@@ -7,6 +7,7 @@ export type Options = {
   output: string | undefined
   precision: number | undefined
   overwrite: boolean
+  style?: Readonly<Record<string, string>>
   params: Readonly<Record<string, string>>
   profile: string | undefined
   proof: boolean
@@ -45,6 +46,7 @@ export function parse(command: string, args: string[]): Options {
         jsonl: { type: "boolean" },
         format: { type: "string" },
         precision: { type: "string" },
+        style: { type: "string", multiple: true },
         set: { type: "string", multiple: true },
         variant: { type: "string" },
         matrix: { type: "boolean" },
@@ -64,7 +66,7 @@ export function parse(command: string, args: string[]): Options {
     const seen = new Set<string>()
     for (const token of tokens)
       if (token.kind === "option") {
-        if (!["set", "checks", "lock"].includes(token.name) && seen.has(token.name))
+        if (!["set", "style", "checks", "lock"].includes(token.name) && seen.has(token.name))
           invalid(`Duplicate --${token.name}.`)
         seen.add(token.name)
       }
@@ -94,7 +96,7 @@ export function parse(command: string, args: string[]): Options {
     if (values.fix && operand && /\.svg$/i.test(operand))
       throw new Failure("invalid-input", "Cannot repair an external SVG.")
     if (command === "diff") {
-      if (["variant", "matrix", "profile", "set", "format", "precision"].some((key) => seen.has(key)))
+      if (["variant", "matrix", "profile", "set", "style", "format", "precision"].some((key) => seen.has(key)))
         invalid("Unsupported diff flag.")
       if (
         !operand ||
@@ -136,7 +138,7 @@ export function parse(command: string, args: string[]): Options {
         invalid("Unsupported --matrix combination.")
       if (operand && /\.(json|svg)$/i.test(operand)) throw new Failure("invalid-input", "Expected a Matrix source.")
     }
-    if (command === "inspect" && query === "matrix" && (values.set || values.profile !== undefined))
+    if (command === "inspect" && query === "matrix" && (values.set || values.style || values.profile !== undefined))
       invalid("Matrix metadata does not accept overrides.")
     if (values.variant !== undefined) {
       if (command === "derender" || query === "matrix") invalid("Unsupported --variant flag.")
@@ -149,7 +151,7 @@ export function parse(command: string, args: string[]): Options {
     if (!input || positionals.length > (command === "inspect" || command === "diff" ? 2 : 1))
       invalid("Expected one input.")
     if (command === "derender") {
-      if (["set", "profile", "precision", "format", "jsonl"].some((name) => seen.has(name)))
+      if (["set", "style", "profile", "precision", "format", "jsonl"].some((name) => seen.has(name)))
         invalid("Unsupported derender flag.")
       if (values.keep !== undefined && values.keep !== "ids") invalid("Use --keep ids.")
       if (input !== "-" && !/\.svg$/i.test(input))
@@ -161,13 +163,16 @@ export function parse(command: string, args: string[]): Options {
       (values.format !== undefined || values.precision !== undefined)
     )
       invalid("Unsupported " + command + " flag.")
-    const params = new Map<string, string>()
-    for (const entry of values.set ?? []) {
-      const split = entry.indexOf("=")
-      if (split < 1 || split === entry.length - 1) invalid("Expected --set name=value.")
-      const key = entry.slice(0, split)
-      if (params.has(key)) invalid(`Duplicate Param ${key}.`)
-      params.set(key, entry.slice(split + 1))
+    function assignments(flag: "set" | "style") {
+      const params = new Map<string, string>()
+      for (const entry of values[flag] ?? []) {
+        const split = entry.indexOf("=")
+        if (split < 1 || split === entry.length - 1) invalid(`Expected --${flag} name=value.`)
+        const key = entry.slice(0, split)
+        if (params.has(key)) invalid(`Duplicate ${flag === "set" ? "Param" : "Style"} ${key}.`)
+        params.set(key, entry.slice(split + 1))
+      }
+      return Object.fromEntries(params)
     }
     if (values.save && (command !== "run" || values.output !== undefined))
       invalid("Use --save only with run and without --output.")
@@ -203,7 +208,8 @@ export function parse(command: string, args: string[]): Options {
       ...(values.baseline !== undefined && { baseline: values.baseline }),
       locks: values.lock ?? [],
       ...(operand && values.variant !== undefined && { variantId: values.variant }),
-      params: Object.fromEntries(params),
+      params: assignments("set"),
+      ...(values.style && { style: assignments("style") }),
       profile: values.profile,
       proof: values.proof ?? false,
       ...(values.target !== undefined && { target: values.target }),

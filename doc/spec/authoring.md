@@ -6,9 +6,8 @@ updated: 2026-12-20
 
 # Drawing authoring
 
-This is the accepted design for the next authoring API. The Phase 2 package still implements the examples in
-[Drawing](drawing.md#authoring-in-tsx), [Matrix](matrix.md#parametric-drawing-contract), and
-[CLI](cli.md#invocation-and-input-kinds). The examples below use the [Prelude](drawing.md#prelude).
+Use the [Prelude](drawing.md#prelude) in Drawing files. See [Matrix](matrix.md#parametric-drawing-contract) for
+variation and [CLI](cli.md#invocation-and-input-kinds) for running files.
 
 ## One SVG root
 
@@ -94,10 +93,12 @@ kind and literal choices in the inferred types. Validate loaded inputs even when
 | `text("Title", [1, 32])`            | String with optional inclusive limits in grapheme clusters                |
 | `point(50, 50)`                     | Point with editable coordinates. Use length builders for per-axis bounds. |
 
-Support multiple selections, lists, vectors, sizes, rectangles, margins in CSS order, and intervals with two editable
-endpoints. In `mm(40, [5, 50])`, the pair limits one value. An interval supplies both endpoints to the body. Font
-selection affects geometry. Check text length separately from physical fit. A fit Check that lacks font metrics reports
-`needs-dom`.
+Use `choices("red", "blue")` for a multiple selection. The first item is selected by default. Preserve selection order
+and reject duplicates. Use `list([1, 2])` for numeric lists, `vector(dx, dy)` for displacements, `size(w, h)` for
+dimensions, `rect(x, y, w, h)` for rectangles, `margin(5, 10)` for CSS sides and `range(low, high)` for two editable
+endpoints. Save compound values as arrays in argument order. Use `font("serif")` for font selection. In
+`mm(40, [5, 50])`, the pair limits one value. An interval supplies both endpoints to the body. Font selection affects
+geometry. Check text length separately from physical fit. A fit Check that lacks font metrics reports `needs-dom`.
 
 Validate defaults, bounds, steps, and CLI overrides in the declared unit. Preserve the declared values and units for
 inspection and Variant replay. Convert once for the callbacks. Keep drawing scale separate. At 1:50 on a millimeter

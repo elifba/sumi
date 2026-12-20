@@ -42,7 +42,7 @@ test("An SVG row supports two distinct spacing rules and an interactive span cha
   assert.equal(next.status, "ok")
   assert.deepEqual(fixed.centers(next.params), [10, 40, 70, 100, 130])
   for (const values of [params, next.params]) {
-    const input = { scene: inspectScene(sheet.render(values)), params: values, style: {} }
+    const input = { scene: inspectScene(sheet(values)), params: values, style: {} }
     assert.equal(verify(input, { checks: sheet.checks }).findings[0]?.status, "pass")
   }
   const pitch = recovered.fixedPitch(".guide")
@@ -54,18 +54,17 @@ test("An SVG row supports two distinct spacing rules and an interactive span cha
   })
   for (const span of [100, 140]) {
     const values = parameters(second.params, { span })
-    const output = inspectScene(second.render(values))
+    const output = inspectScene(second(values))
     const checks = second.checks
     assert.deepEqual(pitch.centers(values), span === 100 ? positions : [...positions, 110, 130])
     assert.equal(verify({ scene: output, params: values, style: {} }, { checks }).findings[0]?.status, "pass")
     if (span === 140)
       assert.equal(
-        verify({ scene: inspectScene(sheet.render({ span })), params: values, style: {} }, { checks }).findings[0]
-          ?.status,
+        verify({ scene: inspectScene(sheet({ span })), params: values, style: {} }, { checks }).findings[0]?.status,
         "fail",
       )
   }
-  assert.throws(() => second.render({ span: 135 }), /end margins/)
+  assert.throws(() => second({ span: 135 }), /end margins/)
 })
 
 test("Raster recovery retains point indices and shows residuals before a rule is chosen", () => {

@@ -28,11 +28,14 @@ export const customPaper = object({
   unit: oneOf("mm", "cm", "in", "pt", "px"),
   name,
 })
-export const parameter: Guard<number | boolean | string | Decoded<typeof customPaper>> = (
-  value,
-  key,
-): value is number | boolean | string | Decoded<typeof customPaper> =>
-  finite(value, key) || flag(value, key) || name(value, key) || customPaper(value, key)
+type Value = number | boolean | string | Decoded<typeof customPaper> | readonly string[] | readonly number[]
+export const parameter: Guard<Value> = (value, key): value is Value =>
+  finite(value, key) ||
+  flag(value, key) ||
+  text(value, key) ||
+  (Array.isArray(value)
+    ? (typeof value[0] === "string" ? list(name) : list(finite))(value, key)
+    : customPaper(value, key))
 const pattern = oneOf("solid", "dashed", "dotted")
 const lengths = list(finite)
 type Dash = Decoded<typeof pattern> | readonly number[]
@@ -76,12 +79,33 @@ const fields = {
   profile: nullable(name),
   style: dictionary(paint),
 }
+const scalar: Guard<number | string | boolean> = (v, k): v is number | string | boolean =>
+  finite(v, k) || text(v, k) || flag(v, k)
+const extended = { ...fields, schemaVersion: oneOf("moyo.variant/2"), named: dictionary(scalar) }
+const current = object({ ...extended, ...drawing, provenance: drawingProvenance })
+const currentMember = object({ ...extended, ...cell, provenance: cellProvenance })
 const single = object({ ...fields, ...drawing, provenance: drawingProvenance })
 const member = object({ ...fields, ...cell, provenance: cellProvenance })
-export type Variant = Decoded<typeof single> | Decoded<typeof member>
+export type Variant =
+  | Decoded<typeof single>
+  | Decoded<typeof member>
+  | Decoded<typeof current>
+  | Decoded<typeof currentMember>
 
 export function decodeVariant(value: unknown): Variant {
-  const result = fromMatrix(value) ? decode(member, value) : decode(single, value)
+  const next =
+    typeof value === "object" &&
+    value !== null &&
+    Object.getOwnPropertyDescriptor(value, "schemaVersion")?.value === "moyo.variant/2"
+  const result = next
+    ? fromMatrix(value)
+      ? decode(currentMember, value)
+      : decode(current, value)
+    : fromMatrix(value)
+      ? decode(member, value)
+      : decode(single, value)
+  if (!next && Object.values(result.params).some((v) => Array.isArray(v) || (typeof v === "string" && !v.trim())))
+    throw new TypeError("Expected Variant 2 for compound or empty Params.")
   if (
     "matrix" in result
       ? result.matrix !== result.provenance.matrix || result.variantId !== result.provenance.variantId

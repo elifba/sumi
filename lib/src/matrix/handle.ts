@@ -27,7 +27,7 @@ const bezier = object({ kind: oneOf("bezier"), first: point, last: point })
 const arc = object({ kind: oneOf("arc"), rx: finite, ry: finite, angle: finite, large: flag, sweep: flag })
 
 function position(value: Point): Point {
-  return Object.freeze({ ...decode(point, value) })
+  return Object.freeze({ ...decode(point, { ...value }) })
 }
 
 function guideOf({ from, to, curve }: NonNullable<HandleData["guide"]>) {

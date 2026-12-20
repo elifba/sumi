@@ -1,3 +1,5 @@
+import type { Unit } from "../canvas/index.js"
+import { edits, references, type Appearance, type References, type Edits } from "./appearance.js"
 import { validateProfile, withStyles, type Profile, type Rules, type Document } from "../core/index.js"
 import { hydrate, parameters, type Schema, type Inputs, type Values } from "./param.js"
 import { context, type RenderContext } from "./handle.js"
@@ -14,15 +16,20 @@ type Definition<S extends Schema> = {
   render: Render<S>
 }
 
-export type Drawing<S extends Schema = Schema> = Readonly<{
-  params: S
-  checks: readonly SceneCheck<Values<S>>[]
-  profiles: Readonly<Record<string, Profile>>
-  render: (params?: Partial<Values<S>>, profile?: string) => Document
-}>
+type Settings<A extends Appearance> = { profile?: string; style?: Edits<A> }
+export type Drawing<S extends Schema = Schema, A extends Appearance = Appearance> = ((
+  params?: Partial<Values<S>>,
+  options?: Settings<A>,
+) => Document) &
+  Readonly<{
+    style: A
+    params: S
+    checks: readonly SceneCheck<Values<S>>[]
+    profiles: Readonly<Record<string, Profile | Edits<A>>>
+  }>
 const definitions = new WeakSet<object>()
 export function isParametric(value: unknown): value is Drawing {
-  return value !== null && typeof value === "object" && definitions.has(value)
+  return typeof value === "function" && definitions.has(value)
 }
 
 export function withOverrides(document: Document, style: Profile): Document {
@@ -37,6 +44,19 @@ export function drawing<S extends Schema>({
   profiles = {},
   render,
 }: Definition<S>): Drawing<S> {
+  for (const block of Object.values(profiles)) validateProfile(block)
+  return define(params, {}, checks, profiles, "mm", (values, _, tools, profile) =>
+    withStyles(render(values, tools), style, profile === undefined ? undefined : profiles[profile]),
+  )
+}
+export function define<S extends Schema, A extends Appearance>(
+  params: S,
+  appearance: A,
+  checks: readonly SceneCheck<Values<S>>[],
+  profiles: Readonly<Record<string, Profile | Edits<A>>>,
+  unit: Unit,
+  body: (p: Inputs<S>, s: References<A>, tools: RenderContext<S>, profile?: string) => Document,
+): Drawing<S, A> {
   const ids = new Set<string>()
   const local = checks.map((check) => {
     if (
@@ -50,23 +70,24 @@ export function drawing<S extends Schema>({
     ids.add(check.id)
     return Object.freeze({ ...check })
   })
-  for (const profile of Object.values(profiles)) validateProfile(profile)
   const fields = Object.freeze({ ...params })
-  const result: Drawing<S> = Object.freeze({
-    params: fields,
-    checks: Object.freeze(local),
-    profiles: Object.freeze({ ...profiles }),
-    render(overrides: Partial<Values<S>> = {}, profile?: string) {
-      if (profile !== undefined && !Object.hasOwn(profiles, profile)) throw new TypeError(`Unknown Profile ${profile}.`)
-      const values = parameters(fields, overrides)
-      const inputs = hydrate(fields, values)
-      const tools = context<S>(fields, values, (patch) => build(Object.freeze({ ...inputs, ...patch })))
-      function build(current: Inputs<S>): Document {
-        return withStyles(render(current, tools), style, profile === undefined ? undefined : profiles[profile])
-      }
-      return build(inputs)
-    },
-  })
+  const style = Object.freeze({ ...appearance })
+  const presets = Object.freeze({ ...profiles })
+  function draw(overrides: Partial<Values<S>> = {}, options: Settings<A> = {}): Document {
+    const { profile } = options
+    if (profile !== undefined && !Object.hasOwn(presets, profile)) throw new TypeError(`Unknown Profile ${profile}.`)
+    const values = parameters(fields, overrides)
+    const selected = profile !== undefined && Object.keys(style).length ? presets[profile] : {}
+    const refs = references(style, edits(style, { ...selected, ...options.style }), unit)
+    const tools = context<S>(fields, values, (patch) => build(Object.freeze({ ...values, ...patch })))
+    function build(current: Values<S>): Document {
+      return body(hydrate(fields, current, unit), refs, tools, profile)
+    }
+    return build(values)
+  }
+  const result = Object.freeze(
+    Object.assign(draw, { params: fields, style, profiles: presets, checks: Object.freeze(local) }),
+  )
   definitions.add(result)
   return result
 }

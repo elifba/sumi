@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Protocol specification
@@ -218,7 +218,7 @@ SVG inspection stays independent of parametric execution.
 ## Policy, Check, and Finding
 
 Constraints separate reusable production policies from drawing-local invariants. `matrix` holds the minimal structural
-declaration types (`Check`, `Finding`, and the `Policy` interface shape) beside `drawing(...)` and `matrix(...)`, while
+declaration types (`Check`, `Finding`, and the `Policy` interface shape) beside `SVG(...)` and `matrix(...)`, while
 `audit` uses those same types to own built-in Policies, `.extend(...)`, execution, whole-set evaluation, and safe-patch
 validation:
 

@@ -9,8 +9,8 @@ updated: 2026-12-20
 This document specifies the `moyo` command-line executable (`cli/`), the `run` script runner, and the stateless stdio
 MCP adapter (`mcp`). Top-level boundaries and naming live in the [Moyo specification](../spec.md). Core SVG rules live
 in the [Drawing specification](drawing.md). Variation models live in the [Matrix specification](matrix.md). Measurement,
-verification, `Lock`, `SemanticDiff`, and wire payloads live in the [Protocol specification](protocol.md). For the next
-API, see [entry files](authoring.md#entry-files) and [named Style edits](authoring.md#named-style).
+verification, `Lock`, `SemanticDiff`, and wire payloads live in the [Protocol specification](protocol.md). See
+[entry files](authoring.md#entry-files) and [named Style edits](authoring.md#named-style).
 
 - [Commands](#commands)
 - [Invocation and input kinds](#invocation-and-input-kinds)
@@ -25,18 +25,18 @@ API, see [entry files](authoring.md#entry-files) and [named Style edits](authori
 Every command name and every flag name is a single lowercase ASCII word matching `^[a-z0-9]+$`. The CLI uses no hyphens,
 no underscores, and no short single-letter aliases such as `-h`, `-v`, or `-o`.
 
-| Command                       | Accepted flags                                                                                                                               | Success on stdout                                                                                  |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `moyo render INPUT`           | `--format`, `--output`, `--overwrite`, `--variant`, `--matrix`, `--set`, `--profile`, `--proof`, `--crop`, `--precision`, `--jsonl`          | JSON with inline `svg` (when `--output` is absent) or `output`, `provenance`, and optional `proof` |
-| `moyo inspect INPUT [QUERY]`  | `--variant`, `--matrix`, `--set`, `--profile`, `--output`, `--overwrite`, `--jsonl`                                                          | JSON for `brief` (default), section, selector, or predicate call                                   |
-| `moyo verify INPUT`           | `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`, `--variant`, `--matrix`, `--set`, `--profile`, `--output`, `--overwrite`, `--jsonl` | JSON report with effective checks, `findings`, optional `relaxedFrom`, and optional `variant`      |
-| `moyo diff INPUT_A [INPUT_B]` | `--baseline`, `--sequence`, `--lock`, `--output`, `--overwrite`, `--jsonl`                                                                   | JSON wrapping `SemanticDiff` (`moyo.diff/1`)                                                       |
-| `moyo derender INPUT`         | `--target`, `--keep`, `--output`, `--overwrite`                                                                                              | JSON with inline `tsx` (when `--output` is absent) or `output`                                     |
-| `moyo run INPUT`              | `--save`, `--output`, `--overwrite`, `--format`, `--variant`, `--set`, `--profile`, `--precision`                                            | Raw formatted SVG bytes, or empty stdout with `--save` or `--output`                               |
-| `moyo mcp`                    | None                                                                                                                                         | Stateless JSON-RPC 2.0 MCP frames over stdio                                                       |
-| `moyo --help`                 | None                                                                                                                                         | Plain-text usage summary                                                                           |
-| `moyo COMMAND --help`         | None                                                                                                                                         | Plain-text usage summary for one command                                                           |
-| `moyo --version`              | None                                                                                                                                         | JSON with `version`, `runtime`, `contracts`, and `dependencies`                                    |
+| Command                       | Accepted flags                                                                                                                                          | Success on stdout                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `moyo render INPUT`           | `--format`, `--output`, `--overwrite`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--proof`, `--crop`, `--precision`, `--jsonl`          | JSON with inline `svg` (when `--output` is absent) or `output`, `provenance`, and optional `proof` |
+| `moyo inspect INPUT [QUERY]`  | `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--output`, `--overwrite`, `--jsonl`                                                          | JSON for `brief` (default), section, selector, or predicate call                                   |
+| `moyo verify INPUT`           | `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--output`, `--overwrite`, `--jsonl` | JSON report with effective checks, `findings`, optional `relaxedFrom`, and optional `variant`      |
+| `moyo diff INPUT_A [INPUT_B]` | `--baseline`, `--sequence`, `--lock`, `--output`, `--overwrite`, `--jsonl`                                                                              | JSON wrapping `SemanticDiff` (`moyo.diff/1`)                                                       |
+| `moyo derender INPUT`         | `--target`, `--keep`, `--output`, `--overwrite`                                                                                                         | JSON with inline `tsx` (when `--output` is absent) or `output`                                     |
+| `moyo run INPUT`              | `--save`, `--output`, `--overwrite`, `--format`, `--variant`, `--set`, `--style`, `--profile`, `--precision`                                            | Raw formatted SVG bytes, or empty stdout with `--save` or `--output`                               |
+| `moyo mcp`                    | None                                                                                                                                                    | Stateless JSON-RPC 2.0 MCP frames over stdio                                                       |
+| `moyo --help`                 | None                                                                                                                                                    | Plain-text usage summary                                                                           |
+| `moyo COMMAND --help`         | None                                                                                                                                                    | Plain-text usage summary for one command                                                           |
+| `moyo --version`              | None                                                                                                                                                    | JSON with `version`, `runtime`, `contracts`, and `dependencies`                                    |
 
 The first five commands (`render`, `inspect`, `verify`, `diff`, `derender`) form the machine and MCP surface. `run` is
 the raw-output and shebang command and does not appear in MCP. `mcp` is the stdio transport adapter.
@@ -54,8 +54,8 @@ no value and rejects `=value`. Pass flags anywhere before `--`. After `--`, the 
 positional operand so paths or queries that start with `-` remain valid. Reject unknown flags, missing values, extra
 positional arguments, and duplicate non-repeatable flags with exit code `2`.
 
-Only `--set`, `--lock`, and `--checks` are repeatable. `--set k=v` rejects duplicate keys. Every other flag can appear
-at most once. Commands never request interactive input.
+Only `--set`, `--style`, `--lock`, and `--checks` are repeatable. `--set k=v` rejects duplicate keys. Every other flag
+can appear at most once. Commands never request interactive input.
 
 Phase 1 accepts `-` for standard input only as `INPUT` on `derender -`, because its input is always SVG. Reject `-` as
 an input on every other command. Reject `-` as an `--output` destination.
@@ -64,15 +64,15 @@ The CLI dispatches input kinds by these explicit rules:
 
 1. `.svg` (case-insensitive): Always route to the untrusted `Derender` path under W3C SVG2 secure static mode
    (`reopened-svg` stage), regardless of file content. Accept `.svg` on `inspect`, `verify`, `diff`, and `derender`.
-   Reject `.svg` on `render` and `run` with exit code `2`. Reject `--set`, `--profile`, `--variant`, `--matrix`,
-   `--proof`, and `--fix` on `.svg` inputs with exit code `2`.
+   Reject `.svg` on `render` and `run` with exit code `2`. Reject `--set`, `--style`, `--profile`, `--variant`,
+   `--matrix`, `--proof`, and `--fix` on `.svg` inputs with exit code `2`.
 2. `.json` (case-insensitive): Decode through `core`'s strict JSON `codec` using `schemaVersion` without executing code.
-   Accept `moyo.variant/1` (`Variant`) where a `Variant` is permitted (as `INPUT`, `--variant FILE.json`, or
-   `--baseline`). Accept `moyo.baseline/1` and bare `moyo.scene/1` (`SceneSnapshot`) on `--baseline` only. Accept
-   `moyo.checks/1` on `--checks` only. Reject misplaced record kinds, unknown JSON shapes, unknown keys, or unsupported
-   `schemaVersion` values with exit code `2`.
+   Accept `moyo.variant/1` and `moyo.variant/2` (`Variant`) where a `Variant` is permitted (as `INPUT`,
+   `--variant FILE.json`, or `--baseline`). Accept `moyo.baseline/1` and bare `moyo.scene/1` (`SceneSnapshot`) on
+   `--baseline` only. Accept `moyo.checks/1` on `--checks` only. Reject misplaced record kinds, unknown JSON shapes,
+   unknown keys, or unsupported `schemaVersion` values with exit code `2`.
 3. `.ts`, `.tsx`, `.js`, and `.mjs` (case-insensitive): Load as host-authorized executable code. Distinguish a `Drawing`
-   ([static document](drawing.md#tsx-runtime-and-vnode-tree) or `drawing(...)`) from a `Matrix` (`matrix(...)`) by its
+   ([static document](drawing.md#tsx-runtime-and-vnode-tree) or `SVG(...)`) from a `Matrix` (`matrix(...)`) by its
    runtime descriptor. Never infer a `Matrix` cell or module kind from a filename suffix.
 4. Extensionless files with a Moyo shebang: If an extensionless file starts with a first line matching `^#!.*\bmoyo\b`,
    load it as host-authorized TSX with the hashbang line handled under standard ECMAScript syntax. This enables
@@ -114,14 +114,18 @@ Decode `--set k=v` against the target `Param` schema, including JSON for custom 
 unknown Params or Profiles, and invalid values with exit code `2`. On `--matrix`, each override must be valid for every
 selected cell. Apply CLI overrides last. On `render --proof`, reserve `--profile` for the review appearance.
 
+Use `--style ink=navy` for an editable Style field. Reject unknown or duplicate fields. Supply compound Params as JSON
+arrays, for example `--set 'origin=[12,15]'`. A ratio also accepts `--set aspect=16:9`. In extensionless scripts, the
+[last expression](authoring.md#entry-files) supplies the Drawing when the script has no default export.
+
 Use `--set landscape=true` or `--set landscape=false` for a boolean. Pass enum choices and Paper preset names as exact
 strings, such as `--set position=left` and `--set paper=a6`. For a custom Paper, quote the complete argument in the
 shell, for example `--set 'paper={"width":90,"height":50,"unit":"mm","name":"label"}'`.
 
 For any saved Variant, first [replay](matrix.md#replay) the original at its saved precision. This includes a Variant
 used as a baseline. If the recorded evidence differs or cannot be reproduced, return `replay-mismatch` (exit `2`) before
-edits or output. Keep schema, input and module errors distinct. Apply `--set`, `--profile`, and `--precision` only after
-replay. Without `--precision`, retain the saved value.
+edits or output. Keep schema, input and module errors distinct. Apply `--set`, `--style`, `--profile`, and `--precision`
+only after replay. Without `--precision`, retain the saved value.
 
 ### `render`
 
@@ -506,17 +510,17 @@ final newline that the command emits without `--jsonl`. For example,
 `diff box.tsx --sequence --jsonl --output report.json` writes one aggregate object to the file and one line per pair
 followed by the summary to stdout.
 
-| Invocation                      | Contents written to `--output`                            | Written on exit codes                                           |
-| ------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------- |
-| `render` (single)               | Rendered `.svg`, `.png`, or `.pdf` artifact               | `0`, `3` (not `--proof`)                                        |
-| `render --matrix`               | Directory containing the installed cell artifacts         | Per cell, `0` or `3` without `--proof`, only `0` with `--proof` |
-| `derender`                      | Formatted `.tsx` source text                              | `0`                                                             |
-| `inspect` (single `snapshot`)   | Raw `moyo.baseline/1` JSON (no stdout wrapper)            | `0`                                                             |
-| `inspect` (all other forms)     | JSON report (single or batch aggregate)                   | `0`                                                             |
-| `verify --fix` (single)         | Raw `moyo.variant/1` JSON (only when `patched` is `true`) | `0`, `4`                                                        |
-| `verify --matrix --fix`         | Rejected in Phase 1 (exit code `2`, `invalid-flag`)       | None                                                            |
-| `verify` (without `--fix`)      | JSON report (single or batch aggregate)                   | `0`, `3`, `4`, `5`                                              |
-| `diff` (single or `--sequence`) | JSON report (including `incomplete` pairs)                | `0`, `3`, `5`                                                   |
+| Invocation                      | Contents written to `--output`                      | Written on exit codes                                           |
+| ------------------------------- | --------------------------------------------------- | --------------------------------------------------------------- |
+| `render` (single)               | Rendered `.svg`, `.png`, or `.pdf` artifact         | `0`, `3` (not `--proof`)                                        |
+| `render --matrix`               | Directory containing the installed cell artifacts   | Per cell, `0` or `3` without `--proof`, only `0` with `--proof` |
+| `derender`                      | Formatted `.tsx` source text                        | `0`                                                             |
+| `inspect` (single `snapshot`)   | Raw `moyo.baseline/1` JSON (no stdout wrapper)      | `0`                                                             |
+| `inspect` (all other forms)     | JSON report (single or batch aggregate)             | `0`                                                             |
+| `verify --fix` (single)         | Raw Variant JSON (only when `patched` is `true`)    | `0`, `4`                                                        |
+| `verify --matrix --fix`         | Rejected in Phase 1 (exit code `2`, `invalid-flag`) | None                                                            |
+| `verify` (without `--fix`)      | JSON report (single or batch aggregate)             | `0`, `3`, `4`, `5`                                              |
+| `diff` (single or `--sequence`) | JSON report (including `incomplete` pairs)          | `0`, `3`, `5`                                                   |
 
 Protect all inputs, including local imports, resources, Variant sources, and files supplied through `--baseline`,
 `--checks`, or `--policy`. Resolve real paths and compare file identities so aliases cannot bypass protection. Never
@@ -605,9 +609,9 @@ A nonzero CLI exit code sets `isError` to `true`.
 
 Each tool schema maps CLI flags 1:1 to JSON properties, with these stdio transport exceptions:
 
-- Single-word flags keep their exact lowercase names. Repeatable `--set` maps to a `set` object, repeatable `--lock`
-  maps to `lock` (string array), repeatable `--checks` maps to `checks` (string array of `moyo.checks/1` paths), and
-  valueless switches map to booleans.
+- Single-word flags keep their exact lowercase names. Repeatable `--set` and `--style` map to `set` and `style` objects,
+  repeatable `--lock` maps to `lock` (string array), repeatable `--checks` maps to `checks` (string array of
+  `moyo.checks/1` paths), and valueless switches map to booleans.
 - Map `INPUT` and `QUERY` to `input` and `query`. With `input`, `variant` selects a cell ID. Without `input`, `variant`
   must be a saved Variant path. To query that file, pass its path as `input` and omit `variant`.
 - Reject `input: "-"` (and `inputA: "-"` or `inputB: "-"`) before reading standard input, returning `ok: false`,
