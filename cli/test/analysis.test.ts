@@ -49,3 +49,23 @@ test("Sweep samples a selected Matrix cell without accumulating changes", (t) =>
     assert.match(inspect(query).stderr, /invalid-query/)
   }
 })
+
+test("Static SVG recovery reports observations without selecting a rule", (t) => {
+  const { run, write } = setup(t)
+  write(
+    "row.svg",
+    `<svg width="100mm" height="20mm" viewBox="0 0 100 20">
+    <circle id="a" class="mark" cx="10" cy="5" r="1"/>
+    <circle id="b" class="mark" cx="51" cy="5" r="1"/>
+    <circle id="c" class="mark" cx="90" cy="5" r="1"/>
+    <rect id="cover" width="20" height="20"/>
+  </svg>`,
+  )
+  const result = run("inspect", "row.svg", "recover(.mark,x)")
+  assert.equal(result.status, 0, result.stderr)
+  const { members, pitchMm } = JSON.parse(result.stdout).result
+  assert.equal(pitchMm, 40)
+  assert.deepEqual(members[1], { stableKey: "#b", centerMm: 51, residualMm: 1 })
+  const occlusion = run("inspect", "row.svg", "occluded(#a,#cover)")
+  assert.deepEqual(JSON.parse(occlusion.stdout).result, [{ a: "#a", b: "#cover", occluded: true }])
+})

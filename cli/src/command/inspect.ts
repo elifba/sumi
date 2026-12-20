@@ -1,5 +1,5 @@
 import { basename } from "node:path"
-import { hash, inspectScene, isMatrix, type Scene } from "moyo"
+import { hash, inspectScene, isMatrix, recoverSpacing, type Scene } from "moyo"
 import { load, type Sources } from "../loader/resolve.js"
 import { decodeBaseline } from "../baseline.js"
 import { analyze } from "./analysis.js"
@@ -38,6 +38,12 @@ function queryScene(scene: Scene, query: string): unknown {
         (third === undefined || /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(third))
       )
         return scene.aligned(selector, second, third === undefined ? undefined : Number(third))
+      break
+    case "recover":
+      if ((second === "x" || second === "y") && third === undefined) {
+        const { axis, spanMm, pitchMm, members } = recoverSpacing({ scene, selector }, second)
+        return { axis, spanMm, pitchMm, members }
+      }
       break
     case "spacing":
       if ((second === "x" || second === "y") && third === undefined) return scene.spacing(selector, second)

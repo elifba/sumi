@@ -211,6 +211,10 @@ Accepted predicate calls are `distance`, `pitch`, `contains`, `overlaps`, `occlu
 `(`, `)`, or whitespace, unquoted selectors stay unambiguous. Reject nested calls and unknown tokens with exit code `2`
 (`invalid-query`).
 
+Use `recover(.guide,x)` to measure a proposed [equal spacing rule](matrix.md#recover-equal-spacing). The result includes
+`axis`, `spanMm`, `pitchMm` and `members` with their center positions and residuals. The query leaves the choice of
+fixed count or pitch to the author.
+
 For a parametric Drawing, a saved Variant, or each selected Matrix cell, use these queries to compare trial renders with
 the effective input after overrides. Each trial changes one numeric Param and keeps the other values fixed. The result
 lists `param`, `base`, `value`, `geometryChanged`, `styleChanged`, root geometry and ink bounds in millimeters, and

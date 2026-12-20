@@ -232,6 +232,25 @@ invalid choices, and out-of-range authored or `Rule` results. Value clamping app
 `<Handle />` gestures. Cross-variant deduplication tracks `geometryHash` matches across generated `Variant` outputs to
 surface shared layouts automatically.
 
+## Recover equal spacing
+
+Use `recoverSpacing({ scene, selector }, axis)` from `moyo/matrix` on a measured SVG selection. For a calibrated raster,
+pass `{ spanPx, spanMm, centersPx }` instead. The host supplies the physical span of the image and the selected pixel
+positions along the same axis (`"x"` or `"y"`), measured from the trim origin. Select 3 to 10,000 distinct centers
+within the sheet. Moyo sorts the centers and reports each SVG `stableKey` or raster `index`, `centerMm` and signed
+`residualMm` relative to the equal intervals between the first and last centers.
+
+Ask the author which constraint to preserve. Call `fixedCount(selector, toleranceMm)` or
+`fixedPitch(selector, toleranceMm)` with the selector in the proposed Drawing. Each method requires all residuals to fit
+the tolerance (default 0.01 mm). The result supplies `params`, `centers(values)` and drawing-local `checks`. The Params
+are `span` in millimeters and either an integer `count` or a `pitch` in millimeters. The Check compares the actual span,
+mark count and centers against the chosen layout. Keep both end margins. Reject a layout if it cannot fit 2 to 10,000
+marks within tolerance.
+
+On a 100 mm sheet, centers at 10, 30, 50, 70 and 90 mm fit either rule. At 140 mm, fixed count gives five marks at 30 mm
+intervals. Fixed pitch gives seven at 20 mm intervals. The host previews the chosen Drawing separately and controls
+source authorization and acceptance. Recovery reads geometry only and leaves the input intact.
+
 ## Authoring API
 
 Authors define parametric drawings with `drawing(...)` using canonical `param.*` builders (`param.mm`, `param.deg`,
@@ -243,7 +262,8 @@ paper remains distinct from a preset with the same size. Hydrate Paper before ca
 Numeric builders accept a default, an optional inclusive range, and an optional positive drag step. For example,
 `param.mm(2, [1, 5], 0.25)` lets a [Handle](protocol.md#handle-interaction) select values from 1 through 5 in increments
 of 0.25. Count steps from the lower bound or from zero if the range is absent. For `param.int`, use an integer step and
-start at the first integer in the range. The step only affects interactive edits.
+start at the first integer in the range. The step guides interactive edits and `inspect` sensitivity trials. It does not
+restrict authored values.
 
 Use `param.bool(false)` for a boolean and `param.enum("left", ["left", "right"])` for a string choice. Each choice list
 must contain the default and have distinct entries. The `render` callback receives the inferred string union, boolean,
