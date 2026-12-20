@@ -256,6 +256,10 @@ Static JSX types catch misspelled identifier attributes and wrong value types on
 permits unknown hyphenated JSX names (such as `stroke-wdith`), `JSX.IntrinsicElements` and runtime `PreRender` tables
 derive from one versioned SVG vocabulary.
 
+For authored paint, use local `url(#id)` references to `pattern` or `radialGradient` definitions. Gradients contain
+`stop` elements. A `textPath` inside `text` references a local path. Circles accept a CSS drop shadow with pixel
+offsets, a pixel blur radius and an RGBA color. Keep the import filter's separate restrictions on external markup.
+
 All public serialization, mount, and export paths invoke `PreRender` (`lib/src/core`, exposed via `moyo/core`):
 
 - **Validate:** Enforces hyphenated attribute names, spreads, namespace bindings, mandatory W3C element content-model

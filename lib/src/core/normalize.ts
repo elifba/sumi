@@ -96,6 +96,10 @@ function format(tag: Tag, key: string, value: unknown, scope: string[], precisio
   if (kind === "number" && typeof value === "number") return decimal(value, precision)
   if (kind === "class" && Array.isArray(value)) value = value.filter((item) => item !== false && item != null).join(" ")
   if (typeof value !== "string" || kind === "number") throw new TypeError(`Invalid ${key} value.`)
+  if ((key === "fill" || key === "stroke") && value.startsWith("url(#") && value.endsWith(")"))
+    return "url(#" + resolve(value.slice(5, -1), scope) + ")"
+  if (key === "filter" && !/^drop-shadow\(-?[0-9.]+px -?[0-9.]+px [0-9.]+px rgba\([0-9., ]+\)\)$/.test(value))
+    throw new TypeError("Expected a drop shadow.")
   if (kind === "paint") return paint(value)
   if (key === "id") return resolve(value, scope)
   if (key === "href" || key === "xlink:href") {
@@ -118,8 +122,11 @@ function format(tag: Tag, key: string, value: unknown, scope: string[], precisio
 function accepts(tag: string, child: string): boolean {
   if (tag === "title" || tag === "desc") return false
   if (child === "title" || child === "desc") return true
-  if (tag === "text" || tag === "tspan") return child === "tspan"
-  return child !== "tspan" && ["svg", "g", "defs", "symbol", "mask", "clipPath"].includes(tag)
+  if (tag === "radialGradient") return child === "stop"
+  if (child === "stop") return false
+  if (child === "textPath") return tag === "text"
+  if (tag === "text" || tag === "tspan" || tag === "textPath") return child === "tspan"
+  return child !== "tspan" && ["svg", "g", "defs", "symbol", "mask", "clipPath", "pattern"].includes(tag)
 }
 
 function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
@@ -151,10 +158,13 @@ function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
         fills.add(child.meta.fillable)
     }
     const href = attrs.href ?? attrs["xlink:href"]
+    if (tag === "textPath" && !href) throw new TypeError("Missing text path.")
     if (tag === "use" && !href) throw new TypeError("Missing use reference.")
     const mask = (node.css.mask ?? attrs.mask)?.slice(4, -1)
     const clip = (node.css["clip-path"] ?? attrs["clip-path"])?.slice(4, -1)
+    const paints = [attrs.fill, attrs.stroke].filter((v) => v?.startsWith("url(#")).map((v) => v?.slice(4, -1))
     for (const ref of new Set([
+      ...paints,
       attrs.href,
       attrs["xlink:href"],
       mask,
@@ -164,6 +174,9 @@ function checkReferences(root: Occurrence, ids: Map<string, Occurrence>): void {
       if (!ref) continue
       const target = ids.get(ref.slice(1))
       if (!target) throw new TypeError(`Unresolved reference ${ref}.`)
+      if (paints.includes(ref) && !["radialGradient", "linearGradient", "pattern"].includes(target.tag))
+        throw new TypeError("Expected a paint server.")
+      if (tag === "textPath" && ref === href && target.tag !== "path") throw new TypeError("Expected a text path.")
       if (ref === mask && target.tag !== "mask") throw new TypeError("Expected a mask.")
       if (ref === clip && target.tag !== "clipPath") throw new TypeError("Expected a clipPath.")
       follow(target)
@@ -293,7 +306,11 @@ function normalize(
     const bound = isGeometric(stroke) ? stroke : undefined
     for (const [key, value] of Object.entries(node.attrs)) {
       if (!external && key === "xlink:href" && !xlink) throw new TypeError("Declare xmlns:xlink on the root.")
-      if (key === "transform" || (external && key === "gradientTransform")) {
+      if (
+        key === "transform" ||
+        (tag === "pattern" && key === "patternTransform") ||
+        (external && key === "gradientTransform")
+      ) {
         const parsed = transforms(value, precision)
         attrs[key] = parsed.text
         if (key === "transform") operations = parsed.operations
@@ -414,7 +431,7 @@ function normalize(
           child.kind === "xml-decl" ||
           (!external &&
             !grammar.elements.has(tag) &&
-            !["title", "desc", "text", "tspan"].includes(tag) &&
+            !["title", "desc", "text", "tspan", "textPath"].includes(tag) &&
             child.kind !== "comment" &&
             child.text.trim())
         )

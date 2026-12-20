@@ -38,16 +38,31 @@ export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometr
     delete paint["clip-path"]
     for (const key of ["font-family", "font-size", "font-weight", "letter-spacing", "text-anchor"]) {
       const value = colors[key]
-      if ((tag === "text" || tag === "tspan") && value !== undefined) geometry[key] = value
+      if ((tag === "text" || tag === "tspan" || tag === "textPath") && value !== undefined) geometry[key] = value
       delete paint[key]
     }
+    if (attrs.filter) {
+      paint.filter = attrs.filter
+      delete geometry.filter
+    }
     styles.push(paint)
+    for (const field of ["fill", "stroke"]) {
+      const value = attrs[field]
+      if (!value?.startsWith("url(#")) continue
+      const server = ids.get(value.slice(5, -1))
+      if (server) {
+        paint[field] = JSON.stringify(project(server, inherited.get(server) ?? {}))
+      }
+    }
     const children: JSONValue[] = []
     for (const child of node.children) {
       if (child.kind === "element") {
         if (!["defs", "title", "desc", "metadata", "style", "mask", "clipPath", "symbol"].includes(child.tag))
           children.push(project(child, colors))
-      } else if ((tag === "text" || tag === "tspan") && (child.kind === "text" || child.kind === "cdata"))
+      } else if (
+        (tag === "text" || tag === "tspan" || tag === "textPath") &&
+        (child.kind === "text" || child.kind === "cdata")
+      )
         children.push(child.text)
     }
     const reference = attrs.href ?? attrs["xlink:href"]

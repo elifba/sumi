@@ -41,6 +41,7 @@ function content(tag: string, parent?: string): void {
   } else if (parent === "metadata" || descriptive.has(parent)) {
     if (!descriptive.has(tag)) throw new TypeError("Unsupported metadata.")
   } else if (
+    ["textPath", "pattern"].includes(tag) ||
     (!tagName(tag) && !extra.has(tag)) ||
     (tag === "metadata" && parent !== "svg") ||
     (tag === "stop" && !parent.endsWith("Gradient")) ||
@@ -109,6 +110,7 @@ function check(tag: string, key: string, value: string, refs: Set<string>, bindi
   if (
     kind &&
     kind !== "paint" &&
+    key !== "filter" &&
     ![
       "mask",
       "clip-path",

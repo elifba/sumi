@@ -165,3 +165,20 @@ test("Compound defaults stay serializable and constraints apply to overrides", (
     assert.throws(() => parameters(fields, input))
   assert.throws(() => ratio(1, 0))
 })
+
+test("Paint servers contribute to appearance and local references are checked", async () => {
+  function sample(ink: string) {
+    const paint = element("radialGradient", { id: "glow", children: element("stop", { offset: 0, "stop-color": ink }) })
+    const doc = SVG({
+      size: 10,
+      children: [element("defs", { children: paint }), element("circle", { r: 4, fill: "url(#glow)" })],
+    })
+    return hashes(preRender(doc), canvasOf(doc))
+  }
+  const a = await sample("navy"),
+    b = await sample("purple")
+  assert.equal(a.geometryHash, b.geometryHash)
+  assert.notEqual(a.styleHash, b.styleHash)
+  for (const fill of ["url(#missing)", "url(https://example.org/a.svg)"])
+    assert.throws(() => exportSVG(SVG({ size: 10, children: element("rect", { fill }) })))
+})
