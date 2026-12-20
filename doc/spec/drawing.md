@@ -70,6 +70,10 @@ The [Moyo loaders](cli.md#invocation-and-input-kinds) resolve these names from `
 extensionless Moyo scripts. Each module has its own bindings. Explicit imports, local declarations, and function
 arguments take precedence in their scopes.
 
+For operations with [axis variants](../spec.md#naming-conventions), the Prelude supplies only the family name. Resolve
+the family once and let normal property access select `.X` or `.Y`. A local binding for the family also supplies its
+members.
+
 - Use `Canvas`, `Paper`, `Margin`, `Grid`, and `Ruler` for the sheet and layout.
 - Use `SVG`, `Layer`, `Path`, `Hatch`, `Repeat`, `Tile`, `Style`, `XMLDecl`, `CDATA`, and `def` for content.
 - Use `place`, `inset`, and `geometric` for geometry and `drawing` and `param` for parametric inputs.

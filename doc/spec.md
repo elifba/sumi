@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Moyo specification
@@ -111,6 +111,10 @@ CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) s
 6. **Single-word CLI commands and flags:** Name every CLI command and flag with one lowercase ASCII word (`[a-z0-9]+`).
    Never use hyphens, underscores, or short aliases (for example `--keep ids` and `--embed variant` instead of
    hyphenated flags).
+7. **Axis variants in the drawing DSL** use uppercase `.X` and `.Y` members of the operation. For example, name the
+   horizontal and vertical variants of `Tile` as `Tile.X` and `Tile.Y`. Apply this rule to both TSX tags and function
+   calls. Export only the family name and omit aliases such as `TileX` and `TileY`. Keep W3C names intact in SVG
+   attributes and their values, including `transform="skewX(30)"`.
 
 ## Design decisions
 
