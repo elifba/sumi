@@ -348,6 +348,15 @@ function normalize(
         attrs.d = data.text
       } else attrs[key] = format(tag, key, key === "stroke-width" && bound ? bound.width : value, scope, precision)
     }
+    if (node.layer) {
+      for (const annotate of grammar.layers) {
+        for (const [key, value] of Object.entries(annotate(node.layer))) {
+          if (!grammar.attributes.has(key) || typeof value !== "string")
+            throw new TypeError(`Invalid dialect attribute ${key}.`)
+          attrs[key] = xml(value)
+        }
+      }
+    }
     const { id } = attrs
     const stableKey = id ? "#" + id : path
     if (id) scope = [...scope, id]

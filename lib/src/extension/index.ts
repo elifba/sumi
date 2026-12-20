@@ -1,4 +1,4 @@
-import { element, revise, type Dialect, type ElementNode } from "../core/index.js"
+import { element, type Dialect } from "../core/index.js"
 
 declare module "../core/vocabulary.js" {
   interface DialectAttributes {
@@ -6,29 +6,6 @@ declare module "../core/vocabulary.js" {
     "inkscape:label"?: string
     "sodipodi:insensitive"?: "true" | "false"
   }
-}
-
-function annotate(node: ElementNode): ElementNode {
-  const children = node.children.map((child) => {
-    if (child.kind === "definition") {
-      const nested = annotate(child.node)
-      return nested === child.node ? child : Object.freeze({ ...child, node: nested })
-    }
-    return child.kind === "element" ? annotate(child) : child
-  })
-  const { layer } = node
-  if (!layer && children.every((child, i) => child === node.children[i])) return node
-  return revise(node, {
-    children,
-    attrs: layer
-      ? {
-          ...node.attrs,
-          "inkscape:groupmode": "layer",
-          ...(layer.name && { "inkscape:label": layer.name }),
-          ...(layer.locked && { "sodipodi:insensitive": "true" }),
-        }
-      : node.attrs,
-  })
 }
 
 export function inkscape(): Dialect {
@@ -39,7 +16,11 @@ export function inkscape(): Dialect {
       sodipodi: "http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd",
     },
     attributes: ["inkscape:groupmode", "inkscape:label", "sodipodi:insensitive"],
-    transform: (tree) => annotate(tree.root.original),
+    layer: ({ name, locked }) => ({
+      "inkscape:groupmode": "layer",
+      ...(name && { "inkscape:label": name }),
+      ...(locked && { "sodipodi:insensitive": "true" }),
+    }),
   }
 }
 

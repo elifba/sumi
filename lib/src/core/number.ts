@@ -1,6 +1,9 @@
 export function decimal(value: number, precision: number): string {
   if (!Number.isFinite(value)) throw new RangeError("Expected a finite number.")
-  const [digits = "", exponent = "0"] = Math.abs(value).toString().split("e")
+  const raw = String(value)
+  const dot = raw.indexOf(".")
+  if (!raw.includes("e") && (dot < 0 || raw.length - dot - 1 <= precision)) return raw
+  const [digits = "", exponent = "0"] = (value < 0 ? raw.slice(1) : raw).split("e")
   const [whole = "", fraction = ""] = digits.split(".")
   const scale = precision + Number(exponent) - fraction.length
   let amount = BigInt(whole + fraction)

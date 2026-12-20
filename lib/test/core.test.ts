@@ -129,6 +129,11 @@ test("Numbers round the shortest decimal with ties away from zero", () => {
   const root = drawing(jsx("polygon", { points: [1.005, -1.005, -0, 1e-8, 20, 1e21] }))
   assert.match(exportSVG(root, { precision: 2 }), /points="1.01 -1.01 0 0 20 1000000000000000000000"/)
   assert.match(exportSVG(root, { precision: 100 }), /0.00000001/)
+  const exact = drawing(jsx("polygon", { points: [-2.125, 0.001, -0, 1e-7, 1e20, 1e21] }))
+  assert.match(
+    exportSVG(exact, { precision: 3 }),
+    /points="-2.125 0.001 0 0 100000000000000000000 1000000000000000000000"/,
+  )
 })
 
 test("The 120 code point limit includes escaped attributes and indentation", () => {

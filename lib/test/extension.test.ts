@@ -99,3 +99,18 @@ test("Transforms cannot introduce broken references or duplicate IDs", () => {
     for (const action of [() => exportSVG(doc), () => inspectScene(doc)]) assert.throws(action, /Duplicate|Unresolved/)
   }
 })
+
+test("Layer attributes are visible to transforms without changing authored nodes", () => {
+  const dialect = inkscape()
+  const pass: Extension = {
+    name: "observe",
+    transform({ root, ids }) {
+      assert.equal(ids.get("guides")?.attrs["inkscape:label"], "A & B")
+      assert.equal(ids.get("guides")?.original.attrs["inkscape:label"], undefined)
+      return root.original
+    },
+  }
+  assert.equal(exportSVG(plain, { extensions: [dialect, pass] }), exportSVG(plain, { extensions: [dialect] }))
+  const invalid = { ...dialect, layer: () => ({ "not:declared": "invalid" }) }
+  assert.throws(() => preRender(plain, { extensions: [invalid] }), /Invalid dialect attribute/)
+})

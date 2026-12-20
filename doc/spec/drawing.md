@@ -503,7 +503,9 @@ Moyo separates document primitives, pure sheet builders, TSX drawing components,
   `PreRender` validation before measurement, hashing, mounting, or serialization. Any transform that duplicates an ID or
   breaks a reference fails on every public output path. A `Dialect` specializes `Extension` for XML/SVG markup
   extensions by adding `namespaces`, permitted `elements` and `attributes` for `PreRender`, and optional root `metadata`
-  injection. Compile-time JSX types extend via TypeScript module augmentation.
+  injection. Its optional `layer` hook maps Layer properties to declared attributes during normalization. Each
+  occurrence receives its own attributes. Transforms see these attributes on the resolved occurrence and leave the
+  authored node intact. Compile-time JSX types extend via TypeScript module augmentation.
 
 ## Derender
 
