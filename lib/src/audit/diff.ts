@@ -237,7 +237,7 @@ export function diff(previous: Side, next: Side, { mode = "baseline", locks = []
           ? "style-only"
           : "identical"
   return decodeDiff({
-    schemaVersion: "moyo.diff/1",
+    schemaVersion: "sumi.diff/1",
     mode,
     verdict,
     sizeDiff,

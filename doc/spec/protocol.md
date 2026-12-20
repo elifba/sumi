@@ -7,7 +7,7 @@ updated: 2026-12-20
 # Protocol specification
 
 This document specifies the client-agnostic `scene` measurement, `audit` verification, `Lock`, `SemanticDiff`, `matrix`
-`solveHandle`, and `wire` feedback and overlay packets of `moyo`. Command-line syntax, `run`, and MCP live in the
+`solveHandle`, and `wire` feedback and overlay packets of `sumi`. Command-line syntax, `run`, and MCP live in the
 [CLI specification](cli.md). Core drawing rules live in the [Drawing specification](drawing.md), and variation models
 live in the [Matrix specification](matrix.md).
 
@@ -25,7 +25,7 @@ live in the [Matrix specification](matrix.md).
 
 ## Ownership and boundaries
 
-1. **Zero UI and zero embedded AI:** `moyo` contains no HTTP server, no workspace state machine, no LLM SDK, and no API
+1. **Zero UI and zero embedded AI:** `sumi` contains no HTTP server, no workspace state machine, no LLM SDK, and no API
    key handling.
 2. **Symmetric protocols:** Companion workbenches (`iris`), Playwright, thin external clients (such as tablet tools),
    and coding agents consume the exact same JSON structures produced by the CLI, `scene`, `matrix`, `audit`, and `wire`.
@@ -33,15 +33,15 @@ live in the [Matrix specification](matrix.md).
    `OverlayPacket`, `LiveAttention`, and `Variant`) carries `schemaVersion`, shares `core`'s strict runtime JSON
    `codec`, and reports omitted-versus-empty fields and version mismatches explicitly. Internally, `core` keeps JSX,
    XML, `Style`, scope resolution, W3C tables, and the JSON `codec` separated. Each producer module owns its own
-   lightweight schema module (`matrix` for `moyo.variant/1` and `moyo.variant/2`, `scene` for `moyo.scene/1`, `audit`
-   for `moyo.diff/1`, and `wire` for `moyo.feedback/1`, `moyo.overlay/1`, and `moyo.attention/1`). `wire` imports and
+   lightweight schema module (`matrix` for `sumi.variant/1` and `sumi.variant/2`, `scene` for `sumi.scene/1`, `audit`
+   for `sumi.diff/1`, and `wire` for `sumi.feedback/1`, `sumi.overlay/1`, and `sumi.attention/1`). `wire` imports and
    re-exports each decoder directly from its owner's schema module so a thin client decoding a packet never initializes
-   the renderer, handle solver, or an encoder, while browser DOM types stay confined to `moyo/dom`. Reject unsupported
-   versions before applying updates. Omission supplies no information. An empty list explicitly reports no entries. Only
-   documented nullable fields accept `null`. Decode Variants with the [Matrix schema](matrix.md#variant-and-provenance).
-   Two additional strict file-exchange records share the same codec outside `moyo/wire`: `moyo.checks/1` (owned by
-   `audit` for persisted data-only Checks) and `moyo.baseline/1` (owned by `cli` to pair a `SceneSnapshot` with its
-   separate `Provenance`).
+   the renderer, handle solver, or an encoder, while browser DOM types stay confined to `@roktas/sumi/dom`. Reject
+   unsupported versions before applying updates. Omission supplies no information. An empty list explicitly reports no
+   entries. Only documented nullable fields accept `null`. Decode Variants with the
+   [Matrix schema](matrix.md#variant-and-provenance). Two additional strict file-exchange records share the same codec
+   outside `@roktas/sumi/wire`: `sumi.checks/1` (owned by `audit` for persisted data-only Checks) and `sumi.baseline/1`
+   (owned by `cli` to pair a `SceneSnapshot` with its separate `Provenance`).
 
 A host assigns an opaque `revision` to the active state. Change it on source, input, resource, or baseline changes.
 Scope targets by revision and one source identity: `{ drawing }`, `{ matrix, variantId }`, `{ matrix }`, or `{ svg }`
@@ -78,19 +78,20 @@ known bound from an unknown one by kind. Mark conservative bounds explicitly. Ne
 approximation that can change the decision.
 
 Call `scene.snapshot({ sourceSha256, inputsSha256 })` with the available fingerprints, or `scene.snapshot()` if neither
-is available. The result contains `schemaVersion: "moyo.scene/1"`, the serializable Canvas fields, the fingerprints, and
-`nodes` in document order. Use `decodeScene(value)` from `moyo/scene` or `moyo/wire` to validate a parsed JSON value.
-Only the SVG root has `parent: null`. Each other `parent` refers to an earlier `stableKey`.
+is available. The result contains `schemaVersion: "sumi.scene/1"`, the serializable Canvas fields, the fingerprints, and
+`nodes` in document order. Use `decodeScene(value)` from `@roktas/sumi/scene` or `@roktas/sumi/wire` to validate a
+parsed JSON value. Only the SVG root has `parent: null`. Each other `parent` refers to an earlier `stableKey`.
 
-Call `await enrichWithDOM(scene, mount, fingerprints?)` from `moyo/dom` with the Scene from `inspectScene(mount.tree)`.
-The function returns a new snapshot and leaves the headless Scene unchanged. It rejects a different source tree or
-precision and a mount that disconnects while fonts load. The local SVG bounds of text and `use` placements map through
-`localToMm`. Browser zoom and the host's CSS transform do not enter that map. A rotated or skewed local box can exceed
-the transformed glyph bounds. The node and dependent groups record `conservative: true` in this case.
+Call `await enrichWithDOM(scene, mount, fingerprints?)` from `@roktas/sumi/dom` with the Scene from
+`inspectScene(mount.tree)`. The function returns a new snapshot and leaves the headless Scene unchanged. It rejects a
+different source tree or precision and a mount that disconnects while fonts load. The local SVG bounds of text and `use`
+placements map through `localToMm`. Browser zoom and the host's CSS transform do not enter that map. A rotated or skewed
+local box can exceed the transformed glyph bounds. The node and dependent groups record `conservative: true` in this
+case.
 
-To include a preview, add `preview: exportPNG` from `moyo/export` to the third argument. The snapshot then carries
-`previewPNG` as base64 without a data URL prefix. The preview uses the Drawing and its render options. It excludes host
-CSS, zoom, and overlays. Discard the result if the mount disconnects during encoding.
+To include a preview, add `preview: exportPNG` from `@roktas/sumi/export` to the third argument. The snapshot then
+carries `previewPNG` as base64 without a data URL prefix. The preview uses the Drawing and its render options. It
+excludes host CSS, zoom, and overlays. Discard the result if the mount disconnects during encoding.
 
 For plain filled text, the DOM ink box uses the SVG text cell bounds. Keep stroke extents and dependent ink unknown when
 the browser cannot measure the outline. Keep affected ink unknown for unsupported clips, masks, and filters. The browser
@@ -234,12 +235,12 @@ validation:
   part with a tab on another. Report the returned Finding in `setFindings`. A single-cell replay lacks the other cells
   and cannot certify a whole-set Check.
 
-- **Data-only saved Checks (`moyo.checks/1`):** Persistent user or review Check files stay limited to three serializable
+- **Data-only saved Checks (`sumi.checks/1`):** Persistent user or review Check files stay limited to three serializable
   spatial relations (`perpendicularPitch`, `equalSpacing`, and `minInkClearance`). The `audit` module defines their
-  schema and uses the strict JSON `codec` in `core`. Call `decodeChecks(value)` from `moyo/audit` to obtain the scene
-  Checks for `verify`. Reject unknown keys, missing required fields, non-finite numbers, and unsupported `schemaVersion`
-  values. An empty `checks` array is valid and adds no Checks. Keep host callbacks in compiled TSX or TS modules, never
-  in JSON Check data.
+  schema and uses the strict JSON `codec` in `core`. Call `decodeChecks(value)` from `@roktas/sumi/audit` to obtain the
+  scene Checks for `verify`. Reject unknown keys, missing required fields, non-finite numbers, and unsupported
+  `schemaVersion` values. An empty `checks` array is valid and adds no Checks. Keep host callbacks in compiled TSX or TS
+  modules, never in JSON Check data.
 
   Each entry requires non-empty strings `id` and `title`, a `relation`, and one of two forms of `targets`. The minimum
   number of distinct occurrences is 2 for `perpendicularPitch`, 3 for `equalSpacing`, and 1 for `minInkClearance`.
@@ -278,7 +279,7 @@ validation:
 
   ```json
   {
-    "schemaVersion": "moyo.checks/1",
+    "schemaVersion": "sumi.checks/1",
     "checks": [
       {
         "id": "slant-pitch",
@@ -310,10 +311,10 @@ validation:
   }
   ```
 
-Import `check`, `policy`, `verify`, and `verifySet` from `moyo/audit`. A Check declares `id`, `title`, `scope`, optional
-`thresholds`, and a `run` method. Return `status`, `targets`, `detail`, and `measured: { value, unit }` from `run`. Use
-a number for one measurement, a list for successive gaps, or `null` for an unavailable measurement. The engine assigns
-the Finding ID. The callback can propose patches. Only the engine can certify them as safe.
+Import `check`, `policy`, `verify`, and `verifySet` from `@roktas/sumi/audit`. A Check declares `id`, `title`, `scope`,
+optional `thresholds`, and a `run` method. Return `status`, `targets`, `detail`, and `measured: { value, unit }` from
+`run`. Use a number for one measurement, a list for successive gaps, or `null` for an unavailable measurement. The
+engine assigns the Finding ID. The callback can propose patches. Only the engine can certify them as safe.
 
 Use `policy(checks)` to create a Policy. To extend it, supply Checks in `add` or `override` and IDs in `disable`. Call
 `verify({ params, scene, style }, { checks, policy })` for each render. Use serialized Params and effective Style
@@ -326,12 +327,12 @@ requires containment and zero duplicate segments. Device-specific thresholds req
 Report the effective Checks, thresholds, and any `relaxedFrom` override or disabled baseline check provenance with each
 run so silent threshold relaxation cannot hide a regression.
 
-Import the builders from `moyo/audit`. Use `withinCanvas(box)` for ink clearance to a sheet box. It defaults to `bleed`.
-Use `noFill()` for visible fills and `duplicateSegments(max)` for cuts. The default maximum is zero. `minStroke(mm)`,
-`maxStroke(mm)`, and `minMargin(mm)` use physical widths and the signed ink margin to trim. `maxTravel(mm)` limits
-pen-up travel. `noOverlap(a, b)` uses the Scene geometry predicate. Omit `b` to compare the members of one selection.
-`noOcclusion(a, b?)` fails for a fully covered pair or a missing selector target. If no pair fails and coverage remains
-uncertain, report `needs-dom`.
+Import the builders from `@roktas/sumi/audit`. Use `withinCanvas(box)` for ink clearance to a sheet box. It defaults to
+`bleed`. Use `noFill()` for visible fills and `duplicateSegments(max)` for cuts. The default maximum is zero.
+`minStroke(mm)`, `maxStroke(mm)`, and `minMargin(mm)` use physical widths and the signed ink margin to trim.
+`maxTravel(mm)` limits pen-up travel. `noOverlap(a, b)` uses the Scene geometry predicate. Omit `b` to compare the
+members of one selection. `noOcclusion(a, b?)` fails for a fully covered pair or a missing selector target. If no pair
+fails and coverage remains uncertain, report `needs-dom`.
 
 `hierarchy(primary, secondary, ratio)` compares the narrowest primary stroke with the widest secondary stroke. Supply
 selectors for stroked marks. `minContrast(ratio, background)` compares the relative luminance of each print swatch with
@@ -366,7 +367,7 @@ assembly. Compare Style writes by selector and property. Identical writes to one
 one input invalidate the entire repair. For example, independent cells can set their own `width` to 60 and 90, but two
 parts cannot assign those values to the same shared `width`.
 
-Use `repair(initial, apply, shared)` from `moyo/audit` to test suggestions. The initial review has `cells`,
+Use `repair(initial, apply, shared)` from `@roktas/sumi/audit` to test suggestions. The initial review has `cells`,
 `setFindings`, and `complete`. Each cell supplies its original `id`, active `checks`, `findings`, and `provenance`. Use
 an empty ID for a standalone Drawing. Set `shared` for an assembly. A whole-set suggestion can change shared Params
 across all parts. For local changes, its targets must identify one cell.
@@ -381,11 +382,11 @@ individually `safe` suggestions from the original review, and a `rejection` mess
 A `Lock` protects confirmed work against unintended drift. Both `SemanticDiff` and `verify` report a proven breach as
 `lock-violation`.
 
-Call `diff(a, b, { locks: ["#frame"] })` from `moyo/audit` to check an element. Each side contains
+Call `diff(a, b, { locks: ["#frame"] })` from `@roktas/sumi/audit` to check an element. Each side contains
 `{ snapshot, provenance }`. Use `null` for unavailable Provenance. The library throws `MissingBaseline` if side A cannot
 establish a requested Lock. An unguarded comparison accepts two snapshots without Provenance.
 
-Use `checkLocks(a, b, targets)` from `moyo/audit` to check only the protected targets. The result contains
+Use `checkLocks(a, b, targets)` from `@roktas/sumi/audit` to check only the protected targets. The result contains
 `lockViolations` and an `incomplete` flag. Missing measurements outside the protected subtrees do not affect this flag.
 
 The caller supplies `audit` with a `SceneSnapshot` and the corresponding `Provenance` as separate parts of the baseline.
@@ -420,11 +421,11 @@ Semantic comparison runs against side `A` as baseline in four modes:
    baseline takes precedence over this mode.
 
 Pass the mode in the optional third argument of `diff(a, b, { mode, locks })`. The defaults are `"baseline"` and an
-empty Lock list. Call `decodeDiff(value)` from `moyo/audit` or `moyo/wire` to validate a parsed result.
+empty Lock list. Call `decodeDiff(value)` from `@roktas/sumi/audit` or `@roktas/sumi/wire` to validate a parsed result.
 
 The `SemanticDiff` result provides:
 
-- `schemaVersion: "moyo.diff/1"` and the selected `mode`.
+- `schemaVersion: "sumi.diff/1"` and the selected `mode`.
 - Top-level `verdict`: `lock-violation` (highest precedence), `incomplete`, `geometry-changed`, `style-only`, or
   `identical`.
 - Identity and size booleans: `sameGeometry`, `sameStyle`, and `sizeDiff`. Leave `sameGeometry` or `sameStyle` unset
@@ -491,12 +492,12 @@ fields as a [path segment](#scene-and-scenesnapshot). Keep these controls out of
 `<Handle />` resolves relative scope IDs (`./`, `../`), inherits enclosing `<g transform>` matrices so `at` and
 `DragEvent.ptr` stay in local coordinates, and fails `Validate` on duplicate handle IDs:
 
-- **`vary` mode:** Names 1 or 2 distinct numeric `Param` keys without inverse math. Moyo solves drags via bounded,
+- **`vary` mode:** Names 1 or 2 distinct numeric `Param` keys without inverse math. Sumi solves drags via bounded,
   warm-started damped Gauss-Newton over forward evaluation, using continuous trials with final rounding for `int` and
   `step` parameters.
 - **`solve` mode:** Receives frozen drag `start` (`ptr` and `params`) plus `delta` to compute multi-parameter
   constraints or locked ratios.
-- **Safety and thin clients:** `solveHandle` lives in `matrix` alongside `<Handle />`. Moyo validates runtime patches
+- **Safety and thin clients:** `solveHandle` lives in `matrix` alongside `<Handle />`. Sumi validates runtime patches
   and clamps interactive results to `min`, `max`, `step`, and `int`. On singular transforms, non-finite results, or
   non-convergence, it keeps the last valid state. Thin clients call `solveHandle(target, id, pointMm, start)`. The
   target includes the source identity and revision. Send the same `start: { ptrMm, params }` on each request. The host
@@ -505,9 +506,9 @@ fields as a [path segment](#scene-and-scenesnapshot). Keep these controls out of
   revision change or missing Handle. Preview updates share the starting revision until commit.
 
 On the host, resolve the source identity to a loaded Drawing or Matrix. Pass `{ drawing, revision }` or
-`{ matrix, variantId, revision }` to `solveHandle` from `moyo/matrix`. Use a nonempty string for the revision. If the
-host selected a Profile, include `profile`. Supply all serialized Param values in `start.params`. The solver calls
-`solve` with these same values. A `vary` drag preserves the offset between the pointer and the grip.
+`{ matrix, variantId, revision }` to `solveHandle` from `@roktas/sumi/matrix`. Use a nonempty string for the revision.
+If the host selected a Profile, include `profile`. Supply all serialized Param values in `start.params`. The solver
+calls `solve` with these same values. A `vary` drag preserves the offset between the pointer and the grip.
 
 The result contains `revision`, `status`, and the complete `params`. On `ok`, use the new values for the preview. Pass
 the last valid preview as `target.params` on the next call so that the numerical solver starts near that solution. On
@@ -516,9 +517,10 @@ result.
 
 ## FeedbackPacket
 
-Use `decodeFeedback(value)` from `moyo/wire`. For a blank sheet, supply `canvas` and omit `target`. For a Review, supply
-the active target. A nested Variant must identify that same Drawing or Matrix cell. In a Diff, supply both targets in
-`diffIntent`. A nested attention update must match the revision, surface and target on the indicated side.
+Use `decodeFeedback(value)` from `@roktas/sumi/wire`. For a blank sheet, supply `canvas` and omit `target`. For a
+Review, supply the active target. A nested Variant must identify that same Drawing or Matrix cell. In a Diff, supply
+both targets in `diffIntent`. A nested attention update must match the revision, surface and target on the indicated
+side.
 
 `FeedbackPacket` is the transport-agnostic payload emitted by `iris` workbenches, tablet inputs, and live file watchers
 (`Derender`). Blank `Draft` packets are valid without an active `Drawing`:
@@ -544,7 +546,7 @@ scope and baseline, so an agent packet cannot broaden scope. Keep pin resolution
 infer a new target from a source line alone.
 
 `underlay` is source-agnostic across scanned files, clipboard images, overhead camera frames, public URLs, and local
-watch folders. Client ingestion stays outside Moyo core protocol dependencies. Local bridges pass file references
+watch folders. Client ingestion stays outside Sumi core protocol dependencies. Local bridges pass file references
 instead of inline image blobs, and offline packets mark unavailable image references explicitly.
 
 Use the following forms for optional entries. The exported `FeedbackPacket` type lists their fields.
@@ -560,11 +562,11 @@ Use the following forms for optional entries. The exported `FeedbackPacket` type
 
 ## Agent visual overlay (`OverlayPacket`)
 
-Use `decodeOverlay(value, active?)` from `moyo/wire`. Supply the host's current `{ surface, revision, target?, side? }`
-to reject stale or misdirected messages. Each primitive has a unique `id` within the packet. Use `[x, y]` for points and
-`{ x, y, w, h }` for `bboxMm`.
+Use `decodeOverlay(value, active?)` from `@roktas/sumi/wire`. Supply the host's current
+`{ surface, revision, target?, side? }` to reject stale or misdirected messages. Each primitive has a unique `id` within
+the packet. Use `[x, y]` for points and `{ x, y, w, h }` for `bboxMm`.
 
-Communication across the canvas is bi-directional. Moyo defines `OverlayPacket` so agents emit ephemeral `Overlay`
+Communication across the canvas is bi-directional. Sumi defines `OverlayPacket` so agents emit ephemeral `Overlay`
 primitives in trim-relative document millimeters without changing TSX source, exported SVG, `geometryHash`, or
 `styleHash`:
 
@@ -620,7 +622,7 @@ points. Missing assets retain their calibration.
 
 ```json
 {
-  "schemaVersion": "moyo.feedback/1",
+  "schemaVersion": "sumi.feedback/1",
   "surface": "single",
   "revision": "r1",
   "canvas": { "unit": "mm", "widthMm": 210, "heightMm": 297 },
@@ -641,7 +643,7 @@ points. Missing assets retain their calibration.
 
 ```json
 {
-  "schemaVersion": "moyo.feedback/1",
+  "schemaVersion": "sumi.feedback/1",
   "surface": "single",
   "revision": "r2",
   "target": { "matrix": "laser-box.matrix.tsx", "variantId": "front" },
@@ -653,7 +655,7 @@ points. Missing assets retain their calibration.
 
 ```json
 {
-  "schemaVersion": "moyo.feedback/1",
+  "schemaVersion": "sumi.feedback/1",
   "surface": "diff",
   "revision": "r3",
   "diffIntent": {
@@ -668,7 +670,7 @@ points. Missing assets retain their calibration.
 
 ```json
 {
-  "schemaVersion": "moyo.overlay/1",
+  "schemaVersion": "sumi.overlay/1",
   "id": "o2",
   "surface": "matrix",
   "revision": "r3b",
@@ -688,7 +690,7 @@ points. Missing assets retain their calibration.
 
 ```json
 {
-  "schemaVersion": "moyo.overlay/1",
+  "schemaVersion": "sumi.overlay/1",
   "id": "o1",
   "surface": "single",
   "revision": "r4",
@@ -708,7 +710,7 @@ points. Missing assets retain their calibration.
 
 ```json
 {
-  "schemaVersion": "moyo.attention/1",
+  "schemaVersion": "sumi.attention/1",
   "surface": "single",
   "revision": "r4",
   "target": { "drawing": "copperplate.tsx" },

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Paper, parameters, param } from "moyo"
+import { Paper, parameters, param } from "@roktas/sumi"
 
 test("Paper choices preserve preset identity and compare all four custom fields", () => {
   const size = { width: 210, height: 297, unit: "mm", name: "a4" } as const

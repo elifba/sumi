@@ -21,8 +21,8 @@ import {
   type Provenance,
   type Variant,
   decodeVariant,
-} from "moyo"
-import type { Patch } from "moyo/audit"
+} from "@roktas/sumi"
+import type { Patch } from "@roktas/sumi/audit"
 import { Failure, detail } from "../error.js"
 import { load, type Sources } from "../loader/resolve.js"
 import { install } from "../output.js"
@@ -101,7 +101,7 @@ export type Prepared = {
 
 export async function prepare(
   options: Options,
-  moyoVersion: string,
+  sumiVersion: string,
   selected?: Selected,
   reference?: { cellId?: string; saved?: Variant; root?: string },
 ): Promise<Prepared> {
@@ -209,15 +209,15 @@ export async function prepare(
           ...(named && Object.keys(named).length ? [named] : []),
         ]),
         ...(await hashes(tree, canvasOf(tree.original))),
-        moyoVersion,
+        sumiVersion,
       }
       const selection = { params, profile, style, ...(named && { named }) }
       const repaired =
         repair &&
         decodeVariant({
           ...(named || Object.values(params).some((v) => Array.isArray(v) || (typeof v === "string" && !v.trim()))
-            ? { schemaVersion: "moyo.variant/2", named: named ?? {} }
-            : { schemaVersion: "moyo.variant/1" }),
+            ? { schemaVersion: "sumi.variant/2", named: named ?? {} }
+            : { schemaVersion: "sumi.variant/1" }),
           precision,
           ...selection,
           provenance,
@@ -267,14 +267,14 @@ async function registration(clean: Prepared, override: string | undefined) {
     throw new Failure("validation-error", "The review Profile changes the Drawing geometry.")
   const { profile } = review.selection
   const printedStyleHash = review.provenance.styleHash
-  const { moyoVersion, geometryHash, styleHash } = provenance
+  const { sumiVersion, geometryHash, styleHash } = provenance
   const source =
     "matrix" in provenance
       ? { matrix: provenance.matrix, variantId: provenance.variantId }
       : { drawing: provenance.drawing }
-  const digest = await hash([source, moyoVersion, geometryHash, styleHash, profile, printedStyleHash])
+  const digest = await hash([source, sumiVersion, geometryHash, styleHash, profile, printedStyleHash])
   const tag = "M1 " + digest.slice(0, 16)
-  const { exportProof } = await import("moyo/export")
+  const { exportProof } = await import("@roktas/sumi/export")
   try {
     const scene = inspectScene(review.tree)
     const ink = scene
@@ -327,16 +327,16 @@ async function crop(
     },
     children: [...metadata, sheet],
   })
-  const document = imported ? (await import("moyo/derender")).sanitize([...prolog, frame]) : [...prolog, frame]
+  const document = imported ? (await import("@roktas/sumi/derender")).sanitize([...prolog, frame]) : [...prolog, frame]
   return { document, svg: renderSVG(document, { precision }).svg }
 }
 
 export async function render(
   options: Options,
-  moyoVersion: string,
+  sumiVersion: string,
   selected?: Selected,
 ): Promise<{ svg: string; payload: object; failure?: Failure }> {
-  const clean = await prepare(options.proof ? { ...options, profile: undefined } : options, moyoVersion, selected)
+  const clean = await prepare(options.proof ? { ...options, profile: undefined } : options, sumiVersion, selected)
   const { provenance, files } = clean
   const result = options.proof ? await registration(clean, options.profile) : undefined
   if (result === null)
@@ -356,7 +356,7 @@ export async function render(
   selected?.signal.throwIfAborted()
   let content: string | Uint8Array = svg
   if (options.format === "png") {
-    const { exportPNG, BackendUnavailable } = await import("moyo/export")
+    const { exportPNG, BackendUnavailable } = await import("@roktas/sumi/export")
     const { prolog, original, precision } = clean.tree
     try {
       content = await exportPNG(frame?.document ?? result?.document ?? [...prolog, original], { precision })

@@ -2,17 +2,18 @@ import { registerHooks } from "node:module"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { extname } from "node:path"
 import { transformSync } from "oxc-transform"
-import { prelude } from "moyo"
+import { prelude } from "@roktas/sumi"
 import { dependency, source, type Sources } from "./resolve.js"
 
-const inject = Object.fromEntries(prelude.map((name): [string, [string, string]] => [name, ["moyo", name]]))
+const inject = Object.fromEntries(prelude.map((name): [string, [string, string]] => [name, ["@roktas/sumi", name]]))
 
 export function register(entry?: string, files: Sources = new Map(), script?: (code: string) => string) {
   const modules = new Set(entry ? [pathToFileURL(entry).href] : [])
   return registerHooks({
     resolve(name, context, next) {
       if (context.parentURL && modules.has(context.parentURL)) {
-        if (name === "moyo" || name.startsWith("moyo/")) return next(name, { ...context, parentURL: import.meta.url })
+        if (name === "@roktas/sumi" || name.startsWith("@roktas/sumi/"))
+          return next(name, { ...context, parentURL: import.meta.url })
         if (name.startsWith("./") || name.startsWith("../") || name.startsWith("/") || name.startsWith("file:")) {
           const path = dependency(fileURLToPath(context.parentURL), fileURLToPath(new URL(name, context.parentURL)))
           const url = pathToFileURL(path).href
@@ -36,7 +37,7 @@ export function register(entry?: string, files: Sources = new Map(), script?: (c
         inject,
         lang: ext === ".ts" ? "ts" : "tsx",
         sourceType: "module",
-        jsx: { importSource: "moyo", development: true },
+        jsx: { importSource: "@roktas/sumi", development: true },
       })
       if (result.errors.length) throw new SyntaxError(result.errors.map((e) => e.message).join("\n"))
       return { source: result.code, format: "module", shortCircuit: true }

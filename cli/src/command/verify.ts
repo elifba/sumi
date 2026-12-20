@@ -1,4 +1,4 @@
-import { inspectScene } from "moyo"
+import { inspectScene } from "@roktas/sumi"
 import {
   builtin,
   composePolicies,
@@ -11,7 +11,7 @@ import {
   type SceneCheck,
   type Policy,
   type CellInspection,
-} from "moyo/audit"
+} from "@roktas/sumi/audit"
 import { detail, Failure } from "../error.js"
 import { load, source as readSource, type Sources } from "../loader/resolve.js"
 import { install, response } from "../output.js"

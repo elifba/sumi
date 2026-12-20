@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, inspectScene, renderSVG, type Child } from "moyo"
-import { diff, MissingBaseline, type Side } from "moyo/audit"
-import { decodeDiff, type Provenance } from "moyo/wire"
+import { Canvas, SVG, element, inspectScene, renderSVG, type Child } from "@roktas/sumi"
+import { diff, MissingBaseline, type Side } from "@roktas/sumi/audit"
+import { decodeDiff, type Provenance } from "@roktas/sumi/wire"
 
 const canvas = Canvas({ width: 100, height: 50 })
 const provenance = {
@@ -12,7 +12,7 @@ const provenance = {
   inputsSha256: "1".repeat(64),
   geometryHash: "2".repeat(64),
   styleHash: "3".repeat(64),
-  moyoVersion: "0.1.0",
+  sumiVersion: "0.1.0",
 } satisfies Provenance
 function side(children: Child, sheet = canvas): Side {
   const snapshot = inspectScene(SVG({ canvas: sheet, children })).snapshot()
@@ -146,7 +146,7 @@ test("Physical trim and a thousand translations survive the strict wire decoder"
   assert.equal(report.moved.length, 1001)
   assert.deepEqual(decodeDiff(JSON.parse(JSON.stringify(report))), report)
   for (const invalid of [
-    { schemaVersion: "moyo.diff/2" },
+    { schemaVersion: "sumi.diff/2" },
     { unknown: 1 },
     { moved: [{ ...report.moved[0], dx: Infinity }] },
     { moved: [report.moved[0], report.moved[0]] },

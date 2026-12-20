@@ -1,5 +1,5 @@
-import { convertUnit, type Canvas } from "moyo/canvas"
-import { decimal, element, renderSVG, revise, type PreRender } from "moyo/core"
+import { convertUnit, type Canvas } from "@roktas/sumi/canvas"
+import { decimal, element, renderSVG, revise, type PreRender } from "@roktas/sumi/core"
 import { label } from "./tag.js"
 
 type Box = Readonly<{ x: number; y: number; w: number; h: number }>

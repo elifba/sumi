@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { decodeDiff } from "moyo/wire"
+import { decodeDiff } from "@roktas/sumi/wire"
 import { setup } from "./setup.ts"
 
 test("Diff accepts only one comparison form and rejects scoped sequence Locks before loading", (t) => {

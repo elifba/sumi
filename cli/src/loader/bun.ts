@@ -1,20 +1,20 @@
 import { script } from "./script.js"
 import { dirname, extname, resolve as absolute } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import * as moyo from "moyo"
-import * as runtime from "moyo/jsx-runtime"
-import * as dev from "moyo/jsx-dev-runtime"
-import * as core from "moyo/core"
-import * as geometry from "moyo/geometry"
-import * as matrix from "moyo/matrix"
-import * as audit from "moyo/audit"
-import * as canvas from "moyo/canvas"
-import * as component from "moyo/component"
-import * as derender from "moyo/derender"
-import * as extension from "moyo/extension"
-import * as scene from "moyo/scene"
-import * as output from "moyo/export"
-import * as wire from "moyo/wire"
+import * as sumi from "@roktas/sumi"
+import * as runtime from "@roktas/sumi/jsx-runtime"
+import * as dev from "@roktas/sumi/jsx-dev-runtime"
+import * as core from "@roktas/sumi/core"
+import * as geometry from "@roktas/sumi/geometry"
+import * as matrix from "@roktas/sumi/matrix"
+import * as audit from "@roktas/sumi/audit"
+import * as canvas from "@roktas/sumi/canvas"
+import * as component from "@roktas/sumi/component"
+import * as derender from "@roktas/sumi/derender"
+import * as extension from "@roktas/sumi/extension"
+import * as scene from "@roktas/sumi/scene"
+import * as output from "@roktas/sumi/export"
+import * as wire from "@roktas/sumi/wire"
 import { dependency, source, type Sources } from "./resolve.js"
 
 type Builder = {
@@ -40,43 +40,43 @@ declare const Bun: {
 
 function imports(code: string, loader: Loader): string {
   // Use Bun's scope analysis only. The plugin still compiles the original automatic JSX, including spread-before-key.
-  let marker = "__moyo$"
+  let marker = "__sumi$"
   while (code.includes(marker)) marker += "$"
-  const define = Object.fromEntries(moyo.prelude.map((name) => [name, marker + name + "$"]))
+  const define = Object.fromEntries(sumi.prelude.map((name) => [name, marker + name + "$"]))
   const probe = new Bun.Transpiler({ loader, define, tsconfig: { compilerOptions: { jsx: "react" } } })
   const result = probe.transformSync(code)
-  const names = moyo.prelude.filter((name) => result.includes(marker + name + "$"))
-  return names.length ? code + "\nimport { " + names.join(", ") + ' } from "moyo";' : code
+  const names = sumi.prelude.filter((name) => result.includes(marker + name + "$"))
+  return names.length ? code + "\nimport { " + names.join(", ") + ' } from "@roktas/sumi";' : code
 }
 
 function tsx(code: string) {
   return {
     loader: "tsx" as const,
-    contents: "/** @jsxImportSource moyo */" + imports(code.replace(/^#![^\n]*/, ""), "tsx"),
+    contents: "/** @jsxImportSource @roktas/sumi */" + imports(code.replace(/^#![^\n]*/, ""), "tsx"),
   }
 }
 
 const modules = {
-  moyo,
-  "moyo/jsx-runtime": runtime,
-  "moyo/jsx-dev-runtime": dev,
-  "moyo/core": core,
-  "moyo/geometry": geometry,
-  "moyo/matrix": matrix,
-  "moyo/audit": audit,
-  "moyo/canvas": canvas,
-  "moyo/component": component,
-  "moyo/derender": derender,
-  "moyo/extension": extension,
-  "moyo/scene": scene,
-  "moyo/export": output,
-  "moyo/wire": wire,
+  "@roktas/sumi": sumi,
+  "@roktas/sumi/jsx-runtime": runtime,
+  "@roktas/sumi/jsx-dev-runtime": dev,
+  "@roktas/sumi/core": core,
+  "@roktas/sumi/geometry": geometry,
+  "@roktas/sumi/matrix": matrix,
+  "@roktas/sumi/audit": audit,
+  "@roktas/sumi/canvas": canvas,
+  "@roktas/sumi/component": component,
+  "@roktas/sumi/derender": derender,
+  "@roktas/sumi/extension": extension,
+  "@roktas/sumi/scene": scene,
+  "@roktas/sumi/export": output,
+  "@roktas/sumi/wire": wire,
 }
 
 // Bun keeps hooks for the lifetime of the process. Each entry owns its source fingerprints.
 const locals = new Map<string, Sources>()
 Bun.plugin({
-  name: "moyo",
+  name: "sumi",
   setup(build) {
     for (const [name, exports] of Object.entries(modules)) build.module(name, () => ({ loader: "object", exports }))
     build.onResolve({ filter: /^(?:\.\.?\/|\/|file:)/ }, ({ path, importer }) => {

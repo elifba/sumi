@@ -4,16 +4,16 @@ created: 2026-12-16
 updated: 2026-12-20
 ---
 
-# Moyo specification
+# Sumi specification
 
-Moyo is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. It owns the
+Sumi is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. It owns the
 `lib/`, `cli/`, and `doc/` surfaces with zero UI, zero HTTP server, and zero embedded LLM logic.
 
 Read this overview for module boundaries and canonical vocabulary. Then read the specification owner for each subsystem.
 
 | Document                       | Owns                                                                                                                                                |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Dictionary](../DICT.md)       | Canonical terms and avoided synonyms across `moyo`                                                                                                  |
+| [Dictionary](../DICT.md)       | Canonical terms and avoided synonyms across `sumi`                                                                                                  |
 | [Authoring](spec/authoring.md) | Drawing API, from source files to SVG documents                                                                                                     |
 | [Drawing](spec/drawing.md)     | TSX runtime, `VNode` tree, structural IDs, W3C standard, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` |
 | [Matrix](spec/matrix.md)       | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant` portability, `Matrix` expansion models, `Axis`, and `Rule`                          |
@@ -25,13 +25,13 @@ Read this overview for module boundaries and canonical vocabulary. Then read the
 1. **Zero-React 1:1 W3C SVG:** A custom `jsx-runtime` compiles TSX tags directly to plain `VNode` structures without
    React DOM or Fiber. SVG attributes keep their W3C spelling (`stroke-width`, `viewBox`). A `Dialect` can add
    namespaced attributes such as `inkscape:label`.
-2. **Zero pollution:** `exportSVG(vnode)` writes pure W3C SVG with zero synthetic node IDs and zero `data-moyo-*`
+2. **Zero pollution:** `exportSVG(vnode)` writes pure W3C SVG with zero synthetic node IDs and zero `data-sumi-*`
    markers. Browser inspectors map DOM elements to per-occurrence `NodeMeta` in memory through
    `WeakMap<SVGElement, NodeMeta>`.
 3. **Geometry and appearance.** Adjustable inputs to coordinate math belong in `Params`. Authored
    [font and text positioning rules](spec/drawing.md#typed-style-and-hoisting) also affect `geometryHash`. Editable
    `Style` overrides and `Profile` switches affect only `styleHash`.
-4. **Pure engine versus companion workbench:** Moyo runs identically in Node CLI and browser hosts without UI
+4. **Pure engine versus companion workbench:** Sumi runs identically in Node CLI and browser hosts without UI
    dependencies. Interactive editors, `Draft` or `Review` layers, agent bridge hosting, and hardware `Device` adapters
    live in the companion `iris` workbench.
 5. **Input trust.** The host authorizes executable `Drawing`, `Matrix`, and `Policy` modules and their dependencies. The
@@ -39,7 +39,7 @@ Read this overview for module boundaries and canonical vocabulary. Then read the
    its own source.
 6. **Readable source.** Authors can write and edit a [Drawing in TSX](spec/drawing.md#authoring-in-tsx) directly. Keep
    the construction visible, from named dimensions to the layers and repeated shapes they control.
-7. **Canonical formatting.** Moyo emits deterministic, human-readable SVG, CSS, TSX, and JSON. The library owns
+7. **Canonical formatting.** Sumi emits deterministic, human-readable SVG, CSS, TSX, and JSON. The library owns
    [SVG and typed CSS](spec/drawing.md#svg-formatting) in `core` and [decompiled TSX](spec/drawing.md#derender) in
    `derender`. Hosts pass these artifacts through unchanged. Use `oxfmt` for development and verification only.
 
@@ -58,41 +58,44 @@ only `index.ts` and the 12 concern-separated module directories below. The autom
 | 1     | `derender`  | Untrusted external SVG ingestion              | Exported functions `sanitize`, `evaluate` (`Evaluate`), `include` (`Include`), `extract`, and `decompile` (`Decompile`) over `saxes` in Node and `DOMParser` in browser                                                                                                                                                                                                                                                                                    | `core` (plus `saxes` in Node)                                                        |
 | 1     | `extension` | Built-in SVG dialects and document passes     | Built-in `Dialect` implementations (`inkscape`, `rdf`) and optional pure SVG `Extension` passes built strictly on `core`'s public contract                                                                                                                                                                                                                                                                                                                 | `core` only (proves zero private backdoors into `core`)                              |
 | 2     | `component` | Built-in TSX drawing components               | Pure TSX drawing builders: `<SVG>`, `<Layer>`, `<Repeat>` (public tag and child expansion), `<Tile>`, `<Hatch>`, `<Path>`                                                                                                                                                                                                                                                                                                                                  | `core`, `geometry`, and `canvas`                                                     |
-| 2     | `scene`     | Browserless physical measurement              | `Scene`, `SceneSnapshot` and schema decoder (`moyo.scene/1`), bridges parsed path segments to `geometry` evaluation, geometry and ink bounds (feeding `Canvas.fit`), resolved `<Handle />` positions and guides, 8 spatial predicates, `inventory`, static `inspect` queries (`brief`, `anchors`, `nodes`), canonical SHA-256 `hash` (`geometryHash`, `styleHash`)                                                                                         | `core`, `geometry`, and `canvas` (independent of `matrix`)                           |
-| 3     | `matrix`    | Parametric authoring, handles, and variations | `SVG(...)`, Param builders, `recoverSpacing`, `Profile`, minimum structural `Check`/`Finding`/`Policy` declaration types, `<Handle />` and `solveHandle`, `matrix(...)`, `Axis`, `Rule`, `exclude`, `Variant` (`moyo.variant/1` and `moyo.variant/2`) and replay, `Provenance`, `inspect INPUT matrix` data                                                                                                                                                | `core`, `geometry`, `canvas`, and `scene` (zero reverse import from `audit`)         |
+| 2     | `scene`     | Browserless physical measurement              | `Scene`, `SceneSnapshot` and schema decoder (`sumi.scene/1`), bridges parsed path segments to `geometry` evaluation, geometry and ink bounds (feeding `Canvas.fit`), resolved `<Handle />` positions and guides, 8 spatial predicates, `inventory`, static `inspect` queries (`brief`, `anchors`, `nodes`), canonical SHA-256 `hash` (`geometryHash`, `styleHash`)                                                                                         | `core`, `geometry`, and `canvas` (independent of `matrix`)                           |
+| 3     | `matrix`    | Parametric authoring, handles, and variations | `SVG(...)`, Param builders, `recoverSpacing`, `Profile`, minimum structural `Check`/`Finding`/`Policy` declaration types, `<Handle />` and `solveHandle`, `matrix(...)`, `Axis`, `Rule`, `exclude`, `Variant` (`sumi.variant/1` and `sumi.variant/2`) and replay, `Provenance`, `inspect INPUT matrix` data                                                                                                                                                | `core`, `geometry`, `canvas`, and `scene` (zero reverse import from `audit`)         |
 | 3     | `dom`       | Browser SVG mount and DOM measurement         | `mountVNode` (`WeakMap<SVGElement, NodeMeta>`), `enrichWithDOM` (`getBBox()` to document millimeters)                                                                                                                                                                                                                                                                                                                                                      | `core`, `scene`, and browser DOM (`tsconfig.dom.json`)                               |
 | 3     | `export`    | Production artifact delivery                  | Caller-prepared `--proof` fiducials and fixed-length `M1` lookup tag, host PNG (`rsvg-convert` or `<canvas>`), lazy Rust/Wasm static vector PDF (`usvg`/`svg2pdf`/`lopdf`), A5-to-A4 imposition, XMP                                                                                                                                                                                                                                                       | `core`, `canvas`, and optional host or Wasm encoders                                 |
-| 4     | `audit`     | Verification, guards, and semantic comparison | Built-in `Policy` presets, `.extend(...)`, `Check` execution, whole-set `setFindings`, safe-patch validation, `Lock` (on caller-paired `SceneSnapshot` and `Provenance`), `SemanticDiff` (`moyo.diff/1`)                                                                                                                                                                                                                                                   | `core`, `scene`, and `matrix`                                                        |
-| 5     | `wire`      | Client-agent interaction wire payloads        | `FeedbackPacket` (`moyo.feedback/1`), `OverlayPacket` (`moyo.overlay/1`), `LiveAttention` (`moyo.attention/1`), importing and re-exporting lightweight schema decoders from `matrix`, `scene`, and `audit` without initializing renderers, solvers, or encoders                                                                                                                                                                                            | `core`, `matrix`, `scene`, and `audit` (zero internal engine module imports `wire`)  |
+| 4     | `audit`     | Verification, guards, and semantic comparison | Built-in `Policy` presets, `.extend(...)`, `Check` execution, whole-set `setFindings`, safe-patch validation, `Lock` (on caller-paired `SceneSnapshot` and `Provenance`), `SemanticDiff` (`sumi.diff/1`)                                                                                                                                                                                                                                                   | `core`, `scene`, and `matrix`                                                        |
+| 5     | `wire`      | Client-agent interaction wire payloads        | `FeedbackPacket` (`sumi.feedback/1`), `OverlayPacket` (`sumi.overlay/1`), `LiveAttention` (`sumi.attention/1`), importing and re-exporting lightweight schema decoders from `matrix`, `scene`, and `audit` without initializing renderers, solvers, or encoders                                                                                                                                                                                            | `core`, `matrix`, `scene`, and `audit` (zero internal engine module imports `wire`)  |
 
 ### Public package subpaths
 
 CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) share one public package export map:
 
-- `moyo`: Validated top-level authoring and render facade combining `core`, `geometry`, `canvas`, `component`, `scene`,
-  and `matrix`. It re-exports parametric `SVG(...)` and `matrix(...)`, validated `exportSVG` and `createElement`, and
-  composes `scene` measurement with `Canvas.fit` when fitting a `VNode` tree in one call. Both `moyo/dom` and
-  `moyo/export` run the same resolution and `PreRender` validation pass before consuming a tree.
-- `moyo/jsx-runtime` and `moyo/jsx-dev-runtime`: Automatic JSX runtimes (`lib/src/core/jsx/runtime.ts` and
-  `lib/src/core/jsx/dev.ts`), `Fragment`, and the `JSX` namespace.
-- `moyo/register`: Use `node --import moyo/register app.ts` in a trusted Node application to import local `.tsx` modules
-  with the [Prelude](spec/drawing.md#prelude). Each file can export named functions or components. The loader follows
-  local imports from each TSX entry. Normal ESM caching applies. Scripts and automatic final expressions stay on the CLI
-  entry path. The registration lasts for the process.
-- `moyo/prelude`: Type declarations for [Drawing projects](spec/drawing.md#prelude). Hosts read the frozen `prelude`
-  list from `moyo` to resolve the same names at load time. The type declarations require explicit project selection.
-- `moyo/core`, `moyo/geometry`, `moyo/canvas`, `moyo/derender`, `moyo/extension`, `moyo/component`, `moyo/scene`,
-  `moyo/matrix`, `moyo/export`, `moyo/audit`, and `moyo/wire`: Direct headless subpaths with zero DOM types in their
-  `.d.ts` declarations (`moyo/derender` and `moyo/export` route `"browser"` and `"default"` runtimes through conditional
-  `exports`, while `moyo/wire` re-exports lightweight schema decoders without initializing rendering, solving, or export
-  engines).
-- `moyo/dom`: Browser-only `mountVNode` and `enrichWithDOM` entry keeping DOM types out of headless builds.
+- `@roktas/sumi`: Validated top-level authoring and render facade combining `core`, `geometry`, `canvas`, `component`,
+  `scene`, and `matrix`. It re-exports parametric `SVG(...)` and `matrix(...)`, validated `exportSVG` and
+  `createElement`, and composes `scene` measurement with `Canvas.fit` when fitting a `VNode` tree in one call. Both
+  `@roktas/sumi/dom` and `@roktas/sumi/export` run the same resolution and `PreRender` validation pass before consuming
+  a tree.
+- `@roktas/sumi/jsx-runtime` and `@roktas/sumi/jsx-dev-runtime`: Automatic JSX runtimes (`lib/src/core/jsx/runtime.ts`
+  and `lib/src/core/jsx/dev.ts`), `Fragment`, and the `JSX` namespace.
+- `@roktas/sumi/register`: Use `node --import @roktas/sumi/register app.ts` in a trusted Node application to import
+  local `.tsx` modules with the [Prelude](spec/drawing.md#prelude). Each file can export named functions or components.
+  The loader follows local imports from each TSX entry. Normal ESM caching applies. Scripts and automatic final
+  expressions stay on the CLI entry path. The registration lasts for the process.
+- `@roktas/sumi/prelude`: Type declarations for [Drawing projects](spec/drawing.md#prelude). Hosts read the frozen
+  `prelude` list from `@roktas/sumi` to resolve the same names at load time. The type declarations require explicit
+  project selection.
+- `@roktas/sumi/core`, `@roktas/sumi/geometry`, `@roktas/sumi/canvas`, `@roktas/sumi/derender`,
+  `@roktas/sumi/extension`, `@roktas/sumi/component`, `@roktas/sumi/scene`, `@roktas/sumi/matrix`,
+  `@roktas/sumi/export`, `@roktas/sumi/audit`, and `@roktas/sumi/wire`: Direct headless subpaths with zero DOM types in
+  their `.d.ts` declarations (`@roktas/sumi/derender` and `@roktas/sumi/export` route `"browser"` and `"default"`
+  runtimes through conditional `exports`, while `@roktas/sumi/wire` re-exports lightweight schema decoders without
+  initializing rendering, solving, or export engines).
+- `@roktas/sumi/dom`: Browser-only `mountVNode` and `enrichWithDOM` entry keeping DOM types out of headless builds.
 
 ## Naming conventions
 
 1. **Canonical vocabulary:** Use canonical domain terms from [Dictionary](../DICT.md) across code, module names, CLI
    flags, schemas, and docs. Reject avoided synonyms listed in `DICT.md`.
-2. **Single-word files and directories (no hyphens or underscores):** Name all Moyo-owned directories and source, test,
+2. **Single-word files and directories (no hyphens or underscores):** Name all Sumi-owned directories and source, test,
    and documentation files with lowercase ASCII words (`[a-z0-9]+`, plus standard dot-separated suffixes such as `.ts`,
    `.test.ts`, `.d.ts`, `.md`). Never use hyphens (`-`) or underscores (`_`) in file or directory names. When a role
    splits by host or sub-concern, use nested single-word directories instead of compound filenames (for example,
@@ -100,7 +103,7 @@ CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) s
    `export/png/browser.ts`, `matrix/solver.ts`). Exceptions are external tool-mandated root files (`package-lock.json`,
    `.node-version`), standard uppercase repository root files (`README.md`, `LICENSE`, `DICT.md`, `AGENTS.md`), and
    automatic JSX protocol keys in `package.json` `exports` (`./jsx-runtime`, `./jsx-dev-runtime`). Specification
-   examples such as `parallel-pen.matrix.ts` and `laser-box.matrix.tsx` represent authored consumer paths outside Moyo's
+   examples such as `parallel-pen.matrix.ts` and `laser-box.matrix.tsx` represent authored consumer paths outside Sumi's
    own source tree.
 3. **Singular concern-based modules:** Name each library module with one short, singular word describing a single
    cohesive concern (`core`, `geometry`, `canvas`, `derender`, `extension`, `component`, `scene`, `matrix`, `dom`,

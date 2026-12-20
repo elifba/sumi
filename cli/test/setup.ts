@@ -13,7 +13,7 @@ export function setup(t: TestContext) {
   const read = (name: string) => readFileSync(join(cwd, name), "utf8")
   const write = (name: string, text: string) => writeFileSync(join(cwd, name), text)
   function run(...args: string[]) {
-    const result = spawnSync(resolve(pkg.bin.moyo), args, { cwd, encoding: "utf8" })
+    const result = spawnSync(resolve(pkg.bin.sumi), args, { cwd, encoding: "utf8" })
     assert.ifError(result.error)
     return result
   }
@@ -31,9 +31,9 @@ export function repository(cwd: string, format: string) {
         "-c",
         "commit.gpgsign=false",
         "-c",
-        "user.name=Moyo",
+        "user.name=Sumi",
         "-c",
-        "user.email=moyo@example.org",
+        "user.email=sumi@example.org",
         ...args,
       ],
       { cwd, encoding: "utf8" },

@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs"
 import { dirname, resolve } from "node:path"
-import { inspectScene, type PreRender, type Provenance, type Variant } from "moyo"
-import { diff, MissingBaseline, type Side, type SemanticDiff } from "moyo/audit"
-import { decodeScene } from "moyo/wire"
+import { inspectScene, type PreRender, type Provenance, type Variant } from "@roktas/sumi"
+import { diff, MissingBaseline, type Side, type SemanticDiff } from "@roktas/sumi/audit"
+import { decodeScene } from "@roktas/sumi/wire"
 import { decodeBaseline } from "../baseline.js"
 import { Failure, detail } from "../error.js"
 import type { Sources } from "../loader/resolve.js"
@@ -44,8 +44,8 @@ export async function reference(options: Options, version: string, files: Source
       const data = readJSON(input, sources)
       try {
         if (data && typeof data === "object" && "schemaVersion" in data) {
-          if (data.schemaVersion === "moyo.baseline/1") return decodeBaseline(data)
-          if (data.schemaVersion === "moyo.scene/1") return { snapshot: decodeScene(data), provenance: null }
+          if (data.schemaVersion === "sumi.baseline/1") return decodeBaseline(data)
+          if (data.schemaVersion === "sumi.scene/1") return { snapshot: decodeScene(data), provenance: null }
         }
         saved = variant(data)
       } catch (error) {

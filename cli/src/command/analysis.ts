@@ -1,5 +1,5 @@
-import { isNumeric, inspectScene, parameters, type Scene } from "moyo"
-import { verify } from "moyo/audit"
+import { isNumeric, inspectScene, parameters, type Scene } from "@roktas/sumi"
+import { verify } from "@roktas/sumi/audit"
 import { detail, Failure } from "../error.js"
 import { numeric } from "../parse.js"
 import type { Prepared } from "./render.js"

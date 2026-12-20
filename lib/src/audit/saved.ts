@@ -3,7 +3,7 @@ import type { Result, SceneCheck } from "../matrix/check.js"
 import type { Scene } from "../scene/index.js"
 import { constraint, minimum, type Saved } from "./constraint.js"
 
-const file = object({ schemaVersion: oneOf("moyo.checks/1"), checks: list(constraint) })
+const file = object({ schemaVersion: oneOf("sumi.checks/1"), checks: list(constraint) })
 
 export function decodeChecks(value: unknown): readonly SceneCheck[] {
   const { checks } = decode(file, value)

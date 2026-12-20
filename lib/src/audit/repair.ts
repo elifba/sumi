@@ -54,7 +54,7 @@ function proves(before: Review, after: Review, candidates: readonly Candidate[])
       !prior ||
       prior.id !== cell.id ||
       prior.provenance.sourceSha256 !== cell.provenance.sourceSha256 ||
-      prior.provenance.moyoVersion !== cell.provenance.moyoVersion ||
+      prior.provenance.sumiVersion !== cell.provenance.sumiVersion ||
       !cell.provenance.geometryHash ||
       !cell.provenance.styleHash ||
       !covered(prior.findings, cell.findings)

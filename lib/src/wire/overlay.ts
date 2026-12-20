@@ -44,7 +44,7 @@ const primitive = tagged("kind", {
   questionPin: object({ kind: oneOf("questionPin"), id: name, atMm: point, text: name }, { options: list(name) }),
 })
 const schema = object(
-  { schemaVersion: oneOf("moyo.overlay/1"), ...scope, id: name, primitives: list(primitive) },
+  { schemaVersion: oneOf("sumi.overlay/1"), ...scope, id: name, primitives: list(primitive) },
   location,
 )
 export type OverlayPacket = Decoded<typeof schema>

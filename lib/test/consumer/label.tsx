@@ -1,4 +1,4 @@
-import { Canvas, drawing, Paper, param, SVG } from "moyo"
+import { Canvas, drawing, Paper, param, SVG } from "@roktas/sumi"
 
 export default drawing({
   params: {

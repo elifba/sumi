@@ -1,8 +1,8 @@
-import { Comment, SVG, Style, XMLDecl, element, inspectScene } from "moyo"
-import { enrichWithDOM, mountVNode } from "moyo/dom"
-import { evaluate } from "moyo/derender"
-import { decodeScene } from "moyo/wire"
-import { exportPNG } from "moyo/export"
+import { Comment, SVG, Style, XMLDecl, element, inspectScene } from "@roktas/sumi"
+import { enrichWithDOM, mountVNode } from "@roktas/sumi/dom"
+import { evaluate } from "@roktas/sumi/derender"
+import { decodeScene } from "@roktas/sumi/wire"
+import { exportPNG } from "@roktas/sumi/export"
 
 function host() {
   return document.body.appendChild(document.createElement("div"))
@@ -15,7 +15,7 @@ export async function measurements() {
       <clipPath id="window"><rect width="5" height="5"/></clipPath>
     </defs>
     <g id="group" transform="translate(2 3) scale(2)">
-      <text id="label" x="5" y="12">Moyo</text>
+      <text id="label" x="5" y="12">Sumi</text>
     </g>
     <circle id="dot" cx="5" cy="8" r="1"/>
     <text id="tilted" transform="rotate(30)" y="10">A</text>

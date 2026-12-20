@@ -3,12 +3,12 @@ import { createHash } from "node:crypto"
 import { linkSync, mkdirSync, readdirSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
-import { decompile } from "moyo/derender"
+import { decompile } from "@roktas/sumi/derender"
 import { sample } from "../../lib/test/consumer/imports.ts"
 import { setup } from "./setup.ts"
 import { decodeBaseline } from "../src/baseline.ts"
-import { hash } from "moyo"
-import { decodeVariant } from "moyo/wire"
+import { hash } from "@roktas/sumi"
+import { decodeVariant } from "@roktas/sumi/wire"
 
 const sha = (content: string) => createHash("sha256").update(content).digest("hex")
 
@@ -218,7 +218,7 @@ test("Matrix selection keeps the original identity through edits and replays wit
   assert.equal(run("run", matrix, "--variant", variantId, "--save").status, 2)
   assert.equal(run("run", "label.tsx", "--variant", variantId).status, 2)
   const saved = decodeVariant({
-    schemaVersion: "moyo.variant/1",
+    schemaVersion: "sumi.variant/1",
     matrix,
     variantId,
     params: { ...params, slantStep: 9 },
@@ -270,7 +270,7 @@ test("Replay verifies the saved precision and effective inputs before edits", as
     write(
       "styled.tsx",
       `import guide from "./copperplate.js";
-      import { withStyles } from "moyo";
+      import { withStyles } from "@roktas/sumi";
       export default withStyles(guide({ slant: ${slant} }, {profile:"${selected}"}), undefined, ${JSON.stringify(style)});`,
     )
     const output = run("render", "styled.tsx", "--precision", String(digits))
@@ -286,7 +286,7 @@ test("Replay verifies the saved precision and effective inputs before edits", as
     inputsSha256: await hash([null, params, profile, style, precision]),
   }
   const saved = decodeVariant({
-    schemaVersion: "moyo.variant/1",
+    schemaVersion: "sumi.variant/1",
     drawing,
     params,
     profile,
@@ -318,7 +318,7 @@ test("Replay verifies the saved precision and effective inputs before edits", as
     { params: { ...params, slant: 90 } },
     { params: {} },
     { precision: 4 },
-    { provenance: { ...provenance, moyoVersion: "0.0.1" } },
+    { provenance: { ...provenance, sumiVersion: "0.0.1" } },
     { provenance: { ...provenance, styleHash: "1".repeat(64) } },
   ]) {
     write(file, JSON.stringify({ ...saved, ...change }))
@@ -335,7 +335,7 @@ test("Replay checks transitive source drift and reuses a single unedited render"
   write("size.ts", "export const radius = 4;")
   write(
     drawing,
-    `import { Canvas, SVG, drawing } from "moyo";
+    `import { Canvas, SVG, drawing } from "@roktas/sumi";
     import { radius } from "./size.js";
     let calls = 0;
     export default drawing({ params: {}, render() {
@@ -347,7 +347,7 @@ test("Replay checks transitive source drift and reuses a single unedited render"
   assert.equal(original.status, 0, original.stderr)
   const { provenance } = JSON.parse(original.stdout)
   const saved = {
-    schemaVersion: "moyo.variant/1",
+    schemaVersion: "sumi.variant/1",
     drawing,
     precision: 4,
     params: {},
@@ -362,7 +362,7 @@ test("Replay checks transitive source drift and reuses a single unedited render"
   assert.equal(failed.status, 2)
   assert.match(failed.stderr, /replay-mismatch.*sourceSha256/)
   write(drawing, 'throw Error("Unexpected module load.");')
-  for (const update of [{ extra: true }, { schemaVersion: "moyo.variant/2" }]) {
+  for (const update of [{ extra: true }, { schemaVersion: "sumi.variant/2" }]) {
     write("sheet.json", JSON.stringify({ ...saved, ...update }))
     const rejected = run("render", "sheet.json")
     assert.equal(rejected.status, 2)
@@ -442,7 +442,7 @@ test("A saved baseline pairs the same render and rebases only the drawing path",
   const { sourceSha256: _digest, ...noDigest } = provenance
   assert.throws(() => decodeBaseline({ ...saved, snapshot: noSource, provenance: noDigest }), /sourceSha256/)
   assert.deepEqual(saved, {
-    schemaVersion: "moyo.baseline/1",
+    schemaVersion: "sumi.baseline/1",
     snapshot,
     provenance: { ...provenance, drawing: "../copperplate.tsx" },
   })
@@ -479,7 +479,7 @@ test("Reopened SVG snapshots record the source bytes without TSX provenance", (t
   assert.equal(item.snapshot.nodes[0].origin, "derendered")
   assert.equal(run(...args, "--output", "saved.json").status, 0)
   assert.deepEqual(decodeBaseline(JSON.parse(read("saved.json"))), {
-    schemaVersion: "moyo.baseline/1",
+    schemaVersion: "sumi.baseline/1",
     snapshot: item.snapshot,
     provenance: null,
   })
@@ -524,7 +524,7 @@ test("A local alias cannot load SVG data as executable code", (t) => {
   symlinkSync("data.svg", join(cwd, "alias.ts"))
   write(
     "import.tsx",
-    'import width from "./alias.js"; import {SVG,Canvas} from "moyo"; export default <SVG canvas={Canvas({width,height:1})}/>;',
+    'import width from "./alias.js"; import {SVG,Canvas} from "@roktas/sumi"; export default <SVG canvas={Canvas({width,height:1})}/>;',
   )
   const result = run("render", "import.tsx")
   assert.equal(result.status, 2)
@@ -697,7 +697,7 @@ test("Bad modules, arguments, and validation have deterministic diagnostics", (t
   assert.equal(JSON.parse(run("render", "wrong.tsx").stdout).diagnostics[0].code, "invalid-input")
   write("bad.svg", read("spread.tsx"))
   assert.equal(run("run", "bad.svg").status, 2)
-  write("draw", "#!/usr/bin/env -S moyo run\n" + read("spread.tsx"))
+  write("draw", "#!/usr/bin/env -S sumi run\n" + read("spread.tsx"))
   const draw = run("run", "draw")
   assert.equal(draw.status, 0, draw.stderr)
   assert.equal(draw.stdout, run("run", "spread.tsx").stdout)
@@ -800,7 +800,7 @@ test("Crop preserves screened SVG metadata, private attributes and the original 
 
 test("Extensionless Drawings preserve named edits and declared inputs across replay", (t) => {
   const { write, run } = setup(t)
-  const entry = `#!/usr/bin/env -S moyo run
+  const entry = `#!/usr/bin/env -S sumi run
 const count=2
 SVG({params:{unit:cm(1),title:text("X",[1,2]),aspect:ratio(2,1)},size:p=>[p.unit*count,20],
 style:{ink:color("red"),opacity:percent(75)},profiles:{print:{ink:"black"}}},
@@ -828,7 +828,7 @@ style:{ink:color("red"),opacity:percent(75)},profiles:{print:{ink:"black"}}},
   write(
     "poster.json",
     JSON.stringify({
-      schemaVersion: "moyo.variant/2",
+      schemaVersion: "sumi.variant/2",
       drawing: "poster",
       precision: 4,
       params: { unit: 1, title: "👩‍🔬", aspect: [16, 9] },
@@ -843,6 +843,6 @@ style:{ink:color("red"),opacity:percent(75)},profiles:{print:{ink:"black"}}},
   assert.equal(replay.stdout, svg)
   assert.equal(run("run", "poster", "--style", "ink=redd").status, 2)
   assert.equal(run("run", "poster", "--set", "title=long").status, 2)
-  write("dot", "#!/usr/bin/env -S moyo run\n<SVG size={10}><circle r={4}/></SVG>")
+  write("dot", "#!/usr/bin/env -S sumi run\n<SVG size={10}><circle r={4}/></SVG>")
   assert.match(run("run", "dot").stdout, /<circle r="4"/)
 })

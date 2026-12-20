@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, drawing, element, inspectScene, parameters, recoverSpacing, solveHandle } from "moyo"
-import { evaluate } from "moyo/derender"
-import { verify } from "moyo/audit"
+import { Canvas, SVG, drawing, element, inspectScene, parameters, recoverSpacing, solveHandle } from "@roktas/sumi"
+import { evaluate } from "@roktas/sumi/derender"
+import { verify } from "@roktas/sumi/audit"
 
 const positions = [10, 30, 50, 70, 90]
 function lines(centers: number[]) {

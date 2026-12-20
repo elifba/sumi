@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, Style, drawing, hashes, renderSVG, type Rules } from "moyo"
-import { jsx } from "moyo/jsx-runtime"
+import { Canvas, SVG, Style, drawing, hashes, renderSVG, type Rules } from "@roktas/sumi"
+import { jsx } from "@roktas/sumi/jsx-runtime"
 
 const canvas = Canvas({ width: 60, height: 60 })
 function page(rules: Rules) {

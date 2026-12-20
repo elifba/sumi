@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, inspectScene } from "moyo"
+import { Canvas, SVG, element, inspectScene } from "@roktas/sumi"
 
 test("Alignment compares extreme centers inclusively and spacing sorts without changing document order", () => {
   const scene = inspectScene(

@@ -9,7 +9,7 @@ const selection = tagged("kind", {
 })
 const schema = object(
   {
-    schemaVersion: oneOf("moyo.attention/1"),
+    schemaVersion: oneOf("sumi.attention/1"),
     ...scope,
   },
   {

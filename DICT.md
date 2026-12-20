@@ -6,7 +6,7 @@ updated: 2026-12-20
 
 # Dictionary
 
-This dictionary defines the canonical domain terms for `moyo`, a 2D vector drawing engine, variation system, and client
+This dictionary defines the canonical domain terms for `sumi`, a 2D vector drawing engine, variation system, and client
 protocol. Use each term with one meaning across code, CLI flags, schemas, and companion tools.
 
 ## Terms
@@ -62,8 +62,9 @@ or `Matrix`. It can alter coordinates and `geometryHash`. _Avoid_: Prop, option,
 **Policy** A composable set of `Check` definitions, such as `builtin.print`, `builtin.plotter`, or `builtin.laser`,
 composable with `.extend(...)` and evaluated on one `Scene` or a `Matrix`.
 
-**Prelude** The set of authoring names that a Moyo loader imports into a TypeScript module when the author uses them
-without a local binding. The package exports the list as `prelude` and the matching types through `moyo/prelude`.
+**Prelude** The set of authoring names that a Sumi loader imports into a TypeScript module when the author uses them
+without a local binding. The package exports the list as `prelude` and the matching types through
+`@roktas/sumi/prelude`.
 
 **Profile** A named `Style` preset, such as `outlined`, `filled`, or `dark`, that changes visual appearance without
 changing `geometryHash`. _Avoid_: Skin, theme

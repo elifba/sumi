@@ -64,8 +64,8 @@ export async function load(input: string, files: Sources, root?: string): Promis
       roots.set(entry, root)
     }
     if (/\.(svg|json)$/i.test(entry)) throw new Failure("invalid-input", "Expected a Drawing module.")
-    if (!extension && !/^#![^\r\n]*\bmoyo\b/.test(source(entry, files)))
-      throw new Failure("invalid-input", "Expected a Moyo shebang.")
+    if (!extension && !/^#![^\r\n]*\bsumi\b/.test(source(entry, files)))
+      throw new Failure("invalid-input", "Expected a Sumi shebang.")
     const loader = process.versions.bun ? await import("./bun.js") : await import("./node.js")
     const definition = await loader.drawing(entry, files)
     for (const [file, digest] of files) digests.set(file, digest)

@@ -3,8 +3,8 @@ import { spawnSync } from "node:child_process"
 import { mkdirSync, readFileSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { test } from "node:test"
-import { element } from "moyo/core"
-import { exportPNG } from "moyo/export"
+import { element } from "@roktas/sumi/core"
+import { exportPNG } from "@roktas/sumi/export"
 import pkg from "#manifest" with { type: "json" }
 import { setup } from "./setup.ts"
 
@@ -44,7 +44,7 @@ test("PNG validates the SVG, dimensions and output before invoking a host", asyn
   write("out.png", "keep")
   const missing = spawnSync(
     process.execPath,
-    [resolve(pkg.bin.moyo), "render", input, "--output=out.png", "--overwrite"],
+    [resolve(pkg.bin.sumi), "render", input, "--output=out.png", "--overwrite"],
     {
       cwd,
       encoding: "utf8",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, axis, drawing, element, exportSVG, matrix, param } from "moyo"
+import { Canvas, SVG, axis, drawing, element, exportSVG, matrix, param } from "@roktas/sumi"
 
 const box = drawing({
   params: { width: param.mm(2, [1, 10]), height: param.mm(2), side: param.enum("left", ["left", "right"]) },

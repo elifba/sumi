@@ -12,9 +12,9 @@ import {
   preRender,
   revise,
   type Extension,
-} from "moyo"
-import { evaluate } from "moyo/derender"
-import { inkscape, rdf } from "moyo/extension"
+} from "@roktas/sumi"
+import { evaluate } from "@roktas/sumi/derender"
+import { inkscape, rdf } from "@roktas/sumi/extension"
 
 const canvas = Canvas({ width: 10, height: 10 })
 const layer = Layer({

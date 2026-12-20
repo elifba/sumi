@@ -18,9 +18,9 @@ import {
   preRender,
   hashes,
   type Child,
-} from "moyo"
-import { jsxDEV } from "moyo/jsx-dev-runtime"
-import { jsx, jsxs, Fragment } from "moyo/jsx-runtime"
+} from "@roktas/sumi"
+import { jsxDEV } from "@roktas/sumi/jsx-dev-runtime"
+import { jsx, jsxs, Fragment } from "@roktas/sumi/jsx-runtime"
 
 const canvas = Canvas({ width: 90, height: 60 })
 function drawing(children: Child) {

@@ -47,7 +47,7 @@ for (const format of ["sha1", "sha256"])
     write(
       "saved.json",
       JSON.stringify({
-        schemaVersion: "moyo.variant/1",
+        schemaVersion: "sumi.variant/1",
         drawing: provenance.drawing,
         precision: 6,
         params: { offset: 3 },
@@ -92,7 +92,7 @@ test("Cancellation removes the private checkout and leaves the index, worktrees 
   const temp = resolve(cwd, "temp")
   mkdirSync(temp)
   const result = spawnSync(
-    resolve(pkg.bin.moyo),
+    resolve(pkg.bin.sumi),
     ["diff", "repo/page.tsx", "--baseline=git:HEAD", "--output=report.json", "--overwrite"],
     { cwd, env: { ...process.env, TMPDIR: temp }, encoding: "utf8" },
   )

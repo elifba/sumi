@@ -1,5 +1,5 @@
-import { inspectScene, isMatrix, type Provenance, type Scene, type Variant } from "moyo"
-import { checkLocks, MissingBaseline, type Side } from "moyo/audit"
+import { inspectScene, isMatrix, type Provenance, type Scene, type Variant } from "@roktas/sumi"
+import { checkLocks, MissingBaseline, type Side } from "@roktas/sumi/audit"
 import { detail, Failure } from "../error.js"
 import { load, type Sources } from "../loader/resolve.js"
 import type { Options } from "../parse.js"

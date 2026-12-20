@@ -16,7 +16,7 @@ import { dirname, join } from "node:path"
 import { Failure, detail } from "./error.js"
 import type { Sources } from "./loader/resolve.js"
 import { canonical } from "#codec"
-import type { Cell, Finding } from "moyo/matrix"
+import type { Cell, Finding } from "@roktas/sumi/matrix"
 
 function script(path: string): boolean {
   if (/\.(?:tsx?|m?js)$/i.test(path)) return true
@@ -27,7 +27,7 @@ function script(path: string): boolean {
     const start = data.subarray(0, size).toString()
     if (!start.startsWith("#!")) return false
     const complete = size < data.length || /[\r\n]/.test(start)
-    return /^#![^\r\n]*\bmoyo\b/.test(complete ? start : readFileSync(path, "utf8"))
+    return /^#![^\r\n]*\bsumi\b/.test(complete ? start : readFileSync(path, "utf8"))
   } finally {
     closeSync(fd)
   }
@@ -54,7 +54,7 @@ export function preflight(path: string, overwrite: boolean, files: Sources): voi
 export function install(path: string, content: string | Uint8Array, overwrite: boolean, files: Sources): void {
   preflight(path, overwrite, files)
   try {
-    const temp = mkdtempSync(join(dirname(path), ".moyo-"))
+    const temp = mkdtempSync(join(dirname(path), ".sumi-"))
     try {
       const artifact = join(temp, "artifact")
       writeFileSync(artifact, content, { flush: true })

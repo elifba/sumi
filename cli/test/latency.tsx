@@ -1,5 +1,5 @@
-import { mountVNode } from "moyo/dom"
-import { SVG, Tile, Repeat, mm, inspectScene, renderSVG, type Document } from "moyo"
+import { mountVNode } from "@roktas/sumi/dom"
+import { SVG, Tile, Repeat, mm, inspectScene, renderSVG, type Document } from "@roktas/sumi"
 import copperplate from "../../lib/test/consumer/copperplate.tsx"
 
 const params = { radius: mm(1, [0.5, 2]) }

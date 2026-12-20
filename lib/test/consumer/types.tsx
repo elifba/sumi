@@ -1,6 +1,6 @@
-import type { Document } from "moyo/core"
+import type { Document } from "@roktas/sumi/core"
 import label from "./label.js"
-import { param } from "moyo/matrix"
+import { param } from "@roktas/sumi/matrix"
 
 label({ position: "right", landscape: true, paper: "a4" })
 // @ts-expect-error The default must be one of the declared choices.
@@ -17,7 +17,7 @@ void marks
 // @ts-expect-error Numeric lengths cannot contain arbitrary strings.
 ;<rect width="wide" />
 
-import { SVG, mm, color, int, Style, percent, Tile, Path, Repeat, choice } from "moyo"
+import { SVG, mm, color, int, Style, percent, Tile, Path, Repeat, choice } from "@roktas/sumi"
 const dial = SVG(
   {
     params: { unit: mm(3), count: int(4), side: choice("left", "right") },

@@ -1,5 +1,12 @@
 import { content, serialize } from "#format"
-import { preRender, type Document, type NodeMeta, type Occurrence, type PreRender, type RenderOptions } from "moyo/core"
+import {
+  preRender,
+  type Document,
+  type NodeMeta,
+  type Occurrence,
+  type PreRender,
+  type RenderOptions,
+} from "@roktas/sumi/core"
 
 export { enrichWithDOM } from "./measure.js"
 

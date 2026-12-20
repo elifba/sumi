@@ -6,8 +6,8 @@ updated: 2026-12-20
 
 # CLI specification
 
-This document specifies the `moyo` command-line executable (`cli/`), the `run` script runner, and the stateless stdio
-MCP adapter (`mcp`). Top-level boundaries and naming live in the [Moyo specification](../spec.md). Core SVG rules live
+This document specifies the `sumi` command-line executable (`cli/`), the `run` script runner, and the stateless stdio
+MCP adapter (`mcp`). Top-level boundaries and naming live in the [Sumi specification](../spec.md). Core SVG rules live
 in the [Drawing specification](drawing.md). Variation models live in the [Matrix specification](matrix.md). Measurement,
 verification, `Lock`, `SemanticDiff`, and wire payloads live in the [Protocol specification](protocol.md). See
 [entry files](authoring.md#entry-files) and [named Style edits](authoring.md#named-style).
@@ -27,25 +27,25 @@ no underscores, and no short single-letter aliases such as `-h`, `-v`, or `-o`.
 
 | Command                       | Accepted flags                                                                                                                                          | Success on stdout                                                                                  |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `moyo render INPUT`           | `--format`, `--output`, `--overwrite`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--proof`, `--crop`, `--precision`, `--jsonl`          | JSON with inline `svg` (when `--output` is absent) or `output`, `provenance`, and optional `proof` |
-| `moyo inspect INPUT [QUERY]`  | `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--output`, `--overwrite`, `--jsonl`                                                          | JSON for `brief` (default), section, selector, or predicate call                                   |
-| `moyo verify INPUT`           | `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--output`, `--overwrite`, `--jsonl` | JSON report with effective checks, `findings`, optional `relaxedFrom`, and optional `variant`      |
-| `moyo diff INPUT_A [INPUT_B]` | `--baseline`, `--sequence`, `--lock`, `--output`, `--overwrite`, `--jsonl`                                                                              | JSON wrapping `SemanticDiff` (`moyo.diff/1`)                                                       |
-| `moyo derender INPUT`         | `--target`, `--keep`, `--output`, `--overwrite`                                                                                                         | JSON with inline `tsx` (when `--output` is absent) or `output`                                     |
-| `moyo run INPUT`              | `--save`, `--output`, `--overwrite`, `--format`, `--variant`, `--set`, `--style`, `--profile`, `--precision`                                            | Raw formatted SVG bytes, or empty stdout with `--save` or `--output`                               |
-| `moyo mcp`                    | None                                                                                                                                                    | Stateless JSON-RPC 2.0 MCP frames over stdio                                                       |
-| `moyo --help`                 | None                                                                                                                                                    | Plain-text usage summary                                                                           |
-| `moyo COMMAND --help`         | None                                                                                                                                                    | Plain-text usage summary for one command                                                           |
-| `moyo --version`              | None                                                                                                                                                    | JSON with `version`, `runtime`, `contracts`, and `dependencies`                                    |
+| `sumi render INPUT`           | `--format`, `--output`, `--overwrite`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--proof`, `--crop`, `--precision`, `--jsonl`          | JSON with inline `svg` (when `--output` is absent) or `output`, `provenance`, and optional `proof` |
+| `sumi inspect INPUT [QUERY]`  | `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--output`, `--overwrite`, `--jsonl`                                                          | JSON for `brief` (default), section, selector, or predicate call                                   |
+| `sumi verify INPUT`           | `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--output`, `--overwrite`, `--jsonl` | JSON report with effective checks, `findings`, optional `relaxedFrom`, and optional `variant`      |
+| `sumi diff INPUT_A [INPUT_B]` | `--baseline`, `--sequence`, `--lock`, `--output`, `--overwrite`, `--jsonl`                                                                              | JSON wrapping `SemanticDiff` (`sumi.diff/1`)                                                       |
+| `sumi derender INPUT`         | `--target`, `--keep`, `--output`, `--overwrite`                                                                                                         | JSON with inline `tsx` (when `--output` is absent) or `output`                                     |
+| `sumi run INPUT`              | `--save`, `--output`, `--overwrite`, `--format`, `--variant`, `--set`, `--style`, `--profile`, `--precision`                                            | Raw formatted SVG bytes, or empty stdout with `--save` or `--output`                               |
+| `sumi mcp`                    | None                                                                                                                                                    | Stateless JSON-RPC 2.0 MCP frames over stdio                                                       |
+| `sumi --help`                 | None                                                                                                                                                    | Plain-text usage summary                                                                           |
+| `sumi COMMAND --help`         | None                                                                                                                                                    | Plain-text usage summary for one command                                                           |
+| `sumi --version`              | None                                                                                                                                                    | JSON with `version`, `runtime`, `contracts`, and `dependencies`                                    |
 
 The first five commands (`render`, `inspect`, `verify`, `diff`, `derender`) form the machine and MCP surface. `run` is
 the raw-output and shebang command and does not appear in MCP. `mcp` is the stdio transport adapter.
 
 On `render`, `inspect`, `verify`, and `run`, you can omit the positional `INPUT` and pass `--variant FILE.json` to load
-a saved `Variant`. `moyo --help` and `moyo COMMAND --help` reject extra arguments, write plain text to stdout, and exit
-with code `0`. `moyo --version` rejects extra arguments, spawns no subprocesses, and prints static JSON containing
-`version`, `runtime` (`node` or `bun`), `contracts` (schema versions for all supported `moyo.*/1` payloads, including
-`moyo.baseline/1` and `moyo.checks/1`), and `dependencies`.
+a saved `Variant`. `sumi --help` and `sumi COMMAND --help` reject extra arguments, write plain text to stdout, and exit
+with code `0`. `sumi --version` rejects extra arguments, spawns no subprocesses, and prints static JSON containing
+`version`, `runtime` (`node` or `bun`), `contracts` (schema versions for all supported `sumi.*/1` payloads, including
+`sumi.baseline/1` and `sumi.checks/1`), and `dependencies`.
 
 ## Invocation and input kinds
 
@@ -67,14 +67,14 @@ The CLI dispatches input kinds by these explicit rules:
    Reject `.svg` on `render` and `run` with exit code `2`. Reject `--set`, `--style`, `--profile`, `--variant`,
    `--matrix`, `--proof`, and `--fix` on `.svg` inputs with exit code `2`.
 2. `.json` (case-insensitive): Decode through `core`'s strict JSON `codec` using `schemaVersion` without executing code.
-   Accept `moyo.variant/1` and `moyo.variant/2` (`Variant`) where a `Variant` is permitted (as `INPUT`,
-   `--variant FILE.json`, or `--baseline`). Accept `moyo.baseline/1` and bare `moyo.scene/1` (`SceneSnapshot`) on
-   `--baseline` only. Accept `moyo.checks/1` on `--checks` only. Reject misplaced record kinds, unknown JSON shapes,
+   Accept `sumi.variant/1` and `sumi.variant/2` (`Variant`) where a `Variant` is permitted (as `INPUT`,
+   `--variant FILE.json`, or `--baseline`). Accept `sumi.baseline/1` and bare `sumi.scene/1` (`SceneSnapshot`) on
+   `--baseline` only. Accept `sumi.checks/1` on `--checks` only. Reject misplaced record kinds, unknown JSON shapes,
    unknown keys, or unsupported `schemaVersion` values with exit code `2`.
 3. `.ts`, `.tsx`, `.js`, and `.mjs` (case-insensitive): Load as host-authorized executable code. Distinguish a `Drawing`
    ([static document](drawing.md#tsx-runtime-and-vnode-tree) or `SVG(...)`) from a `Matrix` (`matrix(...)`) by its
    runtime descriptor. Never infer a `Matrix` cell or module kind from a filename suffix.
-4. Extensionless files with a Moyo shebang: If an extensionless file starts with a first line matching `^#!.*\bmoyo\b`,
+4. Extensionless files with a Sumi shebang: If an extensionless file starts with a first line matching `^#!.*\bsumi\b`,
    load it as host-authorized TSX with the hashbang line handled under standard ECMAScript syntax. This enables
    executable extensionless scripts across `run`, `render`, `inspect`, `verify`, and `diff`. Reject extensionless files
    without a matching first line with exit code `2`. External tools such as `tsc`, `tsgo`, `oxfmt`, `oxlint`, language
@@ -89,7 +89,7 @@ Resolve CLI file paths relative to the current working directory. Inside a saved
 When writing `Provenance`, resolve the original `drawing` or `matrix` entry to its canonical path. Store its normalized
 POSIX path (`/` separators) relative to the destination file's parent directory. For inline results without a
 destination file, use the current working directory. If no relative path exists, fail with exit code `6`
-(`output-error`) before writing. Only a `Variant` repeats the same path at the top level. A `moyo.baseline/1` file
+(`output-error`) before writing. Only a `Variant` repeats the same path at the top level. A `sumi.baseline/1` file
 stores the source path only inside `provenance`. Rebasing a path must preserve its resolved source and both
 [input fingerprints](matrix.md#input-fingerprints).
 
@@ -103,7 +103,7 @@ For `render`, `inspect`, `verify`, and `run`, determine the scope in two steps. 
    selector on `inspect INPUT matrix`, and `--output` with `verify --matrix --fix`. A positional saved `Variant` already
    selects one document. Reject either selector with that input (`invalid-input`). Without a positional input,
    `--variant` requires a saved `Variant` file. On `inspect`, one positional operand always means `INPUT`. To query a
-   saved Variant beyond `brief`, use `moyo inspect FILE.json QUERY`. Reject `--set` and `--profile` on the metadata-only
+   saved Variant beyond `brief`, use `sumi inspect FILE.json QUERY`. Reject `--set` and `--profile` on the metadata-only
    `inspect INPUT matrix` query.
 2. After loading a source module, use its descriptor to validate the selection before rendering (`invalid-input`). A
    `Drawing` accepts neither selector. The metadata query `inspect INPUT matrix` requires a `Matrix` and selects no
@@ -168,8 +168,8 @@ Derender, preserve the screened SVG in its pixel viewport and keep metadata at t
 these five values and the original Provenance. This applies to SVG and PNG, including Matrix cells. Proof registration
 needs the full sheet, so reject `--proof` with `--crop`. MCP accepts the same string in `crop`.
 
-Keep extra PNG and PDF controls (such as DPI, imposition, and embedded label fonts) in the `moyo/export` library API.
-Reject `--embed`.
+Keep extra PNG and PDF controls (such as DPI, imposition, and embedded label fonts) in the `@roktas/sumi/export` library
+API. Reject `--embed`.
 
 ### `inspect`
 
@@ -179,7 +179,7 @@ to `brief`.
 Accepted sections are `brief` (concise summary of roughly 300 tokens), `anchors` (`<Repeat>` run summaries), `nodes`
 (expanded subtree with `NodeMeta` and boxes), `meta` (document metadata and `Provenance`), `matrix` (axis metadata
 routed directly to `matrix` without calling `inspectScene`), `inventory` (plotter, laser, and print profiles in
-millimeters), and `snapshot` (full-precision `SceneSnapshot` `moyo.scene/1` paired with its `Provenance` when
+millimeters), and `snapshot` (full-precision `SceneSnapshot` `sumi.scene/1` paired with its `Provenance` when
 available).
 
 For a single document, `inspect INPUT meta` includes the [coordinate transforms](drawing.md#canvas-paper-and-margin) in
@@ -207,12 +207,12 @@ cannot be changed through Style. Use the Param for a trial edit.
 `inspect INPUT inventory` returns the [physical inventory](protocol.md#spatial-predicates-and-physical-inventory) from
 `Scene.inventory()`. An `"incomplete"` measurement does not change the exit code.
 
-On a single document, `inspect INPUT snapshot` emits `snapshot` (`moyo.scene/1`) and `provenance` from the same render.
+On a single document, `inspect INPUT snapshot` emits `snapshot` (`sumi.scene/1`) and `provenance` from the same render.
 Use `provenance: null` for an external `.svg` or incomplete render. With `--output FILE.json`, write only
-`{"schemaVersion":"moyo.baseline/1","snapshot":...,"provenance":...}` to the file. Report `output` and `bytes` on stdout
+`{"schemaVersion":"sumi.baseline/1","snapshot":...,"provenance":...}` to the file. Report `output` and `bytes` on stdout
 and omit the inline snapshot.
 
-On `--baseline`, strictly decode the wrapper, the `moyo.scene/1` snapshot, and any non-null `Provenance`. Require both
+On `--baseline`, strictly decode the wrapper, the `sumi.scene/1` snapshot, and any non-null `Provenance`. Require both
 `sourceSha256` and `inputsSha256` in each part of a non-null pair. Compare each fingerprint across the pair before
 passing the two parts separately to `audit`. Reject a missing or mismatched fingerprint with exit code `2`
 (`invalid-input`). The same source can produce different geometry with different Params. A bare snapshot or a baseline
@@ -252,9 +252,9 @@ lists `newFailures` by comparison with the original failing Finding IDs, `unreso
 Each query requires 1 to 1000 trials per input. The geometric [sweep](drawing.md#two-dimensional-geometry) is
 independent.
 
-Quote shell queries that contain globs or brackets. For example, `moyo inspect sheet.tsx 'clearance(#frame,trim)'` maps
+Quote shell queries that contain globs or brackets. For example, `sumi inspect sheet.tsx 'clearance(#frame,trim)'` maps
 to MCP `inspect` with `{"input":"sheet.tsx","query":"clearance(#frame,trim)"}`. Likewise,
-`moyo inspect sheet.tsx '#Squares/path[0]'` maps to `{"input":"sheet.tsx","query":"#Squares/path[0]"}`.
+`sumi inspect sheet.tsx '#Squares/path[0]'` maps to `{"input":"sheet.tsx","query":"#Squares/path[0]"}`.
 
 An inspection that contains unknown bounds still exits with code `0`.
 
@@ -272,7 +272,7 @@ keeps all declared checks and their `relaxedFrom` or disabled-check provenance, 
 definitions with exit code `2` (`invalid-input`). Drawing-local `checks` always run and cannot be silently dropped by
 CLI `--policy`.
 
-Repeatable `--checks FILE.json` loads strictly data-only `moyo.checks/1` files per
+Repeatable `--checks FILE.json` loads strictly data-only `sumi.checks/1` files per
 [Policy, Check, and Finding](protocol.md#policy-check-and-finding) without executing code. Reject duplicate Check IDs
 within a file, across repeated `--checks` files, or colliding with any active `Policy` or drawing-local `Check` ID with
 exit code `2` (`invalid-input`).
@@ -326,23 +326,23 @@ Overrides do not change the original groups.
 
 ### `diff`
 
-`diff` emits `SemanticDiff` (`moyo.diff/1`) through three mutually exclusive invocation forms covering the four
+`diff` emits `SemanticDiff` (`sumi.diff/1`) through three mutually exclusive invocation forms covering the four
 [Semantic Diff](protocol.md#semantic-diff) modes. Reject any other combination with exit code `2` (`invalid-flag`)
 before loading modules:
 
-1. Two positional inputs (`moyo diff INPUT_A INPUT_B`): `INPUT_A` is side `A` and `INPUT_B` is side `B`. Reject
+1. Two positional inputs (`sumi diff INPUT_A INPUT_B`): `INPUT_A` is side `A` and `INPUT_B` is side `B`. Reject
    `--baseline` and `--sequence`. If either side is an external `.svg`, run `inkscape` mode. To compare two `Matrix`
    cells in Phase 1, pass two saved cell Variants from the same Matrix (`variant` mode). Other pairs of individual
    renders use `baseline` mode. Reject an unselected Matrix on either side.
-2. Baseline (`moyo diff CURRENT --baseline REF`): `REF` is side `A` and `CURRENT` is side `B`. Reject a second
+2. Baseline (`sumi diff CURRENT --baseline REF`): `REF` is side `A` and `CURRENT` is side `B`. Reject a second
    positional input and reject `--sequence`. Use `baseline` mode with one current document. If `CURRENT` is a saved cell
    and `REF` is a Matrix module, select the same original cell ID on side A. Reject any other unselected Matrix.
-3. Sequence (`moyo diff MATRIX --sequence`): Emit adjacent pairs `(cell[i], cell[i + 1])` in expansion order for a
+3. Sequence (`sumi diff MATRIX --sequence`): Emit adjacent pairs `(cell[i], cell[i + 1])` in expansion order for a
    `Matrix` input. Reject a second positional input and reject `--baseline`. A single cell yields zero pairs.
 
 On both `verify` and `diff`, prefix Git revisions on `--baseline` with `git:` (for example `git:HEAD~1` or `git:main`)
 so branch or tag names never collide with filesystem paths. An unprefixed `--baseline` value is always a filesystem path
-(a `moyo.baseline/1` file, a bare `moyo.scene/1` file, an `.svg` file, a saved Variant, or a source module). Git
+(a `sumi.baseline/1` file, a bare `sumi.scene/1` file, an `.svg` file, a saved Variant, or a source module). Git
 execution stays strictly inside `cli/` and never enters `lib/`. To resolve `git:<ref>`:
 
 1. Select the entry file from the current input's canonical path (or the referenced `drawing` or `matrix` entry of a
@@ -357,13 +357,13 @@ execution stays strictly inside `cli/` and never enters `lib/`. To resolve `git:
    `git checkout-index`, avoiding `git archive` so `export-ignore` cannot omit files). Remove the temporary directory on
    exit or cancellation.
 5. Load `.svg` baselines through `Derender` with no code execution. Load `.ts`, `.tsx`, `.js`, `.mjs`, and shebang
-   baselines as host-authorized code strictly inside the temporary commit root. Resolve `moyo` and `moyo/*` through the
-   CLI loader, and reject any relative import or symlink that escapes the temporary root. A missing historical import
-   fails with exit code `2` (`module-load-error`) and never falls back to the working tree. For a `Matrix` with
-   `--variant ID`, select `ID` at that commit. For a saved `Variant` as the current input, replay it against its current
-   source first. Evaluate its effective inputs separately against the historical module at the saved precision. The
-   historical result is a comparison baseline. Do not require its digests to match the current Variant. Never apply
-   candidate `--set` or `--profile` overrides to the baseline.
+   baselines as host-authorized code strictly inside the temporary commit root. Resolve `@roktas/sumi` and
+   `@roktas/sumi/*` through the CLI loader, and reject any relative import or symlink that escapes the temporary root. A
+   missing historical import fails with exit code `2` (`module-load-error`) and never falls back to the working tree.
+   For a `Matrix` with `--variant ID`, select `ID` at that commit. For a saved `Variant` as the current input, replay it
+   against its current source first. Evaluate its effective inputs separately against the historical module at the saved
+   precision. The historical result is a comparison baseline. Do not require its digests to match the current Variant.
+   Never apply candidate `--set` or `--profile` overrides to the baseline.
 
 Repeatable `--lock TARGET` guards compare against side `A`. On `diff --sequence`, reject `Variant` locks and scoped
 element locks (such as `front` or `front#cut_outline`) with exit code `2` (`invalid-input`) before rendering, because
@@ -407,7 +407,7 @@ diagnostic to stderr. If canonical hashes cannot be certified because a projecti
 rendered artifact (to stdout, `--output`, or `--save`), writes the `incomplete-render` diagnostic to stderr, and exits
 with code `3`.
 
-Use `#!/usr/bin/env -S moyo run` to write SVG to stdout, or `#!/usr/bin/env -S moyo run --save` to write `<stem>.svg`
+Use `#!/usr/bin/env -S sumi run` to write SVG to stdout, or `#!/usr/bin/env -S sumi run --save` to write `<stem>.svg`
 beside the script.
 
 ### `mcp`
@@ -515,7 +515,7 @@ followed by the summary to stdout.
 | `render` (single)               | Rendered `.svg`, `.png`, or `.pdf` artifact         | `0`, `3` (not `--proof`)                                        |
 | `render --matrix`               | Directory containing the installed cell artifacts   | Per cell, `0` or `3` without `--proof`, only `0` with `--proof` |
 | `derender`                      | Formatted `.tsx` source text                        | `0`                                                             |
-| `inspect` (single `snapshot`)   | Raw `moyo.baseline/1` JSON (no stdout wrapper)      | `0`                                                             |
+| `inspect` (single `snapshot`)   | Raw `sumi.baseline/1` JSON (no stdout wrapper)      | `0`                                                             |
 | `inspect` (all other forms)     | JSON report (single or batch aggregate)             | `0`                                                             |
 | `verify --fix` (single)         | Raw Variant JSON (only when `patched` is `true`)    | `0`, `4`                                                        |
 | `verify --matrix --fix`         | Rejected in Phase 1 (exit code `2`, `invalid-flag`) | None                                                            |
@@ -524,7 +524,7 @@ followed by the summary to stdout.
 
 Protect all inputs, including local imports, resources, Variant sources, and files supplied through `--baseline`,
 `--checks`, or `--policy`. Resolve real paths and compare file identities so aliases cannot bypass protection. Never
-replace existing source modules (`.ts`, `.tsx`, `.js`, `.mjs` or a Moyo shebang), even on `derender` with `--overwrite`.
+replace existing source modules (`.ts`, `.tsx`, `.js`, `.mjs` or a Sumi shebang), even on `derender` with `--overwrite`.
 A protected destination gives exit code `6` (`output-error`).
 
 If a non-source destination already exists, fail with exit code `6` (`output-exists`) unless `--overwrite` is set.
@@ -575,20 +575,20 @@ match a fresh CLI invocation in geometry, Findings, Provenance, and source finge
 also let a long-lived MCP process reclaim replaced module graphs.
 
 Development and `npm` usage target `Node 26+`. The Node loader uses `module.registerHooks` and `oxc-transform` for user
-`.tsx` compilation and `moyo/*` package subpath resolution.
+`.tsx` compilation and `@roktas/sumi/*` package subpath resolution.
 
 Both loaders apply the [Prelude](drawing.md#prelude) to the TypeScript entry, local TypeScript dependencies, and
-extensionless Moyo scripts. Resolve only unbound value references. Preserve local names and source locations. Keep the
+extensionless Sumi scripts. Resolve only unbound value references. Preserve local names and source locations. Keep the
 bindings inside each module and use the original file bytes for the source fingerprint. Leave JavaScript imports, JSON
 data, and external SVG data unchanged. The loaders transpile source without running the TypeScript type checker.
 
 Zero-dependency standalone binaries compile with
 `bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig`. A thin `Bun.plugin` hook resolves
-`moyo`, `moyo/jsx-runtime`, `moyo/jsx-dev-runtime`, and canonical `moyo/*` subpaths inside user `.tsx` files without
-`node_modules`. Both loaders must select `moyo` as the JSX import source even when the input directory has no
-`tsconfig.json`. Support the [spread-before-key case](drawing.md#tsx-runtime-and-vnode-tree) on both hosts. Release
-automation runs an isolated `./moyo render` smoke test (plus `run` and `derender` checks) outside any `node_modules`
-directory.
+`@roktas/sumi`, `@roktas/sumi/jsx-runtime`, `@roktas/sumi/jsx-dev-runtime`, and canonical `@roktas/sumi/*` subpaths
+inside user `.tsx` files without `node_modules`. Both loaders must select `@roktas/sumi` as the JSX import source even
+when the input directory has no `tsconfig.json`. Support the
+[spread-before-key case](drawing.md#tsx-runtime-and-vnode-tree) on both hosts. Release automation runs an isolated
+`./sumi render` smoke test (plus `run` and `derender` checks) outside any `node_modules` directory.
 
 The CLI reads no implicit configuration environment variables. It uses `PATH` only to locate optional `rsvg-convert` and
 `git`. Autoloading of `.env` and `bunfig.toml` stays disabled in compiled binaries.
@@ -598,7 +598,7 @@ settings at runtime. Preserve the library's SVG and TSX strings through JSON, JS
 
 ## MCP stdio adapter
 
-`moyo mcp` exposes exactly five tools: `render`, `inspect`, `verify`, `diff`, and `derender`. It omits `run` and `mcp`.
+`sumi mcp` exposes exactly five tools: `render`, `inspect`, `verify`, `diff`, and `derender`. It omits `run` and `mcp`.
 
 The adapter supports the
 [MCP 2025-11-25 lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) and accepts clients
@@ -611,7 +611,7 @@ Each tool schema maps CLI flags 1:1 to JSON properties, with these stdio transpo
 
 - Single-word flags keep their exact lowercase names. Repeatable `--set` and `--style` map to `set` and `style` objects,
   repeatable `--lock` maps to `lock` (string array), repeatable `--checks` maps to `checks` (string array of
-  `moyo.checks/1` paths), and valueless switches map to booleans.
+  `sumi.checks/1` paths), and valueless switches map to booleans.
 - Map `INPUT` and `QUERY` to `input` and `query`. With `input`, `variant` selects a cell ID. Without `input`, `variant`
   must be a saved Variant path. To query that file, pass its path as `input` and omit `variant`.
 - Reject `input: "-"` (and `inputA: "-"` or `inputB: "-"`) before reading standard input, returning `ok: false`,

@@ -58,7 +58,7 @@ const paint = object(
 
 const drawing = { drawing: path }
 const cell = { matrix: path, variantId }
-const evidence = { inputsSha256: digest, geometryHash: digest, styleHash: digest, moyoVersion: name }
+const evidence = { inputsSha256: digest, geometryHash: digest, styleHash: digest, sumiVersion: name }
 const source = { sourceSha256: digest }
 const drawingProvenance = object({ ...drawing, ...evidence }, source)
 const cellProvenance = object({ ...cell, ...evidence, renderOrderIndex: index }, source)
@@ -73,7 +73,7 @@ export function decodeProvenance(value: unknown): Provenance {
 
 export const patch = object({}, { params: dictionary(parameter), profile: nullable(name), style: dictionary(paint) })
 const fields = {
-  schemaVersion: oneOf("moyo.variant/1"),
+  schemaVersion: oneOf("sumi.variant/1"),
   precision,
   params: dictionary(parameter),
   profile: nullable(name),
@@ -81,7 +81,7 @@ const fields = {
 }
 const scalar: Guard<number | string | boolean> = (v, k): v is number | string | boolean =>
   finite(v, k) || text(v, k) || flag(v, k)
-const extended = { ...fields, schemaVersion: oneOf("moyo.variant/2"), named: dictionary(scalar) }
+const extended = { ...fields, schemaVersion: oneOf("sumi.variant/2"), named: dictionary(scalar) }
 const current = object({ ...extended, ...drawing, provenance: drawingProvenance })
 const currentMember = object({ ...extended, ...cell, provenance: cellProvenance })
 const single = object({ ...fields, ...drawing, provenance: drawingProvenance })
@@ -96,7 +96,7 @@ export function decodeVariant(value: unknown): Variant {
   const next =
     typeof value === "object" &&
     value !== null &&
-    Object.getOwnPropertyDescriptor(value, "schemaVersion")?.value === "moyo.variant/2"
+    Object.getOwnPropertyDescriptor(value, "schemaVersion")?.value === "sumi.variant/2"
   const result = next
     ? fromMatrix(value)
       ? decode(currentMember, value)

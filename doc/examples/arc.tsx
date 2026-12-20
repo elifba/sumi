@@ -1,4 +1,4 @@
-import { curveBounds, curveLength, apply, rotate } from "moyo/geometry"
+import { curveBounds, curveLength, apply, rotate } from "@roktas/sumi/geometry"
 
 const center = { x: 75, y: 50 }
 const ellipse = { kind: "arc", rx: 70, ry: 40, angle: -15 } as const

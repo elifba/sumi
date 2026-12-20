@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, inspectScene, type Child } from "moyo"
+import { Canvas, SVG, element, inspectScene, type Child } from "@roktas/sumi"
 import {
   builtin,
   composePolicies,
@@ -16,7 +16,7 @@ import {
   policy,
   verify,
   withinCanvas,
-} from "moyo/audit"
+} from "@roktas/sumi/audit"
 
 function input(children: Child) {
   return {

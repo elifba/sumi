@@ -11,7 +11,7 @@ import {
   renderSVG,
   type Arc,
   type Bezier,
-} from "moyo"
+} from "@roktas/sumi"
 
 function path(d: string) {
   const tree = renderSVG(

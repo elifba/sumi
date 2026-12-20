@@ -71,7 +71,7 @@ export function snapshot(
   const { unit, origin, margin, inner, trim, bleed, localToMm, mmToLocal, mmToPDF, pdfToMm } = canvas
   const viewBox = placements[0]?.node.viewBox
   const result: SceneSnapshot = {
-    schemaVersion: "moyo.scene/1",
+    schemaVersion: "sumi.scene/1",
     canvas: {
       unit,
       origin,

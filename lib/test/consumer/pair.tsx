@@ -1,5 +1,5 @@
-import { Canvas, matrix, param, SVG } from "moyo"
-import { builtin, check } from "moyo/audit"
+import { Canvas, matrix, param, SVG } from "@roktas/sumi"
+import { builtin, check } from "@roktas/sumi/audit"
 
 const sheet = Canvas({ width: 50, height: 30 })
 const fit = check({

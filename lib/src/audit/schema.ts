@@ -9,7 +9,7 @@ const violation = object({
 })
 const schema = object(
   {
-    schemaVersion: oneOf("moyo.diff/1"),
+    schemaVersion: oneOf("sumi.diff/1"),
     mode: oneOf("variant", "baseline", "sequence", "inkscape"),
     verdict: oneOf("lock-violation", "incomplete", "geometry-changed", "style-only", "identical"),
     sizeDiff: flag,

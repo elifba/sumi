@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { approvalKey, decodeFeedback, decodeOverlay, decodeAttention } from "moyo/wire"
+import { approvalKey, decodeFeedback, decodeOverlay, decodeAttention } from "@roktas/sumi/wire"
 import { packets } from "./packets.ts"
 
 const [draft, review, diff, batch, single, attention] = packets
@@ -84,7 +84,7 @@ test("Wire decoders reject malformed nested data without invoking accessors", ()
     assert.throws(() => decodeFeedback({ ...draft, draft: { strokes: [{ points }] } }))
   assert.throws(() => decodeFeedback({ ...draft, review: { pins: [] } }))
   assert.throws(() => decodeFeedback({ ...review, target: { drawing: "a", matrix: "b" } }))
-  assert.throws(() => decodeFeedback({ ...review, variant: { schemaVersion: "moyo.variant/1" } }))
+  assert.throws(() => decodeFeedback({ ...review, variant: { schemaVersion: "sumi.variant/1" } }))
   for (const change of [
     { cursorMm: [0] },
     { cursorMm: [1, Infinity] },

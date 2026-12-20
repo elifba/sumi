@@ -9,8 +9,8 @@ updated: 2026-12-20
 Use the [Prelude](drawing.md#prelude) in Drawing files. See [Matrix](matrix.md#parametric-drawing-contract) for
 variation and [CLI](cli.md#invocation-and-input-kinds) for running files.
 
-The [examples](../examples) use the Prelude. Run `moyo run doc/examples/fan.tsx` to print SVG. Use
-`moyo run doc/examples/copperplate.tsx --set slant=60 --style ink=navy --precision 6` to change the guide angle and
+The [examples](../examples) use the Prelude. Run `sumi run doc/examples/fan.tsx` to print SVG. Use
+`sumi run doc/examples/copperplate.tsx --set slant=60 --style ink=navy --precision 6` to change the guide angle and
 frame color. Use six decimal places when comparing with the Onyx showcase.
 
 ## One SVG root
@@ -55,9 +55,9 @@ For document nodes before the root, pass `prolog` in the function options. Coppe
 [document order](drawing.md#tsx-runtime-and-vnode-tree). Validate the complete document. Keep the prolog out of the root
 attributes, children, Scene, and DOM mount.
 
-The `moyo` entry combines the static Component and the parametric factory. Keep `component` independent of `matrix`.
-Register the returned function itself. Use the same identity check for the loader, Matrix collections, and Handle
-solving. Never execute an arbitrary exported function to determine its type.
+The `@roktas/sumi` entry combines the static Component and the parametric factory. Keep `component` independent of
+`matrix`. Register the returned function itself. Use the same identity check for the loader, Matrix collections, and
+Handle solving. Never execute an arbitrary exported function to determine its type.
 
 ## Canvas and coordinates
 
@@ -125,8 +125,8 @@ a Style value or Profile must preserve `geometryHash`.
 Use `--set radius=25` for Params and repeatable `--style ink=navy` for named Style edits. Apply defaults, the selected
 Profile, saved Variant overrides, then explicit edits in that order. A direct call accepts the same edits, for example
 `circle({}, { profile: "print", style: { ink: "navy" } })`. Preserve the selector rules in
-[`moyo.variant/1`](matrix.md#variant-and-provenance). Store named edits in the separate `named` field of
-`moyo.variant/2`.
+[`sumi.variant/1`](matrix.md#variant-and-provenance). Store named edits in the separate `named` field of
+`sumi.variant/2`.
 
 ### One rule for a set of fields
 
@@ -236,7 +236,7 @@ export default (
 )
 ```
 
-Use `place.X(point, dx)` and `place.Y(point, dy)` for signed offsets. Points from Moyo also support `center.left(20)`,
+Use `place.X(point, dx)` and `place.Y(point, dy)` for signed offsets. Points from Sumi also support `center.left(20)`,
 `right`, `up`, and `down`. Each operation returns a new point. Continue to accept plain `{ x, y }` inputs and keep the
 serialized coordinates free of methods.
 
@@ -252,11 +252,11 @@ strings remain valid.
 ## Entry files
 
 Use `export default` in a `.tsx` Drawing. Keep shared modules and Matrix files on the standard module path. In an
-[extensionless Moyo script](cli.md#invocation-and-input-kinds), an explicit default export takes precedence. Otherwise
+[extensionless Sumi script](cli.md#invocation-and-input-kinds), an explicit default export takes precedence. Otherwise
 the last top-level expression supplies the Drawing.
 
 ```tsx
-#!/usr/bin/env -S moyo run
+#!/usr/bin/env -S sumi run
 <SVG size={100} origin="center">
   <circle r={40} />
 </SVG>
@@ -268,5 +268,5 @@ not end it. Use `export default <SVG ...>` or end the script with a call such as
 
 Apply this rule only to the entry file, consistently across Drawing commands. Identify the final expression in the TSX
 syntax tree before the compiler can discard unused JSX. Evaluate it once and preserve source positions and fingerprints.
-Keep Prelude resolution and local shadowing identical to typed modules. Reserve `.moyo` for future consideration. `run`
+Keep Prelude resolution and local shadowing identical to typed modules. Reserve `.sumi` for future consideration. `run`
 writes SVG to stdout unless `--save` or `--output` selects a file. `render` keeps its machine output.

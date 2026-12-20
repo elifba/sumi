@@ -27,7 +27,7 @@ live in the [Protocol specification](protocol.md). See [callable Drawings](autho
 1. **One `Drawing` spectrum:** Static `<SVG />` files and parameterized `SVG(...)` modules share the same `Drawing`
    concept. Adding one parameter to a static file requires zero vocabulary shift.
 2. **Domain logic stays outside the engine:** Publication structures like chapters, books, product codes, and
-   promotional wrappers belong in consumer projects like `kata`, never inside `moyo`.
+   promotional wrappers belong in consumer projects like `kata`, never inside `sumi`.
 3. **One format for variation and replay:** Every cell inside a `Matrix` and every standalone exported configuration is
    a `Variant`.
 
@@ -38,14 +38,15 @@ helpers. A parametric `Drawing` declares typed `params`, optional `style` defaul
 drawing-local `checks`, and a pure body that returns the root children. Iris reads these schemas to build its controls.
 
 `matrix` owns the parametric definition, Param builders, `Profile`, `<Handle />` with `solveHandle`, `matrix(...)`,
-`Axis`, `Rule`, `exclude`, and `Variant` (strict decoding of `moyo.variant/1` and `moyo.variant/2` via `core`'s shared
+`Axis`, `Rule`, `exclude`, and `Variant` (strict decoding of `sumi.variant/1` and `sumi.variant/2` via `core`'s shared
 `codec` plus single-pass replay).
 
 `matrix` defines the structural types for `Check`, `Finding`, and `Policy` and retains the declarations. The
 [Check scope](protocol.md#policy-check-and-finding) determines the callback input. Drawing-local Checks receive inferred
 `{ params, scene, style }` values for one render. A whole-set Check receives all cells in expansion order. Authored
-assemblies can import built-in Policies such as `builtin.laser` from `moyo/audit`. The `audit` module imports the
-declaration types from `matrix` and owns the built-in Policies, `.extend(...)`, execution, and suggestion validation.
+assemblies can import built-in Policies such as `builtin.laser` from `@roktas/sumi/audit`. The `audit` module imports
+the declaration types from `matrix` and owns the built-in Policies, `.extend(...)`, execution, and suggestion
+validation.
 
 `scene` computes both hashes so static `<SVG />` drawings can obtain them without importing `matrix`. The role of each
 value determines whether it belongs in `Params` or `Style`.
@@ -64,7 +65,7 @@ reuse cached geometry and refresh affected print checks and inventory.
 
 ## Variant and Provenance
 
-Use `moyo.variant/2` for compound Params, empty text, or named Style edits. It adds one required field, `named`, a map
+Use `sumi.variant/2` for compound Params, empty text, or named Style edits. It adds one required field, `named`, a map
 of Style keys to scalar edits. Use `{}` for no edits. Both versions keep selector overrides in `style`. Append the
 normalized `named` map to the input fingerprint tuple only when the map has entries.
 
@@ -77,7 +78,7 @@ and output digests are illustrative.
 
 ```json
 {
-  "schemaVersion": "moyo.variant/1",
+  "schemaVersion": "sumi.variant/1",
   "drawing": "copperplate.tsx",
   "precision": 4,
   "params": { "cols": 15, "rows": 10, "slant": 55, "step": 5, "unit": 6, "frameWidth": 0.6 },
@@ -89,7 +90,7 @@ and output digests are illustrative.
     "inputsSha256": "e2f93c0bd5e325ea1e55af1101c72b8c73f3b4761e63db7bce2681384f490f05",
     "geometryHash": "f5aa22ca91d0e841c3b7a4f2d1980c4e5b73a2f16c8d9401a3f28e7b11c059ab",
     "styleHash": "ff79292f4a83b120e7c4d95210a63b8f24d1e7c9580ab31f7c2e41d90b3872cd",
-    "moyoVersion": "0.1.0"
+    "sumiVersion": "0.1.0"
   }
 }
 ```
@@ -99,10 +100,10 @@ selected. Do not select the first declared Profile implicitly. Resolve source pa
 Browser hosts supply an equivalent base and resolver. Hosts authorize code and resources before loading them. A Variant
 carries data only. It cannot archive source, dependencies, or Paper methods.
 
-Use `decodeVariant(value)` from `moyo/matrix` or `moyo/wire` to validate the record before loading the source. Use
-`decodeProvenance(value)` from `moyo/matrix` for a separate Provenance record. The decoders check the recorded identity,
-precision, digest format, and data types where applicable. The source schema determines the allowed Param names, ranges,
-choices, and Profiles during replay.
+Use `decodeVariant(value)` from `@roktas/sumi/matrix` or `@roktas/sumi/wire` to validate the record before loading the
+source. Use `decodeProvenance(value)` from `@roktas/sumi/matrix` for a separate Provenance record. The decoders check
+the recorded identity, precision, digest format, and data types where applicable. The source schema determines the
+allowed Param names, ranges, choices, and Profiles during replay.
 
 ### Replay
 
@@ -185,7 +186,7 @@ and IDs containing whitespace, `#`, or `/`. Iris display order has no effect.
 ## Axes
 
 Each `Axis` represents one grouping or slice dimension of a `Matrix` (`nib`, `paper`, `profile`, `part`, `drawing`).
-Through `inspect INPUT matrix`, `moyo` exposes axis origin metadata so interactive clients and agents know how to handle
+Through `inspect INPUT matrix`, `sumi` exposes axis origin metadata so interactive clients and agents know how to handle
 each axis:
 
 - **`values` axis:** Backed by discrete enumerated choices (`nib: [3.0, 3.8, 4.5, 6.0]`, `paper: ["a4", "a5"]`).
@@ -196,7 +197,7 @@ each axis:
   lookup records) stay out of exported `computed` axes. Interactive tools filter by `computed` values instead of adding
   or removing them.
 
-UI layout concepts such as table row, column, or slice hints stay outside `moyo` in companion tools (`iris`). Companion
+UI layout concepts such as table row, column, or slice hints stay outside `sumi` in companion tools (`iris`). Companion
 tools read default axis priority from declaration order in `axes`. A `Matrix` can also expose high-level `sharedSummary`
 constants (such as `"Joinery finger tab 12 mm"`) for Matrix inspection.
 
@@ -239,10 +240,10 @@ surface shared layouts automatically.
 
 ## Recover equal spacing
 
-Use `recoverSpacing({ scene, selector }, axis)` from `moyo/matrix` on a measured SVG selection. For a calibrated raster,
-pass `{ spanPx, spanMm, centersPx }` instead. The host supplies the physical span of the image and the selected pixel
-positions along the same axis (`"x"` or `"y"`), measured from the trim origin. Select 3 to 10,000 distinct centers
-within the sheet. Moyo sorts the centers and reports each SVG `stableKey` or raster `index`, `centerMm` and signed
+Use `recoverSpacing({ scene, selector }, axis)` from `@roktas/sumi/matrix` on a measured SVG selection. For a calibrated
+raster, pass `{ spanPx, spanMm, centersPx }` instead. The host supplies the physical span of the image and the selected
+pixel positions along the same axis (`"x"` or `"y"`), measured from the trim origin. Select 3 to 10,000 distinct centers
+within the sheet. Sumi sorts the centers and reports each SVG `stableKey` or raster `index`, `centerMm` and signed
 `residualMm` relative to the equal intervals between the first and last centers.
 
 Ask the author which constraint to preserve. Call `fixedCount(selector, toleranceMm)` or
@@ -277,7 +278,7 @@ obtain the complete serialized values with defaults. For example, `Paper.a6` giv
 
 The [Prelude](drawing.md#prelude) supplies common builders and Components. The excerpts assume explicit imports for
 other names, including custom Components and Checks. Example module paths such as `copperplate.tsx`,
-`parallel-pen.matrix.ts`, and `laser-box.matrix.tsx` represent consumer paths outside Moyo's own source tree.
+`parallel-pen.matrix.ts`, and `laser-box.matrix.tsx` represent consumer paths outside Sumi's own source tree.
 
 In Copperplate, `unit` determines both the sheet dimensions and the grid pitch. The thickness of the frame also
 determines its inset. Use a typed stroke binding to protect that relationship.

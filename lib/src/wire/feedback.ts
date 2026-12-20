@@ -94,7 +94,7 @@ const variant: Guard<Variant> = (value): value is Variant => {
   return true
 }
 const schema = object(
-  { schemaVersion: oneOf("moyo.feedback/1"), ...scope },
+  { schemaVersion: oneOf("sumi.feedback/1"), ...scope },
   {
     target,
     canvas: object({ unit: oneOf("mm", "cm", "in", "pt", "px"), widthMm: positive, heightMm: positive }),

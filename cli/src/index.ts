@@ -20,15 +20,15 @@ try {
         version: pkg.version,
         runtime: process.versions.bun ? "bun" : "node",
         contracts: [
-          "moyo.scene/1",
-          "moyo.baseline/1",
-          "moyo.variant/1",
-          "moyo.variant/2",
-          "moyo.checks/1",
-          "moyo.diff/1",
-          "moyo.feedback/1",
-          "moyo.overlay/1",
-          "moyo.attention/1",
+          "sumi.scene/1",
+          "sumi.baseline/1",
+          "sumi.variant/1",
+          "sumi.variant/2",
+          "sumi.checks/1",
+          "sumi.diff/1",
+          "sumi.feedback/1",
+          "sumi.overlay/1",
+          "sumi.attention/1",
         ],
         dependencies: pkg.dependencies,
       }),
@@ -38,29 +38,29 @@ try {
     ((command === "run" || command === "mcp" || machine) && args.length === 1 && args[0] === "--help")
   ) {
     const flags = "[--set NAME=VALUE] [--style NAME=VALUE] [--profile NAME]"
-    if (command === "--help" || command === "mcp") console.log("moyo mcp")
+    if (command === "--help" || command === "mcp") console.log("sumi mcp")
     const input = "(INPUT [--variant ID | --matrix] | --variant FILE.json)"
     if (command === "--help" || command === "diff")
       console.log(
-        "moyo diff (A B | INPUT --baseline REF | MATRIX --sequence) [--lock TARGET]... [--output FILE] [--overwrite] [--jsonl]",
+        "sumi diff (A B | INPUT --baseline REF | MATRIX --sequence) [--lock TARGET]... [--output FILE] [--overwrite] [--jsonl]",
       )
     if (command === "--help" || command === "verify")
       console.log(
-        `moyo verify ${input} ${flags} [--policy NAME_OR_FILE] [--checks FILE.json]... [--baseline REF --lock TARGET...] [--fix] [--output FILE] [--overwrite] [--jsonl]`,
+        `sumi verify ${input} ${flags} [--policy NAME_OR_FILE] [--checks FILE.json]... [--baseline REF --lock TARGET...] [--fix] [--output FILE] [--overwrite] [--jsonl]`,
       )
     if (command === "--help" || command === "derender")
-      console.log("moyo derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite]")
+      console.log("sumi derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite]")
     if (command === "--help" || command === "inspect")
       console.log(
-        `moyo inspect (INPUT [QUERY] [--variant ID | --matrix] | --variant FILE.json) ${flags} [--output FILE] [--overwrite] [--jsonl]`,
+        `sumi inspect (INPUT [QUERY] [--variant ID | --matrix] | --variant FILE.json) ${flags} [--output FILE] [--overwrite] [--jsonl]`,
       )
     if (command === "--help" || command === "render")
       console.log(
-        `moyo render ${input} ${flags} [--proof | --crop X,Y,W,H[,ZOOM]] [--precision N] [--format svg|png|pdf] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,
+        `sumi render ${input} ${flags} [--proof | --crop X,Y,W,H[,ZOOM]] [--precision N] [--format svg|png|pdf] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,
       )
     if (command === "--help" || command === "run")
       console.log(
-        `moyo run (INPUT [--variant ID] | --variant FILE.json) ${flags} [--precision N] [--format svg|png|pdf] [--output FILE | --save] [--overwrite]`,
+        `sumi run (INPUT [--variant ID] | --variant FILE.json) ${flags} [--precision N] [--format svg|png|pdf] [--output FILE | --save] [--overwrite]`,
       )
   } else if (command === "mcp") {
     if (args.length) throw new Failure("invalid-flag", "mcp does not accept arguments.")

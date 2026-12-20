@@ -28,16 +28,16 @@ for a pure 2D SVG `Drawing`. Parametric `Variant` definitions and multi-variant 
 
 ## Ownership and boundaries
 
-1. **Pure 2D vector scope:** `moyo` targets print, pen plotters, laser or vinyl cutters, and 2D vector graphics. Solid
+1. **Pure 2D vector scope:** `sumi` targets print, pen plotters, laser or vinyl cutters, and 2D vector graphics. Solid
    3D modeling is out of scope.
 2. **Side-effect-free drawing files:** A `Drawing` module exports one default static `<SVG />` tree or parameterized
    `SVG(...)` definition with no disk writes.
 3. **Zero output pollution:** `exportSVG(vnode)` writes pure W3C SVG only. It never writes synthetic IDs or
-   `data-moyo-*` attributes.
+   `data-sumi-*` attributes.
 
 ## Authoring in TSX
 
-Start a small Drawing with ordinary SVG tags inside `<SVG>`. The Moyo loader supplies `Canvas` and `SVG` from the
+Start a small Drawing with ordinary SVG tags inside `<SVG>`. The Sumi loader supplies `Canvas` and `SVG` from the
 [Prelude](#prelude). A reader can find a dimension, change it once, and see which shapes move. Here `pitch` sets the
 distance between the dot centers. Increasing it moves the right dot and widens the sheet by the same amount.
 
@@ -67,8 +67,8 @@ guidelines. `PreRender` checks the resulting document.
 
 ### Prelude
 
-The [Moyo loaders](cli.md#invocation-and-input-kinds) resolve these names from `moyo` in `.tsx`, `.ts`, and
-extensionless Moyo scripts. Each module has its own bindings. Explicit imports, local declarations, and function
+The [Sumi loaders](cli.md#invocation-and-input-kinds) resolve these names from `@roktas/sumi` in `.tsx`, `.ts`, and
+extensionless Sumi scripts. Each module has its own bindings. Explicit imports, local declarations, and function
 arguments take precedence in their scopes.
 
 For operations with [axis variants](../spec.md#naming-conventions), the Prelude supplies only the family name. Resolve
@@ -80,7 +80,7 @@ members.
 - Use `place`, `inset`, and `geometric` for geometry and the [input builders](authoring.md#editable-inputs) for Params.
 - Use `matrix`, `axis`, and `rule` for [Matrix expansion](matrix.md#matrix-expansion-models).
 
-For editor support and type checks, install `moyo` and give the Drawing directory its own `tsconfig.json`.
+For editor support and type checks, install `@roktas/sumi` and give the Drawing directory its own `tsconfig.json`.
 
 ```json
 {
@@ -90,8 +90,8 @@ For editor support and type checks, install `moyo` and give the Drawing director
     "strict": true,
     "noEmit": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "moyo",
-    "types": ["moyo/prelude"]
+    "jsxImportSource": "@roktas/sumi",
+    "types": ["@roktas/sumi/prelude"]
   }
 }
 ```
@@ -101,14 +101,14 @@ reuse the types of the package exports, including the `Canvas`, `Paper`, `Grid`,
 drawings that need editor checks. Run `tsc --noEmit` separately from rendering.
 
 TypeScript only adds the JSX runtime imports when it emits JavaScript. For code that runs outside a Prelude-aware
-loader, write explicit imports such as `import { Canvas, SVG } from "moyo"` and omit `moyo/prelude` from `types`. Keep
-explicit imports in `.js` and `.mjs` files.
+loader, write explicit imports such as `import { Canvas, SVG } from "@roktas/sumi"` and omit `@roktas/sumi/prelude` from
+`types`. Keep explicit imports in `.js` and `.mjs` files.
 
 ## TSX runtime and VNode tree
 
-When `tsconfig.json` sets `"jsx": "react-jsx"` and `"jsxImportSource": "moyo"`, TSX tags compile to a plain `VNode`
-runtime (`core/jsx/runtime.ts`) without React. Function components take typed props and return `VNode` subtrees without
-`instance_eval` or implicit `self`.
+When `tsconfig.json` sets `"jsx": "react-jsx"` and `"jsxImportSource": "@roktas/sumi"`, TSX tags compile to a plain
+`VNode` runtime (`core/jsx/runtime.ts`) without React. Function components take typed props and return `VNode` subtrees
+without `instance_eval` or implicit `self`.
 
 The `jsx` and `jsxs` runtime functions evaluate function components eagerly. They normalize nested arrays, `<Fragment>`,
 omitted booleans or `null` or `undefined`, text, and numeric `0` (preserving `0`). An explicit `kind` field keeps
@@ -152,11 +152,11 @@ bindings, including solver functions, stay in a side table.
 
 Static strings and conditional arrays work for `class` and `points` attributes to keep source readable. JSX `key` stays
 distinct from SVG `id` and `<Repeat keys={...}>`. The automatic runtimes consume a separate JSX key without emitting it.
-The root `moyo` entry also exports `createElement` for the spread-before-key emit path. It normalizes children and
-removes the JSX key under the same rules. Consume the development arguments `__source` and `__self` before SVG
+The root `@roktas/sumi` entry also exports `createElement` for the spread-before-key emit path. It normalizes children
+and removes the JSX key under the same rules. Consume the development arguments `__source` and `__self` before SVG
 validation. Retain only the source location in `NodeMeta`. If the transformer omits it, leave `source` absent.
 
-**Multi-mount browser isolation:** `mountVNode` (`moyo/dom`) stores per-occurrence `NodeMeta` in
+**Multi-mount browser isolation:** `mountVNode` (`@roktas/sumi/dom`) stores per-occurrence `NodeMeta` in
 `WeakMap<SVGElement, NodeMeta>` per mount. When a host shows multiple SVGs at once (such as `Matrix` cards or `Diff`
 sides), each live SVG mounts in an isolated DOM tree. Shadow DOM, `<iframe>`, or raster previews prevent duplicate SVG
 ID and `<style>` selector collisions.
@@ -260,7 +260,7 @@ For authored paint, use local `url(#id)` references to `pattern` or `radialGradi
 `stop` elements. A `textPath` inside `text` references a local path. Circles accept a CSS drop shadow with pixel
 offsets, a pixel blur radius and an RGBA color. Keep the import filter's separate restrictions on external markup.
 
-All public serialization, mount, and export paths invoke `PreRender` (`lib/src/core`, exposed via `moyo/core`):
+All public serialization, mount, and export paths invoke `PreRender` (`lib/src/core`, exposed via `@roktas/sumi/core`):
 
 - **Validate:** Enforces hyphenated attribute names, spreads, namespace bindings, mandatory W3C element content-model
   nesting, and unique resolved IDs. Authored local ID segments must match `^[A-Za-z][A-Za-z0-9-]*$`, so authored
@@ -275,7 +275,7 @@ All public serialization, mount, and export paths invoke `PreRender` (`lib/src/c
 Authoring APIs never accept raw CSS strings. Use SVG spelling for element attributes and CSS properties (`stroke-width`,
 `stroke-dasharray`, `fill-opacity`, `viewBox`). Use a [Dialect](#components-and-extensions) for namespaced extensions
 such as `inkscape:label`. Typed `Style` rule objects (`drawing.style`, `<Style rules={...} />`, `drawing.profiles`,
-`Rule` `style`, and `Variant.style`) use camelCase keys that `moyo` compiles to concrete CSS without `var(...)`:
+`Rule` `style`, and `Variant.style`) use camelCase keys that `sumi` compiles to concrete CSS without `var(...)`:
 
 - `fill` maps to `fill`
 - `fillOpacity` maps to `fill-opacity`
@@ -342,7 +342,7 @@ Only Derender accepts external CSS. Resolve geometry properties such as `r`, `wi
 If supported static processing cannot determine a property, mark dependent measurements unresolved. Exclude such output
 from definitive hashes and automatic repairs.
 
-**Fill editing.** Moyo preserves authored SVG fill on open paths and polylines under W3C SVG2 implicit fill closure. The
+**Fill editing.** Sumi preserves authored SVG fill on open paths and polylines under W3C SVG2 implicit fill closure. The
 `fillable` field in `NodeMeta` and `Scene` is a per-target editing hint derived across `g` and `use` with cycle
 protection. Rectangles, circles, ellipses, polygons, and paths with every subpath explicitly closed support fill edits.
 Lines, polylines, and paths with open subpaths do not. Report `"mixed"` for heterogeneous targets. Disable group fill
@@ -359,7 +359,7 @@ that changes a protected width, including through a class or ancestor. Report `s
 Param change can update both inset and width. Preserve imported presentation attributes as data without inferring a
 Param dependency.
 
-**Hoisting order:** After ID scope resolution completes, `moyo` collects `<Style>` and `def(...)` entries in pre-order
+**Hoisting order:** After ID scope resolution completes, `sumi` collects `<Style>` and `def(...)` entries in pre-order
 traversal. For authored roots, emit `<title>`, `<desc>`, RDF metadata, root definitions, the hoisted stylesheet, and
 then the body. Combine existing root definitions with collected declarations. Deduplicate `def(...)` entries by resolved
 ID and keep the first occurrence. Conflicting definitions with the same ID fail `Validate`. Keep nested definitions in
@@ -408,8 +408,8 @@ facing spreads, and content sizing:
   fitted `Canvas` from a measured `Rect` (`bounds`), translation, and nonnegative padding margins with zero SVG parsing.
   `scene` measures geometry bounds by default (or explicit ink bounds) in a known coordinate space, resolves missing
   viewports or font metrics before fitting, and propagates `needs-dom` when required measurements remain unknown. Keep
-  explicit ink-fitted sheets fixed across later `Profile` changes, and reject empty or zero-area bounds. The root `moyo`
-  facade exposes `fitCanvas(document, options)`. It returns `{ status: "ok", canvas, transform }` or
+  explicit ink-fitted sheets fixed across later `Profile` changes, and reject empty or zero-area bounds. The root
+  `@roktas/sumi` facade exposes `fitCanvas(document, options)`. It returns `{ status: "ok", canvas, transform }` or
   `{ status: "needs-dom" }`. Apply the affine `transform` to the original content once. Set `basis: "ink"` to include
   visible stroke extents. For percentage dimensions, supply `viewport: { width, height, unit }`.
 - **Imported viewports and host metadata:** Unitless imported SVG viewports (such as `width="180" height="90"`) convert
@@ -470,7 +470,7 @@ Phase 2 until a concrete consumer case needs them.
 
 ## Components and Extensions
 
-Moyo separates document primitives, pure sheet builders, TSX drawing components, and stateless document extensions:
+Sumi separates document primitives, pure sheet builders, TSX drawing components, and stateless document extensions:
 
 - **`core` document primitives (`core`):** `<Style>`, `def(...)`, `<Comment>`, `<CDATA>`, `<XMLDecl>`, plus scope
   resolution, repeat iteration boundary handling (including anonymous repeats, without adding SVG wrappers or mutating
@@ -488,11 +488,11 @@ Moyo separates document primitives, pure sheet builders, TSX drawing components,
   and last. Let authors supply an ID per placement for prepared controls. Without one, keep the placement anonymous.
 - **`Extension` and `Dialect` (`core` contract, `extension` built-ins):** `core` defines the stateless `Extension` and
   `Dialect` interfaces and hook runner (staying pure W3C SVG with zero global registry), while `extension`
-  (`lib/src/extension/`, exposed via `moyo/extension`) provides the built-in `Dialect` implementations (`inkscape()` and
-  `rdf(meta)`) and optional pure W3C SVG passes strictly through `core`'s public contract. `inkscape()` declares both
-  `xmlns:inkscape` and `xmlns:sodipodi` on `<SVG>` and admits `inkscape:groupmode`, `inkscape:label`, and
-  `sodipodi:insensitive` attributes. Without `inkscape()`, `<Layer>` emits `<g id="...">` with pure W3C attributes. With
-  `inkscape()`, `<Layer>` adds `inkscape:groupmode="layer"`, `inkscape:label` when named, and
+  (`lib/src/extension/`, exposed via `@roktas/sumi/extension`) provides the built-in `Dialect` implementations
+  (`inkscape()` and `rdf(meta)`) and optional pure W3C SVG passes strictly through `core`'s public contract.
+  `inkscape()` declares both `xmlns:inkscape` and `xmlns:sodipodi` on `<SVG>` and admits `inkscape:groupmode`,
+  `inkscape:label`, and `sodipodi:insensitive` attributes. Without `inkscape()`, `<Layer>` emits `<g id="...">` with
+  pure W3C attributes. With `inkscape()`, `<Layer>` adds `inkscape:groupmode="layer"`, `inkscape:label` when named, and
   `sodipodi:insensitive="true"` when locked. Private namespaces such as `xmlns:_` stay outside `inkscape()`. `rdf(meta)`
   uses `rdf:Description` by default. Set `node: "cc:Work"` to identify the document as a work and declare the Creative
   Commons namespace. In either case, `type` supplies the resource URI for `dc:type`. Built-in extensions and external
@@ -555,10 +555,10 @@ By default, `Decompile` removes auto-generated Inkscape IDs matching
 exists. References include `url(#...)`, `href="#..."`, `xlink:href="#..."`, CSS `#id`, ARIA ID lists, and the selected
 root. Pass `--keep ids` to retain raw IDs.
 
-`decompile` in `moyo/derender` emits editable TSX. Show the retained SVG hierarchy as nested tags. Keep definitions,
-groups, and `<use>` references visible so an author can edit a shared shape once. Do not flatten placements, dump a
-serialized tree into a string, or infer Params and repeat formulas from coincident geometry. Source indentation must not
-add text nodes on recompilation.
+`decompile` in `@roktas/sumi/derender` emits editable TSX. Show the retained SVG hierarchy as nested tags. Keep
+definitions, groups, and `<use>` references visible so an author can edit a shared shape once. Do not flatten
+placements, dump a serialized tree into a string, or infer Params and repeat formulas from coincident geometry. Source
+indentation must not add text nodes on recompilation.
 
 Emit the same UTF-8 source on all hosts without a runtime formatter, using the canonical imported attribute order under
 [SVG formatting](#svg-formatting) whenever `derender` serializes SVG fragments. Verify zero changes under
@@ -571,20 +571,21 @@ references, and significant whitespace.
 
 The `core` module owns `exportSVG`. The `export` module consumes the same validated document for other outputs.
 
-- **PNG.** Call `await exportPNG(document, options)` from `moyo/export` to get PNG bytes as a `Uint8Array`. The Node and
-  Bun hosts use `rsvg-convert` on `PATH`. Browsers use a native canvas. Supply the SVG render options and an optional
-  positive `dpi` (default 96). To make a proportional preview, supply a positive integer `width` or `height` in pixels
-  instead of `dpi`. For example, `exportPNG(sheet(), { height: 288 })` gives 204 × 288 pixels for A4 portrait. Supply
-  only one of these three options. Set explicit sheet dimensions. The encoder converts the full sheet, including bleed,
-  to pixels at that resolution and rounds each dimension up. It limits the image to 67,108,864 pixels before allocating
-  the raster. To reuse a host renderer across calls, supply an async `rasterize(svg, width, height)` function. It
-  receives the validated SVG string and pixel dimensions and must return PNG bytes as a `Uint8Array`. Moyo checks the
-  PNG signature and dimensions. A missing encoder raises `BackendUnavailable` with code `backend-unavailable`.
-- **Offline static PDF (optional `moyo/export` backend):** Rust/Wasm pipeline (`usvg` + `svg2pdf` + `lopdf`) cached for
-  offline PWA and identical CLI execution. It writes static vector PDF using `Canvas` `bleed` (`MediaBox`), `trim`
-  (`TrimBox`), and `inner` (`ArtBox`), plus root-only XMP metadata without invented dates. It also supports placeholder
-  stamping, A5-to-A4 imposition, and 1 to 2 embedded WOFF2 or TTF label fonts. Prepared editable PDF production (such as
-  `toji imprint`) stays outside Moyo core in consumer projects or dedicated adapters.
+- **PNG.** Call `await exportPNG(document, options)` from `@roktas/sumi/export` to get PNG bytes as a `Uint8Array`. The
+  Node and Bun hosts use `rsvg-convert` on `PATH`. Browsers use a native canvas. Supply the SVG render options and an
+  optional positive `dpi` (default 96). To make a proportional preview, supply a positive integer `width` or `height` in
+  pixels instead of `dpi`. For example, `exportPNG(sheet(), { height: 288 })` gives 204 × 288 pixels for A4 portrait.
+  Supply only one of these three options. Set explicit sheet dimensions. The encoder converts the full sheet, including
+  bleed, to pixels at that resolution and rounds each dimension up. It limits the image to 67,108,864 pixels before
+  allocating the raster. To reuse a host renderer across calls, supply an async `rasterize(svg, width, height)`
+  function. It receives the validated SVG string and pixel dimensions and must return PNG bytes as a `Uint8Array`. Sumi
+  checks the PNG signature and dimensions. A missing encoder raises `BackendUnavailable` with code
+  `backend-unavailable`.
+- **Offline static PDF (optional `@roktas/sumi/export` backend):** Rust/Wasm pipeline (`usvg` + `svg2pdf` + `lopdf`)
+  cached for offline PWA and identical CLI execution. It writes static vector PDF using `Canvas` `bleed` (`MediaBox`),
+  `trim` (`TrimBox`), and `inner` (`ArtBox`), plus root-only XMP metadata without invented dates. It also supports
+  placeholder stamping, A5-to-A4 imposition, and 1 to 2 embedded WOFF2 or TTF label fonts. Prepared editable PDF
+  production (such as `toji imprint`) stays outside Sumi core in consumer projects or dedicated adapters.
 - **Proof output.** The caller selects the review Profile and prepares the [registration data](#proof-registration). It
   passes the resolved review tree, Canvas, measured ink bounds, and formatted tag to `export`. The module checks
   clearances, adds the marks, validates the final document through `PreRender`, and returns the marker centers and
@@ -613,7 +614,7 @@ the group's `<title>`. Include round caps and joins in the measured bounds. This
 fonts. Reject styles that override the marks and precision settings that move a marker edge or change its size by more
 than 0.01 mm.
 
-Compute SHA-256 over the tuple `[source, moyoVersion, geometryHash, styleHash, profile, printedStyleHash]` using the
+Compute SHA-256 over the tuple `[source, sumiVersion, geometryHash, styleHash, profile, printedStyleHash]` using the
 [canonical JSON encoding](matrix.md#canonical-hashes). Encode the tuple directly. Take `source` (`{ drawing }` or
 `{ matrix, variantId }`), the version, and both full digests from the clean Provenance. Use the review Profile name or
 `null` for `profile`. The first 16 lowercase hexadecimal digits of the resulting digest form `<key>`.

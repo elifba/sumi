@@ -161,7 +161,7 @@ async function dispatch(method: string, params: unknown, version: string) {
   if (method === "initialize") {
     const requested = object(params) ? params.protocolVersion : undefined
     const protocolVersion = requested === "2025-06-18" ? requested : "2025-11-25"
-    return { result: { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "moyo", version } } }
+    return { result: { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "sumi", version } } }
   }
   if (method === "ping") return { result: {} }
   if (method === "tools/list") return { result: { tools } }

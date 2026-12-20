@@ -4,7 +4,7 @@ import { once } from "node:events"
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
-import { decodeDiff } from "moyo/wire"
+import { decodeDiff } from "@roktas/sumi/wire"
 
 export async function session(binary: string, cwd: string) {
   const child = spawn(binary, ["mcp"], { cwd, stdio: ["pipe", "pipe", "ignore"] })
@@ -42,7 +42,7 @@ export async function session(binary: string, cwd: string) {
       capabilities: {},
       clientInfo: { name: "consumer", version: "1" },
     })
-    assert.equal(hello.serverInfo.name, "moyo")
+    assert.equal(hello.serverInfo.name, "sumi")
     send("notifications/initialized", {}, false)
     const { tools } = await request("tools/list")
     assert.deepEqual(

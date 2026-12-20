@@ -1,7 +1,7 @@
 import { statSync } from "node:fs"
 import { join } from "node:path"
 import { setImmediate } from "node:timers/promises"
-import { isMatrix } from "moyo"
+import { isMatrix } from "@roktas/sumi"
 import { inspect } from "./command/inspect.js"
 import { render, select, type Selected } from "./command/render.js"
 import { detail, Failure } from "./error.js"

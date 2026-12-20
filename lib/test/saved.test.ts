@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, inspectScene, type Child } from "moyo"
-import { decodeChecks, verify } from "moyo/audit"
+import { Canvas, SVG, element, inspectScene, type Child } from "@roktas/sumi"
+import { decodeChecks, verify } from "@roktas/sumi/audit"
 
-const schemaVersion = "moyo.checks/1"
+const schemaVersion = "sumi.checks/1"
 const targets = { kind: "group", selector: ".row" }
 const spacing = {
   id: "spacing",
@@ -52,7 +52,7 @@ const row = (x: number) =>
 test("Saved Checks reject malformed files, inconsistent relations and insufficient target sets", () => {
   assert.deepEqual(decodeChecks({ schemaVersion, checks: [] }), [])
   for (const file of [
-    { schemaVersion: "moyo.checks/2", checks: [] },
+    { schemaVersion: "sumi.checks/2", checks: [] },
     { schemaVersion, checks: [spacing, spacing] },
     { schemaVersion, checks: [], extra: 1 },
   ])

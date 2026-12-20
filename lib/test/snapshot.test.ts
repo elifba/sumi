@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, geometric, inspectScene, renderSVG } from "moyo"
-import { decodeScene } from "moyo/wire"
-import { evaluate } from "moyo/derender"
+import { Canvas, SVG, element, geometric, inspectScene, renderSVG } from "@roktas/sumi"
+import { decodeScene } from "@roktas/sumi/wire"
+import { evaluate } from "@roktas/sumi/derender"
 
 const canvas = Canvas({ width: 100, height: 50 })
 function drawing(x: number) {
@@ -133,7 +133,7 @@ test("The thin decoder rejects malformed evidence at each schema boundary", () =
   const [root, item] = valid.nodes
   assert.ok(root && item)
   const bad = [
-    { ...valid, schemaVersion: "moyo.scene/2" },
+    { ...valid, schemaVersion: "sumi.scene/2" },
     { ...valid, inputsSha256: "1234" },
     { ...valid, previewPNG: "data:image/svg+xml,<svg/>" },
     { ...valid, sourceSha256: undefined },

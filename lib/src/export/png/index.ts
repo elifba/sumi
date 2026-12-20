@@ -1,5 +1,5 @@
-import { convertUnit } from "moyo/canvas"
-import { renderSVG, type Document, type RenderOptions } from "moyo/core"
+import { convertUnit } from "@roktas/sumi/canvas"
+import { renderSVG, type Document, type RenderOptions } from "@roktas/sumi/core"
 
 export class BackendUnavailable extends Error {
   readonly code = "backend-unavailable"

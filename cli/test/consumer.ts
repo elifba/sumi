@@ -6,9 +6,9 @@ import { join, resolve } from "node:path"
 import { test } from "node:test"
 import { pathToFileURL } from "node:url"
 import { createRequire } from "node:module"
-import { decompile, evaluate, extract } from "moyo/derender"
-import { exportSVG } from "moyo/core"
-import { decodeScene, decodeVariant } from "moyo/wire"
+import { decompile, evaluate, extract } from "@roktas/sumi/derender"
+import { exportSVG } from "@roktas/sumi/core"
+import { decodeScene, decodeVariant } from "@roktas/sumi/wire"
 import { roundtrip, sample, unsafe } from "../../lib/test/consumer/imports.ts"
 import pkg from "#manifest" with { type: "json" }
 import { repository } from "./setup.ts"
@@ -20,7 +20,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const cwd = mkdtempSync(resolve(".local/var/js/consumer."))
   const scratch = mkdtempSync(resolve(".local/tmp/compile."))
   // The standalone process must not see the project's package or node_modules.
-  const isolated = mkdtempSync(join(tmpdir(), "moyo."))
+  const isolated = mkdtempSync(join(tmpdir(), "sumi."))
   t.after(() => {
     for (const dir of [cwd, isolated, scratch]) rmSync(dir, { recursive: true, force: true })
   })
@@ -40,7 +40,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     join(cwd, "target.tsx"),
   ])
   const expected = readFileSync(join(cwd, "pacman.svg"), "utf8")
-  const archive = resolve(`.local/var/js/pkg/moyo-${pkg.version}.tgz`)
+  const archive = resolve(`.local/var/js/pkg/roktas-sumi-${pkg.version}.tgz`)
   writeFileSync(join(cwd, "package.json"), '{"type":"module","private":true}')
   execFileSync(
     "npm",
@@ -57,8 +57,8 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     { cwd },
   )
   const local = join(cwd, "node_modules")
-  const cli = join(local, "moyo/cli/index.js")
-  const packed = readFileSync(join(cwd, "node_modules/moyo/package.json"), "utf8")
+  const cli = join(local, "@roktas/sumi/cli/index.js")
+  const packed = readFileSync(join(cwd, "node_modules/@roktas/sumi/package.json"), "utf8")
   assert.doesNotMatch(packed, /\.local\//)
 
   function check(binary: string, ...args: string[]): string {
@@ -74,10 +74,10 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     process.execPath,
     [
       "--import",
-      "moyo/register",
+      "@roktas/sumi/register",
       "--input-type=module",
       "-e",
-      'import { sheet } from "./host/sheet.tsx"\nimport { exportSVG } from "moyo"\nconsole.log(exportSVG(sheet()))',
+      'import { sheet } from "./host/sheet.tsx"\nimport { exportSVG } from "@roktas/sumi"\nconsole.log(exportSVG(sheet()))',
     ],
     { cwd, encoding: "utf8" },
   )
@@ -98,7 +98,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   assert.equal(nodes.find((n) => n.stableKey === "#dot-2")?.source?.lineNumber, lineNumber)
   const result = JSON.parse(baseline)
   const savedVariant = decodeVariant({
-    schemaVersion: "moyo.variant/1",
+    schemaVersion: "sumi.variant/1",
     drawing: "pacman.tsx",
     precision: 4,
     params: {},
@@ -120,7 +120,10 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
 
   const compilers = [join(local, "typescript/bin/tsc"), resolve(".local/var/js/node_modules/typescript/bin/tsc")]
   const preview = { revision: "r1", status: "ok", params: { paper: "a6", landscape: false, position: "right" } }
-  writeFileSync(join(cwd, "scope.ts"), 'import "moyo";\n// @ts-expect-error The Prelude requires opt-in.\nvoid Canvas;')
+  writeFileSync(
+    join(cwd, "scope.ts"),
+    'import "@roktas/sumi";\n// @ts-expect-error The Prelude requires opt-in.\nvoid Canvas;',
+  )
   for (const jsx of ["react-jsx", "react-jsxdev"]) {
     writeFileSync(
       join(cwd, "tsconfig.json"),
@@ -134,7 +137,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
           lib: ["ES2024"],
           types: [],
           jsx,
-          jsxImportSource: "moyo",
+          jsxImportSource: "@roktas/sumi",
           outDir: jsx,
         },
         include: ["*.tsx", "*.ts"],
@@ -156,7 +159,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [72, 48])
     }
     assert.deepEqual(consumer.inventory, inventory)
-    assert.equal(consumer.snapshot.schemaVersion, "moyo.scene/1")
+    assert.equal(consumer.snapshot.schemaVersion, "sumi.scene/1")
     assert.equal(consumer.snapshot.nodes.length, 74)
     assert.equal(consumer.changes.verdict, "style-only")
     assert.equal(consumer.changes.styleOnlyChanged[0].stableKey, "#frame")
@@ -169,7 +172,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     } else assert.equal(consumer.location, undefined)
   }
 
-  const standalone = join(isolated, "moyo")
+  const standalone = join(isolated, "sumi")
   execFileSync(
     "bun",
     [
@@ -190,7 +193,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   writeFileSync(join(isolated, "data.svg"), "export default 1;")
   writeFileSync(
     join(isolated, "import.tsx"),
-    'import value from "./data.svg"; import {SVG, Canvas} from "moyo"; export default <SVG canvas={Canvas({width:value,height:1})} />;',
+    'import value from "./data.svg"; import {SVG, Canvas} from "@roktas/sumi"; export default <SVG canvas={Canvas({width:value,height:1})} />;',
   )
   const labelArgs = ["render", "label.tsx", "--set=paper=a4", "--set=landscape=true", "--set=position=right"]
   const labelReport = check(cli, ...labelArgs)
@@ -211,17 +214,17 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   assert.equal(JSON.parse(repair).patched, true)
   writeFileSync(
     join(isolated, "press.ts"),
-    'import "./dots.js"; import {builtin} from "moyo/audit"; export default builtin.laser;',
+    'import "./dots.js"; import {builtin} from "@roktas/sumi/audit"; export default builtin.laser;',
   )
   const verifyArgs = ["verify", "pair.tsx", "--matrix", "--set=width=9", "--policy=press.ts"]
   writeFileSync(
     join(isolated, "empty.ts"),
-    'import "./dots.js"; import {policy} from "moyo/audit"; export default policy([]);',
+    'import "./dots.js"; import {policy} from "@roktas/sumi/audit"; export default policy([]);',
   )
   const verified = check(cli, ...verifyArgs)
   assert.equal(JSON.parse(verified).setFindings[0].status, "pass")
   const cell = decodeVariant({
-    schemaVersion: "moyo.variant/1",
+    schemaVersion: "sumi.variant/1",
     matrix: "parallel.tsx",
     variantId: cellId,
     params: { nib: 3, paper: "a4", slantStep: 3 * 2.2, slant: 80 },
@@ -243,13 +246,13 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     labelNodes.at(-1).source.lineNumber,
     1 + implicit.split("\n").findIndex((line) => line.includes('id="mark"')),
   )
-  writeFileSync(join(isolated, "label"), "#!/usr/bin/env -S moyo run\n" + implicit)
+  writeFileSync(join(isolated, "label"), "#!/usr/bin/env -S sumi run\n" + implicit)
   linkSync(join(isolated, "label"), join(isolated, "alias.svg"))
   writeFileSync(join(isolated, "size.ts"), "export const sheet: Canvas = Canvas(Paper.a6);")
   mkdirSync(join(isolated, "v1.2"))
   writeFileSync(
     join(isolated, "v1.2", "card"),
-    `#!/usr/bin/env -S moyo run
+    `#!/usr/bin/env -S sumi run
     import {sheet} from "../size.js";
     export default <SVG canvas={sheet}><circle r={1}/></SVG>;`,
   )
@@ -257,7 +260,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     join(isolated, "scope.tsx"),
     `
     import { sheet } from "./size.js";
-    import { SVG } from "moyo/component";
+    import { SVG } from "@roktas/sumi/component";
     const Layer = () => <g id="local" />;
     function dot(Grid: number) { return <circle cx={Grid} r={1}/>; }
     if ("Canvas" in globalThis) throw Error("Leaked binding.");
@@ -325,7 +328,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(check(binary, "run", "label", "--save"), "")
     writeFileSync(
       join(isolated, "dot"),
-      '#!/usr/bin/env -S moyo run\nSVG({size:10,params:{r:mm(2)},style:{ink:color("red")}},({r},{ink})=><circle r={r} fill={ink}/>)',
+      '#!/usr/bin/env -S sumi run\nSVG({size:10,params:{r:mm(2)},style:{ink:color("red")}},({r},{ink})=><circle r={r} fill={ink}/>)',
     )
     assert.match(check(binary, "run", "dot", "--style", "ink=navy"), /fill="#000080"/)
     const card = JSON.parse(check(binary, "render", "v1.2/card"))
@@ -344,14 +347,14 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(check(binary, ...labelArgs), labelReport)
     const contracts = JSON.parse(check(binary, "--version")).contracts
     for (const version of [
-      "moyo.scene/1",
-      "moyo.baseline/1",
-      "moyo.variant/1",
-      "moyo.checks/1",
-      "moyo.diff/1",
-      "moyo.feedback/1",
-      "moyo.overlay/1",
-      "moyo.attention/1",
+      "sumi.scene/1",
+      "sumi.baseline/1",
+      "sumi.variant/1",
+      "sumi.checks/1",
+      "sumi.diff/1",
+      "sumi.feedback/1",
+      "sumi.overlay/1",
+      "sumi.attention/1",
     ])
       assert.ok(contracts.includes(version))
     assert.equal(check(binary, "render", "--variant", "pacman.json"), baseline)
@@ -368,7 +371,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     const saved = readFileSync(join(isolated, "saved.json"), "utf8")
     assert.equal(JSON.parse(installed).bytes, Buffer.byteLength(saved))
     assert.deepEqual(JSON.parse(saved), {
-      schemaVersion: "moyo.baseline/1",
+      schemaVersion: "sumi.baseline/1",
       snapshot,
       provenance: current.provenance,
     })
@@ -447,7 +450,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   `,
   )
   for (const tsc of compilers) {
-    execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--types", "moyo/prelude", "--lib", "ES2024,DOM"], {
+    execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--types", "@roktas/sumi/prelude", "--lib", "ES2024,DOM"], {
       cwd,
       stdio: "inherit",
     })
@@ -458,16 +461,16 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(invalid.status, 2)
     assert.equal(JSON.parse(invalid.stdout).diagnostics[0].code, "ambiguous-import")
   }
-  const { chromium }: typeof import("playwright") = createRequire(resolve(pkg.bin.moyo))("playwright")
+  const { chromium }: typeof import("playwright") = createRequire(resolve(pkg.bin.sumi))("playwright")
   const browser = await chromium.launch()
   try {
     const page = await browser.newPage()
-    await page.route("https://moyo.test/**", (route) =>
+    await page.route("https://sumi.test/**", (route) =>
       route.request().url().endsWith("browser.js")
         ? route.fulfill({ path: join(cwd, "browser.js"), contentType: "text/javascript" })
         : route.fulfill({ body: "<!doctype html>", contentType: "text/html" }),
     )
-    await page.goto("https://moyo.test/")
+    await page.goto("https://sumi.test/")
     const rendered = await page.evaluate(
       async ({ url, input, variant, messages, raster }) => {
         const module = await import(url)
@@ -515,7 +518,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
         }
       },
       {
-        url: "https://moyo.test/browser.js",
+        url: "https://sumi.test/browser.js",
         input: sample,
         variant: savedVariant,
         messages: packets,

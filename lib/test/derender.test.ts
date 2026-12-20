@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { withStyles, canvasOf, exportSVG, preRender, element, SVG, Canvas, inspectScene } from "moyo"
-import { Derender, SVG as Markup, decompile, evaluate, extract, include, sanitize } from "moyo/derender"
+import { withStyles, canvasOf, exportSVG, preRender, element, SVG, Canvas, inspectScene } from "@roktas/sumi"
+import { Derender, SVG as Markup, decompile, evaluate, extract, include, sanitize } from "@roktas/sumi/derender"
 import { sample, unsafe, roundtrip } from "./consumer/imports.ts"
 
 test("The static SVG filter checks markup, expanded references and styles before output", () => {

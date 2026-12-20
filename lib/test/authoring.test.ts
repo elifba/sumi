@@ -14,7 +14,7 @@ import {
   inspectScene,
   place,
   solveHandle,
-} from "moyo"
+} from "@roktas/sumi"
 
 test("Root dimensions and independent viewBox preserve physical coordinates", () => {
   const canvas = Canvas({ width: 100, height: 100, origin: "center" })
@@ -102,7 +102,7 @@ import {
   hashes,
   preRender,
   canvasOf,
-} from "moyo"
+} from "@roktas/sumi"
 
 test("Handles accept placed points and keep methods out of the Scene", () => {
   const start = place({ x: 1, y: 1 }, 0, 0)

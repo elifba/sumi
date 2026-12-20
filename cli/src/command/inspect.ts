@@ -1,5 +1,5 @@
 import { basename } from "node:path"
-import { hash, inspectScene, isMatrix, recoverSpacing, type Scene } from "moyo"
+import { hash, inspectScene, isMatrix, recoverSpacing, type Scene } from "@roktas/sumi"
 import { load, type Sources } from "../loader/resolve.js"
 import { decodeBaseline } from "../baseline.js"
 import { analyze, assessment } from "./analysis.js"
@@ -119,7 +119,7 @@ function queryScene(scene: Scene, query: string, source?: Prepared): unknown {
   throw new TypeError("Invalid predicate or arguments.")
 }
 
-export async function inspect(options: Options, moyoVersion: string, selected?: Selected): Promise<object> {
+export async function inspect(options: Options, sumiVersion: string, selected?: Selected): Promise<object> {
   const { query = "brief", overwrite } = options
   const output = selected ? undefined : options.output
   function report(result: unknown, sources: Sources) {
@@ -145,7 +145,7 @@ export async function inspect(options: Options, moyoVersion: string, selected?: 
   }
   if (/^(?:sensitivity|sweep)\(/.test(query)) {
     if (/\.svg$/i.test(options.input)) throw new Failure("invalid-query", "Expected a parametric Drawing.")
-    const source = await prepare(options, moyoVersion, selected)
+    const source = await prepare(options, sumiVersion, selected)
     try {
       return report(await analyze(source, query, selected?.signal), source.files)
     } catch (error) {
@@ -155,7 +155,7 @@ export async function inspect(options: Options, moyoVersion: string, selected?: 
   }
   const input = /\.svg$/i.test(options.input)
     ? await (await import("./derender.js")).reopen(options)
-    : await prepare(options, moyoVersion, selected)
+    : await prepare(options, sumiVersion, selected)
   const { tree, provenance, files } = input
   const source = "selection" in input ? input : undefined
   const scene = inspectScene(tree)
@@ -166,7 +166,7 @@ export async function inspect(options: Options, moyoVersion: string, selected?: 
     try {
       const snapshot = scene.snapshot(fingerprints)
       if (!output) return { snapshot, provenance }
-      const data = decodeBaseline({ schemaVersion: "moyo.baseline/1", snapshot, provenance })
+      const data = decodeBaseline({ schemaVersion: "sumi.baseline/1", snapshot, provenance })
       const json = JSON.stringify(data) + "\n"
       install(output, json, overwrite, files)
       return { output, bytes: Buffer.byteLength(json) }

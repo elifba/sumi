@@ -1,17 +1,17 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { decodeVariant as read, decodeProvenance } from "moyo/matrix"
-import { decodeVariant } from "moyo/wire"
+import { decodeVariant as read, decodeProvenance } from "@roktas/sumi/matrix"
+import { decodeVariant } from "@roktas/sumi/wire"
 
 const evidence = {
   sourceSha256: "1".repeat(64),
   inputsSha256: "2".repeat(64),
   geometryHash: "3".repeat(64),
   styleHash: "4".repeat(64),
-  moyoVersion: "0.1.0",
+  sumiVersion: "0.1.0",
 }
 const fields = {
-  schemaVersion: "moyo.variant/1",
+  schemaVersion: "sumi.variant/1",
   precision: 6,
   profile: null,
   params: { count: 2, paper: { width: 10, height: 20, unit: "cm", name: "label" }, side: "left", border: true },
@@ -47,7 +47,7 @@ test("Variant and Provenance agree on exactly one source", () => {
 
 test("The Variant decoder checks every input before replay", () => {
   for (const update of [
-    { schemaVersion: "moyo.variant/2" },
+    { schemaVersion: "sumi.variant/2" },
     { hidden: true },
     { precision: 101 },
     { precision: 1.5 },

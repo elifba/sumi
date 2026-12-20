@@ -21,9 +21,19 @@ import {
   preRender,
   sweep,
   type Polygon,
-} from "moyo"
-import { jsx } from "moyo/jsx-runtime"
-import { anchors, edges, equation, intersect, line, parallelogram, segment, vector, type Polyline } from "moyo/geometry"
+} from "@roktas/sumi"
+import { jsx } from "@roktas/sumi/jsx-runtime"
+import {
+  anchors,
+  edges,
+  equation,
+  intersect,
+  line,
+  parallelogram,
+  segment,
+  vector,
+  type Polyline,
+} from "@roktas/sumi/geometry"
 
 const canvas = Canvas({ width: 90, height: 60 })
 function close(actual: number, expected: number): void {

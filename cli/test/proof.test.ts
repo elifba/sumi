@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
-import { apply, convertUnit, hash } from "moyo"
+import { apply, convertUnit, hash } from "@roktas/sumi"
 import { setup } from "./setup.ts"
 
 test("Proof keeps the clean Matrix selection and hashes the printed appearance separately", async (t) => {
@@ -15,12 +15,12 @@ test("Proof keeps the clean Matrix selection and hashes the printed appearance s
   assert.equal(batch.status, 0, batch.stderr)
   const item = JSON.parse(batch.stdout).items[0]
   assert.deepEqual(item.provenance, clean.provenance)
-  const { moyoVersion, geometryHash, styleHash, variantId } = clean.provenance
+  const { sumiVersion, geometryHash, styleHash, variantId } = clean.provenance
   const { printedStyleHash, profile, tag } = item.proof
   assert.equal(profile, "filled")
   assert.equal(printedStyleHash, printed.provenance.styleHash)
   assert.notEqual(printedStyleHash, styleHash)
-  const digest = await hash([{ matrix, variantId }, moyoVersion, geometryHash, styleHash, "filled", printedStyleHash])
+  const digest = await hash([{ matrix, variantId }, sumiVersion, geometryHash, styleHash, "filled", printedStyleHash])
   assert.equal(tag, "M1 " + digest.slice(0, 16))
   assert.ok(item.svg.includes("<title>" + tag + "</title>"))
   assert.match(item.svg, /fill: #dbeafe/)

@@ -148,7 +148,7 @@ export function source(input: Document, { target, keep }: Options = {}): string 
   }
   for (const node of nodes) emit(node, "    ")
   lines.push("  </Derender>", ")", "")
-  const headers = [`import { ${[...imports].join(", ")} } from "moyo/derender"`]
-  if (core.size) headers.unshift(`import { ${[...core].toSorted().join(", ")} } from "moyo/core"`)
+  const headers = [`import { ${[...imports].join(", ")} } from "@roktas/sumi/derender"`]
+  if (core.size) headers.unshift(`import { ${[...core].toSorted().join(", ")} } from "@roktas/sumi/core"`)
   return [...headers, "", ...lines].join("\n")
 }

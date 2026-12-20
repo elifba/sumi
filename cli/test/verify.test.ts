@@ -97,7 +97,10 @@ test("Matrix verification separates per-cell and whole-set results in JSON and J
     items[0].checks.map(({ id }: { id: string }) => id),
     ["withinCanvas", "fit", "duplicateSegments"],
   )
-  write("conflict.ts", 'import {policy,withinCanvas} from "moyo/audit"; export default policy([withinCanvas("trim")]);')
+  write(
+    "conflict.ts",
+    'import {policy,withinCanvas} from "@roktas/sumi/audit"; export default policy([withinCanvas("trim")]);',
+  )
   const error = run(...args, "--policy=conflict.ts")
   assert.equal(error.status, 2)
   assert.match(error.stderr, /Conflicting Check/)
@@ -118,7 +121,7 @@ test("Verification combines local Checks, file Policies and strictly decoded sav
   )
   write(
     "press.ts",
-    'import {builtin,minMargin} from "moyo/audit"; export default builtin.print.extend({disable:["withinCanvas"],add:[minMargin(1)]});',
+    'import {builtin,minMargin} from "@roktas/sumi/audit"; export default builtin.print.extend({disable:["withinCanvas"],add:[minMargin(1)]});',
   )
   const check = {
     id: "clear",
@@ -130,7 +133,7 @@ test("Verification combines local Checks, file Policies and strictly decoded sav
     minMm: 3,
   }
   const save = (id: string) =>
-    write("edge.json", JSON.stringify({ schemaVersion: "moyo.checks/1", checks: [{ ...check, id }] }))
+    write("edge.json", JSON.stringify({ schemaVersion: "sumi.checks/1", checks: [{ ...check, id }] }))
   save("clear")
   const args = ["verify", "local.tsx", "--checks=edge.json", "--policy=press.ts"]
   const ok = run(...args)
@@ -228,7 +231,7 @@ test("Copperplate exposes the same coincident cuts under print and plotter revie
   for (const name of ["print", "plotter"]) {
     write(
       "grid.ts",
-      `import {builtin,duplicateSegments} from "moyo/audit";
+      `import {builtin,duplicateSegments} from "@roktas/sumi/audit";
       export default builtin.${name}.extend({add:[duplicateSegments()]});`,
     )
     const result = run("verify", "copperplate.tsx", "--policy=grid.ts")

@@ -13,7 +13,7 @@ import {
   param,
   preRender,
   solveHandle,
-} from "moyo"
+} from "@roktas/sumi"
 
 const sheet = Canvas({ width: 10, height: 6, unit: "cm", origin: "paper" })
 const origin = { x: 0, y: 0 }

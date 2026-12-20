@@ -1,16 +1,16 @@
-# Moyo Agent Instructions
+# Sumi Agent Instructions
 
-Moyo is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. It owns `lib/`,
+Sumi is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. It owns `lib/`,
 `cli/`, and `doc/` with zero UI, zero HTTP server, and zero embedded AI.
 
 ## Before editing
 
-Read [the Moyo specification](doc/spec.md), [the dictionary](DICT.md), and the contract for the affected behavior.
+Read [the Sumi specification](doc/spec.md), [the dictionary](DICT.md), and the contract for the affected behavior.
 
 | Change                                                                                                                                                    | Owner                                          |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | Canonical terms and avoided synonyms                                                                                                                      | [Dictionary](DICT.md)                          |
-| Module layout, package subpaths, naming conventions, and top-level boundaries                                                                             | [Moyo specification](doc/spec.md)              |
+| Module layout, package subpaths, naming conventions, and top-level boundaries                                                                             | [Sumi specification](doc/spec.md)              |
 | Authoring API, including callable Drawings, Prelude inputs, placement, and script entries                                                                 | [Authoring](doc/spec/authoring.md)             |
 | TSX runtime, `VNode`, IDs, W3C SVG vocabulary and `PreRender`, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` | [Drawing specification](doc/spec/drawing.md)   |
 | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant`, `Matrix`, `Axis`, and `Rule`                                                             | [Matrix specification](doc/spec/matrix.md)     |
@@ -33,7 +33,7 @@ Load only the skills whose guidance applies to the active task.
 | `testing`        | Before writing or revising tests, choosing test seams, or designing benchmark coverage   |
 | `naming`         | Before creating, renaming, or proposing durable names, paths, CLI flags, or schema keys  |
 | `lfhs`           | Before placing, configuring, or cleaning ignored project-local paths under `.local/`     |
-| `playwright-cli` | When automating browser checks or inspecting `moyo/dom` mounts                           |
+| `playwright-cli` | When automating browser checks or inspecting `@roktas/sumi/dom` mounts                   |
 | `simple-english` | When writing or revising specifications, `README.md`, `AGENTS.md`, or CLI diagnostics    |
 | `bash`           | When writing or revising reusable shell scripts                                          |
 | `mint`           | Only when the user explicitly requests a repository history reset                        |
@@ -56,29 +56,30 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
   `../onyx/showcase/srv/pacman.{orb,svg,yml}` and `../onyx/showcase/srv/copperplate.{orb,svg,yml}` as Phase 1
   benchmarks. Preserve math and output semantics, not Ruby execution scope (`method_missing`, `instance_eval`, global
   mutable `Paper` registries, or multi-gem packaging).
-- `../iris` consumes `moyo/*` subpaths, `moyo/dom`, `solveHandle`, `Proof` registration, and versioned wire packets
-  through built package `exports` (`.js` and `.d.ts`). Never point `svelte-check` at raw `moyo` `.tsx` sources or extend
-  `moyo/tsconfig.json`, because `"jsxImportSource": "moyo"` and TypeScript 7 settings must stay isolated from Svelte
-  compilation. Keep UI, HTTP or WebSocket hosting, workspace state, and hardware adapters outside `moyo`. Treat
-  `../iris/mockup/` as exploratory Phase 0 history only, and never infer production schemas or field names from mockup
-  code.
+- `../iris` consumes `@roktas/sumi/*` subpaths, `@roktas/sumi/dom`, `solveHandle`, `Proof` registration, and versioned
+  wire packets through built package `exports` (`.js` and `.d.ts`). Never point `svelte-check` at raw `sumi` `.tsx`
+  sources or extend `sumi/tsconfig.json`, because `"jsxImportSource": "@roktas/sumi"` and TypeScript 7 settings must
+  stay isolated from Svelte compilation. Keep UI, HTTP or WebSocket hosting, workspace state, and hardware adapters
+  outside `sumi`. Treat `../iris/mockup/` as exploratory Phase 0 history only, and never infer production schemas or
+  field names from mockup code.
 - `../kata` supplies real Inkscape SVG fixtures under `../kata/src/` (including `../kata/src/copp/src/page/classic.svg`
   `#ZIGZ` and `UPST`), prepared Page parity cases, and the zero-memory reproduction trial. Keep publication concepts
   (`Page`, `Zine`, `Book`, `Opus`, `Form`, `Cell`, `Prom`, product codes, cache, locks) and `toji imprint` preparation
-  outside `moyo` core. Never write to the external Kata corpus directory, and run parity comparisons in an isolated
+  outside `sumi` core. Never write to the external Kata corpus directory, and run parity comparisons in an isolated
   output root.
 - `../toji` defines downstream SVG Imprinter rules and serves as the sibling Node 26 and TypeScript tooling reference
   (`../toji/.node-version`, `../toji/.oxfmtrc.json`, `../toji/.oxlintrc.json`, `../toji/web/package.json`). Make sure
-  that Moyo SVG output and `Tile` placement IDs satisfy Toji's selector (`#id` and `#id > use.class`), disjoint vector
-  target, and root-only XMP rules, while keeping Toji invocation outside `moyo` core.
+  that Sumi SVG output and `Tile` placement IDs satisfy Toji's selector (`#id` and `#id > use.class`), disjoint vector
+  target, and root-only XMP rules, while keeping Toji invocation outside `sumi` core.
 
 ## Architecture invariants
 
-- Keep `lib/src/core` free of external and internal dependencies. Keep headless package subpaths (`moyo`, `moyo/core`,
-  `moyo/geometry`, `moyo/canvas`, `moyo/derender`, `moyo/extension`, `moyo/component`, `moyo/scene`, `moyo/matrix`,
-  `moyo/export`, `moyo/audit`, `moyo/wire`) free of DOM types in their `.d.ts` declarations, and isolate browser DOM
-  types in `moyo/dom`.
-- Name all Moyo directories and source, test, and documentation files with lowercase single ASCII words (zero `-` or
+- Keep `lib/src/core` free of external and internal dependencies. Keep headless package subpaths (`@roktas/sumi`,
+  `@roktas/sumi/core`, `@roktas/sumi/geometry`, `@roktas/sumi/canvas`, `@roktas/sumi/derender`,
+  `@roktas/sumi/extension`, `@roktas/sumi/component`, `@roktas/sumi/scene`, `@roktas/sumi/matrix`,
+  `@roktas/sumi/export`, `@roktas/sumi/audit`, `@roktas/sumi/wire`) free of DOM types in their `.d.ts` declarations, and
+  isolate browser DOM types in `@roktas/sumi/dom`.
+- Name all Sumi directories and source, test, and documentation files with lowercase single ASCII words (zero `-` or
   `_`). Split variants into nested directories such as `core/jsx/{runtime,dev}.ts`, `cli/src/loader/{node,bun}.ts`, and
   `export/png/{node,browser}.ts`, keeping hyphens only in external tool root files (`package-lock.json`,
   `.node-version`), standard uppercase root files (`README.md`, `LICENSE`, `DICT.md`, `AGENTS.md`), and `./jsx-runtime`
@@ -86,10 +87,10 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
   `enrichWithDOM`, `exportPNG`, `exportPDF`, standalone lowercase `dom/` or `svg`, and `variantId` / `overlayId` /
   `questionId`). Name every CLI command and flag with one lowercase ASCII word (zero hyphens, underscores, or short
   aliases).
-- Route public SVG serialization (`exportSVG`), DOM mounting (`moyo/dom`), and export entries (`moyo/export`) through
-  `PreRender` (`lib/src/core`) validation first. Keep `exportSVG` output canonical, human-readable pure W3C SVG
-  formatted inside `core` with zero synthetic IDs and zero `data-moyo-*` attributes, and map DOM elements to occurrence
-  `NodeMeta` through `WeakMap<SVGElement, NodeMeta>` per mount.
+- Route public SVG serialization (`exportSVG`), DOM mounting (`@roktas/sumi/dom`), and export entries
+  (`@roktas/sumi/export`) through `PreRender` (`lib/src/core`) validation first. Keep `exportSVG` output canonical,
+  human-readable pure W3C SVG formatted inside `core` with zero synthetic IDs and zero `data-sumi-*` attributes, and map
+  DOM elements to occurrence `NodeMeta` through `WeakMap<SVGElement, NodeMeta>` per mount.
 - Keep `VNode` records immutable with no per-occurrence mutable metadata. Compute resolved scopes, occurrence
   `NodeMeta`, and `stableKey` in a separate normalization pass so reused subtrees never mutate shared authored nodes.
 - Keep the geometry and style split honest. Values that enter coordinate math belong in `Params` (affecting
@@ -98,10 +99,10 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 - Treat TSX `Drawing`, `Matrix`, and file `Policy` modules as host-authorized executable code. Keep all external SVG
   inputs ingested through `Derender` strictly on the untrusted data path under W3C SVG2 secure static mode without
   `eval`.
-- Decode every versioned public payload (`moyo.variant/1`, `moyo.variant/2`, `moyo.scene/1`, `moyo.diff/1`,
-  `moyo.feedback/1`, `moyo.overlay/1`, `moyo.attention/1`) through `core`'s shared strict runtime JSON `codec`
-  (`core/codec.ts`, with each producer module owning its schema while `moyo/wire` re-exports all six decoders for thin
-  clients), rejecting unknown keys, nonfinite numbers, and unsupported `schemaVersion` values.
+- Decode every versioned public payload (`sumi.variant/1`, `sumi.variant/2`, `sumi.scene/1`, `sumi.diff/1`,
+  `sumi.feedback/1`, `sumi.overlay/1`, `sumi.attention/1`) through `core`'s shared strict runtime JSON `codec`
+  (`core/codec.ts`, with each producer module owning its schema while `@roktas/sumi/wire` re-exports all six decoders
+  for thin clients), rejecting unknown keys, nonfinite numbers, and unsupported `schemaVersion` values.
 - Reserve CLI stdout for deterministic JSON or `--jsonl` output on the five machine verbs (`render`, `inspect`,
   `verify`, `diff`, `derender`), raw formatted SVG on `run` (empty with `--output` or `--save`), and JSON-RPC frames on
   `mcp`. Send human diagnostics to stderr. Write files only when `--output` or `run --save` is given, keep a no-clobber
@@ -110,15 +111,15 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 
 ## Toolchain and verification
 
-Target Node 26+ ESM and TypeScript 7 strict mode with `"jsx": "react-jsx"`, `"jsxImportSource": "moyo"`, and erasable
-TypeScript syntax. Keep emitted `.d.ts` declarations compatible with both TypeScript 7 and TypeScript 6 consumers. In
-the Phase 1 packed consumer check, type-check the unpacked `moyo` `.d.ts` surface under both TypeScript 7 and TypeScript
-6 in an isolated consumer directory so `../iris` (`svelte-check`) consumes `moyo/*` exports cleanly without replacing
-the project compiler. Use `oxfmt` for formatting (including Markdown) and `oxlint` for linting. Do not add competing
-formatters or linters.
+Target Node 26+ ESM and TypeScript 7 strict mode with `"jsx": "react-jsx"`, `"jsxImportSource": "@roktas/sumi"`, and
+erasable TypeScript syntax. Keep emitted `.d.ts` declarations compatible with both TypeScript 7 and TypeScript 6
+consumers. In the Phase 1 packed consumer check, type-check the unpacked `@roktas/sumi` `.d.ts` surface under both
+TypeScript 7 and TypeScript 6 in an isolated consumer directory so `../iris` (`svelte-check`) consumes `@roktas/sumi/*`
+exports cleanly without replacing the project compiler. Use `oxfmt` for formatting (including Markdown) and `oxlint` for
+linting. Do not add competing formatters or linters.
 
-Run headless unit and integration suites with `node --test`. Run `moyo/dom`, `needs-dom`, and multi-mount isolation
-tests (Shadow DOM or `<iframe>`) in Playwright. Build standalone CLI releases with
+Run headless unit and integration suites with `node --test`. Run `@roktas/sumi/dom`, `needs-dom`, and multi-mount
+isolation tests (Shadow DOM or `<iframe>`) in Playwright. Build standalone CLI releases with
 `bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig`, then run a smoke test of the compiled
 binary outside `node_modules`.
 
@@ -127,9 +128,9 @@ Keep host PNG rasterization (`rsvg-convert` or browser `<canvas>`) and the stati
 optional encoder is absent.
 
 When `.local/doc/plan.md` is available, follow its validation ladder, benchmarks, and three early experiments. Compare
-Moyo against `../onyx` and `../kata` by declared dimensions, geometry, and independent rendered appearance rather than
-raw SVG byte equality (Onyx writes up to six decimal places and nested CSS, while Moyo defaults to four decimal places
-and hoisted typed CSS). Require exact byte equality across repeated Moyo runs with fixed inputs.
+Sumi against `../onyx` and `../kata` by declared dimensions, geometry, and independent rendered appearance rather than
+raw SVG byte equality (Onyx writes up to six decimal places and nested CSS, while Sumi defaults to four decimal places
+and hoisted typed CSS). Require exact byte equality across repeated Sumi runs with fixed inputs.
 
 ## Local layout
 

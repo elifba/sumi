@@ -6,7 +6,7 @@ import { latency } from "./latency.tsx"
 
 console.log("Node", latency())
 const bundle = execFileSync("bun", ["build", "cli/test/latency.tsx", "--target=browser"], { encoding: "utf8" })
-const { chromium }: typeof import("playwright") = createRequire(resolve(pkg.bin.moyo))("playwright")
+const { chromium }: typeof import("playwright") = createRequire(resolve(pkg.bin.sumi))("playwright")
 const browser = await chromium.launch()
 try {
   const page = await browser.newPage()

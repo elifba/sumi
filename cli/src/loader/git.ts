@@ -30,7 +30,7 @@ export async function revision<T>(
   const commit = git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
   const path = relative(repo, entry)
   if (!path || path.startsWith(".." + sep)) throw new Failure("missing-baseline", "Entry outside the repository.")
-  const temp = realpathSync(mkdtempSync(join(tmpdir(), "moyo.")))
+  const temp = realpathSync(mkdtempSync(join(tmpdir(), "sumi.")))
   const root = join(temp, "tree")
   const controller = new AbortController()
   function cancel() {

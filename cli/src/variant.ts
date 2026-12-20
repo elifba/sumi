@@ -1,4 +1,4 @@
-import { decodeVariant, type Provenance, type Variant } from "moyo/matrix"
+import { decodeVariant, type Provenance, type Variant } from "@roktas/sumi/matrix"
 import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
 import { Failure, detail } from "./error.js"
@@ -33,9 +33,9 @@ export function variant(value: unknown): Variant {
       typeof value === "object" &&
       "schemaVersion" in value &&
       typeof value.schemaVersion === "string" &&
-      value.schemaVersion.startsWith("moyo.variant/") &&
-      value.schemaVersion !== "moyo.variant/1" &&
-      value.schemaVersion !== "moyo.variant/2"
+      value.schemaVersion.startsWith("sumi.variant/") &&
+      value.schemaVersion !== "sumi.variant/1" &&
+      value.schemaVersion !== "sumi.variant/2"
     )
       throw new Failure("unsupported-version", "Unsupported Variant version.")
     return decodeVariant(value)
@@ -48,7 +48,7 @@ export function variant(value: unknown): Variant {
 export function compareReplay(expected: Provenance, actual: Provenance): void {
   if ("matrix" in expected && (!("matrix" in actual) || actual.renderOrderIndex !== expected.renderOrderIndex))
     throw new Failure("replay-mismatch", "Changed renderOrderIndex.")
-  const changes = (["sourceSha256", "inputsSha256", "moyoVersion", "geometryHash", "styleHash"] as const).filter(
+  const changes = (["sourceSha256", "inputsSha256", "sumiVersion", "geometryHash", "styleHash"] as const).filter(
     (key) => expected[key] !== undefined && expected[key] !== actual[key],
   )
   if (changes.length) throw new Failure("replay-mismatch", "Changed " + changes.join(", ") + ".")
