@@ -12,14 +12,11 @@ function offset(origin: Point, dx: number, dy: number): OffsetPoint {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new RangeError("Expected finite coordinates.")
   const point = { x, y }
   placed.add(point)
-  return Object.freeze(
-    Object.defineProperties(point, {
-      left: { value: (d: number) => offset(point, -d, 0) },
-      right: { value: (d: number) => offset(point, d, 0) },
-      up: { value: (d: number) => offset(point, 0, -d) },
-      down: { value: (d: number) => offset(point, 0, d) },
-    }),
-  ) as OffsetPoint
+  Object.defineProperty(point, "left", { value: (d: number) => offset(point, -d, 0) })
+  Object.defineProperty(point, "right", { value: (d: number) => offset(point, d, 0) })
+  Object.defineProperty(point, "up", { value: (d: number) => offset(point, 0, -d) })
+  Object.defineProperty(point, "down", { value: (d: number) => offset(point, 0, d) })
+  return Object.freeze(point) as OffsetPoint
 }
 
 export const place = Object.assign(offset, {

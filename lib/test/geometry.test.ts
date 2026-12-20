@@ -76,6 +76,11 @@ test("A grid fits whole major intervals and retains coincident minor ticks", () 
   assert.equal(grid.rows, 2)
   assert.equal(grid.row.height, 30)
   assert.deepEqual(grid.minor.horizontal[5], grid.major.horizontal[1])
+  assert.deepEqual(
+    grid.major.vertical,
+    grid.minor.vertical.filter((_, i) => i % 5 === 0),
+  )
+  assert.ok(Object.isFrozen(grid.major.horizontal[1]))
   assert.equal(grid.minor.vertical.length + grid.major.vertical.length, 20)
   assert.throws(() => Ruler(1, 0, 2))
   assert.throws(() => inset(canvas.trim, 30))

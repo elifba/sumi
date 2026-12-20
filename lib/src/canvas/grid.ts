@@ -32,23 +32,24 @@ export function Grid(area: Rect, unit: number, multiple: number): Grid {
   const x = Ruler(area.width, unit, multiple),
     y = Ruler(area.height, unit, multiple)
   const box = Object.freeze({ ...place(area, x.margin, y.margin), width: x.length, height: y.length })
-  function lines(scale: "major" | "minor"): Lines {
-    return {
-      horizontal: y[scale].map((offset) => ({
-        from: place(area, x.margin, offset),
-        to: place(area, x.margin + x.length, offset),
-      })),
-      vertical: x[scale].map((offset) => ({
-        from: place(area, offset, y.margin),
-        to: place(area, offset, y.margin + y.length),
-      })),
-    }
-  }
+  const horizontal = y.minor.map((offset) =>
+    Object.freeze({
+      from: place(area, x.margin, offset),
+      to: place(area, x.margin + x.length, offset),
+    }),
+  )
+  const vertical = x.minor.map((offset) =>
+    Object.freeze({
+      from: place(area, offset, y.margin),
+      to: place(area, offset, y.margin + y.length),
+    }),
+  )
+  const major = (_: Line, index: number) => index % multiple === 0
   return {
     box,
     row: { ...box, height: unit * multiple },
     rows: y.major.length - 1,
-    minor: lines("minor"),
-    major: lines("major"),
+    minor: { horizontal, vertical },
+    major: { horizontal: horizontal.filter(major), vertical: vertical.filter(major) },
   }
 }
