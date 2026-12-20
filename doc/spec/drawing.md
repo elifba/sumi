@@ -577,7 +577,9 @@ The `core` module owns `exportSVG`. The `export` module consumes the same valida
   instead of `dpi`. For example, `exportPNG(sheet(), { height: 288 })` gives 204 × 288 pixels for A4 portrait. Supply
   only one of these three options. Set explicit sheet dimensions. The encoder converts the full sheet, including bleed,
   to pixels at that resolution and rounds each dimension up. It limits the image to 67,108,864 pixels before allocating
-  the raster. A missing encoder raises `BackendUnavailable` with code `backend-unavailable`.
+  the raster. To reuse a host renderer across calls, supply an async `rasterize(svg, width, height)` function. It
+  receives the validated SVG string and pixel dimensions and must return PNG bytes as a `Uint8Array`. Moyo checks the
+  PNG signature and dimensions. A missing encoder raises `BackendUnavailable` with code `backend-unavailable`.
 - **Offline static PDF (optional `moyo/export` backend):** Rust/Wasm pipeline (`usvg` + `svg2pdf` + `lopdf`) cached for
   offline PWA and identical CLI execution. It writes static vector PDF using `Canvas` `bleed` (`MediaBox`), `trim`
   (`TrimBox`), and `inner` (`ArtBox`), plus root-only XMP metadata without invented dates. It also supports placeholder

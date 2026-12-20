@@ -22,10 +22,16 @@ function pixels(length: string | undefined) {
 }
 
 type Rasterize = (svg: string, width: number, height: number) => Promise<Uint8Array>
-export function encoder(rasterize: Rasterize) {
+export function encoder(defaultRasterize: Rasterize) {
   return async (
     input: Document,
-    { dpi, width: targetWidth, height: targetHeight, ...options }: RenderOptions & Resolution = {},
+    {
+      dpi,
+      width: targetWidth,
+      height: targetHeight,
+      rasterize = defaultRasterize,
+      ...options
+    }: RenderOptions & Resolution & { rasterize?: Rasterize } = {},
   ): Promise<Uint8Array> => {
     if ([dpi, targetWidth, targetHeight].filter((v) => v !== undefined).length > 1)
       throw new RangeError("Choose DPI, width or height.")

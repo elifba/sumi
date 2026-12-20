@@ -13,6 +13,20 @@ function dimensions(png: Buffer) {
   return [png.readUInt32BE(16), png.readUInt32BE(20)]
 }
 
+test("A host rasterizer receives validated SVG and must match the requested size", async () => {
+  const sheet = element("svg", { width: "210mm", height: "297mm" })
+  let calls = 0
+  const rasterize = async (svg: string, width: number, height: number) => {
+    calls++
+    assert.match(svg, /<svg /)
+    assert.deepEqual([width, height], [204, 288])
+    return new Uint8Array()
+  }
+  await assert.rejects(exportPNG(sheet, { rasterize, height: 100000 }), RangeError)
+  await assert.rejects(exportPNG(sheet, { rasterize, height: 288 }), /invalid PNG/)
+  assert.equal(calls, 1)
+})
+
 test("PNG validates the SVG, dimensions and output before invoking a host", async (t) => {
   const { cwd, run, read, write } = setup(t)
   await assert.rejects(
