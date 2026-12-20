@@ -26,7 +26,7 @@ import {
   type Rect,
 } from "../geometry/index.js"
 import { dashed, inventory, type Mark, type Inventory } from "./inventory.js"
-import { appearance, inheritance, opaque, type Appearance } from "./paint.js"
+import { appearance, inheritance, opacity, type Appearance } from "./paint.js"
 import { snapshot, type Placement } from "./snapshot.js"
 import { descriptors, type HandleDescriptor } from "./handle.js"
 import type { Fingerprints, SceneSnapshot } from "./schema.js"
@@ -212,7 +212,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     if (node.strokeWidth !== undefined) paint["stroke-width"] = String(node.strokeWidth)
     if (node.dash) paint["stroke-dasharray"] = node.dash.join(" ")
     if (Number(paint.opacity ?? 1) < 1) layer = nodes.length + 1
-    hidden ||= paint.display === "none" || paint.opacity === "0"
+    hidden ||= paint.display === "none" || Number(paint.opacity) <= 0
     const mask = node.css.mask ?? attrs.mask,
       clip = node.css["clip-path"] ?? attrs["clip-path"]
     if (view.window && paint.overflow !== "visible") clipped = intersect(clipped, view.window)
@@ -254,7 +254,8 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     const y = (key: string) => size(key, view.height)
     const diagonal = Math.hypot(view.width, view.height) / Math.SQRT2
     const weight = local(paint["stroke-width"] ?? 1, diagonal) * scale
-    const outlined = !!paint.stroke && paint.stroke !== "none" && paint["stroke-opacity"] !== "0"
+    const strokeOpacity = opacity(paint, "stroke")
+    const outlined = strokeOpacity !== 0
     const width = outlined ? weight : 0
     const miter =
       (paint["stroke-linejoin"] ?? "miter") === "miter" && Number(paint["stroke-miterlimit"] ?? 4) >= Math.SQRT2
@@ -462,15 +463,13 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
       if (!container && (clip || mask)) restrict(record.bboxKind.geometry === "analytic" ? record.geometryBboxMm : null)
       if (typeof clipped !== "boolean" && (!clipped.width || !clipped.height)) hidden = true
       if (!hidden) {
-        const filled =
-          paint.fill !== "none" &&
-          paint["fill-opacity"] !== "0" &&
-          (!lines.length || hasArea(node.path?.segments ?? lines))
+        const fillOpacity = opacity(paint, "fill")
+        const filled = fillOpacity !== 0 && (!lines.length || hasArea(node.path?.segments ?? lines))
         const channels = []
-        if (filled) channels.push(opaque(paint, "fill"))
-        if (painted && width > 0) channels.push(opaque(paint, "stroke"))
-        if (channels.every((value) => value === false)) part.opaque = false
-        else if (channels.every(Boolean)) part.opaque = true
+        if (filled) channels.push(fillOpacity)
+        if (painted && width > 0) channels.push(strokeOpacity)
+        if (channels.every((value) => value !== undefined && value < 1)) part.opaque = false
+        else if (channels.every((value) => value === 1)) part.opaque = true
         record.inkBboxMm = union(record.strokeBboxMm, filled ? record.geometryBboxMm : null)
         if (record.inkBboxMm && record.bboxKind.stroke === "analytic") {
           part.ink = stroke

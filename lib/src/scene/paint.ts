@@ -1,11 +1,26 @@
 import { presentation, type Occurrence } from "../core/index.js"
 export type Appearance = Record<string, string>
-export function opaque(paint: Appearance, channel: "fill" | "stroke"): boolean | undefined {
-  const color = (paint[channel] ?? "black").toLowerCase()
-  if (Number(paint[channel + "-opacity"] ?? 1) < 1 || color === "transparent") return false
-  if (/^#(?:[\da-f]{4}|[\da-f]{8})$/.test(color)) return color.endsWith(color.length === 5 ? "f" : "ff")
-  if (color === "currentcolor" || color === "inherit") return
-  if (/^(?:[a-z]+|#(?:[\da-f]{3}|[\da-f]{6})|(?:rgb|hsl)\([\d.,% +-]+\))$/.test(color)) return true
+function alpha(color: string): number | undefined {
+  if (color === "none" || color === "transparent") return 0
+  if (/^#[\da-f]{4}$/.test(color)) return parseInt(color.slice(-1), 16) / 15
+  if (/^#[\da-f]{8}$/.test(color)) return parseInt(color.slice(-2), 16) / 255
+  if (color === "inherit" || color === "currentcolor") return
+  if (/^(?:[a-z]+|#[\da-f]{3}|#[\da-f]{6})$/.test(color)) return 1
+  const body = /^(?:rgba?|hsla?)\(([^()]*)\)$/.exec(color)?.[1]
+  if (!body) return
+  const values = body.split(/[,/]/)
+  const value = body.includes("/") ? values.at(-1) : values[3]
+  if (value === undefined) return 1
+  const n = parseFloat(value)
+  if (Number.isFinite(n)) return value.trimEnd().endsWith("%") ? n / 100 : n
+}
+
+export function opacity(paint: Appearance, channel: "fill" | "stroke"): number | undefined {
+  const color = paint[channel] ?? (channel === "fill" ? "black" : "none")
+  const amount = Number(paint[channel + "-opacity"] ?? 1)
+  if (amount <= 0) return 0
+  const value = alpha((color.toLowerCase() === "currentcolor" ? (paint.color ?? "black") : color).toLowerCase())
+  if (value !== undefined) return Math.max(0, Math.min(1, value)) * Math.min(1, amount)
 }
 
 export function inheritance(root: Occurrence): Map<Occurrence, Appearance> {

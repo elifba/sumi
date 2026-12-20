@@ -115,3 +115,20 @@ test("Occlusion requires full coverage by opaque ink later in paint order", () =
   const text = element("text", { id: "spot", children: "A" })
   assert.equal(verify(input([text, cover]), { checks: [check] }).findings[0]?.status, "needs-dom")
 })
+
+const box = (id: string, fill: string) => element("rect", { id, width: 5, height: 5, fill })
+
+test("Transparent marks have no ink to hide and partial alpha cannot conceal a mark", () => {
+  for (const fill of ["transparent", "#1230", "#11223300", "rgba(0,0,0,0)", "rgb(0 0 0 / 0%)"]) {
+    const { scene } = input([box("a", fill), box("b", "black")])
+    assert.equal(scene.select("#a")[0]?.inkBboxMm, null)
+    assert.equal(scene.occluded("#a", "#b")[0]?.occluded, false)
+  }
+  for (const [fill, covered] of [
+    ["rgba(0,0,0,0.3)", false],
+    ["rgb(0 0 0 / 100%)", true],
+  ] as const) {
+    const { scene } = input([box("a", "white"), box("b", fill)])
+    assert.equal(scene.occluded("#a", "#b")[0]?.occluded, covered)
+  }
+})

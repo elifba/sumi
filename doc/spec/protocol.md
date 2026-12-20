@@ -105,8 +105,9 @@ points. A `bezier` stores the two cubic controls. An `arc` stores `centerMm`, th
 
 Expand [placements](drawing.md#structural-ids-scope-and-stablekey) for measurement. Keep the definition link. Count each
 painted leaf once. Keep hidden geometry available for Locks but omit hidden and construction-only content from
-production totals. Intersect visible ink with clips and masks where supported. Propagate unknown extents only to
-dependent results. Rerun affected Checks after DOM enrichment for the same revision.
+production totals. Exclude fully transparent fills and strokes from ink measurements. Intersect visible ink with clips
+and masks where supported. Propagate unknown extents only to dependent results. Rerun affected Checks after DOM
+enrichment for the same revision.
 
 For rectangular clips, intersect nested viewports and clip paths in document millimeters. Apply the viewport boundary
 before `viewBox` alignment. Resolve the mask region and its content separately. Use the paint inherited by the mask
