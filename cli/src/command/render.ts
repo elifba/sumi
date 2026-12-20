@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
 import {
   canvasOf,
+  convertUnit,
   inspectScene,
   isDrawing,
   isMatrix,
@@ -249,24 +250,45 @@ async function registration(clean: Prepared, override: string | undefined) {
   }
 }
 
-function crop({ original, prolog, precision }: PreRender, { x, y, width, height, zoom }: NonNullable<Options["crop"]>) {
+async function crop(
+  { original, prolog, precision, root }: PreRender,
+  { x, y, width, height, zoom }: NonNullable<Options["crop"]>,
+) {
   const canvas = canvasOf(original)
   const { trim, bleed } = canvas
-  const drawingLength = (mm: number) => canvas.toUnit(mm, "mm")
+  const imported = root.meta.origin === "derendered"
+  const drawingLength = (mm: number) => (imported ? convertUnit(mm, "mm", "px") : canvas.toUnit(mm, "mm"))
   const viewBox = [trim.x + drawingLength(x), trim.y + drawingLength(y), drawingLength(width), drawingLength(height)]
   const paper = (mm: number) => decimal(mm * zoom, precision) + "mm"
   if ([width, height].some((mm) => paper(mm) === "0mm" || decimal(drawingLength(mm), precision) === "0"))
     throw new RangeError("Increase precision to represent the crop.")
   // Keep the original viewport for percentage lengths and nested SVG content.
-  const sheet = revise(original, { attrs: { ...original.attrs, ...bleed } })
+  const metadata = [],
+    children = []
+  for (const child of original.children) {
+    if (child.kind === "element" && child.tag === "metadata") metadata.push(child)
+    else children.push(child)
+  }
+  const viewport = imported
+    ? { x: "0", y: "0", width: original.attrs.width ?? "300", height: original.attrs.height ?? "150" }
+    : bleed
+  const sheet = revise(original, {
+    attrs: { ...original.attrs, ...viewport },
+    children,
+  })
   const namespaces = Object.fromEntries(
     Object.entries(original.attrs).filter(([key]) => key === "xmlns" || key.startsWith("xmlns:")),
   )
   const frame = revise(original, {
-    attrs: { ...namespaces, width: paper(width), height: paper(height), viewBox },
-    children: [sheet],
+    attrs: {
+      ...namespaces,
+      width: paper(width),
+      height: paper(height),
+      viewBox: viewBox.map((n) => decimal(n, precision)).join(" "),
+    },
+    children: [...metadata, sheet],
   })
-  const document = [...prolog, frame]
+  const document = imported ? (await import("moyo/derender")).sanitize([...prolog, frame]) : [...prolog, frame]
   return { document, svg: renderSVG(document, { precision }).svg }
 }
 
@@ -286,7 +308,7 @@ export async function render(
     }
   let frame
   try {
-    if (options.crop) frame = crop(clean.tree, options.crop)
+    if (options.crop) frame = await crop(clean.tree, options.crop)
   } catch (error) {
     throw new Failure("validation-error", detail(error))
   }

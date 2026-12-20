@@ -158,9 +158,10 @@ Include the proof registration record for each completed Proof in stdout JSON, i
 
 Use `--crop x,y,width,height[,zoom]` for a detail view. Specify the rectangle in document millimeters from the trim
 origin. Width, height, and zoom must be positive. Zoom defaults to 1. For example, `--crop=10,20,5,4,8` shows a 5 × 4 mm
-area at 8× on a 40 × 32 mm viewport. Retain the original sheet viewport inside the detail view. Return `crop` with these
-five values and the original Provenance. This applies to SVG and PNG, including Matrix cells. Proof registration needs
-the full sheet, so reject `--proof` with `--crop`. MCP accepts the same string in `crop`.
+area at 8× on a 40 × 32 mm viewport. Retain the original sheet viewport inside the detail view. For a Drawing made with
+Derender, preserve the screened SVG in its pixel viewport and keep metadata at the document root. Return `crop` with
+these five values and the original Provenance. This applies to SVG and PNG, including Matrix cells. Proof registration
+needs the full sheet, so reject `--proof` with `--crop`. MCP accepts the same string in `crop`.
 
 Keep extra PNG and PDF controls (such as DPI, imposition, and embedded label fonts) in the `moyo/export` library API.
 Reject `--embed`.

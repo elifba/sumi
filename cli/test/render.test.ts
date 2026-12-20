@@ -778,3 +778,22 @@ test("Crop uses trim millimeters and retains the original viewport for relative 
     assert.equal(run(...args, "--crop=" + value).status, 2)
   assert.equal(run(...args, "--proof", "--crop=0,0,1,1").status, 2)
 })
+
+test("Crop preserves screened SVG metadata, private attributes and the original pixel viewport", (t) => {
+  const { run, write } = setup(t)
+  write(
+    "imported.tsx",
+    decompile(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:_="urn:test" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" _:width="12" width="1in" height="0.5in" style="fill:red">
+    <metadata><rdf:RDF><rdf:Description rdf:about=""/></rdf:RDF></metadata>
+    <rect id="guide.left" x="48" width="48" height="48"/>
+  </svg>`),
+  )
+  const result = run("render", "imported.tsx", "--crop=12.7,0,12.7,12.7,2")
+  assert.equal(result.status, 0, result.stderr)
+  const { svg } = JSON.parse(result.stdout)
+  assert.match(svg, /viewBox="48 0 48 48"/)
+  assert.match(svg, /width="25.4mm"/)
+  assert.match(svg, /^<svg[^>]*>\s*<metadata>[\s\S]*?<\/metadata>\s*<svg\s/)
+  assert.match(svg, /_:width="12"/)
+  assert.match(svg, /style="fill:red"/)
+})
