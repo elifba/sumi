@@ -151,6 +151,10 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.deepEqual(consumer.preview, preview)
     assert.deepEqual(consumer.gaps, measured)
     assert.equal(consumer.copperplate, copperplate)
+    if (spawnSync("rsvg-convert", ["--version"]).status === 0) {
+      const png = Buffer.from(await consumer.thumbnail())
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [72, 48])
+    }
     assert.deepEqual(consumer.inventory, inventory)
     assert.equal(consumer.snapshot.schemaVersion, "moyo.scene/1")
     assert.equal(consumer.snapshot.nodes.length, 74)
@@ -485,6 +489,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
         }
         return {
           browserPNG: await pixels(await module.face()),
+          thumbnail: (await pixels(await module.thumbnail())).slice(0, 2),
           hostPNG: raster && (await pixels(new Uint8Array(raster))),
           svg: module.svg,
           preview: module.preview,
@@ -517,6 +522,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
         raster: face && Array.from(face),
       },
     )
+    assert.deepEqual(rendered.thumbnail, [72, 48])
     assert.deepEqual(rendered.browserPNG, [180, 90, 128, 0, 128, 255, 0])
     if (face) assert.deepEqual(rendered.hostPNG, rendered.browserPNG)
     assert.deepEqual(rendered.packets, packets)

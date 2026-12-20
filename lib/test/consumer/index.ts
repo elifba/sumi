@@ -12,6 +12,7 @@ export { decompile } from "moyo/derender"
 export { exportProof } from "moyo/export"
 import { exportPNG } from "moyo/export"
 export const face = () => exportPNG(drawing)
+export const thumbnail = () => exportPNG(sheet(), { height: 48 })
 export { decodeVariant, decodeFeedback, decodeOverlay, decodeAttention } from "moyo/wire"
 export { roundtrip, rejected } from "./imports.js"
 export const svg = exportSVG(drawing)

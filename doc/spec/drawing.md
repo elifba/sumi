@@ -559,9 +559,11 @@ The `core` module owns `exportSVG`. The `export` module consumes the same valida
 
 - **PNG.** Call `await exportPNG(document, options)` from `moyo/export` to get PNG bytes as a `Uint8Array`. The Node and
   Bun hosts use `rsvg-convert` on `PATH`. Browsers use a native canvas. Supply the SVG render options and an optional
-  positive `dpi` (default 96). Set explicit sheet dimensions. The encoder converts the full sheet, including bleed, to
-  pixels at that resolution and rounds each dimension up. It limits the image to 67,108,864 pixels before allocating the
-  raster. A missing encoder raises `BackendUnavailable` with code `backend-unavailable`.
+  positive `dpi` (default 96). To make a proportional preview, supply a positive integer `width` or `height` in pixels
+  instead of `dpi`. For example, `exportPNG(sheet(), { height: 288 })` gives 204 × 288 pixels for A4 portrait. Supply
+  only one of these three options. Set explicit sheet dimensions. The encoder converts the full sheet, including bleed,
+  to pixels at that resolution and rounds each dimension up. It limits the image to 67,108,864 pixels before allocating
+  the raster. A missing encoder raises `BackendUnavailable` with code `backend-unavailable`.
 - **Offline static PDF (optional `moyo/export` backend):** Rust/Wasm pipeline (`usvg` + `svg2pdf` + `lopdf`) cached for
   offline PWA and identical CLI execution. It writes static vector PDF using `Canvas` `bleed` (`MediaBox`), `trim`
   (`TrimBox`), and `inner` (`ArtBox`), plus root-only XMP metadata without invented dates. It also supports placeholder

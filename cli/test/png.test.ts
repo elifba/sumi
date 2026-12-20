@@ -20,6 +20,10 @@ test("PNG validates the SVG, dimensions and output before invoking a host", asyn
     TypeError,
   )
   await assert.rejects(exportPNG(element("svg", { width: 10, height: 10 }), { dpi: 0 }), RangeError)
+  const sheet = element("svg", { width: 10, height: 10 })
+  await assert.rejects(exportPNG(sheet, { width: 1.5 }), RangeError)
+  // @ts-expect-error JavaScript callers can supply conflicting options.
+  await assert.rejects(exportPNG(sheet, { dpi: 96, height: 10 }), RangeError)
   const input = "pacman.tsx"
   assert.equal(run("render", input, "--format=png").status, 2)
   assert.equal(run("render", input, "--output=file.svg", "--format=png").status, 2)
@@ -77,6 +81,10 @@ test("The host encoder writes reproducible PNGs for drawings, run and Matrix Pro
   assert.deepEqual(
     dimensions(Buffer.from(await exportPNG(element("svg", { width: "1in", height: "36pt" }), { dpi: 144 }))),
     [144, 72],
+  )
+  assert.deepEqual(
+    dimensions(Buffer.from(await exportPNG(element("svg", { width: "1in", height: "36pt" }), { width: 73 }))),
+    [73, 37],
   )
   mkdirSync(join(cwd, "out.svg"))
   write(

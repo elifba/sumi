@@ -5,29 +5,47 @@ export class BackendUnavailable extends Error {
   readonly code = "backend-unavailable"
 }
 
+type Resolution =
+  | { dpi?: number; width?: never; height?: never }
+  | { width: number; height?: never; dpi?: never }
+  | { height: number; width?: never; dpi?: never }
+
+function pixels(length: string | undefined) {
+  const match = length?.match(/^([0-9.]+)(mm|cm|in|pt|px)?$/)
+  if (!match) throw new RangeError("PNG output needs explicit sheet dimensions.")
+  const unit = match[2]
+  return convertUnit(
+    Number(match[1]),
+    unit === "mm" || unit === "cm" || unit === "in" || unit === "pt" ? unit : "px",
+    "px",
+  )
+}
+
 type Rasterize = (svg: string, width: number, height: number) => Promise<Uint8Array>
 export function encoder(rasterize: Rasterize) {
   return async (
     input: Document,
-    { dpi = 96, ...options }: RenderOptions & { dpi?: number } = {},
+    { dpi, width: targetWidth, height: targetHeight, ...options }: RenderOptions & Resolution = {},
   ): Promise<Uint8Array> => {
-    if (!Number.isFinite(dpi) || dpi <= 0) throw new RangeError("Expected positive DPI.")
+    if ([dpi, targetWidth, targetHeight].filter((v) => v !== undefined).length > 1)
+      throw new RangeError("Choose DPI, width or height.")
+    if (dpi !== undefined && (!Number.isFinite(dpi) || dpi <= 0)) throw new RangeError("Expected positive DPI.")
+    for (const size of [targetWidth, targetHeight]) {
+      if (size !== undefined && (!Number.isSafeInteger(size) || size <= 0))
+        throw new RangeError("Expected a positive pixel count.")
+    }
     const { svg, root } = renderSVG(input, options)
-    function pixels(length: string | undefined) {
-      const match = length?.match(/^([0-9.]+)(mm|cm|in|pt|px)?$/)
-      if (!match) throw new RangeError("PNG output needs explicit sheet dimensions.")
-      const unit = match[2]
-      const pixelsAt96 = convertUnit(
-        Number(match[1]),
-        unit === "mm" || unit === "cm" || unit === "in" || unit === "pt" ? unit : "px",
-        "px",
-      )
-      const count = pixelsAt96 * (dpi / 96)
+    const w = pixels(root.attrs.width)
+    const h = pixels(root.attrs.height)
+    const factor =
+      targetWidth !== undefined ? targetWidth / w : targetHeight !== undefined ? targetHeight / h : (dpi ?? 96) / 96
+    function scaled(length: number) {
+      const count = length * factor
       // Unit conversion can put an exact pixel boundary a few ulps above the integer.
       return Math.ceil(count - 4 * Number.EPSILON * count)
     }
-    const width = pixels(root.attrs.width),
-      height = pixels(root.attrs.height)
+    const width = targetWidth ?? scaled(w)
+    const height = targetHeight ?? scaled(h)
     if (!(width > 0 && height > 0) || width * height > 64 * 1024 * 1024)
       throw new RangeError("PNG dimensions exceed the supported range.")
     const bytes = await rasterize(svg, width, height)
