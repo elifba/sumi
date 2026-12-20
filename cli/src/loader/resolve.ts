@@ -43,7 +43,7 @@ export function source(path: string, files: Sources): string {
 }
 
 function resolve(path: string): string {
-  if (!/\.(?:tsx?|m?js|json)$/i.test(path)) throw new Failure("invalid-input", `Unsupported local import ${path}.`)
+  if (!/\.(?:svgx|tsx?|m?js|json)$/i.test(path)) throw new Failure("invalid-input", `Unsupported local import ${path}.`)
   if (!path.endsWith(".js") || existsSync(path)) return path
   const stem = path.slice(0, -3)
   const ts = stem + ".ts"
@@ -55,7 +55,7 @@ function resolve(path: string): string {
 
 export async function load(input: string, files: Sources, root?: string): Promise<unknown> {
   const extension = extname(input).toLowerCase()
-  if (input === "-" || (extension && ![".ts", ".tsx", ".js", ".mjs"].includes(extension)))
+  if (input === "-" || (extension && ![".svgx", ".ts", ".tsx", ".js", ".mjs"].includes(extension)))
     throw new Failure("invalid-input", "Expected a Drawing module.")
   try {
     const entry = realpathSync(input)
@@ -64,8 +64,8 @@ export async function load(input: string, files: Sources, root?: string): Promis
       roots.set(entry, root)
     }
     if (/\.(svg|json)$/i.test(entry)) throw new Failure("invalid-input", "Expected a Drawing module.")
-    if (!extension && !/^#![^\r\n]*\bsumi\b/.test(source(entry, files)))
-      throw new Failure("invalid-input", "Expected a Sumi shebang.")
+    if (!extension && !/^#![^\r\n]*\bsvgx\b/.test(source(entry, files)))
+      throw new Failure("invalid-input", "Expected an svgx shebang.")
     const loader = process.versions.bun ? await import("./bun.js") : await import("./node.js")
     const definition = await loader.drawing(entry, files)
     for (const [file, digest] of files) digests.set(file, digest)

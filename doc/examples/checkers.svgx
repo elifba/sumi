@@ -34,13 +34,11 @@ function pieces(row: number) {
   )
 }
 
-export default (
-  <SVG size={size} unit="px">
-    <rect width={size} height={size} fill="#d1bfa7" stroke="#6a3f2b" />
-    <rect x={margin} y={margin} width={board} height={board} fill="#6a3f2b" stroke="#6a3f2b" stroke-width={35} />
-    <Repeat nx={count} ny={count}>
-      {cell}
-    </Repeat>
-    {[0, 1, 6, 7].map(pieces)}
-  </SVG>
-)
+<SVG size={size} unit="px">
+  <rect width={size} height={size} fill="#d1bfa7" stroke="#6a3f2b" />
+  <rect x={margin} y={margin} width={board} height={board} fill="#6a3f2b" stroke="#6a3f2b" stroke-width={35} />
+  <Repeat nx={count} ny={count}>
+    {cell}
+  </Repeat>
+  {[0, 1, 6, 7].map(pieces)}
+</SVG>

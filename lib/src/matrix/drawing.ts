@@ -45,7 +45,7 @@ export function drawing<S extends Schema>({
   render,
 }: Definition<S>): Drawing<S> {
   for (const block of Object.values(profiles)) validateProfile(block)
-  return define(params, {}, checks, profiles, "mm", (values, _, tools, profile) =>
+  return define<S, Appearance>(params, {}, checks, profiles, "mm", (values, _, tools, profile) =>
     withStyles(render(values, tools), style, profile === undefined ? undefined : profiles[profile]),
   )
 }

@@ -35,7 +35,7 @@ test("Proof keeps the clean Matrix selection and hashes the printed appearance s
     "--proof",
   ]
   assert.equal(JSON.parse(run(...single).stdout).svg, item.svg)
-  assert.equal(run("run", matrix, "--proof").status, 2)
+  assert.equal(run("svgx", matrix, "--proof").status, 2)
 })
 
 test("Proof maps asymmetric trim and bleed in all Canvas units without moving artwork", (t) => {

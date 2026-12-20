@@ -98,6 +98,7 @@ Bun.plugin({
       if (ext === ".js" || ext === ".mjs") return { loader: "js", contents: code }
       if (ext === ".json") return { loader: "json", contents: code }
       if (ext === ".tsx") return tsx(code)
+      if (ext === ".svgx") return tsx(script(code))
     })
   },
 })

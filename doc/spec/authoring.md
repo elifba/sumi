@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Drawing authoring
@@ -9,26 +9,24 @@ updated: 2026-12-20
 Use the [Prelude](drawing.md#prelude) in Drawing files. See [Matrix](matrix.md#parametric-drawing-contract) for
 variation and [CLI](cli.md#invocation-and-input-kinds) for running files.
 
-The [examples](../examples) use the Prelude. Run `sumi run doc/examples/fan.tsx` to print SVG. Use
-`sumi run doc/examples/copperplate.tsx --set slant=60 --style ink=navy --precision 6` to change the guide angle and
-frame color. Use six decimal places when comparing with the Onyx showcase.
+The [examples](../examples) use the Prelude. Run `svgx doc/examples/fan.svgx` to print SVG. Use
+`svgx doc/examples/copperplate.svgx --set slant=60 --style ink=navy --precision 6` to change the guide angle and frame
+color. Use six decimal places when comparing with the Onyx showcase.
 
 ## One SVG root
 
 Start with a static document. Use ordinary SVG attributes on its children.
 
-```tsx
-export default (
-  <SVG size={100} origin="center">
-    <circle r={40} />
-  </SVG>
-)
+```svgx
+<SVG size={100} origin="center">
+  <circle r={40} />
+</SVG>
 ```
 
 The function form `SVG({ size: 100, origin: "center" }, () => <circle r={40} />)` produces the same document. The body
 returns the children. `SVG` creates the root once. To make the radius editable, declare it in `params`.
 
-```tsx
+```svgx
 const circle = SVG(
   {
     size: 100,
@@ -40,7 +38,7 @@ const circle = SVG(
   (p, s) => <circle r={p.radius} fill={s.ink} />,
 )
 
-export default circle
+circle
 ```
 
 With `params`, the call returns an immutable, callable `Drawing`. Read its `params`, `profiles`, and `checks` without
@@ -132,8 +130,8 @@ Profile, saved Variant overrides, then explicit edits in that order. A direct ca
 
 When the field names match [Style properties](drawing.md#typed-style-and-hoisting), pass `s` directly as a rule.
 
-```tsx
-export default SVG(
+```svgx
+SVG(
   {
     size: 20,
     params: { side: mm(15, [1, 19]) },
@@ -162,7 +160,7 @@ needed. Use a local function for differences between shapes. For example, Fan ca
 For independent lines with common attributes, give `Path` either one `line` or a list of `lines`. Copperplate can draw
 each set of guides in one call.
 
-```tsx
+```svgx
 <Layer id="Squares">
   <Path lines={grid.minor.horizontal} class="rule minor horizontal" />
   <Path lines={grid.minor.vertical} class="rule minor vertical" />
@@ -177,7 +175,7 @@ shared `id` on the list form. Use individual `Path` calls when each line needs a
 Use `Tile` when several placements refer to one definition. In Meter, the first seven columns are lit. Use the same
 pitch for the placements and the total span.
 
-```tsx
+```svgx
 const count = 10
 const lit = 7
 const width = 10
@@ -185,14 +183,12 @@ const margin = 5
 const pitch = width + 2
 const span = width + (count - 1) * pitch + 2 * margin
 
-export default (
-  <SVG size={[span, 30]} unit="px">
-    <rect x={2} y={2} width={span - 4} height={26} rx={4} fill="none" stroke="#666" />
-    <Tile.X def="led" n={count} x={margin} d={pitch} fill-opacity={({ col }) => (col <= lit ? 1 : 0.3)}>
-      <rect y={5} width={width} height={20} rx={3} fill="green" />
-    </Tile.X>
-  </SVG>
-)
+<SVG size={[span, 30]} unit="px">
+  <rect x={2} y={2} width={span - 4} height={26} rx={4} fill="none" stroke="#666" />
+  <Tile.X def="led" n={count} x={margin} d={pitch} fill-opacity={({ col }) => (col <= lit ? 1 : 0.3)}>
+    <rect y={5} width={width} height={20} rx={3} fill="green" />
+  </Tile.X>
+</SVG>
 ```
 
 Supply either `def` with children or `href` to an existing definition. Emit an inline definition once in `defs`. Keep
@@ -216,7 +212,7 @@ it once to the group changes the edge of the hole.
 For a pivot away from the sheet center, translate the group once. In Fan, each blade rotates about its own local origin.
 The pin shares that origin.
 
-```tsx
+```svgx
 const opacities = [0.25, 0.42, 0.6, 0.78, 1]
 const middle = (opacities.length - 1) / 2
 const spread = 20
@@ -226,14 +222,12 @@ function blade(opacity: number, index: number) {
   return <rect x={-16} y={-78} width={32} height={84} rx={6} fill-opacity={opacity} transform={Rotate(angle)} />
 }
 
-export default (
-  <SVG size={[160, 120]} unit="px" fill="purple" stroke="white" stroke-width={1.5}>
-    <g transform={Translate(80, 96)}>
-      {opacities.map(blade)}
-      <circle r={4} fill="white" stroke="none" />
-    </g>
-  </SVG>
-)
+<SVG size={[160, 120]} unit="px" fill="purple" stroke="white" stroke-width={1.5}>
+  <g transform={Translate(80, 96)}>
+    {opacities.map(blade)}
+    <circle r={4} fill="white" stroke="none" />
+  </g>
+</SVG>
 ```
 
 Use `place.X(point, dx)` and `place.Y(point, dy)` for signed offsets. Points from Sumi also support `center.left(20)`,
@@ -251,22 +245,80 @@ strings remain valid.
 
 ## Entry files
 
-Use `export default` in a `.tsx` Drawing. Keep shared modules and Matrix files on the standard module path. In an
-[extensionless Sumi script](cli.md#invocation-and-input-kinds), an explicit default export takes precedence. Otherwise
-the last top-level expression supplies the Drawing.
+Use `.svgx` for a Drawing or a shared Component. The file contains executable TypeScript with JSX. The loader supplies
+the [Prelude](drawing.md#prelude) and uses the last top-level expression as the default export. An explicit default
+export takes precedence. A module with only named exports can supply Components to other files.
 
-```tsx
-#!/usr/bin/env -S sumi run
-<SVG size={100} origin="center">
-  <circle r={40} />
+In `dots.svgx`, define a Component.
+
+```svgx
+export function Dots() {
+  return (
+    <Repeat.X n={3} d={20}>
+      <circle r={4} />
+    </Repeat.X>
+  )
+}
+```
+
+In `row.svgx`, import the Component by its exact file name.
+
+```svgx
+import { Dots } from "./dots.svgx"
+
+<SVG size={60} origin={[-10, -30]}>
+  <Dots />
 </SVG>
 ```
 
-After a declaration such as `const radius = 40`, a leading `<` can continue the preceding expression. A blank line does
-not end it. Use `export default <SVG ...>` or end the script with a call such as
-`SVG({ size: 100, origin: "center" }, () => <circle r={radius} />)`.
+Run `svgx row.svgx` to print the SVG or `svgx row.svgx --save` to create `row.svg`. The loader evaluates the final
+expression once. A final JSX element or fragment can start on a new line after a declaration. The loader separates the
+expression if TypeScript would otherwise reject the boundary. Put each declaration on its own line.
 
-Apply this rule only to the entry file, consistently across Drawing commands. Identify the final expression in the TSX
-syntax tree before the compiler can discard unused JSX. Evaluate it once and preserve source positions and fingerprints.
-Keep Prelude resolution and local shadowing identical to typed modules. Reserve `.sumi` for future consideration. `run`
-writes SVG to stdout unless `--save` or `--output` selects a file. `render` keeps its machine output.
+Use `export default` in standard `.tsx` files. For an executable file without an extension, start with
+`#!/usr/bin/env svgx`. See [the CLI](cli.md#svgx) for output options. Only run code from trusted sources.
+
+## Editor tools
+
+Use [the TypeScript configuration](drawing.md#prelude) in a trusted workspace. Sumi supplies the content mapper for
+TypeScript 7.1 and later. The mapper gives the compiler a virtual TSX module and maps diagnostics back to the original
+file. It does not evaluate the Drawing. The editor must have permission to run the mapper.
+
+Install Oxfmt and Oxlint in the project. The [example project](../examples/tsconfig.json) and the root package scripts
+show the local setup. After `npm run setup` and `npm run build`, use `npm run format`, `npm run format:check`, and
+`npm run lint`. In a consumer project with a standard npm layout, use these commands.
+
+```sh
+node node_modules/@roktas/sumi/cli/tools.js format src
+node node_modules/@roktas/sumi/cli/tools.js format --check src
+node node_modules/@roktas/sumi/cli/tools.js lint src
+```
+
+The tools accept SVGX files or directories. With `--stdin`, supply one file name and send its text to stdin. The
+formatter writes the result to stdout. The formatter uses Oxfmt with a TSX file name and removes the leading semicolon
+on a final JSX expression when the boundary is safe. It preserves explicit imports and exports. Oxlint reads temporary
+TSX files under `.local/tmp`. Diagnostics refer to the original SVGX files.
+
+### Neovim
+
+Use Neovim 0.11 or later with the TSX parser. Load the [Neovim adapter](../../cli/editor/svgx.lua) at startup. Pass the
+absolute path of each trusted project to the returned function. For example, in the Sumi checkout use the following
+configuration with your local path.
+
+```lua
+local root = vim.fn.expand("~/src/sumi")
+local setup = dofile(root .. "/cli/editor/svgx.lua")
+setup(root)
+```
+
+The adapter starts the TypeScript language server for SVGX. Use `:SvgxFormat` or `<leader>cf` for Oxfmt and `:SvgxLint`
+for Oxlint. The adapter runs lint on open and after a save. Set `vim.g.autoformat = false` to turn off formatting on
+save.
+
+### VS Code
+
+Install the [TypeScript 7 extension](https://marketplace.visualstudio.com/items?itemName=typescriptteam.native-preview)
+and enable `js/ts.experimental.useTsgo`. Open a trusted project with the [SVGX extension](../../cli/editor). From this
+checkout, run `code --extensionDevelopmentPath="$PWD/cli/editor" .`. Permit the Sumi content mapper when VS Code
+requests access. The extension selects TypeScript React syntax for SVGX and runs Oxlint on open and save. Use **Format
+Document With** and select **Sumi SVGX** to format the current file.

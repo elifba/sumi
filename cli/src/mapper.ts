@@ -1,0 +1,44 @@
+import { project } from "./loader/script.js"
+
+function respond(method: string, params: { content?: string }) {
+  switch (method) {
+    case "initialize":
+      return { positionEncoding: "utf-16", diagnosticSource: "svgx" }
+    case "openProject":
+      return {}
+    case "closeProject":
+      return null
+    case "transform": {
+      const text = params.content
+      if (typeof text !== "string") throw new Error("Missing SVGX source.")
+      try {
+        return { extension: ".tsx", ...project(text) }
+      } catch (error) {
+        // Let TypeScript diagnose incomplete input while the author types.
+        if (!(error instanceof SyntaxError)) throw error
+        return { extension: ".tsx", text, mappings: [[0, text.length, 0, text.length, 0]] }
+      }
+    }
+    default:
+      throw new Error("Unknown mapper method.")
+  }
+}
+
+// TypeScript frames JSON-RPC messages by byte length, even for UTF-16 mappings.
+let pending = Buffer.alloc(0)
+for await (const chunk of process.stdin) {
+  pending = Buffer.concat([pending, chunk])
+  while (pending.length) {
+    const split = pending.indexOf("\r\n\r\n")
+    if (split < 0) break
+    const length = Number(/Content-Length: (\d+)/i.exec(pending.toString("ascii", 0, split))?.[1])
+    if (!Number.isSafeInteger(length)) throw new Error("Invalid Content-Length.")
+    const end = split + 4 + length
+    if (pending.length < end) break
+    const { id, method, params } = JSON.parse(pending.toString("utf8", split + 4, end))
+    pending = pending.subarray(end)
+    if (id === undefined) continue
+    const message = JSON.stringify({ jsonrpc: "2.0", id, result: respond(method, params) })
+    process.stdout.write("Content-Length: " + Buffer.byteLength(message) + "\r\n\r\n" + message)
+  }
+}

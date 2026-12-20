@@ -2,7 +2,13 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "rootDir": ".",
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["*.tsx", "../../.local/var/js/build/lib/prelude.d.ts"]
+  "include": ["*.svgx", "../../.local/var/js/build/lib/prelude.d.ts"],
+  "contentMappers": [
+    {
+      "package": "../.."
+    }
+  ]
 }

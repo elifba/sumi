@@ -1,6 +1,6 @@
-import { params, rules, Squares } from "./squared.js"
+import { params, rules, Squares } from "./squared.svgx"
 
-export default SVG(
+SVG(
   {
     prolog: <XMLDecl standalone="no" />,
     params: { ...params, slant: deg(55, [45, 65]) },

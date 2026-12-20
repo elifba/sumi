@@ -15,7 +15,7 @@ Read [the Sumi specification](doc/spec.md), [the dictionary](DICT.md), and the c
 | TSX runtime, `VNode`, IDs, W3C SVG vocabulary and `PreRender`, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` | [Drawing specification](doc/spec/drawing.md)   |
 | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant`, `Matrix`, `Axis`, and `Rule`                                                             | [Matrix specification](doc/spec/matrix.md)     |
 | `Scene`, `Policy`, `Check`, `Finding`, `Lock`, `SemanticDiff`, `<Handle />`, and wire packets                                                             | [Protocol specification](doc/spec/protocol.md) |
-| CLI commands, `run` shebang mode, flags, JSON/JSONL output, exit codes, file writes, loaders, and MCP                                                     | [CLI specification](doc/spec/cli.md)           |
+| CLI commands, `svgx` shebang mode, flags, JSON/JSONL output, exit codes, file writes, loaders, and MCP                                                    | [CLI specification](doc/spec/cli.md)           |
 | Phased milestones, validation benchmarks, and open tasks                                                                                                  | `.local/doc/plan.md` (when available)          |
 
 Use canonical terms from `DICT.md` across code, CLI flags, schemas, and docs. Reject avoided synonyms (`template`,
@@ -27,16 +27,16 @@ links and anchors resolve.
 
 Load only the skills whose guidance applies to the active task.
 
-| Skill            | When to load                                                                             |
-| ---------------- | ---------------------------------------------------------------------------------------- |
-| `ts`             | Before writing or revising TypeScript or TSX code, JSX runtime types, or `tsconfig.json` |
-| `testing`        | Before writing or revising tests, choosing test seams, or designing benchmark coverage   |
-| `naming`         | Before creating, renaming, or proposing durable names, paths, CLI flags, or schema keys  |
-| `lfhs`           | Before placing, configuring, or cleaning ignored project-local paths under `.local/`     |
-| `playwright-cli` | When automating browser checks or inspecting `@roktas/sumi/dom` mounts                   |
-| `simple-english` | When writing or revising specifications, `README.md`, `AGENTS.md`, or CLI diagnostics    |
-| `bash`           | When writing or revising reusable shell scripts                                          |
-| `mint`           | Only when the user explicitly requests a repository history reset                        |
+| Skill            | When to load                                                                                   |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| `ts`             | Before writing or revising SVGX, TypeScript or TSX code, JSX runtime types, or `tsconfig.json` |
+| `testing`        | Before writing or revising tests, choosing test seams, or designing benchmark coverage         |
+| `naming`         | Before creating, renaming, or proposing durable names, paths, CLI flags, or schema keys        |
+| `lfhs`           | Before placing, configuring, or cleaning ignored project-local paths under `.local/`           |
+| `playwright-cli` | When automating browser checks or inspecting `@roktas/sumi/dom` mounts                         |
+| `simple-english` | When writing or revising specifications, `README.md`, `AGENTS.md`, or CLI diagnostics          |
+| `bash`           | When writing or revising reusable shell scripts                                                |
+| `mint`           | Only when the user explicitly requests a repository history reset                              |
 
 UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `good-css`, `modern-css`,
 `modern-web-guidance`) belong to `../iris`. The `ruby` skill is not needed for read-only inspection of `../onyx` or
@@ -96,27 +96,27 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 - Keep the geometry and style split honest. Values that enter coordinate math belong in `Params` (affecting
   `geometryHash`) and bind geometry-dependent stroke weights with `geometric(...)`, while appearance-only values belong
   in `Style` or `Profile` (affecting only `styleHash`).
-- Treat TSX `Drawing`, `Matrix`, and file `Policy` modules as host-authorized executable code. Keep all external SVG
-  inputs ingested through `Derender` strictly on the untrusted data path under W3C SVG2 secure static mode without
-  `eval`.
+- Treat SVGX and TSX `Drawing`, `Matrix`, and file `Policy` modules as host-authorized executable code. Keep all
+  external SVG inputs ingested through `Derender` strictly on the untrusted data path under W3C SVG2 secure static mode
+  without `eval`.
 - Decode every versioned public payload (`sumi.variant/1`, `sumi.variant/2`, `sumi.scene/1`, `sumi.diff/1`,
   `sumi.feedback/1`, `sumi.overlay/1`, `sumi.attention/1`) through `core`'s shared strict runtime JSON `codec`
   (`core/codec.ts`, with each producer module owning its schema while `@roktas/sumi/wire` re-exports all six decoders
   for thin clients), rejecting unknown keys, nonfinite numbers, and unsupported `schemaVersion` values.
 - Reserve CLI stdout for deterministic JSON or `--jsonl` output on the five machine verbs (`render`, `inspect`,
-  `verify`, `diff`, `derender`), raw formatted SVG on `run` (empty with `--output` or `--save`), and JSON-RPC frames on
-  `mcp`. Send human diagnostics to stderr. Write files only when `--output` or `run --save` is given, keep a no-clobber
-  default (`--overwrite` for existing non-source files), and never mutate `.tsx` source files in place (including during
-  `verify --fix`).
+  `verify`, `diff`, `derender`), raw formatted SVG on `svgx` (empty with `--output` or `--save`), and JSON-RPC frames on
+  `mcp`. Send human diagnostics to stderr. Write files only when `--output` or `svgx --save` is given, keep a no-clobber
+  default (`--overwrite` for existing non-source files), and never mutate `.svgx` or `.tsx` source files in place
+  (including during `verify --fix`).
 
 ## Toolchain and verification
 
-Target Node 26+ ESM and TypeScript 7 strict mode with `"jsx": "react-jsx"`, `"jsxImportSource": "@roktas/sumi"`, and
+Target Node 26+ ESM and TypeScript 7.1+ strict mode with `"jsx": "react-jsx"`, `"jsxImportSource": "@roktas/sumi"`, and
 erasable TypeScript syntax. Keep emitted `.d.ts` declarations compatible with both TypeScript 7 and TypeScript 6
 consumers. In the Phase 1 packed consumer check, type-check the unpacked `@roktas/sumi` `.d.ts` surface under both
 TypeScript 7 and TypeScript 6 in an isolated consumer directory so `../iris` (`svelte-check`) consumes `@roktas/sumi/*`
-exports cleanly without replacing the project compiler. Use `oxfmt` for formatting (including Markdown) and `oxlint` for
-linting. Do not add competing formatters or linters.
+exports cleanly without replacing the project compiler. Use the package format and lint scripts to include SVGX modules.
+Use `oxfmt` for formatting (including Markdown) and `oxlint` for linting. Do not add competing formatters or linters.
 
 Run headless unit and integration suites with `node --test`. Run `@roktas/sumi/dom`, `needs-dom`, and multi-mount
 isolation tests (Shadow DOM or `<iframe>`) in Playwright. Build standalone CLI releases with

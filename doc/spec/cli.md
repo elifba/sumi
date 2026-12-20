@@ -1,12 +1,12 @@
 ---
 state: active
 created: 2026-12-17
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # CLI specification
 
-This document specifies the `sumi` command-line executable (`cli/`), the `run` script runner, and the stateless stdio
+This document specifies the `sumi` command-line executable (`cli/`), the `svgx` script runner, and the stateless stdio
 MCP adapter (`mcp`). Top-level boundaries and naming live in the [Sumi specification](../spec.md). Core SVG rules live
 in the [Drawing specification](drawing.md). Variation models live in the [Matrix specification](matrix.md). Measurement,
 verification, `Lock`, `SemanticDiff`, and wire payloads live in the [Protocol specification](protocol.md). See
@@ -32,16 +32,16 @@ no underscores, and no short single-letter aliases such as `-h`, `-v`, or `-o`.
 | `sumi verify INPUT`           | `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--output`, `--overwrite`, `--jsonl` | JSON report with effective checks, `findings`, optional `relaxedFrom`, and optional `variant`      |
 | `sumi diff INPUT_A [INPUT_B]` | `--baseline`, `--sequence`, `--lock`, `--output`, `--overwrite`, `--jsonl`                                                                              | JSON wrapping `SemanticDiff` (`sumi.diff/1`)                                                       |
 | `sumi derender INPUT`         | `--target`, `--keep`, `--output`, `--overwrite`                                                                                                         | JSON with inline `tsx` (when `--output` is absent) or `output`                                     |
-| `sumi run INPUT`              | `--save`, `--output`, `--overwrite`, `--format`, `--variant`, `--set`, `--style`, `--profile`, `--precision`                                            | Raw formatted SVG bytes, or empty stdout with `--save` or `--output`                               |
+| `svgx INPUT`                  | `--save`, `--output`, `--overwrite`, `--format`, `--variant`, `--set`, `--style`, `--profile`, `--precision`                                            | Raw formatted SVG bytes, or empty stdout with `--save` or `--output`                               |
 | `sumi mcp`                    | None                                                                                                                                                    | Stateless JSON-RPC 2.0 MCP frames over stdio                                                       |
 | `sumi --help`                 | None                                                                                                                                                    | Plain-text usage summary                                                                           |
 | `sumi COMMAND --help`         | None                                                                                                                                                    | Plain-text usage summary for one command                                                           |
 | `sumi --version`              | None                                                                                                                                                    | JSON with `version`, `runtime`, `contracts`, and `dependencies`                                    |
 
-The first five commands (`render`, `inspect`, `verify`, `diff`, `derender`) form the machine and MCP surface. `run` is
+The first five commands (`render`, `inspect`, `verify`, `diff`, `derender`) form the machine and MCP surface. `svgx` is
 the raw-output and shebang command and does not appear in MCP. `mcp` is the stdio transport adapter.
 
-On `render`, `inspect`, `verify`, and `run`, you can omit the positional `INPUT` and pass `--variant FILE.json` to load
+On `render`, `inspect`, `verify`, and `svgx`, you can omit the positional `INPUT` and pass `--variant FILE.json` to load
 a saved `Variant`. `sumi --help` and `sumi COMMAND --help` reject extra arguments, write plain text to stdout, and exit
 with code `0`. `sumi --version` rejects extra arguments, spawns no subprocesses, and prints static JSON containing
 `version`, `runtime` (`node` or `bun`), `contracts` (schema versions for all supported `sumi.*/1` payloads, including
@@ -64,23 +64,21 @@ The CLI dispatches input kinds by these explicit rules:
 
 1. `.svg` (case-insensitive): Always route to the untrusted `Derender` path under W3C SVG2 secure static mode
    (`reopened-svg` stage), regardless of file content. Accept `.svg` on `inspect`, `verify`, `diff`, and `derender`.
-   Reject `.svg` on `render` and `run` with exit code `2`. Reject `--set`, `--style`, `--profile`, `--variant`,
+   Reject `.svg` on `render` and `svgx` with exit code `2`. Reject `--set`, `--style`, `--profile`, `--variant`,
    `--matrix`, `--proof`, and `--fix` on `.svg` inputs with exit code `2`.
 2. `.json` (case-insensitive): Decode through `core`'s strict JSON `codec` using `schemaVersion` without executing code.
    Accept `sumi.variant/1` and `sumi.variant/2` (`Variant`) where a `Variant` is permitted (as `INPUT`,
    `--variant FILE.json`, or `--baseline`). Accept `sumi.baseline/1` and bare `sumi.scene/1` (`SceneSnapshot`) on
    `--baseline` only. Accept `sumi.checks/1` on `--checks` only. Reject misplaced record kinds, unknown JSON shapes,
    unknown keys, or unsupported `schemaVersion` values with exit code `2`.
-3. `.ts`, `.tsx`, `.js`, and `.mjs` (case-insensitive): Load as host-authorized executable code. Distinguish a `Drawing`
-   ([static document](drawing.md#tsx-runtime-and-vnode-tree) or `SVG(...)`) from a `Matrix` (`matrix(...)`) by its
-   runtime descriptor. Never infer a `Matrix` cell or module kind from a filename suffix.
-4. Extensionless files with a Sumi shebang: If an extensionless file starts with a first line matching `^#!.*\bsumi\b`,
-   load it as host-authorized TSX with the hashbang line handled under standard ECMAScript syntax. This enables
-   executable extensionless scripts across `run`, `render`, `inspect`, `verify`, and `diff`. Reject extensionless files
-   without a matching first line with exit code `2`. External tools such as `tsc`, `tsgo`, `oxfmt`, `oxlint`, language
-   servers, and typed ESM `import` statements require `.tsx` or `.ts` extensions, so keep shared modules, imported
-   components, and `Matrix` files with explicit extensions. When you format an extensionless script with `oxfmt`, pass
-   `--stdin-filepath`.
+3. `.svgx`, `.ts`, `.tsx`, `.js`, and `.mjs` (case-insensitive): Load as host-authorized executable code. Distinguish a
+   `Drawing` ([static document](drawing.md#tsx-runtime-and-vnode-tree) or `SVG(...)`) from a `Matrix` (`matrix(...)`) by
+   its runtime descriptor. Never infer a `Matrix` cell or module kind from a filename suffix.
+4. Extensionless files with an `svgx` shebang: If an extensionless file starts with a first line matching
+   `^#!.*\bsvgx\b`, load it as host-authorized TSX with the hashbang line handled under standard ECMAScript syntax. This
+   enables executable extensionless scripts across `svgx`, `render`, `inspect`, `verify`, and `diff`. Reject
+   extensionless files without a matching first line with exit code `2`. Use an explicit extension for imported modules.
+   See [Entry files](authoring.md#entry-files) for SVGX imports, implicit default exports, and type checks.
 
 Resolve CLI file paths relative to the current working directory. Inside a saved `Variant`, resolve its referenced
 `drawing` or `matrix` path relative to the `Variant` file per
@@ -97,7 +95,8 @@ stores the source path only inside `provenance`. Rebasing a path must preserve i
 
 ### Shared selection and override flags
 
-For `render`, `inspect`, `verify`, and `run`, determine the scope in two steps. All selection errors exit with code `2`.
+For `render`, `inspect`, `verify`, and `svgx`, determine the scope in two steps. All selection errors exit with code
+`2`.
 
 1. Before loading modules, reject conflicting flags (`invalid-flag`). These include `--variant` with `--matrix`, either
    selector on `inspect INPUT matrix`, and `--output` with `verify --matrix --fix`. A positional saved `Variant` already
@@ -108,7 +107,7 @@ For `render`, `inspect`, `verify`, and `run`, determine the scope in two steps. 
 2. After loading a source module, use its descriptor to validate the selection before rendering (`invalid-input`). A
    `Drawing` accepts neither selector. The metadata query `inspect INPUT matrix` requires a `Matrix` and selects no
    cells. For all other queries and commands in this group, a `Matrix` requires `--variant ID` for one cell or
-   `--matrix` for all cells. `run` accepts only one document.
+   `--matrix` for all cells. `svgx` accepts only one document.
 
 Decode `--set k=v` against the target `Param` schema, including JSON for custom `Paper` objects. Reject duplicate keys,
 unknown Params or Profiles, and invalid values with exit code `2`. On `--matrix`, each override must be valid for every
@@ -142,7 +141,7 @@ absent, return exit code `6` with code `backend-unavailable`.
 for a new render).
 
 For SVG, use the [`exportSVG` result](drawing.md#svg-formatting) unchanged. For the same resolved document and
-precision, the decoded `svg` string, the SVG file, and the raw SVG from `run` have identical UTF-8 bytes, including the
+precision, the decoded `svg` string, the SVG file, and the raw SVG from `svgx` have identical UTF-8 bytes, including the
 final newline.
 
 For a complete render, include `complete: true` and `provenance` in stdout JSON. Without `--output`, include inline
@@ -316,8 +315,8 @@ For `verify INPUT --matrix --fix`, read the repaired cells from stdout JSON or J
 original `variantId`. Only cells whose effective inputs changed after a successful combined proof carry `patched: true`
 and a `variant` relative to the working directory. This includes every cell affected by a shared Param change. All other
 cells carry `patched: false` and omit `variant`. If all required Checks can run on one cell, use
-`verify INPUT --variant ID --fix --output FILE.json` to save its repair. `verify` never modifies `.tsx` source files in
-place.
+`verify INPUT --variant ID --fix --output FILE.json` to save its repair. `verify` never modifies `.svgx` or `.tsx`
+source files in place.
 
 When a cell fails, `verify --matrix` includes `summary.byAxis` in JSON and the same `byAxis` list in the JSON Lines
 summary. Group completed cells by each original Axis value in expansion order. Each group with a failure reports `axis`,
@@ -356,8 +355,8 @@ execution stays strictly inside `cli/` and never enters `lib/`. To resolve `git:
    index, or `.git/worktrees` (for example with `git read-tree` using a temporary `GIT_INDEX_FILE` followed by
    `git checkout-index`, avoiding `git archive` so `export-ignore` cannot omit files). Remove the temporary directory on
    exit or cancellation.
-5. Load `.svg` baselines through `Derender` with no code execution. Load `.ts`, `.tsx`, `.js`, `.mjs`, and shebang
-   baselines as host-authorized code strictly inside the temporary commit root. Resolve `@roktas/sumi` and
+5. Load `.svg` baselines through `Derender` with no code execution. Load `.svgx`, `.ts`, `.tsx`, `.js`, `.mjs`, and
+   shebang baselines as host-authorized code strictly inside the temporary commit root. Resolve `@roktas/sumi` and
    `@roktas/sumi/*` through the CLI loader, and reject any relative import or symlink that escapes the temporary root. A
    missing historical import fails with exit code `2` (`module-load-error`) and never falls back to the working tree.
    For a `Matrix` with `--variant ID`, select `ID` at that commit. For a saved `Variant` as the current input, replay it
@@ -381,16 +380,16 @@ unused auto-generated Inkscape IDs. Reject any `--keep` value other than `ids` w
 Use the [`decompile` result](drawing.md#derender) unchanged. Without `--output`, include it as `tsx` in stdout JSON.
 With `--output`, write the same UTF-8 bytes to the file, omit `tsx`, and report `output` and `bytes`.
 
-### `run`
+### `svgx`
 
-`run` renders one document (`Drawing`, saved `Variant`, or `Matrix` with `--variant ID`) for terminal pipelines and
-shebang scripts. It loads the exact same side-effect-free `export default` module as `render`, with no separate DSL, no
-global scope injection, and no source-level disk write.
+`svgx` renders one document (`Drawing`, saved `Variant`, or `Matrix` with `--variant ID`) for terminal pipelines and
+shebang scripts. It uses the same loader as `sumi render`. Run `svgx --help` for usage and `svgx --version` for the
+package version.
 
-Use the [render](#render) format and precision rules. By default, `run` writes canonical formatted SVG bytes directly to
-stdout with no JSON envelope.
+Use the [render](#render) format and precision rules. By default, `svgx` writes canonical formatted SVG bytes directly
+to stdout with no JSON envelope.
 
-`--save` writes `<stem>.<ext>` beside the input file (`srv/copperplate.tsx` writes `srv/copperplate.svg`, and
+`--save` writes `<stem>.<ext>` beside the input file (`srv/copperplate.svgx` writes `srv/copperplate.svg`, and
 extensionless `srv/copperplate` writes `srv/copperplate.svg`, where `<ext>` matches `--format`). Accept `--save` only
 for a single `Drawing` input. Reject `--save` on `Matrix` or `Variant` inputs, and reject `--save` combined with
 `--output`, with exit code `2`.
@@ -403,12 +402,12 @@ Reject `--matrix`, `--jsonl`, `--proof`, `--crop`, `--policy`, `--checks`, `--lo
 
 On validation, operational, or cancellation failures (exit codes `2`, `6`, or `130`), stdout stays empty so shell
 redirection such as `./copperplate > out.svg` never writes error text or JSON into the SVG file. Write the human
-diagnostic to stderr. If canonical hashes cannot be certified because a projection is unresolved, `run` still emits the
+diagnostic to stderr. If canonical hashes cannot be certified because a projection is unresolved, `svgx` still emits the
 rendered artifact (to stdout, `--output`, or `--save`), writes the `incomplete-render` diagnostic to stderr, and exits
 with code `3`.
 
-Use `#!/usr/bin/env -S sumi run` to write SVG to stdout, or `#!/usr/bin/env -S sumi run --save` to write `<stem>.svg`
-beside the script.
+Use `#!/usr/bin/env svgx` to write SVG to stdout, or `#!/usr/bin/env -S svgx --save` to write `<stem>.svg` beside the
+script.
 
 ### `mcp`
 
@@ -501,7 +500,7 @@ Browser-only DOM enrichment runs in Playwright or `iris`. `inspect` can report u
 
 ## File writes and batch safety
 
-Machine commands write files only when `--output` is given. `run` writes files only when `--output` or `--save` is
+Machine commands write files only when `--output` is given. `svgx` writes files only when `--output` or `--save` is
 given. Reject `--overwrite` without either destination (`invalid-flag`). Apply the installation rules only when the
 command has a file to write. A rejected or unnecessary repair leaves an existing destination untouched.
 
@@ -524,8 +523,8 @@ followed by the summary to stdout.
 
 Protect all inputs, including local imports, resources, Variant sources, and files supplied through `--baseline`,
 `--checks`, or `--policy`. Resolve real paths and compare file identities so aliases cannot bypass protection. Never
-replace existing source modules (`.ts`, `.tsx`, `.js`, `.mjs` or a Sumi shebang), even on `derender` with `--overwrite`.
-A protected destination gives exit code `6` (`output-error`).
+replace existing source modules (`.svgx`, `.ts`, `.tsx`, `.js`, `.mjs` or an `svgx` shebang), even on `derender` with
+`--overwrite`. A protected destination gives exit code `6` (`output-error`).
 
 If a non-source destination already exists, fail with exit code `6` (`output-exists`) unless `--overwrite` is set.
 
@@ -554,13 +553,13 @@ validation failure, and `6` only when an output or backend error is the highest-
 
 The `cli/` directory follows the repository single-word naming rule:
 
-- `cli/src/index.ts`: Entrypoint that dispatches each command through lazy dynamic `import()` so `run` and `--version`
-  skip loading unused subsystems such as `derender`, `audit`, `mcp`, or optional encoders.
+- `cli/src/svgx.ts` runs one Drawing and writes raw SVG.
+- `cli/src/index.ts`: Entrypoint that dispatches each command through lazy dynamic `import()` so `--help` and
+  `--version` skip loading unused subsystems such as `derender`, `audit`, `mcp`, or optional encoders.
 - `cli/src/parse.ts`: Strict flag and `inspect` query parser.
 - `cli/src/output.ts`: JSON, JSON Lines, stderr escaping, and atomic file installation.
 - `cli/src/error.ts`: Diagnostic codes and exit-code precedence.
-- `cli/src/command/`: One module per verb (`render.ts`, `inspect.ts`, `verify.ts`, `diff.ts`, `derender.ts`, `run.ts`,
-  `mcp.ts`).
+- `cli/src/command/`: One module per verb (`render.ts`, `inspect.ts`, `verify.ts`, `diff.ts`, `derender.ts`, `mcp.ts`).
 - `cli/src/loader/`: Host loaders and resolution (`node.ts`, `bun.ts`, `resolve.ts`, `git.ts`).
 - `cli/test/`: Integration, JSON Lines, MCP parity, and standalone smoke tests.
 
@@ -575,7 +574,7 @@ match a fresh CLI invocation in geometry, Findings, Provenance, and source finge
 also let a long-lived MCP process reclaim replaced module graphs.
 
 Development and `npm` usage target `Node 26+`. The Node loader uses `module.registerHooks` and `oxc-transform` for user
-`.tsx` compilation and `@roktas/sumi/*` package subpath resolution.
+`.svgx` and `.tsx` compilation and `@roktas/sumi/*` package subpath resolution.
 
 Both loaders apply the [Prelude](drawing.md#prelude) to the TypeScript entry, local TypeScript dependencies, and
 extensionless Sumi scripts. Resolve only unbound value references. Preserve local names and source locations. Keep the
@@ -585,10 +584,10 @@ data, and external SVG data unchanged. The loaders transpile source without runn
 Zero-dependency standalone binaries compile with
 `bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig`. A thin `Bun.plugin` hook resolves
 `@roktas/sumi`, `@roktas/sumi/jsx-runtime`, `@roktas/sumi/jsx-dev-runtime`, and canonical `@roktas/sumi/*` subpaths
-inside user `.tsx` files without `node_modules`. Both loaders must select `@roktas/sumi` as the JSX import source even
-when the input directory has no `tsconfig.json`. Support the
+inside user `.svgx` and `.tsx` files without `node_modules`. Both loaders must select `@roktas/sumi` as the JSX import
+source even when the input directory has no `tsconfig.json`. Support the
 [spread-before-key case](drawing.md#tsx-runtime-and-vnode-tree) on both hosts. Release automation runs an isolated
-`./sumi render` smoke test (plus `run` and `derender` checks) outside any `node_modules` directory.
+`./sumi render` smoke test (plus `svgx` and `derender` checks) outside any `node_modules` directory.
 
 The CLI reads no implicit configuration environment variables. It uses `PATH` only to locate optional `rsvg-convert` and
 `git`. Autoloading of `.env` and `bunfig.toml` stays disabled in compiled binaries.
@@ -598,7 +597,7 @@ settings at runtime. Preserve the library's SVG and TSX strings through JSON, JS
 
 ## MCP stdio adapter
 
-`sumi mcp` exposes exactly five tools: `render`, `inspect`, `verify`, `diff`, and `derender`. It omits `run` and `mcp`.
+`sumi mcp` exposes exactly five tools: `render`, `inspect`, `verify`, `diff`, and `derender`. It omits `svgx` and `mcp`.
 
 The adapter supports the
 [MCP 2025-11-25 lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) and accepts clients

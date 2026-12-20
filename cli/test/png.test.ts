@@ -59,7 +59,7 @@ test("PNG validates the SVG, dimensions and output before invoking a host", asyn
   assert.equal(JSON.parse(pdf.stdout).diagnostics[0].code, "backend-unavailable")
 })
 
-test("The host encoder writes reproducible PNGs for drawings, run and Matrix Proofs", async (t) => {
+test("The host encoder writes reproducible PNGs for drawings, svgx and Matrix Proofs", async (t) => {
   const { error } = spawnSync("rsvg-convert", ["--version"])
   if (error && "code" in error && error.code === "ENOENT") return t.skip("No rsvg-convert on PATH.")
   assert.ifError(error)
@@ -87,11 +87,11 @@ test("The host encoder writes reproducible PNGs for drawings, run and Matrix Pro
   )
   assert.equal(run("render", "solid.tsx", "--output=solid.png").status, 0)
   assert.deepEqual(file("detail.png"), file("solid.png"))
-  const saved = run("run", "pacman.tsx", "--format=png", "--save")
+  const saved = run("svgx", "pacman.tsx", "--format=png", "--save")
   assert.equal(saved.status, 0, saved.stderr)
   assert.equal(saved.stdout, "")
   assert.deepEqual(file("pacman.png"), png)
-  assert.equal(run("run", "pacman.tsx", "--format=png", "--save").status, 6)
+  assert.equal(run("svgx", "pacman.tsx", "--format=png", "--save").status, 6)
   assert.deepEqual(
     dimensions(Buffer.from(await exportPNG(element("svg", { width: "1in", height: "36pt" }), { dpi: 144 }))),
     [144, 72],

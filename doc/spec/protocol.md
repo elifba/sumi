@@ -1,13 +1,13 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Protocol specification
 
 This document specifies the client-agnostic `scene` measurement, `audit` verification, `Lock`, `SemanticDiff`, `matrix`
-`solveHandle`, and `wire` feedback and overlay packets of `sumi`. Command-line syntax, `run`, and MCP live in the
+`solveHandle`, and `wire` feedback and overlay packets of `sumi`. Command-line syntax, `svgx`, and MCP live in the
 [CLI specification](cli.md). Core drawing rules live in the [Drawing specification](drawing.md), and variation models
 live in the [Matrix specification](matrix.md).
 
@@ -723,5 +723,5 @@ A reply supplies context only. Apply requires a separate user action on the curr
 
 ## CLI and MCP surface
 
-The command-line contract, `run` shebang mode, JSON and JSON Lines output, diagnostic codes, exit codes, atomic file
+The command-line contract, `svgx` shebang mode, JSON and JSON Lines output, diagnostic codes, exit codes, atomic file
 writes, runtime loaders, and MCP stdio adapter live in the [CLI specification](cli.md).

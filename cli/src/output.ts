@@ -19,7 +19,7 @@ import { canonical } from "#codec"
 import type { Cell, Finding } from "@roktas/sumi/matrix"
 
 function script(path: string): boolean {
-  if (/\.(?:tsx?|m?js)$/i.test(path)) return true
+  if (/\.(?:svgx|tsx?|m?js)$/i.test(path)) return true
   const fd = openSync(path, "r")
   try {
     const data = Buffer.alloc(4096)
@@ -27,7 +27,7 @@ function script(path: string): boolean {
     const start = data.subarray(0, size).toString()
     if (!start.startsWith("#!")) return false
     const complete = size < data.length || /[\r\n]/.test(start)
-    return /^#![^\r\n]*\bsumi\b/.test(complete ? start : readFileSync(path, "utf8"))
+    return /^#![^\r\n]*\bsvgx\b/.test(complete ? start : readFileSync(path, "utf8"))
   } finally {
     closeSync(fd)
   }

@@ -35,9 +35,10 @@ try {
     )
   } else if (
     (command === "--help" && !args.length) ||
-    ((command === "run" || command === "mcp" || machine) && args.length === 1 && args[0] === "--help")
+    ((command === "mcp" || machine) && args.length === 1 && args[0] === "--help")
   ) {
     const flags = "[--set NAME=VALUE] [--style NAME=VALUE] [--profile NAME]"
+    if (command === "--help") console.log("svgx INPUT [--save]  (use svgx --help for raw output options)")
     if (command === "--help" || command === "mcp") console.log("sumi mcp")
     const input = "(INPUT [--variant ID | --matrix] | --variant FILE.json)"
     if (command === "--help" || command === "diff")
@@ -58,15 +59,12 @@ try {
       console.log(
         `sumi render ${input} ${flags} [--proof | --crop X,Y,W,H[,ZOOM]] [--precision N] [--format svg|png|pdf] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,
       )
-    if (command === "--help" || command === "run")
-      console.log(
-        `sumi run (INPUT [--variant ID] | --variant FILE.json) ${flags} [--precision N] [--format svg|png|pdf] [--output FILE | --save] [--overwrite]`,
-      )
   } else if (command === "mcp") {
     if (args.length) throw new Failure("invalid-flag", "mcp does not accept arguments.")
     const { serve } = await import("./command/mcp.js")
     await serve(pkg.version)
   } else {
+    if (!machine) throw new Failure("invalid-flag", "Use sumi --help for the list of commands.")
     const options = parse(command, args)
     if (
       (options.matrix && (command === "render" || command === "inspect" || command === "verify")) ||
@@ -93,9 +91,8 @@ try {
       report(command, jsonl, await inspect(options, pkg.version))
     } else {
       const { render } = await import("./command/render.js")
-      const { svg, payload, failure } = await render(options, pkg.version)
-      if (command === "render") report(command, jsonl, payload, failure)
-      else if (!options.output) process.stdout.write(svg)
+      const { payload, failure } = await render(options, pkg.version)
+      report(command, jsonl, payload, failure)
       if (failure) {
         process.exitCode = failure.exitCode
         if (!jsonl) diagnostic(failure.code, failure.message)

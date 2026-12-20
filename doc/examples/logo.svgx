@@ -12,8 +12,6 @@ export function Logo({ weight }: { weight: number }) {
   )
 }
 
-export default (
-  <SVG size={120} unit="px" viewBox={[-1, -1, 62, 62]}>
-    <Logo weight={1.5} />
-  </SVG>
-)
+<SVG size={120} unit="px" viewBox={[-1, -1, 62, 62]}>
+  <Logo weight={1.5} />
+</SVG>

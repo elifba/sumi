@@ -45,7 +45,7 @@ test("Matrix output preserves order, cell identity and JSON Lines parity", (t) =
     assert.deepEqual(line, { type: "result", command: "inspect", ...aggregate.items[i] })
     assert.equal(line.snapshot.inputsSha256, items[i].provenance.inputsSha256)
   }
-  assert.equal(run("run", matrix, "--matrix").status, 2)
+  assert.equal(run("svgx", matrix, "--matrix").status, 2)
   assert.equal(run("render", matrix, "--matrix", "--variant=x").status, 2)
   assert.equal(run("inspect", matrix, "matrix", "--matrix").status, 2)
 })
@@ -214,9 +214,9 @@ test("Matrix selection keeps the original identity through edits and replays wit
   assert.match(edited.svg, /height="9"/)
   assert.equal(render(variantId, "--set=nib=6", "--set=paper=a6").exitCode, 2)
   assert.equal(render("missing").exitCode, 2)
-  assert.equal(run("run", matrix).status, 2)
-  assert.equal(run("run", matrix, "--variant", variantId, "--save").status, 2)
-  assert.equal(run("run", "label.tsx", "--variant", variantId).status, 2)
+  assert.equal(run("svgx", matrix).status, 2)
+  assert.equal(run("svgx", matrix, "--variant", variantId, "--save").status, 2)
+  assert.equal(run("svgx", "label.tsx", "--variant", variantId).status, 2)
   const saved = decodeVariant({
     schemaVersion: "sumi.variant/1",
     matrix,
@@ -228,13 +228,13 @@ test("Matrix selection keeps the original identity through edits and replays wit
     provenance: edited.provenance,
   })
   write("cell.json", JSON.stringify(saved))
-  assert.equal(run("run", "cell.json").stdout, edited.svg)
-  assert.equal(run("run", "cell.json", "--set=slantStep=7").stdout, render(variantId, "--set=slantStep=7").svg)
+  assert.equal(run("svgx", "cell.json").stdout, edited.svg)
+  assert.equal(run("svgx", "cell.json", "--set=slantStep=7").stdout, render(variantId, "--set=slantStep=7").svg)
   const snapshot = run("inspect", "cell.json", "snapshot", "--output", "cellbase.json")
   assert.equal(snapshot.status, 0, snapshot.stderr)
   assert.deepEqual(decodeBaseline(JSON.parse(read("cellbase.json"))).provenance, edited.provenance)
   write("cell.json", JSON.stringify({ ...saved, provenance: { ...edited.provenance, renderOrderIndex: 1 } }))
-  assert.match(run("run", "cell.json").stderr, /replay-mismatch.*renderOrderIndex/)
+  assert.match(run("svgx", "cell.json").stderr, /replay-mismatch.*renderOrderIndex/)
 })
 
 test("Matrix metadata does not apply Rules or render cells", (t) => {
@@ -300,16 +300,16 @@ test("Replay verifies the saved precision and effective inputs before edits", as
   assert.equal(JSON.parse(first.stdout).svg, tree.svg)
   assert.deepEqual(JSON.parse(first.stdout).provenance, { ...provenance, drawing: input })
   write(file, JSON.stringify({ ...saved, style: { ".slant": style[".slant"], ".angle": style[".angle"] } }))
-  assert.equal(run("run", file).stdout, tree.svg)
-  const four = run("run", file, "--precision=4")
+  assert.equal(run("svgx", file).stdout, tree.svg)
+  const four = run("svgx", file, "--precision=4")
   assert.notEqual(four.stdout, tree.svg)
   assert.equal(four.stdout, styled(4).svg)
-  const edited = run("run", file, "--set=slant=58", "--profile=filled")
+  const edited = run("svgx", file, "--set=slant=58", "--profile=filled")
   assert.equal(edited.stdout, styled(precision, 58, "filled").svg)
   const snapshot = JSON.parse(run("inspect", file, "snapshot").stdout)
   assert.equal(snapshot.snapshot.inputsSha256, provenance.inputsSha256)
   const original = read(file)
-  assert.equal(run("run", file, "--save").status, 2)
+  assert.equal(run("svgx", file, "--save").status, 2)
   assert.equal(run("inspect", file, "snapshot", "--output", file, "--overwrite").status, 6)
   assert.equal(read(file), original)
   write("out.svg", "original")
@@ -384,7 +384,7 @@ test("CLI Params use the Drawing schema and fingerprint serialized Paper values"
     sha('[null,{"landscape":false,"paper":"a6","position":"left"},null,{},4]'),
   )
   const values = ["--set=paper=a5", "--set=landscape=true", "--set=position=right"]
-  const svg = run("run", input, ...values).stdout
+  const svg = run("svgx", input, ...values).stdout
   assert.match(svg, /width="210mm" height="148mm"/)
   assert.match(svg, /cx="205"/)
   assert.equal(JSON.parse(run("inspect", input, "snapshot", ...values).stdout).snapshot.canvas.trim.width, 210)
@@ -395,7 +395,7 @@ test("CLI Params use the Drawing schema and fingerprint serialized Paper values"
   }
 })
 
-test("render and run agree byte for byte and fingerprint the original files", (t) => {
+test("render and svgx agree byte for byte and fingerprint the original files", (t) => {
   const { run, read, write } = setup(t)
   const svg = read("pacman.svg")
   const rendered = run("render", "pacman.tsx")
@@ -408,12 +408,12 @@ test("render and run agree byte for byte and fingerprint the original files", (t
   const original = ["dots.tsx", "pacman.tsx"].map((path) => [path, sha(read(path))])
   assert.equal(result.provenance.sourceSha256, sha(JSON.stringify(original)))
   assert.equal(result.provenance.inputsSha256, sha("[null,{},null,{},4]"))
-  assert.equal(run("run", "pacman.tsx").stdout, svg)
+  assert.equal(run("svgx", "pacman.tsx").stdout, svg)
   write("dots.tsx", read("dots.tsx") + "\n")
   const changed = JSON.parse(run("render", "pacman.tsx").stdout)
   assert.notEqual(changed.provenance.sourceSha256, result.provenance.sourceSha256)
   assert.equal(changed.provenance.geometryHash, result.provenance.geometryHash)
-  assert.match(run("run", "spread.tsx").stdout, /<use id="copy" xlink:href="#dot"\/>/)
+  assert.match(run("svgx", "spread.tsx").stdout, /<use id="copy" xlink:href="#dot"\/>/)
 })
 
 test("A saved baseline pairs the same render and rebases only the drawing path", (t) => {
@@ -488,21 +488,21 @@ test("Reopened SVG snapshots record the source bytes without TSX provenance", (t
 test("One pitch edit changes only the two displaced dots", (t) => {
   const { run, read, write } = setup(t)
   write("pacman.tsx", read("pacman.tsx").replace("const pitch = 18", "const pitch = 20"))
-  const edited = run("run", "pacman.tsx")
+  const edited = run("svgx", "pacman.tsx")
   assert.equal(edited.status, 0, edited.stderr)
   assert.equal(edited.stdout, read("pacman.svg").replace('x="18"', 'x="20"').replace('x="36"', 'x="40"'))
 })
 
-test("run installs complete files and protects inputs, hard links and symlinks", (t) => {
+test("svgx installs complete files and protects inputs, hard links and symlinks", (t) => {
   const { run, read, write, cwd } = setup(t)
-  const save = ["run", "pacman.tsx", "--save"]
+  const save = ["svgx", "pacman.tsx", "--save"]
   write("pacman.svg", "existing")
   assert.equal(run(...save).status, 6)
   assert.equal(read("pacman.svg"), "existing")
   const installed = run(...save, "--overwrite")
   assert.equal(installed.status, 0, installed.stderr)
   assert.equal(installed.stdout, "")
-  assert.equal(read("pacman.svg"), run("run", "pacman.tsx").stdout)
+  assert.equal(read("pacman.svg"), run("svgx", "pacman.tsx").stdout)
   linkSync(join(cwd, "dots.tsx"), join(cwd, "alias.svg"))
   symlinkSync("pacman.tsx", join(cwd, "link.svg"))
   write("other.js", "export default 0;")
@@ -660,7 +660,7 @@ test("Invalid Params and predicate queries stop before installation", (t) => {
 test("Bad modules, arguments, and validation have deterministic diagnostics", (t) => {
   const { run, write, read } = setup(t)
   write("bad.tsx", read("spread.tsx").replace("r={3}", 'stroke-wdith="2"'))
-  const invalid = run("run", "bad.tsx")
+  const invalid = run("svgx", "bad.tsx")
   assert.equal(invalid.status, 2)
   assert.equal(invalid.stdout, "")
   assert.match(invalid.stderr, /stroke-wdith/)
@@ -696,11 +696,11 @@ test("Bad modules, arguments, and validation have deterministic diagnostics", (t
   write("wrong.tsx", 'export default <svg width="20" />;')
   assert.equal(JSON.parse(run("render", "wrong.tsx").stdout).diagnostics[0].code, "invalid-input")
   write("bad.svg", read("spread.tsx"))
-  assert.equal(run("run", "bad.svg").status, 2)
-  write("draw", "#!/usr/bin/env -S sumi run\n" + read("spread.tsx"))
-  const draw = run("run", "draw")
+  assert.equal(run("svgx", "bad.svg").status, 2)
+  write("draw", "#!/usr/bin/env svgx\n" + read("spread.tsx"))
+  const draw = run("svgx", "draw")
   assert.equal(draw.status, 0, draw.stderr)
-  assert.equal(draw.stdout, run("run", "spread.tsx").stdout)
+  assert.equal(draw.stdout, run("svgx", "spread.tsx").stdout)
 })
 
 test("derender preserves library bytes on stdout and disk and never replaces an input", (t) => {
@@ -800,7 +800,7 @@ test("Crop preserves screened SVG metadata, private attributes and the original 
 
 test("Extensionless Drawings preserve named edits and declared inputs across replay", (t) => {
   const { write, run } = setup(t)
-  const entry = `#!/usr/bin/env -S sumi run
+  const entry = `#!/usr/bin/env svgx
 const count=2
 SVG({params:{unit:cm(1),title:text("X",[1,2]),aspect:ratio(2,1)},size:p=>[p.unit*count,20],
 style:{ink:color("red"),opacity:percent(75)},profiles:{print:{ink:"black"}}},
@@ -838,11 +838,11 @@ style:{ink:color("red"),opacity:percent(75)},profiles:{print:{ink:"black"}}},
       provenance,
     }),
   )
-  const replay = run("run", "poster.json")
+  const replay = run("svgx", "poster.json")
   assert.equal(replay.status, 0, replay.stderr)
   assert.equal(replay.stdout, svg)
-  assert.equal(run("run", "poster", "--style", "ink=redd").status, 2)
-  assert.equal(run("run", "poster", "--set", "title=long").status, 2)
-  write("dot", "#!/usr/bin/env -S sumi run\n<SVG size={10}><circle r={4}/></SVG>")
-  assert.match(run("run", "dot").stdout, /<circle r="4"/)
+  assert.equal(run("svgx", "poster", "--style", "ink=redd").status, 2)
+  assert.equal(run("svgx", "poster", "--set", "title=long").status, 2)
+  write("dot", "#!/usr/bin/env svgx\n<SVG size={10}><circle r={4}/></SVG>")
+  assert.match(run("svgx", "dot").stdout, /<circle r="4"/)
 })

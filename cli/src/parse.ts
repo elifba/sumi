@@ -32,8 +32,6 @@ function invalid(message: string): never {
 }
 
 export function parse(command: string, args: string[]): Options {
-  if (!["run", "render", "inspect", "verify", "diff", "derender"].includes(command))
-    invalid("Expected run, render, inspect, verify, diff or derender.")
   try {
     const { values, positionals, tokens } = parseArgs({
       args,
@@ -134,7 +132,7 @@ export function parse(command: string, args: string[]): Options {
       invalid("Expected a built-in Policy or a .ts or .js file.")
     if (values.checks?.some((path) => !/\.json$/i.test(path))) invalid("Expected a JSON Check file.")
     if (values.matrix) {
-      if (command === "run" || command === "derender" || values.variant !== undefined || query === "matrix")
+      if (command === "svgx" || command === "derender" || values.variant !== undefined || query === "matrix")
         invalid("Unsupported --matrix combination.")
       if (operand && /\.(json|svg)$/i.test(operand)) throw new Failure("invalid-input", "Expected a Matrix source.")
     }
@@ -174,18 +172,18 @@ export function parse(command: string, args: string[]): Options {
       }
       return Object.fromEntries(params)
     }
-    if (values.save && (command !== "run" || values.output !== undefined))
-      invalid("Use --save only with run and without --output.")
+    if (values.save && (command !== "svgx" || values.output !== undefined))
+      invalid("Use --save only with svgx and without --output.")
     if (values.save && (values.variant !== undefined || /\.json$/i.test(input)))
       invalid("Use --save only with a Drawing.")
-    if (values.jsonl && command === "run") invalid("Use --jsonl with a machine command.")
+    if (values.jsonl && command === "svgx") invalid("Use --jsonl with a machine command.")
     if (values.output === "" || values.output === "-") invalid("Specify an output path.")
     const suffix = extname(input)
     let output = values.output
     if (values.overwrite && !values.save && !output) invalid("Set an output before --overwrite.")
     const extension = output && !values.matrix ? extname(output).slice(1).toLowerCase() : ""
     const inferred =
-      (command === "render" || command === "run") && ["svg", "png", "pdf"].includes(extension) ? extension : undefined
+      (command === "render" || command === "svgx") && ["svg", "png", "pdf"].includes(extension) ? extension : undefined
     const format = values.format ?? inferred ?? "svg"
     if ((format !== "svg" && format !== "png" && format !== "pdf") || (inferred && format !== inferred))
       invalid("Invalid or conflicting format.")

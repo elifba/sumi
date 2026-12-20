@@ -61,7 +61,14 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const packed = readFileSync(join(cwd, "node_modules/@roktas/sumi/package.json"), "utf8")
   assert.doesNotMatch(packed, /\.local\//)
 
+  const svgx = join(local, "@roktas/sumi/cli/svgx.js")
+  const standalone = join(isolated, "sumi")
+  const compiled = join(isolated, "svgx")
+  function runner(binary: string) {
+    return binary === cli ? svgx : compiled
+  }
   function check(binary: string, ...args: string[]): string {
+    if (args[0] === "svgx") return execFileSync(runner(binary), args.slice(1), { cwd: isolated, encoding: "utf8" })
     return execFileSync(binary, args, { cwd: isolated, encoding: "utf8" })
   }
   mkdirSync(join(cwd, "host"))
@@ -113,7 +120,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   assert.ok(Math.abs(measured[0].distanceMm - (6 * 25.4) / 96) < 1e-12)
   assert.equal(result.svg, expected)
   assert.equal(result.complete, true)
-  const spread = check(cli, "run", "spread.tsx")
+  const spread = check(cli, "svgx", "spread.tsx")
   assert.match(spread, /<use id="copy" xlink:href="#dot"\/>/)
   assert.match(spread, /inkscape:label="Shapes"/)
   assert.match(spread, /xmlns:xlink="http:\/\/www.w3.org\/1999\/xlink"/)
@@ -172,22 +179,25 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     } else assert.equal(consumer.location, undefined)
   }
 
-  const standalone = join(isolated, "sumi")
-  execFileSync(
-    "bun",
-    [
-      "build",
-      "--compile",
-      "--no-compile-autoload-dotenv",
-      "--no-compile-autoload-bunfig",
-      "--external",
-      "oxc-transform",
-      "--outfile",
-      standalone,
-      cli,
-    ],
-    { cwd: scratch },
-  )
+  for (const [entry, output] of [
+    [cli, standalone],
+    [svgx, compiled],
+  ] as const)
+    execFileSync(
+      "bun",
+      [
+        "build",
+        "--compile",
+        "--no-compile-autoload-dotenv",
+        "--no-compile-autoload-bunfig",
+        "--external",
+        "oxc-transform",
+        "--outfile",
+        output,
+        entry,
+      ],
+      { cwd: scratch },
+    )
   const bad = readFileSync(join(isolated, "spread.tsx"), "utf8").replace("r={3}", 'stroke-wdith="2"')
   writeFileSync(join(isolated, "bad.tsx"), bad)
   writeFileSync(join(isolated, "data.svg"), "export default 1;")
@@ -246,13 +256,13 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     labelNodes.at(-1).source.lineNumber,
     1 + implicit.split("\n").findIndex((line) => line.includes('id="mark"')),
   )
-  writeFileSync(join(isolated, "label"), "#!/usr/bin/env -S sumi run\n" + implicit)
+  writeFileSync(join(isolated, "label"), "#!/usr/bin/env svgx\n" + implicit)
   linkSync(join(isolated, "label"), join(isolated, "alias.svg"))
   writeFileSync(join(isolated, "size.ts"), "export const sheet: Canvas = Canvas(Paper.a6);")
   mkdirSync(join(isolated, "v1.2"))
   writeFileSync(
     join(isolated, "v1.2", "card"),
-    `#!/usr/bin/env -S sumi run
+    `#!/usr/bin/env svgx
     import {sheet} from "../size.js";
     export default <SVG canvas={sheet}><circle r={1}/></SVG>;`,
   )
@@ -267,7 +277,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     export default <SVG canvas={sheet}><Layer />{dot(Grid(sheet.inner, 2, 5).rows)}</SVG>;
   `,
   )
-  const scope = check(cli, "run", "scope.tsx")
+  const scope = check(cli, "svgx", "scope.tsx")
   const repo = join(isolated, "repo")
   const { commit } = repository(repo, "sha256")
   cpSync(join(isolated, "scope.tsx"), join(repo, "scope.tsx"))
@@ -278,17 +288,25 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   assert.equal(JSON.parse(historical).diff.sizeDiff, true)
   assert.match(scope, /<g id="local"\/>/)
   assert.match(scope, /<circle cx="14"/)
+  writeFileSync(join(isolated, "dots.svgx"), "export function Dot() { return <circle r={3} /> }")
+  writeFileSync(
+    join(isolated, "row.svgx"),
+    'import { Dot } from "./dots.svgx"\nconst count = 2\n<SVG size={20}><Repeat.X n={count} d={8}><Dot /></Repeat.X></SVG>',
+  )
   let face: Buffer | undefined
   for (const binary of [cli, standalone]) {
+    const rowSVG = check(binary, "svgx", "row.svgx")
+    assert.equal(rowSVG.match(/<circle r="3"/g)?.length, 2)
+    assert.equal(JSON.parse(check(binary, "render", "row.svgx")).svg, rowSVG)
     const samples = Array.from({ length: 10 }, () => {
       const start = performance.now()
-      const svg = check(binary, "run", "pacman.tsx")
+      const svg = check(binary, "svgx", "pacman.tsx")
       const elapsed = performance.now() - start
       assert.equal(svg, expected)
       return elapsed
     }).toSorted((a, b) => a - b)
     const median = ((samples[4] ?? 0) + (samples[5] ?? 0)) / 2
-    t.diagnostic((binary === cli ? "Node" : "Bun") + " cold run median over 10 processes " + median.toFixed(2) + " ms")
+    t.diagnostic((binary === cli ? "Node" : "Bun") + " cold svgx median over 10 processes " + median.toFixed(2) + " ms")
     await session(binary, isolated)
     const png = spawnSync(binary, ["render", "pacman.tsx", "--output=face.png", "--overwrite"], {
       cwd: isolated,
@@ -305,7 +323,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       assert.ok(spawnSync("rsvg-convert", ["--version"]).error)
     }
     assert.equal(check(binary, "diff", "repo/scope.tsx", "--baseline=git:HEAD"), historical)
-    assert.equal(check(binary, "run", "scope.tsx"), scope)
+    assert.equal(check(binary, "svgx", "scope.tsx"), scope)
     assert.equal(check(binary, "inspect", "pen.tsx", "matrix"), matrix)
     assert.equal(check(binary, ...cellArgs), cellReport)
     assert.equal(check(binary, "render", "parallel.tsx", "--matrix"), batch)
@@ -323,14 +341,14 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     )
     assert.equal(check(binary, "render", "cell.json"), cellReport)
     assert.deepEqual(JSON.parse(check(binary, "verify", "cell.json")).provenance, cell.provenance)
-    assert.equal(check(binary, "run", "implicit.tsx", ...labelArgs.slice(2)), JSON.parse(labelReport).svg)
+    assert.equal(check(binary, "svgx", "implicit.tsx", ...labelArgs.slice(2)), JSON.parse(labelReport).svg)
     rmSync(join(isolated, "label.svg"), { force: true })
-    assert.equal(check(binary, "run", "label", "--save"), "")
+    assert.equal(check(binary, "svgx", "label", "--save"), "")
     writeFileSync(
       join(isolated, "dot"),
-      '#!/usr/bin/env -S sumi run\nSVG({size:10,params:{r:mm(2)},style:{ink:color("red")}},({r},{ink})=><circle r={r} fill={ink}/>)',
+      '#!/usr/bin/env svgx\nSVG({size:10,params:{r:mm(2)},style:{ink:color("red")}},({r},{ink})=><circle r={r} fill={ink}/>)',
     )
-    assert.match(check(binary, "run", "dot", "--style", "ink=navy"), /fill="#000080"/)
+    assert.match(check(binary, "svgx", "dot", "--style", "ink=navy"), /fill="#000080"/)
     const card = JSON.parse(check(binary, "render", "v1.2/card"))
     assert.equal(card.provenance.drawing, "v1.2/card")
     assert.match(card.svg, /<circle r="1"/)
@@ -339,11 +357,11 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       ["--output", "alias.svg", "--overwrite"],
       ["--output", "label.tsx", "--overwrite"],
     ]) {
-      const conflict = spawnSync(binary, ["run", "label", ...flags], { cwd: isolated, encoding: "utf8" })
+      const conflict = spawnSync(runner(binary), ["label", ...flags], { cwd: isolated, encoding: "utf8" })
       assert.equal(conflict.status, 6)
       assert.equal(conflict.stdout, "")
     }
-    assert.equal(readFileSync(join(isolated, "label.svg"), "utf8"), check(binary, "run", "label.tsx"))
+    assert.equal(readFileSync(join(isolated, "label.svg"), "utf8"), check(binary, "svgx", "label.tsx"))
     assert.equal(check(binary, ...labelArgs), labelReport)
     const contracts = JSON.parse(check(binary, "--version")).contracts
     for (const version of [
@@ -381,11 +399,11 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(JSON.parse(check(binary, "derender", "sample.svg", "--target", "#ZIGZ")).tsx, target)
     const stdin = execFileSync(binary, ["derender", "-"], { cwd: isolated, encoding: "utf8", input: sample })
     assert.equal(JSON.parse(stdin).tsx, source)
-    assert.equal(check(binary, "run", "imported.tsx"), roundtrip(sample))
-    assert.equal(check(binary, "run", "target.tsx"), exportSVG(extract(evaluate(sample), "#ZIGZ")))
+    assert.equal(check(binary, "svgx", "imported.tsx"), roundtrip(sample))
+    assert.equal(check(binary, "svgx", "target.tsx"), exportSVG(extract(evaluate(sample), "#ZIGZ")))
     assert.equal(check(binary, "render", "pacman.tsx"), baseline)
     assert.equal(check(binary, "render", "copperplate.tsx"), guide)
-    assert.equal(check(binary, "run", "copperplate.tsx"), copperplate)
+    assert.equal(check(binary, "svgx", "copperplate.tsx"), copperplate)
     for (const angle of [55, 60, 58])
       for (const row of [1, 2]) {
         const output = check(
@@ -400,8 +418,8 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
         assert.equal(gaps.length, 14)
         for (const gap of gaps) assert.ok(Math.abs(gap - 6) < 0.01)
       }
-    assert.equal(check(binary, "run", "pacman.tsx"), expected)
-    assert.equal(check(binary, "run", "spread.tsx"), spread)
+    assert.equal(check(binary, "svgx", "pacman.tsx"), expected)
+    assert.equal(check(binary, "svgx", "spread.tsx"), spread)
     const invalid = spawnSync(binary, ["render", "bad.tsx"], { cwd: isolated, encoding: "utf8" })
     assert.equal(invalid.status, 2)
     assert.match(invalid.stderr, /stroke-wdith/)

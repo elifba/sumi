@@ -1,13 +1,14 @@
-import { registerHooks } from "node:module"
+import { createRequire, registerHooks } from "node:module"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { extname } from "node:path"
 import { transformSync } from "oxc-transform"
 import { prelude } from "@roktas/sumi"
 import { dependency, source, type Sources } from "./resolve.js"
 
+const local = createRequire(import.meta.url)
 const inject = Object.fromEntries(prelude.map((name): [string, [string, string]] => [name, ["@roktas/sumi", name]]))
 
-export function register(entry?: string, files: Sources = new Map(), script?: (code: string) => string) {
+export function register(entry?: string, files: Sources = new Map()) {
   const modules = new Set(entry ? [pathToFileURL(entry).href] : [])
   return registerHooks({
     resolve(name, context, next) {
@@ -25,7 +26,7 @@ export function register(entry?: string, files: Sources = new Map(), script?: (c
     },
     load(url, context, next) {
       if (!modules.has(url)) {
-        if (entry || !url.startsWith("file:") || !url.endsWith(".tsx")) return next(url, context)
+        if (entry || !url.startsWith("file:") || !/\.(?:tsx|svgx)$/i.test(url)) return next(url, context)
         modules.add(url)
       }
       const path = fileURLToPath(url)
@@ -33,22 +34,23 @@ export function register(entry?: string, files: Sources = new Map(), script?: (c
       const ext = extname(path).toLowerCase()
       if ([".js", ".mjs"].includes(ext)) return { source: code, format: "module", shortCircuit: true }
       if (ext === ".json") return next(url, context)
-      const result = transformSync(path, path === entry && script ? script(code) : code, {
+      const implicit = ext === ".svgx" || !ext
+      const mapped = implicit ? (local("./script.js") as typeof import("./script.js")).project(code, true) : undefined
+      const result = transformSync(path, mapped?.text ?? code, {
         inject,
         lang: ext === ".ts" ? "ts" : "tsx",
         sourceType: "module",
         jsx: { importSource: "@roktas/sumi", development: true },
       })
       if (result.errors.length) throw new SyntaxError(result.errors.map((e) => e.message).join("\n"))
-      return { source: result.code, format: "module", shortCircuit: true }
+      return { source: mapped?.finish ? mapped.finish(result.code) : result.code, format: "module", shortCircuit: true }
     },
   })
 }
 
 export async function drawing(entry: string, files: Sources): Promise<unknown> {
   const start = pathToFileURL(entry).href
-  const script = extname(entry) ? undefined : (await import("./script.js")).script
-  const hooks = register(entry, files, script)
+  const hooks = register(entry, files)
   try {
     return (await import(start)).default
   } finally {

@@ -13,7 +13,8 @@ export function setup(t: TestContext) {
   const read = (name: string) => readFileSync(join(cwd, name), "utf8")
   const write = (name: string, text: string) => writeFileSync(join(cwd, name), text)
   function run(...args: string[]) {
-    const result = spawnSync(resolve(pkg.bin.sumi), args, { cwd, encoding: "utf8" })
+    const bin = args[0] === "svgx" ? pkg.bin.svgx : pkg.bin.sumi
+    const result = spawnSync(resolve(bin), bin === pkg.bin.svgx ? args.slice(1) : args, { cwd, encoding: "utf8" })
     assert.ifError(result.error)
     return result
   }

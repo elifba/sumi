@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Drawing specification
@@ -67,8 +67,8 @@ guidelines. `PreRender` checks the resulting document.
 
 ### Prelude
 
-The [Sumi loaders](cli.md#invocation-and-input-kinds) resolve these names from `@roktas/sumi` in `.tsx`, `.ts`, and
-extensionless Sumi scripts. Each module has its own bindings. Explicit imports, local declarations, and function
+The [Sumi loaders](cli.md#invocation-and-input-kinds) resolve these names from `@roktas/sumi` in `.svgx`, `.tsx`, `.ts`,
+and extensionless Sumi scripts. Each module has its own bindings. Explicit imports, local declarations, and function
 arguments take precedence in their scopes.
 
 For operations with [axis variants](../spec.md#naming-conventions), the Prelude supplies only the family name. Resolve
@@ -91,14 +91,17 @@ For editor support and type checks, install `@roktas/sumi` and give the Drawing 
     "noEmit": true,
     "jsx": "react-jsx",
     "jsxImportSource": "@roktas/sumi",
+    "allowImportingTsExtensions": true,
     "types": ["@roktas/sumi/prelude"]
-  }
+  },
+  "contentMappers": [{ "package": "@roktas/sumi" }]
 }
 ```
 
 Add any other required type packages to `types`. The declarations apply to every file in this TypeScript project. They
-reuse the types of the package exports, including the `Canvas`, `Paper`, `Grid`, and `Margin` type names. Use `.tsx` for
-drawings that need editor checks. Run `tsc --noEmit` separately from rendering.
+reuse the types of the package exports, including the `Canvas`, `Paper`, `Grid`, and `Margin` type names. For SVGX, use
+TypeScript 7.1 or later and run `tsc --runExternalCode` in a trusted project. This flag permits the compiler to run the
+configured mapper. For plain TSX, omit `contentMappers` and run `tsc --noEmit`.
 
 TypeScript only adds the JSX runtime imports when it emits JavaScript. For code that runs outside a Prelude-aware
 loader, write explicit imports such as `import { Canvas, SVG } from "@roktas/sumi"` and omit `@roktas/sumi/prelude` from

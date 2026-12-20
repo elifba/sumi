@@ -8,10 +8,8 @@ function cell(col: number, row: number) {
   return <rect x={col * side} y={row * side} width={side} height={side} rx={side / 10} fill={fill} />
 }
 
-export default (
-  <SVG size={[cols * side, rows * side]} unit="px" stroke="white">
-    <Repeat nx={cols} ny={rows}>
-      {cell}
-    </Repeat>
-  </SVG>
-)
+<SVG size={[cols * side, rows * side]} unit="px" stroke="white">
+  <Repeat nx={cols} ny={rows}>
+    {cell}
+  </Repeat>
+</SVG>

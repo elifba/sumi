@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Sumi specification
@@ -18,7 +18,7 @@ Read this overview for module boundaries and canonical vocabulary. Then read the
 | [Drawing](spec/drawing.md)     | TSX runtime, `VNode` tree, structural IDs, W3C standard, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` |
 | [Matrix](spec/matrix.md)       | Parametric `Drawing`, `Params` versus `Style` hashes, `Variant` portability, `Matrix` expansion models, `Axis`, and `Rule`                          |
 | [Protocol](spec/protocol.md)   | `Scene` and `SceneSnapshot`, `Policy` and `Finding`, `Lock`, `SemanticDiff`, `Handle`, and `FeedbackPacket`                                         |
-| [CLI](spec/cli.md)             | Command syntax, `run` shebang mode, `cli/` layout, JSON and JSON Lines output, exit codes, file writes, loaders, and MCP                            |
+| [CLI](spec/cli.md)             | Command syntax, `svgx` shebang mode, `cli/` layout, JSON and JSON Lines output, exit codes, file writes, loaders, and MCP                           |
 
 ## Core design boundaries
 
@@ -37,8 +37,8 @@ Read this overview for module boundaries and canonical vocabulary. Then read the
 5. **Input trust.** The host authorizes executable `Drawing`, `Matrix`, and `Policy` modules and their dependencies. The
    same rule applies to code from Git. External SVG always enters through `Derender`. A saved `Variant` cannot authorize
    its own source.
-6. **Readable source.** Authors can write and edit a [Drawing in TSX](spec/drawing.md#authoring-in-tsx) directly. Keep
-   the construction visible, from named dimensions to the layers and repeated shapes they control.
+6. **Readable source.** Authors can write and edit a [Drawing in SVGX or TSX](spec/authoring.md#entry-files) directly.
+   Keep the construction visible, from named dimensions to the layers and repeated shapes they control.
 7. **Canonical formatting.** Sumi emits deterministic, human-readable SVG, CSS, TSX, and JSON. The library owns
    [SVG and typed CSS](spec/drawing.md#svg-formatting) in `core` and [decompiled TSX](spec/drawing.md#derender) in
    `derender`. Hosts pass these artifacts through unchanged. Use `oxfmt` for development and verification only.

@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # Dictionary
@@ -88,6 +88,9 @@ the corresponding Provenance together form a Lock baseline.
 
 **Style** An appearance-only layer (fill, stroke, non-geometric stroke width, dash pattern, opacity, and visibility)
 that can alter `styleHash` without altering `geometryHash`. _Avoid_: Paint, skin
+
+**SVGX** A Sumi source module with the `.svgx` extension. It uses TSX with the Prelude and can end in a Drawing
+expression. The `svgx` executable writes the resulting SVG.
 
 **Variant** One render of a Drawing or Matrix cell with its effective Params, Profile, Style overrides, serialization
 precision, and Provenance for replay. _Avoid_: Recipe, preset, item
