@@ -21,6 +21,7 @@
     "./prelude": {
       "types": "./.local/var/js/build/lib/prelude.d.ts"
     },
+    "./register": "./.local/var/js/build/cli/loader/register.js",
     "./jsx-runtime": "./.local/var/js/build/lib/core/jsx/runtime.js",
     "./jsx-dev-runtime": "./.local/var/js/build/lib/core/jsx/dev.js",
     "./core": "./.local/var/js/build/lib/core/index.js",

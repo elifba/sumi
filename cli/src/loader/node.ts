@@ -8,10 +8,9 @@ import { dependency, source, type Sources } from "./resolve.js"
 
 const inject = Object.fromEntries(prelude.map((name): [string, [string, string]] => [name, ["moyo", name]]))
 
-export async function drawing(entry: string, files: Sources): Promise<unknown> {
-  const start = pathToFileURL(entry).href
-  const modules = new Set([start])
-  const hooks = registerHooks({
+export function register(entry?: string, files: Sources = new Map()) {
+  const modules = new Set(entry ? [pathToFileURL(entry).href] : [])
+  return registerHooks({
     resolve(name, context, next) {
       if (context.parentURL && modules.has(context.parentURL)) {
         if (name === "moyo" || name.startsWith("moyo/")) return next(name, { ...context, parentURL: import.meta.url })
@@ -25,7 +24,10 @@ export async function drawing(entry: string, files: Sources): Promise<unknown> {
       return next(name, context)
     },
     load(url, context, next) {
-      if (!modules.has(url)) return next(url, context)
+      if (!modules.has(url)) {
+        if (entry || !url.startsWith("file:") || !url.endsWith(".tsx")) return next(url, context)
+        modules.add(url)
+      }
       const path = fileURLToPath(url)
       const code = source(path, files)
       const ext = extname(path).toLowerCase()
@@ -41,6 +43,11 @@ export async function drawing(entry: string, files: Sources): Promise<unknown> {
       return { source: result.code, format: "module", shortCircuit: true }
     },
   })
+}
+
+export async function drawing(entry: string, files: Sources): Promise<unknown> {
+  const start = pathToFileURL(entry).href
+  const hooks = register(entry, files)
   try {
     return (await import(start)).default
   } finally {

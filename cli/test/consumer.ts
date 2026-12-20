@@ -64,6 +64,24 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   function check(binary: string, ...args: string[]): string {
     return execFileSync(binary, args, { cwd: isolated, encoding: "utf8" })
   }
+  mkdirSync(join(cwd, "host"))
+  writeFileSync(join(cwd, "host/marks.tsx"), "export const Mark = () => <circle r={2} />")
+  writeFileSync(
+    join(cwd, "host/sheet.tsx"),
+    'import { Mark } from "./marks.js"\nexport const sheet = () => <SVG size={10}><Mark /></SVG>',
+  )
+  const host = execFileSync(
+    process.execPath,
+    [
+      "--import",
+      "moyo/register",
+      "--input-type=module",
+      "-e",
+      'import { sheet } from "./host/sheet.tsx"\nimport { exportSVG } from "moyo"\nconsole.log(exportSVG(sheet()))',
+    ],
+    { cwd, encoding: "utf8" },
+  )
+  assert.match(host, /<circle r="2"/)
   const guide = check(cli, "render", "copperplate.tsx")
   const report = check(cli, "inspect", "copperplate.tsx", "inventory")
   const inventory = JSON.parse(report).result
