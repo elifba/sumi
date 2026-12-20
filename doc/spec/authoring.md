@@ -44,6 +44,14 @@ With `params`, the call returns an immutable, callable `Drawing`. Read its `para
 evaluating the body. Call `circle()` for the default document or `circle({ radius: 25 }, { profile: "print" })` for a
 specific one. `exportSVG(circle())` returns the SVG string. None of these calls writes to a file or stdout.
 
+For a small body, destructure the arguments directly. `({ radius }, { ink }) => <circle r={radius} fill={ink} />` keeps
+the same inferred types. Use `p` and `s` when the distinction between geometry and appearance helps the reader.
+
+For document nodes before the root, pass `prolog` in the function options. Copperplate uses
+`prolog: <XMLDecl standalone="no" />`. Accept an optional XML declaration followed by comments in
+[document order](drawing.md#tsx-runtime-and-vnode-tree). Validate the complete document. Keep the prolog out of the root
+attributes, children, Scene, and DOM mount.
+
 The `moyo` entry combines the static Component and the parametric factory. Keep `component` independent of `matrix`.
 Register the returned function itself. Use the same identity check for the loader, Matrix collections, and Handle
 solving. Never execute an arbitrary exported function to determine its type.
@@ -111,6 +119,30 @@ Profile, saved Variant overrides, then explicit edits in that order. A direct ca
 `circle({}, { profile: "print", style: { ink: "navy" } })`. Preserve the selector rules in
 [`moyo.variant/1`](matrix.md#variant-and-provenance). Its `style` field cannot carry arbitrary named fields.
 
+### One rule for a set of fields
+
+When the field names match [Style properties](drawing.md#typed-style-and-hoisting), pass `s` directly as a rule.
+
+```tsx
+export default SVG(
+  {
+    size: 20,
+    params: { side: mm(15, [1, 19]) },
+    style: { fill: color("#dbeafe"), stroke: color("navy"), strokeWidth: mm(0.4), visible: bool(true) },
+  },
+  ({ side }, s) => (
+    <>
+      <Style rules={{ ".panel": s }} />
+      <rect class="panel" x={0.5} y={0.5} width={side} height={side} />
+    </>
+  ),
+)
+```
+
+Each field remains independently editable. Use `fillOpacity` and `strokeOpacity` for separate paint opacities. Omitted
+fields add no declarations. Apply the same type, cascade, and geometric width checks as for an explicit rule. If a field
+has a drawing-specific name such as `ink`, bind it explicitly with `{ stroke: s.ink }`.
+
 ## Reuse and repetition
 
 Reuse an immutable subtree directly. With `const dot = <circle id="./disc" r={4} />`, placing `{dot}` in groups named
@@ -118,12 +150,40 @@ Reuse an immutable subtree directly. With `const dot = <circle id="./disc" r={4}
 needed. Use a local function for differences between shapes. For example, Fan can pass `blade` to
 `opacities.map(blade)`.
 
-Use `Tile` when several placements refer to one definition. In Meter, the first seven columns are lit.
+For independent lines with common attributes, give `Path` either one `line` or a list of `lines`. Copperplate can draw
+each set of guides in one call.
 
 ```tsx
-<Tile.X def="led" n={10} x={5} d={12} fill-opacity={({ col }) => (col <= 7 ? 1 : 0.3)}>
-  <rect y={5} width={10} height={20} rx={3} fill="green" />
-</Tile.X>
+<Layer id="Squares">
+  <Path lines={grid.minor.horizontal} class="rule minor horizontal" />
+  <Path lines={grid.minor.vertical} class="rule minor vertical" />
+  <Path lines={grid.major.horizontal} class="rule major horizontal" />
+  <Path lines={grid.major.vertical} class="rule major vertical" />
+</Layer>
+```
+
+Emit one independent `path` per line in input order, exactly as with `lines.map`. An empty list emits nothing. Reject a
+shared `id` on the list form. Use individual `Path` calls when each line needs an ID or different attributes.
+
+Use `Tile` when several placements refer to one definition. In Meter, the first seven columns are lit. Use the same
+pitch for the placements and the total span.
+
+```tsx
+const count = 10
+const lit = 7
+const width = 10
+const margin = 5
+const pitch = width + 2
+const span = width + (count - 1) * pitch + 2 * margin
+
+export default (
+  <SVG size={[span, 30]} unit="px">
+    <rect x={2} y={2} width={span - 4} height={26} rx={4} fill="none" stroke="#666" />
+    <Tile.X def="led" n={count} x={margin} d={pitch} fill-opacity={({ col }) => (col <= lit ? 1 : 0.3)}>
+      <rect y={5} width={width} height={20} rx={3} fill="green" />
+    </Tile.X>
+  </SVG>
+)
 ```
 
 Supply either `def` with children or `href` to an existing definition. Emit an inline definition once in `defs`. Keep
@@ -138,6 +198,33 @@ Follow the [axis rule](../spec.md#naming-conventions). `Tile.X` advances horizon
 grid, `<Tile nx={10} ny={5} d={5} href="#dot" />` uses equal spacing. Use `d={[dx, dy]}` for separate steps.
 
 ## Placement and transforms
+
+Choose the origin where the parts meet. In Gear, `<SVG size={100} unit="px" origin="center">` puts the hub at `(0, 0)`.
+Write `<circle r={30} mask="url(#hole)" />` and rotate the teeth about the origin. Keep the mask on each part. Applying
+it once to the group changes the edge of the hole.
+
+For a pivot away from the sheet center, translate the group once. In Fan, each blade rotates about its own local origin.
+The pin shares that origin.
+
+```tsx
+const opacities = [0.25, 0.42, 0.6, 0.78, 1]
+const middle = (opacities.length - 1) / 2
+const spread = 20
+
+function blade(opacity: number, index: number) {
+  const angle = (index - middle) * spread
+  return <rect x={-16} y={-78} width={32} height={84} rx={6} fill-opacity={opacity} transform={Rotate(angle)} />
+}
+
+export default (
+  <SVG size={[160, 120]} unit="px" fill="purple" stroke="white" stroke-width={1.5}>
+    <g transform={Translate(80, 96)}>
+      {opacities.map(blade)}
+      <circle r={4} fill="white" stroke="none" />
+    </g>
+  </SVG>
+)
+```
 
 Use `place.X(point, dx)` and `place.Y(point, dy)` for signed offsets. Points from Moyo also support `center.left(20)`,
 `right`, `up`, and `down`. Each operation returns a new point. Continue to accept plain `{ x, y }` inputs and keep the
