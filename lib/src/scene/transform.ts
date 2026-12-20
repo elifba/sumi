@@ -83,58 +83,94 @@ function region(node: Occurrence, view: Viewport, map: Affine): Rect | true {
   })
 }
 
+const empty = { x: 0, y: 0, width: 0, height: 0 }
+
+// Keep the exact visible rectangle. Holes and disconnected regions need a more general representation.
+function paintRect(base: Rect, layer: Rect, white: boolean): Rect | true {
+  if (!layer.width || !layer.height) return base
+  if (!base.width || !base.height) return white ? layer : empty
+  const common = intersect(base, layer)
+  if (common === true) return true
+  const right = base.x + base.width,
+    bottom = base.y + base.height
+  const end = layer.x + layer.width,
+    foot = layer.y + layer.height
+  if (white) {
+    if (common.width === base.width && common.height === base.height) return layer
+    if (common.width === layer.width && common.height === layer.height) return base
+    const x = Math.min(base.x, layer.x),
+      y = Math.min(base.y, layer.y)
+    if (base.y === layer.y && bottom === foot && right >= layer.x && end >= base.x)
+      return { ...base, x, width: Math.max(right, end) - x }
+    if (base.x === layer.x && right === end && bottom >= layer.y && foot >= base.y)
+      return { ...base, y, height: Math.max(bottom, foot) - y }
+  } else {
+    if (!common.width || !common.height) return base
+    if (common.height === base.height) {
+      if (layer.x <= base.x) return { ...base, x: end, width: Math.max(0, right - end) }
+      if (end >= right) return { ...base, width: layer.x - base.x }
+    }
+    if (common.width === base.width) {
+      if (layer.y <= base.y) return { ...base, y: foot, height: Math.max(0, bottom - foot) }
+      if (foot >= bottom) return { ...base, height: layer.y - base.y }
+    }
+  }
+  return true
+}
+
 export function clipBox(clip: Occurrence, view: Viewport, box: Box | null, inherited: Appearance): Rect | true {
-  const child = clip.children[0]
-  if (
-    clip.children.length !== 1 ||
-    child?.kind !== "element" ||
-    child.tag !== "rect" ||
-    child.attrs.rx ||
-    child.attrs.ry ||
-    [clip, child].some(
-      (node) =>
-        node.attrs["clip-path"] ||
-        node.attrs.mask ||
-        node.css["clip-path"] ||
-        node.css.mask ||
-        (node.css.display ?? node.attrs.display) === "none" ||
-        (node.css.visibility ?? node.attrs.visibility) === "hidden",
-    )
-  )
-    return true
   const mask = clip.tag === "mask"
   const units = mask ? clip.attrs.maskContentUnits : clip.attrs.clipPathUnits
   const content = space(units ?? "userSpaceOnUse", view, box)
-  if (!content) return true
-  // The bounding-box transform changes coordinates, but a clip's percentages still use the viewport.
-  const area = region(child, view, transform(transform(content.map, clip), child))
-  const paint = appearance(child, appearance(clip, inherited))
-  if (paint.visibility === "hidden") return true
-  if (!mask) return area
-  if (clip.transforms?.length || (paint.stroke && paint.stroke !== "none")) return true
-  // Chromium and librsvg disagree on these bounding-box masks.
-  if (
-    units === "objectBoundingBox" &&
-    (clip.attrs.maskUnits === "userSpaceOnUse" ||
-      ["x", "y", "width", "height"].some((key) => child.attrs[key]?.endsWith("%")))
-  )
+  if (!content || (mask && clip.transforms?.length)) return true
+  const bounds = mask ? space(clip.attrs.maskUnits ?? "objectBoundingBox", view, box) : undefined
+  if (mask && !bounds) return true
+  const limit = bounds && region(clip, bounds, bounds.map)
+  const parent = appearance(clip, inherited)
+  if (clip.attrs.mask || clip.attrs["clip-path"] || parent.mask || parent["clip-path"] || parent.display === "none")
     return true
-  const fill = (paint.fill ?? "black").toLowerCase()
-  if (
-    ["none", "black", "#000", "#000000", "transparent"].includes(fill) ||
-    paint.opacity === "0" ||
-    paint["fill-opacity"] === "0"
-  )
-    return { x: 0, y: 0, width: 0, height: 0 }
-  if (
-    !["white", "#fff", "#ffffff"].includes(fill) ||
-    Number(paint.opacity ?? 1) !== 1 ||
-    Number(paint["fill-opacity"] ?? 1) !== 1
-  )
-    return true
-  const bounds = space(clip.attrs.maskUnits ?? "objectBoundingBox", view, box)
-  return bounds ? intersect(area, region(clip, bounds, bounds.map)) : true
+  if (mask && Number(parent.opacity ?? 1) !== 1) return true
+  let visible: Rect = empty
+  for (const child of clip.children) {
+    if (child.kind === "comment") continue
+    if (child.kind !== "element" || child.tag !== "rect" || child.attrs.rx || child.attrs.ry) return true
+    const paint = appearance(child, parent)
+    if (
+      child.attrs.mask ||
+      child.attrs["clip-path"] ||
+      paint.mask ||
+      paint["clip-path"] ||
+      paint.display === "none" ||
+      paint.visibility === "hidden"
+    )
+      return true
+    // Chromium and librsvg disagree on these bounding-box masks.
+    if (
+      mask &&
+      units === "objectBoundingBox" &&
+      (clip.attrs.maskUnits === "userSpaceOnUse" ||
+        ["x", "y", "width", "height"].some((key) => child.attrs[key]?.endsWith("%")))
+    )
+      return true
+    const area = region(child, view, transform(transform(content.map, clip), child))
+    const layer = limit ? intersect(limit, area) : area
+    if (layer === true) return true
+    let white = true
+    if (mask) {
+      if (paint.stroke && paint.stroke !== "none") return true
+      const fill = (paint.fill ?? "black").toLowerCase()
+      if (fill === "none" || fill === "transparent" || paint.opacity === "0" || paint["fill-opacity"] === "0") continue
+      if (Number(paint.opacity ?? 1) !== 1 || Number(paint["fill-opacity"] ?? 1) !== 1) return true
+      white = ["white", "#fff", "#ffffff"].includes(fill)
+      if (!white && !["black", "#000", "#000000"].includes(fill)) return true
+    }
+    const result = paintRect(visible, layer, white)
+    if (result === true) return true
+    visible = result
+  }
+  return visible
 }
+
 export type SceneCanvas = Canvas &
   Readonly<{
     localToMm: Affine

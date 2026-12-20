@@ -373,10 +373,40 @@ test("A rectangular crop tests the centerline and the ink extent independently",
   )
   assert.equal(crossing.laser.cutLengthMm, crossing.plotter.penDownMm)
   assert.equal(crossing.laser.openCount, 1)
+  assert.deepEqual(crossing.print.inkBoundsMm, { x: 13, y: 5, w: 7, h: 10 })
+  const edge = drawing(23).inventory()
+  assert.deepEqual(edge.print.inkBoundsMm, { x: 18, y: 6, w: 2, h: 8 })
+  assert.deepEqual(edge.print.swatches, ["navy"])
   const outside = drawing(30)
   assert.deepEqual(outside.clearance("#ring", "trim", "ink"), [null])
   assert.equal(outside.inventory().laser.cutLengthMm, 0)
   assert.deepEqual(outside.inventory().print.swatches, [])
+})
+
+test("A crop inside a ring keeps only the underlying fill", () => {
+  const crop = element("defs", {
+    children: element("clipPath", { id: "crop", children: element("rect", { x: 9, y: 9, width: 2, height: 2 }) }),
+  })
+  const paint = (fill: string) =>
+    inspectScene(
+      SVG({
+        canvas,
+        children: [
+          crop,
+          element("circle", {
+            cx: 10,
+            cy: 10,
+            r: 4,
+            fill,
+            stroke: "navy",
+            "stroke-width": 2,
+            "clip-path": "url(#crop)",
+          }),
+        ],
+      }),
+    ).inventory().print
+  assert.deepEqual(paint("red").swatches, ["red"])
+  assert.equal(paint("none").inkBoundsMm, null)
 })
 
 test("A crop splits circular runs at the boundary after placing dashes in traversal order", () => {
@@ -498,6 +528,36 @@ test("Luminance masks restrict plotter, laser and print without painting the mas
       expected === "incomplete" ? expected : expected ? { x: 4, y: 4, w: 6, h: 2 } : null,
     )
   }
+})
+
+test("Mask layers add white paint and remove black paint in order", () => {
+  const height = 20
+  const layer = (x: number, width: number, fill: string) => element("rect", { x, width, height, fill })
+  const cut = (x: number) =>
+    inspectScene(
+      SVG({
+        canvas,
+        children: [
+          element("defs", {
+            children: element("mask", {
+              id: "m",
+              maskUnits: "userSpaceOnUse",
+              x: 0,
+              y: 0,
+              width: 20,
+              height,
+              children: [layer(0, 10, "white"), layer(10, 10, "white"), layer(0, 3, "black"), layer(x, 3, "black")],
+            }),
+          }),
+          element("line", { y1: 5, y2: 5, x2: 20, stroke: "navy", "stroke-width": 2, mask: "url(#m)" }),
+        ],
+      }),
+    ).inventory()
+  const { plotter, laser, print } = cut(17)
+  assert.equal(plotter.penDownMm, 14)
+  assert.equal(laser.cutLengthMm, 14)
+  assert.deepEqual(print.inkBoundsMm, { x: 3, y: 4, w: 14, h: 2 })
+  assert.equal(cut(9).print.inkBoundsMm, "incomplete")
 })
 
 test("A change of Profile updates print paint and ink without changing the solid cutting paths", () => {

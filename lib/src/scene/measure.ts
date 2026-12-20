@@ -454,7 +454,8 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         }
         const known = record.bboxKind.geometry === "analytic" && record.bboxKind.stroke === "analytic"
         const inkClip = effectiveClip(clipped, known ? record.inkBboxMm : null)
-        const crop = typeof inkClip === "object" && known ? clipInk(part.ink, inkClip, filled) : undefined
+        const crop =
+          typeof inkClip === "object" && known ? clipInk(part.ink, inkClip, filled, painted ? width : 0) : undefined
         if (crop) {
           record.inkBboxMm = crop.box
           part.ink = crop.visible

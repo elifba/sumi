@@ -109,10 +109,11 @@ production totals. Intersect visible ink with clips and masks where supported. P
 dependent results. Rerun affected Checks after DOM enrichment for the same revision.
 
 For rectangular clips, intersect nested viewports and clip paths in document millimeters. Apply the viewport boundary
-before `viewBox` alignment. For a mask with one solid white or black rectangle, resolve the mask region and its content
-separately. Use the paint inherited by the mask definition. Keep affected measurements unknown if the renderers
-disagree. This includes `maskContentUnits="objectBoundingBox"` with percentage coordinates or with
-`maskUnits="userSpaceOnUse"`. Keep the target geometry available for spatial queries and Locks.
+before `viewBox` alignment. Resolve the mask region and its content separately. Use the paint inherited by the mask
+definition. Apply opaque white and black rectangles in order while the visible region remains a single rectangle or is
+empty. For a clipped circle or ring, compute the visible ink bounds from both radii and the crop edges. Keep affected
+measurements unknown if the renderers disagree. This includes `maskContentUnits="objectBoundingBox"` with percentage
+coordinates or with `maskUnits="userSpaceOnUse"`. Keep the target geometry available for spatial queries and Locks.
 
 ### Spatial predicates and physical inventory
 

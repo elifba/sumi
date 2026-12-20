@@ -215,13 +215,47 @@ export function contours(shapes: readonly Shape[], mode: "union" | "intersection
   return { edges: boundary, closed: true, evenodd: true, compound: true }
 }
 
-export function clipInk(shapes: readonly Shape[] | undefined, { x, y, width, height }: Rect, filled: boolean) {
+function clipDisk({ center, radius, inner = 0 }: Disk, crop: Rect, filled: boolean, strokeWidth: number) {
+  const x = crop.x - center.x,
+    y = crop.y - center.y
+  const right = x + crop.width,
+    bottom = y + crop.height
+  const nearX = Math.max(0, x, -right),
+    nearY = Math.max(0, y, -bottom)
+  const farX = Math.max(-x, right),
+    farY = Math.max(-y, bottom)
+  const near = Math.hypot(nearX, nearY),
+    far = Math.hypot(farX, farY)
+  if (near >= radius || far <= inner) return { visible: [], box: null, fill: false, stroke: false }
+
+  // At each extreme the other coordinate must reach the outer disk and escape the hole.
+  function extent(start: number, end: number, closest: number, farthest: number) {
+    const limit = Math.sqrt(Math.max(0, radius ** 2 - closest ** 2))
+    const hole = Math.sqrt(Math.max(0, inner ** 2 - farthest ** 2))
+    const low = Math.max(start, -limit),
+      high = Math.min(end, limit)
+    return [Math.abs(low) < hole ? hole : low, Math.abs(high) < hole ? -hole : high] as const
+  }
+  const [left, last] = extent(x, right, nearY, farY)
+  const [top, base] = extent(y, bottom, nearX, farX)
+  return {
+    visible: undefined,
+    box: bounds(left + center.x, top + center.y, last + center.x, base + center.y),
+    fill: filled && near < radius - strokeWidth / 2,
+    stroke: strokeWidth > 0 && far > radius - strokeWidth,
+  }
+}
+
+export function clipInk(shapes: readonly Shape[] | undefined, clip: Rect, filled: boolean, strokeWidth: number) {
+  const { x, y, width, height } = clip
   const visible: Shape[] = []
   let box: Box | null = null
   let fill = false,
     stroke = false
   if (width > 0 && height > 0) {
     if (!shapes) return
+    const disk = shapes[0]
+    if (disk && "center" in disk) return clipDisk(disk, clip, filled, strokeWidth)
     const crop = polygon([
       { x, y },
       { x: x + width, y },
