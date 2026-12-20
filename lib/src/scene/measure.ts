@@ -207,8 +207,8 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     const view = descend(node, parentView, frame, use)
     const { map } = view
     const [a, b, c, d] = map
-    const scale = Math.hypot(a, b)
-    const uniform = scale === Math.hypot(c, d) && a * c + b * d === 0
+    const scale = b === 0 ? Math.abs(a) : Math.hypot(a, b)
+    const uniform = scale === (c === 0 ? Math.abs(d) : Math.hypot(c, d)) && a * c + b * d === 0
     const paint = appearance(node, parent)
     if (node.strokeWidth !== undefined) paint["stroke-width"] = String(node.strokeWidth)
     if (node.dash) paint["stroke-dasharray"] = node.dash.join(" ")
@@ -288,11 +288,18 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
         part.opaque = source.opaque
         part.layer = source.layer
       } else delete part.opaque
-      for (const line of source.lines) lines.push(line)
-      for (const key of ["geometry", "ink"] as const) {
-        const shapes = source[key]
-        if (!shapes) part[key] = undefined
-        else for (const shape of shapes) part[key]?.push(shape)
+      // A single child supplies the complete shape set. A text node can add its own outline.
+      if (tag === "use" || ((tag === "g" || tag === "svg" || tag === "symbol") && node.children.length === 1)) {
+        part.lines = source.lines
+        part.geometry = source.geometry
+        part.ink = source.ink
+      } else {
+        for (const line of source.lines) lines.push(line)
+        for (const key of ["geometry", "ink"] as const) {
+          const shapes = source[key]
+          if (!shapes) part[key] = undefined
+          else for (const shape of shapes) part[key]?.push(shape)
+        }
       }
       record.geometryBboxMm = union(record.geometryBboxMm, child.geometryBboxMm)
       record.strokeBboxMm = union(record.strokeBboxMm, child.strokeBboxMm)
@@ -510,7 +517,8 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
           })
       }
     }
-    if (record.geometryBboxMm && Object.values(record.geometryBboxMm).some((v) => !Number.isFinite(v)))
+    const box = record.geometryBboxMm
+    if (box && !(Number.isFinite(box.x) && Number.isFinite(box.y) && Number.isFinite(box.w) && Number.isFinite(box.h)))
       record.bboxKind.geometry = "unknown"
     if (record.bboxKind.geometry === "unknown") {
       delete part.projection

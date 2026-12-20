@@ -87,6 +87,7 @@ export function mounts() {
   const a = mountVNode(draw("red", 5), first)
   const b = mountVNode(draw("blue", 9), host())
   if (
+    a.root.ownerDocument !== first.ownerDocument ||
     first.shadowRoot?.childNodes.length !== 1 ||
     first.shadowRoot.firstChild !== a.root ||
     a.root.innerHTML.includes("<!--sheet-->")

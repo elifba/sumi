@@ -23,13 +23,14 @@ export function mountVNode(input: Document, host: HTMLElement, options?: RenderO
   )
   const svg = xml.documentElement.firstElementChild
   if (!svg || xml.querySelector("parsererror")) throw new TypeError("Invalid SVG document.")
-  const root = document.importNode(svg, true)
+  const root = document.adoptNode(svg)
   if (!(root instanceof view.SVGSVGElement)) throw new TypeError("Expected an SVG root.")
 
   const meta = new WeakMap<SVGElement, NodeMeta>()
   const { SVGElement } = view
   function bind(node: Occurrence, element: Element): void {
     if (element instanceof SVGElement) meta.set(element, node.meta)
+    if (!node.children.length) return
     // Serialization hoists definitions and inserts CSS, preserving order within each tag.
     const groups = new Map<string, Occurrence[]>()
     for (const child of node.children) {

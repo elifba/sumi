@@ -32,6 +32,7 @@ function transform(parent: Affine, node: Occurrence): Affine {
 export type Viewport = { map: Affine; width: number; height: number; window?: Rect | true }
 
 export function descend(node: Occurrence, parent: Viewport, isFrame: boolean, use?: Occurrence): Viewport {
+  if (!isFrame && !node.transforms && !parent.window) return parent
   const map = transform(parent.map, node)
   return isFrame ? nested(node, parent, map, use) : { width: parent.width, height: parent.height, map }
 }

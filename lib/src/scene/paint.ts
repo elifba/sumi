@@ -44,6 +44,10 @@ export function appearance(node: Occurrence, parent: Appearance): Appearance {
     ...inherited
   } = parent
   const result: Appearance = inherited
-  for (const [key, value] of Object.entries(node.attrs)) if (Object.hasOwn(presentation, key)) result[key] = value
+  for (const key in node.attrs) {
+    if (!Object.hasOwn(presentation, key) || !Object.hasOwn(node.attrs, key)) continue
+    const value = node.attrs[key]
+    if (value !== undefined) result[key] = value
+  }
   return Object.assign(result, node.css)
 }
