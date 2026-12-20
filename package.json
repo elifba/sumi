@@ -14,6 +14,7 @@
   "imports": {
     "#bounds": "./.local/var/js/build/lib/scene/bounds.js",
     "#codec": "./.local/var/js/build/lib/core/codec.js",
+    "#format": "./.local/var/js/build/lib/core/format.js",
     "#manifest": "./package.json"
   },
   "exports": {

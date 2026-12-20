@@ -51,11 +51,29 @@ export function cssText(rules: PreRender["rules"]): string {
   return lines.join("\n")
 }
 
+type Content = Occurrence["children"][number] | { kind: "style"; text: string }
+
+export function content(root: Occurrence, rules?: PreRender["rules"]): Content[] {
+  if (!rules || root.meta.origin !== "authored") return root.children
+  const order = ["title", "desc", "metadata", "defs"]
+  const head: Occurrence[] = []
+  const body: Occurrence["children"] = []
+  for (const child of root.children) {
+    if (child.kind === "element" && order.includes(child.tag)) head.push(child)
+    else body.push(child)
+  }
+  head.sort((a, b) => order.indexOf(a.tag) - order.indexOf(b.tag))
+  if (!head.length && !rules.length) return body
+  const ordered: Content[] = head
+  if (rules.length) ordered.push({ kind: "style", text: cssText(rules) })
+  return ordered.concat(body)
+}
+
 function render(
   node: Occurrence["children"][number],
   indent: string,
   preserve: boolean,
-  rules: PreRender["rules"],
+  rules?: PreRender["rules"],
 ): string {
   if (node.kind === "text") return indent + escape(node.text)
   if (node.kind === "comment") return indent + "<!--" + node.text + "-->"
@@ -64,7 +82,7 @@ function render(
   if (node.kind !== "element") throw new TypeError("Invalid node.")
   const { tag, attrs, children } = node
   const start = indent + "<" + tag
-  const end = children.length || rules.length ? ">" : "/>"
+  const end = children.length || rules?.length ? ">" : "/>"
   const parts = attributes(node)
   let open = start + (parts.length ? " " + parts.join(" ") : "") + end
   if (parts.length && open.length > 120 && /^.{121}/su.test(open))
@@ -78,28 +96,22 @@ function render(
     children.some((child) => child.kind === "text" || child.kind === "cdata")
   const lines: string[] = []
   const prefix = inline ? "" : indent + "  "
-  let body = children
-  if (!indent && !preserve && tag === "svg" && node.meta.origin === "authored") {
-    body = [...children]
-    for (const name of ["title", "desc", "metadata", "defs"]) {
-      for (const child of children) {
-        if (child.kind === "element" && child.tag === name) {
-          lines.push(render(child, prefix, inline, []))
-          body.splice(body.indexOf(child), 1)
-        }
-      }
-    }
-    if (rules.length) lines.push("  <style>", escape(cssText(rules)), "  </style>")
+  for (const child of content(node, rules)) {
+    if (child.kind === "style") lines.push("  <style>", escape(child.text), "  </style>")
+    else lines.push(render(child, prefix, inline))
   }
-  for (const child of body) lines.push(render(child, prefix, inline, []))
   return [open, ...lines, (inline ? "" : indent) + "</" + tag + ">"].join(inline ? "" : "\n")
 }
 
 export function renderSVG(document: Document, options?: RenderOptions): PreRender & { svg: string } {
   const tree = preRender(document, options)
-  const lines = tree.prolog.map((node) => render(node, "", false, []))
+  return { ...tree, svg: serialize(tree) }
+}
+
+export function serialize(tree: PreRender): string {
+  const lines = tree.prolog.map((node) => render(node, "", false))
   lines.push(render(tree.root, "", false, tree.rules))
-  return { ...tree, svg: lines.join("\n") + "\n" }
+  return lines.join("\n") + "\n"
 }
 
 export function exportSVG(document: Document, options?: RenderOptions): string {

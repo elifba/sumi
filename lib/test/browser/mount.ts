@@ -81,6 +81,7 @@ export function mounts() {
       element("use", { id: "copy", href: "#bar" }),
       element("defs", { children: element("rect", { id: "bar", width, height: 1 }) }),
       element("g", { id: "right", children: rib }),
+      element("title", { children: "A & B <C>" }),
     ])()
   }
   const first = host()
@@ -93,6 +94,29 @@ export function mounts() {
     a.root.innerHTML.includes("<!--sheet-->")
   )
     throw new Error("The SVG prolog reached the mount.")
+  if (
+    Array.from(a.root.children, (node) => node.localName).join(" ") !== "title defs style g use g" ||
+    a.root.firstElementChild?.textContent !== "A & B <C>" ||
+    a.root.lookupNamespaceURI(null) !== "http://www.w3.org/2000/svg"
+  )
+    throw new Error("Invalid SVG content.")
+  const linked = mountVNode(
+    element("svg", {
+      "xmlns:xlink": "http://www.w3.org/1999/xlink",
+      children: [
+        element("use", { "xlink:href": "#dot" }),
+        Style({ rules: { circle: { fill: "blue" } } }),
+        element("defs", { children: element("circle", { id: "dot", r: 2 }) }),
+      ],
+    }),
+    host(),
+  )
+  const use = linked.root.querySelector("use")
+  if (
+    use?.getAttributeNS("http://www.w3.org/1999/xlink", "href") !== "#dot" ||
+    linked.meta.get(use)?.stableKey !== "/svg/use"
+  )
+    throw new Error("Lost an XLink placement.")
   const samples = [a, b].map(({ root, meta }) => {
     const circles = Array.from(root.querySelectorAll("circle"))
     const copy = root.querySelector("use")
