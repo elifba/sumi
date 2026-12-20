@@ -119,7 +119,7 @@ These decisions guide Phase 1.
 | Topic                                                                 | Owner document                                        | Status                        |
 | --------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
 | Deterministic root hoisting order for `<Style>` and `def`             | [Drawing](spec/drawing.md#typed-style-and-hoisting)   | Settled                       |
-| `Canvas`, `Paper`, and `Margin` contract (`scale` deferred)           | [Drawing](spec/drawing.md#canvas-paper-and-margin)    | Settled (`Phase 2: scale`)    |
+| `Canvas`, `Paper`, and `Margin` contract                              | [Drawing](spec/drawing.md#canvas-paper-and-margin)    | Settled                       |
 | Numeric rounding policy and SVG precision scope                       | [Drawing](spec/drawing.md#tsx-runtime-and-vnode-tree) | Settled                       |
 | Initial 2D geometry MVP types and Wasm boolean deferral               | [Drawing](spec/drawing.md#two-dimensional-geometry)   | Settled (`Phase 2: booleans`) |
 | TypeScript authoring API for `drawing(...)` and `matrix(...)`         | [Matrix](spec/matrix.md#authoring-api)                | Settled                       |

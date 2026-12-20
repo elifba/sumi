@@ -45,7 +45,7 @@ const canvas = object(
     mmToPDF: affine,
     pdfToMm: affine,
   },
-  { viewBox: list(finite, 4), medium: oneOf("paper", "transparent", "wood", "acrylic", "dark") },
+  { scale: positive, viewBox: list(finite, 4), medium: oneOf("paper", "transparent", "wood", "acrylic", "dark") },
 )
 
 const segment = object(

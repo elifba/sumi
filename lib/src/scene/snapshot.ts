@@ -76,6 +76,7 @@ export function snapshot(
       unit,
       origin,
       margin,
+      ...(canvas.scale !== 1 && { scale: canvas.scale }),
       inner,
       trim,
       bleed,

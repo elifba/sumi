@@ -180,10 +180,10 @@ export type SceneCanvas = Canvas &
   }>
 
 export function coordinates(canvas: Canvas, localToMm: Affine): SceneCanvas {
-  const { trim, bleed, unit } = canvas
+  const { trim, bleed, unit, scale } = canvas
   const points = convertUnit(1, "mm", "pt")
-  const left = convertUnit(trim.x - bleed.x, unit, "pt")
-  const bottom = convertUnit(bleed.y - trim.y + bleed.height, unit, "pt")
+  const left = convertUnit((trim.x - bleed.x) / scale, unit, "pt")
+  const bottom = convertUnit((bleed.y - trim.y + bleed.height) / scale, unit, "pt")
   const mmToPDF: Affine = [points, 0, 0, -points, left, bottom]
   return Object.freeze({
     ...canvas,
@@ -194,12 +194,12 @@ export function coordinates(canvas: Canvas, localToMm: Affine): SceneCanvas {
   })
 }
 
-export function trimSize({ trim, unit }: Pick<Canvas, "trim" | "unit">) {
-  return { width: convertUnit(trim.width, unit, "mm"), height: convertUnit(trim.height, unit, "mm") }
+export function trimSize({ trim, unit, scale = 1 }: Pick<Canvas, "trim" | "unit"> & { scale?: number }) {
+  return { width: convertUnit(trim.width / scale, unit, "mm"), height: convertUnit(trim.height / scale, unit, "mm") }
 }
 
 export function viewport(root: Occurrence, canvas: Canvas): Viewport {
-  const mm = convertUnit(1, canvas.unit, "mm")
+  const mm = convertUnit(1, canvas.unit, "mm") / canvas.scale
   const { width, height } = canvas.bleed
   if (root.meta.origin === "authored")
     return { width, height, map: [mm, 0, 0, mm, -canvas.trim.x * mm, -canvas.trim.y * mm] }

@@ -374,9 +374,9 @@ facing spreads, and content sizing:
   with `Canvas({ ...Paper.a4, margin: [5, 10] })`.
 - **Positioned boxes (`inner`, `trim`, `bleed`):** `Canvas` exposes `inner`, `trim`, and `bleed` as positioned `Rect`
   values in active units. After conversion to PDF points, they supply the PDF `ArtBox` (`inner`), `TrimBox` (`trim`),
-  and `MediaBox` (`bleed`). On `<SVG canvas={canvas}>`, use the bleed box for the viewport and `viewBox`. Emit its width
-  and height with the active unit and its `x y width height` as unitless `viewBox` values. With zero bleed, this box
-  equals `trim`, including the offset from `origin`.
+  and `MediaBox` (`bleed`). On `<SVG canvas={canvas}>`, use the bleed box for the viewport and `viewBox`. Divide its
+  width and height by `scale` for the physical viewport and its `x y width height` as unitless `viewBox` values. With
+  zero bleed, this box equals `trim`, including the offset from `origin`.
 - **First-class `origin`:** `Canvas` stores `origin` to set the top-left coordinate of `trim`. Allowed values are
   `"inner"` (default, `(-left, -top)` so `inner` starts at `(0, 0)`), `"paper"` (`(0, 0)`), `"center"`
   (`(-width / 2, -height / 2)`), or `[ox, oy]`.
@@ -387,9 +387,13 @@ facing spreads, and content sizing:
   `canvas.toUnit(value, from)` using exact constants (`1 in = 25.4 mm = 72 pt = 96 px`, `1 cm = 10 mm`). `param.mm`
   values stay in millimeters until the author converts them. Protocol points ending in `Mm` measure millimeters from
   `trim`'s top-left corner (`x` right, `y` down). Every `Scene` publishes forward and inverse transforms between local
-  coordinates, document millimeters, and PDF points (bottom-left origin relative to `MediaBox`). Architectural `scale`
-  stays in Phase 2 (`scale = 1` default). Use `apply(matrix, point)` with the `Scene.canvas` matrices `localToMm`,
-  `mmToLocal`, `mmToPDF`, and `pdfToMm`. Local coordinates use the root SVG user space.
+  coordinates, document millimeters, and PDF points (bottom-left origin relative to `MediaBox`). Use
+  `apply(matrix, point)` with the `Scene.canvas` matrices `localToMm`, `mmToLocal`, `mmToPDF`, and `pdfToMm`. Local
+  coordinates use the root SVG user space.
+- **Architectural scale:** Set a finite positive `scale` for a 1:`scale` drawing (default 1). Paper dimensions, margins
+  and bleed inputs use paper units. The positioned boxes and explicit origin use drawing units. At `scale: 50` on a
+  millimeter sheet, a length of 5000 prints at 100 mm. Use `canvas.toUnit` to express a paper length in drawing units
+  and `convertUnit` for unit conversion alone. Scene snapshots omit `scale` at 1.
 - **Content-fit sizing (`Canvas.fit`):** `Canvas.fit(bounds, { padding: 0, unit: "mm", origin: "inner" })` computes a
   fitted `Canvas` from a measured `Rect` (`bounds`), translation, and nonnegative padding margins with zero SVG parsing.
   `scene` measures geometry bounds by default (or explicit ink bounds) in a known coordinate space, resolves missing

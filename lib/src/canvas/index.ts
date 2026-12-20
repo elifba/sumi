@@ -35,9 +35,10 @@ function rotateSides([top, right, bottom, left]: Margin): Margin {
   return [left, top, right, bottom]
 }
 
-type Sheet = Size & { margin?: Sides | Facing; bleed?: Sides; origin?: Origin }
+type Sheet = Size & { scale?: number; margin?: Sides | Facing; bleed?: Sides; origin?: Origin }
 export type Canvas = Readonly<{
   unit: Unit
+  scale: number
   paper: Paper
   margin: Margin
   origin: Origin
@@ -59,12 +60,16 @@ function box(x: number, y: number, width: number, height: number): Rect {
 
 function canvas(sheet: Sheet): Canvas {
   const paper = Paper(sheet)
-  const { width, height, unit } = paper
+  const { unit } = paper
+  const { scale = 1 } = sheet
+  if (!Number.isFinite(scale) || scale <= 0) throw new RangeError("Use a positive finite scale.")
+  const width = paper.width * scale,
+    height = paper.height * scale
   const { margin: edges = 0, bleed: extra = 0 } = sheet
   const margin = Margin(edges)
   const bleed = sides(extra)
-  const [t, r, b, l] = margin
-  const [bt, br, bb, bl] = bleed
+  const [t, r, b, l] = sides(margin.map((n) => n * scale))
+  const [bt, br, bb, bl] = sides(bleed.map((n) => n * scale))
   let { origin = "inner" } = sheet
   if (typeof origin === "string") {
     if (!["inner", "paper", "center"].includes(origin)) throw new RangeError("Invalid trim origin.")
@@ -83,12 +88,14 @@ function canvas(sheet: Sheet): Canvas {
   const rotate = () =>
     canvas({
       ...paper.rotate(),
+      scale,
       margin: rotateSides(margin),
       bleed: rotateSides(bleed),
       origin: typeof origin === "string" ? origin : [-y - height, x],
     })
   const result: Canvas = Object.freeze({
     unit,
+    scale,
     paper,
     margin,
     origin,
@@ -96,8 +103,8 @@ function canvas(sheet: Sheet): Canvas {
     trim: box(x, y, width, height),
     inner: box(x + l, y + t, width - l - r, height - t - b),
     bleed: box(x - bl, y - bt, width + bl + br, height + bt + bb),
-    toUnit: (value: number, from: Unit) => convertUnit(value, from, unit),
-    with: (changes: Partial<Sheet>) => canvas({ ...paper, margin, bleed, origin, ...changes }),
+    toUnit: (value: number, from: Unit) => convertUnit(value * scale, from, unit),
+    with: (changes: Partial<Sheet>) => canvas({ ...paper, scale, margin, bleed, origin, ...changes }),
     portrait: () => (width > height ? rotate() : result),
     landscape: () => (height > width ? rotate() : result),
   })

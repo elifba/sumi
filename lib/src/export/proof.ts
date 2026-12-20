@@ -18,7 +18,7 @@ export function exportProof(review: PreRender, canvas: Canvas & Placement, ink: 
   const { root, original, precision } = review
   const { trim, bleed, unit, localToMm, mmToLocal, mmToPDF, pdfToMm } = canvas
   const text = label(canvas, tag)
-  const mm = (value: number) => convertUnit(value, unit, "mm")
+  const mm = (value: number) => convertUnit(value / canvas.scale, unit, "mm")
   const local = (value: number) => canvas.toUnit(value, "mm")
   const paper = { x: 0, y: 0, w: mm(trim.width), h: mm(trim.height) }
   const outer = { x: mm(bleed.x - trim.x), y: mm(bleed.y - trim.y), w: mm(bleed.width), h: mm(bleed.height) }

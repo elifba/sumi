@@ -111,7 +111,7 @@ export async function inspect(options: Options, moyoVersion: string, selected?: 
       case "brief": {
         const { unit, origin, trim, inner, bleed } = canvas
         result = {
-          canvas: { unit, origin, trim, inner, bleed },
+          canvas: { unit, scale: canvas.scale, origin, trim, inner, bleed },
           nodes: nodes.length,
           anchors: nodes.filter((n) => n.id).length,
           bboxKind: nodes[0]?.bboxKind,

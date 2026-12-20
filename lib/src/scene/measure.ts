@@ -513,7 +513,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     return record
   }
   const document = visit(tree.root, "", null, root, {})
-  const mm = convertUnit(1, canvas.unit, "mm")
+  const mm = convertUnit(1, canvas.unit, "mm") / canvas.scale
   function clearance(extent: Box | null, frame: Rect): number | null {
     if (!extent) return null
     const left = (frame.x - canvas.trim.x) * mm,

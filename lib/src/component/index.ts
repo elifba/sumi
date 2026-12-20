@@ -20,8 +20,8 @@ export function SVG({ canvas, extensions, ...props }: SVGProps): ElementNode {
   const { x, y, width, height } = canvas.bleed
   const root = element("svg", {
     xmlns: "http://www.w3.org/2000/svg",
-    width: `${width}${canvas.unit}`,
-    height: `${height}${canvas.unit}`,
+    width: `${width / canvas.scale}${canvas.unit}`,
+    height: `${height / canvas.scale}${canvas.unit}`,
     viewBox: [x, y, width, height],
     ...props,
   })
