@@ -61,18 +61,21 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   await page.goto("/")
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "DSL" }).click()
   await page.getByRole("heading", { name: "DSL Catalog" }).waitFor()
-  const letters = page.getByRole("navigation", { name: "Alphabetical Index" })
+  const indexes = page.getByRole("navigation", { name: /Alphabetical Index/ })
   const names = await page.locator("article h3").allTextContents()
   assert.deepEqual(
     names,
     names.toSorted((a, b) => a.localeCompare(b, "en")),
   )
-  assert.deepEqual(await letters.getByRole("link").allTextContents(), [
-    ...new Set(names.map((name) => name[0].toUpperCase())),
-  ])
-  await letters.getByRole("link", { name: "T", exact: true }).click()
+  const letters = [...new Set(names.map((name) => name[0].toUpperCase()))]
+  assert.deepEqual(await indexes.locator('[aria-current="location"]').allTextContents(), letters)
+  assert.equal(await indexes.count(), letters.length)
+  assert.deepEqual(await indexes.first().getByRole("link").allTextContents(), letters)
+  await indexes.first().getByRole("link", { name: "T", exact: true }).click()
   await page.waitForURL("**/dsl/#letter-t")
   assert(await page.locator("#letter-t").evaluate((h) => h.getBoundingClientRect().top < innerHeight))
+  await page.locator("#letter-t").getByRole("link", { name: "A", exact: true }).click()
+  await page.waitForURL("**/dsl/#letter-a")
   const index = page.getByRole("navigation", { name: "DSL by Task" })
   assert.equal(await index.getByRole("link").count(), await page.getByRole("article").count())
   await index.getByRole("link", { name: "Tile.X", exact: true }).click()

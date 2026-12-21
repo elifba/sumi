@@ -39,9 +39,9 @@ results or to switch between the preview, SVGX and SVG tabs. The gallery include
 Switching tabs needs no network request. Keep the original line breaks in code cards and editors. Scroll horizontally to
 read long lines.
 
-The [DSL Catalog](src/lib/reference.ts) groups links by task and lists entries in alphabetical order. Select a letter to
-jump to the first entry for that letter. Expand an entry to edit its example in place. Each entry keeps its edits when
-you collapse it. Without JavaScript, the link opens the standalone example.
+The [DSL Catalog](src/lib/reference.ts) groups links by task and lists entries in alphabetical order. Each letter starts
+with an index that highlights the current letter and links to the other sections. Expand an entry to edit its example in
+place. Each entry keeps its edits when you collapse it. Without JavaScript, the link opens the standalone example.
 
 ## Edit and check examples
 

@@ -22,11 +22,6 @@
 
 <svelte:head><title>DSL Catalog · Sumi</title></svelte:head>
 <h1>DSL Catalog</h1>
-<div role="navigation" aria-label="Alphabetical Index" class="letters">
-  {#each letters as [letter] (letter)}
-    <a href={"#letter-" + letter.toLowerCase()}>{letter}</a>
-  {/each}
-</div>
 <div class="topics" role="navigation" aria-label="DSL by Task">
   {#each topics as { task, summary, entries } (task)}
     <section>
@@ -43,7 +38,21 @@
   {/each}
 </div>
 {#each letters as [letter, entries] (letter)}
-  <h2 id={"letter-" + letter.toLowerCase()}>{letter}</h2>
+  <div
+    class="letters"
+    id={"letter-" + letter.toLowerCase()}
+    role="navigation"
+    aria-label={"Alphabetical Index · " + letter}
+  >
+    {#each letters as [target] (target)}
+      {@const href = "#letter-" + target.toLowerCase()}
+      {#if target === letter}
+        <h2><a {href} aria-current="location">{target}</a></h2>
+      {:else}
+        <a {href}>{target}</a>
+      {/if}
+    {/each}
+  </div>
   {#each entries as item (item.name)}
     {@const label = title(item.example) + " example"}
     <article id={item.name} aria-label={item.name}>
@@ -79,17 +88,26 @@
   .letters {
     display: flex;
     flex-wrap: wrap;
-    margin-block-end: 1rem;
+    align-items: center;
+    margin-block: 1.5rem 0.5rem;
+  }
+  .letters h2 {
+    margin: 0;
   }
   .letters a {
     display: grid;
     place-items: center;
-    min-inline-size: 44px;
+    min-inline-size: clamp(2rem, 5.8cqi, 2.75rem);
     min-block-size: 44px;
-    font-weight: 650;
+    color: var(--muted);
     border-radius: var(--radius);
   }
-  .letters a:hover {
+  .letters a[aria-current] {
+    color: var(--accent);
+    font-weight: 750;
+  }
+  .letters a:is(:hover, :focus-visible) {
+    color: var(--accent);
     background: var(--tint);
   }
   .topics {
