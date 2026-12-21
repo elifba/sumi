@@ -40,8 +40,12 @@ results or to switch between the preview, SVGX and SVG tabs.
 
 Add a standalone SVGX file to [doc/examples](../examples). The build generates the gallery, source pages and initial
 SVGs from these files. Each example can use the Prelude, the Sumi root and geometry modules, and direct sibling SVGX
-imports. The controls support numeric parameters and colors. Source edits run with the defaults in the edited code. The
-editor keeps changes in memory until the visitor resets the example or leaves the page.
+imports. The Parameters tab in the source card shows numeric inputs and colors when the example defines them. Select Run
+to apply changes. Edited source runs with its own defaults. Reset restores the original source and values. The editor
+keeps changes in memory until the visitor resets the example or leaves the page.
+
+The branch geometry in [Snowflake](../examples/snowflake.svgx) comes from
+[SVG Tutorial](https://svg-tutorial.com/svg/use).
 
 Run `npm run site:test` with Playwright Chromium installed. The build checks the [DSL reference](src/lib/reference.ts)
 against the Prelude and type-checks each usage. Browser tests compare the downloads with `svgx`, check the parameter and

@@ -226,12 +226,8 @@
   footer span {
     margin-inline-end: auto;
   }
-  .gallery,
-  .fields {
-    display: grid;
-    gap: var(--gutter);
-  }
   .gallery {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2rem 1.5rem;
   }
@@ -255,10 +251,6 @@
   .icon:focus-visible {
     color: var(--accent);
     background: var(--tint);
-  }
-  .fields {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-    gap: var(--gap);
   }
   fieldset {
     margin: 0;
@@ -308,7 +300,6 @@
   }
   .intro .welcome > p:not(.brand-title) {
     font-size: 0.95rem;
-    max-inline-size: 44ch;
   }
   .intro .hero-mark {
     grid-area: 2/2;

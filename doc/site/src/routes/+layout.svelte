@@ -67,8 +67,10 @@
 <main id="main">
   {@render children()}
 </main>
-<footer>
-  <span>Sumi · Alef</span><a href="https://github.com/roktas/sumi">GitHub</a><a href="/fonts/garamond.txt">
-    Font license
-  </a>
-</footer>
+{#if !page.params.name}
+  <footer>
+    <span>Sumi · Alef</span><a href="https://github.com/roktas/sumi">GitHub</a><a href="/fonts/garamond.txt">
+      Font license
+    </a>
+  </footer>
+{/if}

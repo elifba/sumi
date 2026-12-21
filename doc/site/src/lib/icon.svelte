@@ -5,6 +5,9 @@
     copy: "M9 9h11v12H9zM5 15H3V3h11v2",
     done: "m4 12 5 5L20 6",
     reset: "M4 4v6h6M4 10a8 8 0 1 1 1 7",
+    parameters:
+      "M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0m6 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0m-4 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+    source: "m6 7-5 5 5 5m12-10 5 5-5 5M14 4l-4 16",
     run: "M6 4v16l13-8Z",
   }
   let { name }: { name: keyof typeof paths } = $props()

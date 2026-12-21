@@ -1,24 +1,11 @@
 <script lang="ts">
+  import { move } from "./tabs"
   import { title } from "./title"
   import Copy from "./copy.svelte"
   import Code from "./code.svelte"
   let { name }: { name: string } = $props()
   const views = ["Preview", "SVGX", "SVG"]
   let mode = $state("Preview")
-  function move(event: KeyboardEvent & { currentTarget: HTMLButtonElement }, i: number) {
-    const next: Record<string, number> = {
-      ArrowDown: i + 1,
-      ArrowRight: i + 1,
-      ArrowLeft: i - 1,
-      ArrowUp: i - 1,
-      Home: 0,
-      End: views.length - 1,
-    }
-    if (!Object.hasOwn(next, event.key)) return
-    event.preventDefault()
-    mode = views[(next[event.key] + views.length) % views.length]
-    document.getElementById(name + "-" + mode)?.focus()
-  }
   let file = $derived("/examples/" + name)
   async function read(url: string) {
     const response = await fetch(url)
@@ -177,10 +164,25 @@
     object-fit: contain;
   }
   .source {
-    overflow: auto;
-    padding: 1rem;
+    position: relative;
+  }
+  .source :global(.icon) {
+    position: absolute;
+    inset-block-start: 0.25rem;
+    inset-inline-end: 0.25rem;
+    background: var(--surface);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .source:not(:hover) :global(.icon:not(:focus-visible)) {
+      opacity: 0;
+      pointer-events: none;
+    }
   }
   pre {
+    overflow: auto;
+    block-size: 100%;
+    padding: 1rem;
+    padding-inline-end: 3.25rem;
     margin: 0;
     font: 0.875rem/1.6 var(--font-mono);
     white-space: pre-wrap;

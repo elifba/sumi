@@ -36,10 +36,8 @@
   {#if !alphabetical && item.task !== results[i - 1]?.task}<h2>{item.task}</h2>{/if}
   <article id={item.name}>
     <h3><a href={"#" + item.name}>{item.name}</a></h3>
-    <div>
-      <pre><Code source={item.usage} /></pre>
-      <p>{item.description}</p>
-    </div>
+    <pre><Code source={item.usage} /></pre>
+    <p>{item.description}</p>
     <a
       class="icon"
       href={"/examples/" + item.example + "/"}
@@ -65,10 +63,10 @@
     margin: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    font: 0.875rem/1.6 var(--font-mono);
+    font: 0.875rem/var(--line) var(--font-mono);
     border-inline-start: 3px solid var(--accent);
     background: var(--soft);
-    padding: 0.8rem;
+    padding: var(--pad);
   }
   .filters {
     align-items: end;
@@ -88,16 +86,21 @@
   article {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--gap);
+    --line: 1.4rem;
+    --pad: 0.8rem;
+    --first: calc(2 * var(--pad) + var(--line));
+    align-items: start;
+    gap: 0.4rem var(--gap);
     border-block-start: 1px solid var(--border);
     padding-block: var(--gutter);
     scroll-margin-block: var(--gap);
   }
   article .icon {
-    grid-area: 1/-2;
+    grid-area: 2/-2;
+    block-size: var(--first);
   }
-  article div {
+  article p,
+  h3 {
     grid-column: 1/-1;
   }
   article:target {
@@ -111,10 +114,17 @@
     text-decoration: none;
   }
   article p {
-    margin-block: 0.4rem 0;
+    margin: 0;
   }
   @container (width>=44rem) {
-    article div {
+    h3 {
+      grid-column: 1;
+      line-height: var(--first);
+    }
+    article .icon {
+      grid-row: 1;
+    }
+    article p {
       grid-column: 2;
     }
     article {

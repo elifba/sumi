@@ -3,7 +3,8 @@
   import Icon from "./icon.svelte"
   import Code from "./code.svelte"
   import { title } from "./title"
-  import { untrack } from "svelte"
+  import { move } from "./tabs"
+  import { tick, untrack } from "svelte"
   type Field = { name: string; kind: string; default: number | string; range?: number[] }
   type Example = {
     name: string
@@ -15,6 +16,8 @@
   let { example }: { example: Example } = $props()
   const original = untrack(() => example)
   const url = "/examples/" + original.name + ".svg"
+  const configurable = original.params.length + original.style.length > 0
+  let panel = $state("SVGX")
   let scroll = $state(0)
   let source = $state(original.source)
   let preview = $state(url)
@@ -57,6 +60,8 @@
             (bounds ? " from " + bounds.join(" to ") : "") +
             "."
           const input = event.currentTarget.elements.namedItem(name)
+          panel = "Parameters"
+          await tick()
           if (input instanceof HTMLElement) input.focus()
           return
         }
@@ -87,12 +92,6 @@
   }
 </script>
 
-<h1>{title(original.name)}</h1>
-{#if original.name === "dots"}
-  <p>Change Gap and select Run. <a href="/dsl/#Tile.X">Tile.X</a> fits as many whole dots as the row allows.</p>
-{:else if original.name === "snowflake"}
-  <p>Branch geometry from <a href="https://svg-tutorial.com/svg/use">SVG Tutorial</a>.</p>
-{/if}
 <form
   onsubmit={submit}
   onreset={reset}
@@ -103,7 +102,7 @@
   novalidate
 >
   <fieldset disabled={busy}>
-    <legend>Drawing editor</legend>
+    <legend>{title(original.name)}</legend>
     <div class="workspace">
       <section aria-label="Drawing">
         <div class="bar">
@@ -122,71 +121,158 @@
       </section>
       <section aria-label="Source">
         <div class="bar">
-          <label for="source">SVGX</label>
+          {#if configurable}
+            <div role="tablist" aria-label="Editor">
+              {#each ["SVGX", "Parameters"] as view, i (view)}
+                <button
+                  type="button"
+                  class="icon"
+                  role="tab"
+                  id={"tab-" + view}
+                  aria-controls={"panel-" + view}
+                  aria-label={view}
+                  title={view}
+                  aria-selected={panel === view}
+                  tabindex={panel === view ? 0 : -1}
+                  onclick={() => (panel = view)}
+                  onkeydown={(e) => move(e, i)}
+                >
+                  <Icon name={view === "SVGX" ? "source" : "parameters"} />
+                </button>
+              {/each}
+            </div>
+          {:else}
+            <label for="source">SVGX</label>
+          {/if}
           <div class="actions">
             <button type="submit" class="icon run" title="Run" aria-label="Run"><Icon name="run" /></button>
             <button type="reset" class="icon" title="Reset" aria-label="Reset"><Icon name="reset" /></button>
-            <Copy {source} />
+            {#if panel === "SVGX"}<Copy {source} />{/if}
           </div>
         </div>
-        <div class="editor">
-          <div aria-hidden="true" class="mirror" style:transform={"translateY(-" + scroll + "px)"}>
-            <Code {source} />
+        <div
+          id="panel-SVGX"
+          role={configurable ? "tabpanel" : undefined}
+          aria-labelledby={configurable ? "tab-SVGX" : undefined}
+          hidden={panel !== "SVGX"}
+        >
+          <div class="editor">
+            <div aria-hidden="true" class="mirror" style:transform={"translateY(-" + scroll + "px)"}>
+              <Code {source} />
+            </div>
+            <textarea
+              id="source"
+              aria-label="SVGX source"
+              onscroll={(event) => (scroll = event.currentTarget.scrollTop)}
+              defaultValue={original.source}
+              bind:value={source}
+              spellcheck="false"
+              autocapitalize="off"></textarea>
           </div>
-          <textarea
-            id="source"
-            aria-label="SVGX source"
-            onscroll={(event) => (scroll = event.currentTarget.scrollTop)}
-            defaultValue={original.source}
-            bind:value={source}
-            spellcheck="false"
-            autocapitalize="off"></textarea>
         </div>
+        {#if configurable}
+          <div id="panel-Parameters" role="tabpanel" aria-labelledby="tab-Parameters" hidden={panel !== "Parameters"}>
+            <div class="fields">
+              {#if edited}
+                <p>Edited code uses its own defaults. Reset to use the original parameters.</p>
+              {:else}
+                {#each original.params as field (field.name)}
+                  {@const name = field.name}
+                  <label>
+                    <span>
+                      {title(name.replace(/[A-Z]/g, (c) => " " + c.toLowerCase()))}
+                      {#if field.range}<small>
+                          {field.range.join("–")}
+                          {field.kind === "int" ? "" : field.kind}
+                        </small>{/if}
+                    </span>
+                    <input
+                      type="number"
+                      {name}
+                      defaultValue={field.default}
+                      min={field.range?.[0]}
+                      max={field.range?.[1]}
+                      step={field.kind === "int" ? 1 : "any"}
+                      required
+                    />
+                  </label>
+                {/each}
+                {#each original.style as field (field.name)}
+                  {@const name = field.name}
+                  <label>{title(name)}<input type="color" {name} defaultValue={String(field.default)} /></label>
+                {/each}
+              {/if}
+            </div>
+          </div>
+        {/if}
+        {#if failure}<p role="alert">{failure} The preview still shows the last valid drawing.</p>{/if}
       </section>
     </div>
     <p role="status">{busy ? "Running SVGX…" : status}{changed ? " · Changes pending" : ""}</p>
-    {#if failure}<p role="alert">{failure} The preview still shows the last valid drawing.</p>{/if}
-    {#if original.params.length || original.style.length}
-      {#if edited}
-        <p>Edited code uses the defaults in the source. Reset to use the controls again.</p>
-      {:else}
-        <div class="fields">
-          {#each original.params as field (field.name)}
-            {@const name = field.name}
-            <label>
-              {title(name)}
-              {#if field.range}<small>({field.range.join("–")})</small>{/if}
-              <input
-                type="number"
-                {name}
-                defaultValue={field.default}
-                min={field.range?.[0]}
-                max={field.range?.[1]}
-                step={field.kind === "int" ? 1 : "any"}
-                required
-              />
-            </label>
-          {/each}
-          {#each original.style as field (field.name)}
-            {@const name = field.name}
-            <label>{title(name)}<input type="color" {name} defaultValue={String(field.default)} /></label>
-          {/each}
-        </div>
-      {/if}
-    {/if}
   </fieldset>
-  <noscript>Enable JavaScript to run changes.</noscript>
-  {#each Object.keys(original.modules) as file (file)}
-    <a href={"/examples/" + file.slice(2, -5) + "/"}>Read {file}</a>
-  {/each}
 </form>
 
 <style>
+  form {
+    padding-block: var(--gutter);
+  }
+  [role="status"] {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+  }
+  [role="alert"] {
+    margin: 0;
+    padding: 0.65rem 1rem;
+    background: var(--soft);
+  }
+  [role="tablist"] {
+    display: flex;
+    margin-inline-start: -0.75rem;
+  }
+  [role="tab"] {
+    border-radius: var(--radius) var(--radius) 0 0;
+    border-block-end: 2px solid transparent;
+  }
+  [role="tab"][aria-selected="true"] {
+    color: var(--accent);
+    border-color: currentColor;
+    background: var(--surface);
+  }
+  .fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    padding: var(--gutter);
+    block-size: var(--height);
+    overflow: auto;
+  }
+  .fields label {
+    display: grid;
+    align-items: center;
+    gap: 0.6rem;
+    grid-template-columns: minmax(0, 1fr) minmax(6rem, 40%);
+  }
+  .fields input {
+    margin: 0;
+    min-inline-size: 0;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  .fields small {
+    display: block;
+  }
+  input[type="color"] {
+    padding: 0.25rem;
+    cursor: pointer;
+  }
   .workspace {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--gutter);
-    --height: clamp(18rem, 51svb, 29rem);
+    --height: clamp(20rem, 100svb - 12rem, 36rem);
   }
   section {
     border: 1px solid var(--divider);
@@ -265,8 +351,14 @@
     .preview {
       block-size: clamp(10rem, 52cqi, 16rem);
     }
-    .editor {
-      block-size: 17rem;
+    .editor,
+    .fields {
+      block-size: clamp(17rem, 55svb, 32rem);
+    }
+  }
+  @media (scripting: none) {
+    [role="tablist"] {
+      display: none;
     }
   }
   @media (forced-colors: active), (scripting: none) {

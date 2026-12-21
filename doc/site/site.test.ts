@@ -60,9 +60,20 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   const page = await open()
   await page.goto("/")
   await page.getByRole("navigation").getByRole("link", { name: "DSL reference" }).click()
-  await page.getByRole("searchbox").fill("Tile.X")
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole("searchbox", { name: "Search the DSL", exact: true }).fill("Tile.X")
+  await page.getByRole("status").filter({ hasText: "1 entry" }).waitFor()
+  const [line, icon] = await page.locator("article code, article .icon").evaluateAll((items) =>
+    items.map((item) => {
+      const box = item.getClientRects()[0]
+      return box.y + box.height / 2
+    }),
+  )
+  assert(Math.abs(line - icon) < 2)
   await page.getByRole("link", { name: "Open Dots" }).click()
   await page.setViewportSize({ width: 768, height: 1024 })
+  const tabs = page.getByRole("tablist")
+  await tabs.getByRole("tab", { name: "Parameters" }).click()
   const gap = page.getByRole("spinbutton", { name: /Gap/ })
   const preview = page.getByRole("img", { name: "Dots preview" })
   assert.equal(await gap.inputValue(), "8")
@@ -72,8 +83,13 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   assert.equal(image.y, editor.y)
   assert.equal(image.height, editor.height)
   assert(image.right <= editor.left)
-  assert((await gap.boundingBox())!.y >= image.bottom)
+  const bounds = (await gap.boundingBox())!
+  assert(bounds.x >= editor.left && bounds.y + bounds.height <= editor.bottom)
   await gap.fill("11")
+  await page.getByRole("tab", { name: "SVGX" }).click()
+  await page.getByLabel("SVGX source").waitFor()
+  await page.keyboard.press("ArrowRight")
+  assert.equal(await gap.inputValue(), "11")
   await run(page)
   const previous = await preview.getAttribute("src")
   await gap.fill("-1")
@@ -157,7 +173,24 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
   await page.keyboard.press("End")
   await page.waitForFunction(() => document.querySelector("#dots code")?.textContent?.startsWith("<svg"))
   assert.equal(await source.textContent(), svg("dots"))
+  const copy = card.getByRole("button", { name: "Copy code" })
+  await card.locator("pre").hover()
+  const panel = (await card.getByRole("tabpanel").boundingBox())!
+  const button = (await copy.boundingBox())!
+  assert(button.x + button.width > panel.x + panel.width - 16)
+  assert(button.y < panel.y + 16)
+  assert((await source.boundingBox())!.y < button.y + button.height)
+  await copy.click()
+  await card.getByRole("button", { name: "Copied" }).waitFor()
   await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.setViewportSize({ width: 2560, height: 1440 })
+  assert(
+    await page.locator(".welcome > p:not(.brand-title)").evaluate((element) => {
+      const lines = document.createRange()
+      lines.selectNodeContents(element)
+      return lines.getClientRects().length === 1
+    }),
+  )
   for (const width of [320, 390, 768, 1024, 1280, 1440, 1680]) {
     await page.setViewportSize({ width, height: 800 })
     const [intro, gallery] = await page
