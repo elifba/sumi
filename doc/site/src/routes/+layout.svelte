@@ -15,7 +15,6 @@
     get replay() {
       return replay
     },
-    restart: () => replay++,
   })
   function home(event: MouseEvent) {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -55,7 +54,7 @@
       data-replay={replay > 0 || undefined}
       onclick={home}
     >
-      {#key replay}<Logo compact />{/key}
+      {#key replay}<Logo />{/key}
     </a>
     {#if page.url.pathname !== "/dsl/"}
       <Search />

@@ -3,7 +3,7 @@
   import Gallery from "#lib/gallery.svelte"
   import Code from "#lib/code.svelte"
   import source from "#lib/rosette.svgx?raw"
-  import Logo, { getLogo } from "#lib/logo.svelte"
+  import { getLogo } from "#lib/logo.svelte"
   import { prefersReducedMotion } from "svelte/motion"
   const logo = getLogo()
   let paused = $state(false)
@@ -27,25 +27,25 @@
       <a class="button" href="/examples/dots/">Get Started</a>
       <a class="button secondary" href="/dsl/">DSL Catalog</a>
     {/snippet}
-    {#snippet artwork()}<Logo /><button class="replay" aria-label="Replay logo animation" onclick={logo.restart}
-      ></button>{/snippet}
-    <button
-      class="overlay"
-      aria-label="Pause rosette animation"
-      aria-pressed={paused && !prefersReducedMotion.current}
-      disabled={prefersReducedMotion.current}
-      title="Click to pause or resume. Double-click to reset."
-      onclick={(event) => {
-        if (event.detail < 2) paused = !paused
-      }}
-      ondblclick={(event) => {
-        paused = true
-        for (const effect of event.currentTarget.getAnimations({ subtree: true })) effect.currentTime = 0
-      }}
-    >
-      <span class="rosette" aria-hidden="true"></span>
-      <span class="sample"><Code {source} /></span>
-    </button>
+    {#snippet artwork()}
+      <button
+        class="overlay"
+        aria-label="Pause rosette animation"
+        aria-pressed={paused && !prefersReducedMotion.current}
+        disabled={prefersReducedMotion.current}
+        title="Click to pause or resume. Double-click to reset."
+        onclick={(event) => {
+          if (event.detail < 2) paused = !paused
+        }}
+        ondblclick={(event) => {
+          paused = true
+          for (const effect of event.currentTarget.getAnimations({ subtree: true })) effect.currentTime = 0
+        }}
+      >
+        <span class="rosette" aria-hidden="true"></span>
+        <span class="sample"><Code {source} /></span>
+      </button>
+    {/snippet}
   </Hero>
   <div class="features">
     <section>

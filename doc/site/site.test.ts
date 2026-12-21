@@ -188,9 +188,9 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
   const logo = page.getByRole("link", { name: "Sumi home" })
   const hero = page.locator(".hero-mark")
   await hero.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
-  await page.mouse.move(1100, 640)
+  await page.mouse.move(1100, 420)
   await page.waitForFunction(
-    () => new DOMMatrixReadOnly(getComputedStyle(document.querySelector(".hero-mark svg")!).transform).m41 > 5,
+    () => new DOMMatrixReadOnly(getComputedStyle(document.querySelector(".rosette")!).transform).m41 > 5,
   )
   await logo.click()
   await page.waitForFunction(() =>
@@ -256,6 +256,8 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
       .locator(".hero, .gallery")
       .evaluateAll((items) => items.map((element) => element.getBoundingClientRect().width))
     assert.equal(intro, gallery)
+    const rosette = (await page.locator(".rosette").boundingBox())!
+    assert(Math.abs(rosette.x + rosette.width / 2 - width / 2) < 1)
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
   await page.close()

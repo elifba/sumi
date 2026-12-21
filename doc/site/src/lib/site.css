@@ -172,8 +172,7 @@
     .home[data-replay] .mark {
       animation: logo-enter 1500ms var(--ease-out) both;
     }
-    .home:hover .mark,
-    .hero-mark:hover .mark {
+    .home:hover .mark {
       filter: drop-shadow(0 0 8px color-mix(in oklch, var(--accent) 25%, transparent));
     }
   }
@@ -182,24 +181,11 @@
       block-size: 32px;
     }
   }
-  .replay {
-    position: absolute;
-    inset: 0;
-    background: transparent;
-    border: 0;
-  }
   @media (prefers-reduced-motion: reduce) {
-    .replay {
-      display: none;
-    }
     .overlay:disabled {
       opacity: 1;
       cursor: auto;
     }
-  }
-  .mark {
-    inline-size: 100%;
-    display: block;
   }
   .button {
     display: inline-flex;
@@ -281,15 +267,15 @@
     margin-inline: auto;
   }
   body:has(.intro) {
-    background: radial-gradient(ellipse 52rem 36rem at 76% 32rem, light-dark(#ffefb476, #57376640), transparent);
+    background: radial-gradient(ellipse 52rem 36rem at 50% 32rem, light-dark(#ffefb476, #57376640), transparent);
   }
   .intro .hero {
-    grid-template-columns: minmax(0, 1fr) 32%;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto;
     min-block-size: 0;
     margin: 0;
     padding: clamp(1.5rem, 3vi, 2.25rem) 0;
-    gap: clamp(1.5rem, 4vi, 3rem) var(--gutter);
+    gap: var(--gutter);
   }
   .intro .hero .welcome {
     grid-area: 1/1/2/-1;
@@ -306,24 +292,22 @@
   .intro .welcome > p:not(.brand-title) {
     font-size: 0.95rem;
   }
-  .intro .hero-mark {
-    grid-area: 2/2;
-    position: relative;
+  .intro .hero .hero-mark {
+    grid-area: 2/1;
+    justify-self: center;
+    inline-size: min(100%, 48rem);
+    margin-block-end: 0;
     aspect-ratio: auto;
   }
-  .intro .mark {
-    block-size: clamp(16rem, 30cqi, 24rem);
-  }
   .overlay {
-    grid-area: 2/1;
     display: grid;
     place-items: center;
     inline-size: 100%;
     min-inline-size: 0;
     text-align: start;
-    padding: 5%;
-    aspect-ratio: 1.65;
-    border-color: var(--divider);
+    padding: 0;
+    border: 0;
+    background: transparent;
     container-type: inline-size;
   }
   .overlay > * {
@@ -333,11 +317,10 @@
   .overlay .sample {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    justify-self: start;
-    font: clamp(0.72rem, 2.5cqi, 1.05rem)/1.65 var(--font-mono);
+    font: clamp(0.72rem, 2.5cqi, 1.125rem)/1.65 var(--font-mono);
   }
   .overlay .rosette {
-    inline-size: min(60%, 24rem);
+    inline-size: min(100%, clamp(19rem, 50svb, 28rem));
     aspect-ratio: 1;
     background: var(--accent);
     mask: url(/examples/rosette.svg) center/contain no-repeat;
@@ -346,6 +329,8 @@
   @media (prefers-reduced-motion: no-preference) {
     .overlay .rosette {
       animation: shape 13s ease-in-out infinite;
+      transform: translate(calc(var(--logo-x, 0) * 16px), calc(var(--logo-y, 0) * 12px));
+      transition: transform 280ms var(--ease-out);
     }
     .overlay .sample {
       animation: source 13s ease-in-out infinite;
@@ -390,7 +375,6 @@
   }
   @container (width<46rem) {
     .intro .hero {
-      grid-template-columns: minmax(0, 1fr);
       text-align: center;
       gap: 1.5rem;
     }
@@ -403,16 +387,8 @@
       justify-content: center;
       margin-block-start: 1rem;
     }
-    .intro .hero-mark {
-      display: none;
-    }
     .features {
       grid-template-columns: 1fr;
-    }
-    .overlay {
-      max-inline-size: 36rem;
-      justify-self: center;
-      min-block-size: 20rem;
     }
   }
 }
