@@ -9,7 +9,14 @@ const anchor = { x: 1.211941, y: 8.784891 }
     <path id="leaf" d={leaf} />
   </defs>
   <Repeat n={4}>
-    {(i) => <use href="#leaf" x={half - anchor.x} y={-half - anchor.y} transform={Rotate(i * 90)} />}
+    {(i) => (
+      <use
+        href="#leaf"
+        x={half - anchor.x}
+        y={-half - anchor.y}
+        transform={Rotate(i * 90)}
+      />
+    )}
   </Repeat>
   <rect x={-half} y={-half} width={side} height={side} />
 </SVG>

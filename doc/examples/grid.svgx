@@ -5,7 +5,16 @@ const colors = ["#FF6961", "#77DD77", "#FFD700"] as const
 
 function cell(col: number, row: number) {
   const fill = colors[(col + row) % colors.length] ?? colors[0]
-  return <rect x={col * side} y={row * side} width={side} height={side} rx={side / 10} fill={fill} />
+  return (
+    <rect
+      x={col * side}
+      y={row * side}
+      width={side}
+      height={side}
+      rx={side / 10}
+      fill={fill}
+    />
+  )
 }
 
 <SVG size={[cols * side, rows * side]} unit="px" stroke="white">

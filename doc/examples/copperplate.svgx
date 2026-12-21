@@ -30,7 +30,12 @@ SVG(
           </Tile.Y>
         </Layer>
         <Squares grid={grid} />
-        <rect {...inset(canvas.inner, p.frameWidth / 2)} fill="none" stroke={s.ink} stroke-width={stroke.frameWidth} />
+        <rect
+          {...inset(canvas.inner, p.frameWidth / 2)}
+          fill="none"
+          stroke={s.ink}
+          stroke-width={stroke.frameWidth}
+        />
       </Layer>
     )
   },

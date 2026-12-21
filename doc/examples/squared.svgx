@@ -1,13 +1,12 @@
-export function Squares({ grid }: { grid: Grid }) {
-  return (
-    <Layer id="Squares">
-      <Path lines={grid.minor.horizontal} class="rule minor horizontal" />
-      <Path lines={grid.minor.vertical} class="rule minor vertical" />
-      <Path lines={grid.major.horizontal} class="rule major horizontal" />
-      <Path lines={grid.major.vertical} class="rule major vertical" />
-    </Layer>
-  )
-}
+export const Squares = ({ grid }: { grid: Grid }) => (
+  <Layer id="Squares">
+    <Path lines={grid.minor.horizontal} class="rule minor horizontal" />
+    <Path lines={grid.minor.vertical} class="rule minor vertical" />
+    <Path lines={grid.major.horizontal} class="rule major horizontal" />
+    <Path lines={grid.major.vertical} class="rule major vertical" />
+  </Layer>
+)
+
 export const rules = {
   ".major": { fill: "none", stroke: "blue", strokeWidth: 0.4 },
   ".minor": { fill: "none", stroke: "magenta", strokeWidth: 0.12 },
@@ -32,7 +31,12 @@ SVG(
       <Style rules={rules} />
       <rect width="100%" height="100%" fill="white" />
       <Squares grid={Grid(canvas.inner, p.unit, p.step)} />
-      <rect {...inset(canvas.inner, p.frameWidth / 2)} fill="none" stroke={s.ink} stroke-width={stroke.frameWidth} />
+      <rect
+        {...inset(canvas.inner, p.frameWidth / 2)}
+        fill="none"
+        stroke={s.ink}
+        stroke-width={stroke.frameWidth}
+      />
     </Layer>
   ),
 )

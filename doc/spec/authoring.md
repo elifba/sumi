@@ -326,13 +326,11 @@ export takes precedence. A module with only named exports can supply Components 
 In `dots.svgx`, define a Component.
 
 ```svgx
-export function Dots() {
-  return (
-    <Repeat.X n={3} d={20}>
-      <circle r={4} />
-    </Repeat.X>
-  )
-}
+export const Dots = () => (
+  <Repeat.X n={3} d={20}>
+    <circle r={4} />
+  </Repeat.X>
+)
 ```
 
 In `row.svgx`, import the Component by its exact file name.

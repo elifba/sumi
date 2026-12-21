@@ -4,18 +4,16 @@ const count = 8
 const board = side * count
 const size = board + 2 * margin
 
-function cell(col: number, row: number) {
-  return (
-    <rect
-      x={margin + col * side}
-      y={margin + row * side}
-      width={side}
-      height={side}
-      fill={(row + col) % 2 ? "#d4a76f" : "#6a3f2b"}
-      stroke="white"
-    />
-  )
-}
+const cell = (col: number, row: number) => (
+  <rect
+    x={margin + col * side}
+    y={margin + row * side}
+    width={side}
+    height={side}
+    fill={(row + col) % 2 ? "#d4a76f" : "#6a3f2b"}
+    stroke="white"
+  />
+)
 
 function pieces(row: number) {
   const offset = margin + side / 2
@@ -36,7 +34,15 @@ function pieces(row: number) {
 
 <SVG size={size} unit="px">
   <rect width={size} height={size} fill="#d1bfa7" stroke="#6a3f2b" />
-  <rect x={margin} y={margin} width={board} height={board} fill="#6a3f2b" stroke="#6a3f2b" stroke-width={35} />
+  <rect
+    x={margin}
+    y={margin}
+    width={board}
+    height={board}
+    fill="#6a3f2b"
+    stroke="#6a3f2b"
+    stroke-width={35}
+  />
   <Repeat nx={count} ny={count}>
     {cell}
   </Repeat>
