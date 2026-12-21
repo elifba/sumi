@@ -47,9 +47,9 @@
     {#each letters as [target] (target)}
       {@const href = "#letter-" + target.toLowerCase()}
       {#if target === letter}
-        <h2><a {href} aria-current="location">{target}</a></h2>
+        <h2><a {href} aria-current="location"><span>{target}</span></a></h2>
       {:else}
-        <a {href}>{target}</a>
+        <a {href}><span>{target}</span></a>
       {/if}
     {/each}
   </div>
@@ -100,16 +100,35 @@
     place-items: center;
     min-inline-size: clamp(2rem, 5.8cqi, 2.75rem);
     min-block-size: 44px;
-    color: color-mix(in oklch, var(--muted) 82%, var(--paper));
-    border-radius: var(--radius);
+    color: color-mix(in oklch, var(--muted) 10%, var(--paper));
+  }
+  @media (prefers-contrast: more) {
+    .letters a {
+      color: var(--muted);
+    }
   }
   .letters a[aria-current] {
     color: var(--accent);
     font-weight: 800;
   }
-  .letters a:is(:hover, :focus-visible) {
+  .letters span {
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .letters span {
+      transition:
+        scale 150ms ease-out,
+        color 150ms ease-out,
+        text-shadow 150ms ease-out;
+    }
+  }
+  .letters a:is(:hover, :focus-visible) span {
     color: var(--accent);
-    background: var(--tint);
+    scale: 1.65;
+    text-shadow: 0 0 6px color-mix(in oklch, currentColor 48%, transparent);
+  }
+  .letters a[aria-current]:is(:hover, :focus-visible) span {
+    scale: 1.15;
   }
   .topics {
     margin-block: 1.5rem 2rem;
