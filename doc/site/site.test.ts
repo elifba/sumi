@@ -247,9 +247,14 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
   assert(menu && title && Math.abs(menu.y - title.y) < 1)
   await heading.click()
   const table = page.getByRole("table")
+  const cards = await page.getByRole("article").evaluateAll((items) => items.map((item) => item.id))
+  assert.deepEqual(cards.map((name) => name + ".svgx").sort(), globSync("*.svgx", { cwd: "doc/examples" }).sort())
+  const squared = await page.getByRole("article", { name: "Squared" }).boundingBox()
+  const copperplate = await page.getByRole("article", { name: "Copperplate" }).boundingBox()
+  assert(squared && copperplate && squared.y === copperplate.y && squared.x < copperplate.x)
   assert.deepEqual(
     await table.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
-    await page.getByRole("article").evaluateAll((cards) => cards.map((article) => "#" + article.id)),
+    cards.map((name) => "#" + name),
   )
   assert((await table.locator("td:last-child").allTextContents()).every((text) => text.trim()))
   await page.locator(".example-index summary").press("Enter")

@@ -1,37 +1,45 @@
 <script lang="ts">
   import Card from "./card.svelte"
-  import names from "./names.json"
   import { title } from "./title"
   import { page } from "$app/state"
 
-  const first = ["pokey", "dots", "orb", "heart"]
-  const all = [...first, ...names.filter((name) => !first.includes(name))]
-  const descriptions: Record<string, string> = {
-    arc: "Length, endpoints and bounds of an elliptical arc",
-    checkers: "Row and column numbers determine where the pieces go",
-    clover: "Four rotations of a single leaf",
-    copperplate: "Slanted guides restart at each row of the grid",
-    dots: "Fit a row of dots to a fixed width as the gap and radius change",
-    fan: "Rotate rectangles around a pivot and vary their opacity",
-    gear: "A circular mask cuts a hole through the wheel and its teeth",
-    grid: "Color each cell by its row and column",
-    hatch: "Parallel lines stop at the edge of an ellipse",
+  const all = Object.entries({
+    pokey: "A path draws the body and two circles form the eyes",
+    pacman: "A mask shapes the face and Tile.X repeats the dots",
+
+    orb: "A radial gradient gives a circle depth",
     heart: "A curved path masks part of a circle",
+
+    dots: "Fit a row of dots to a fixed width as the gap and radius change",
+    rosette: "Rotate an ellipse twelve times around the center",
+
+    clover: "Four rotations of a single leaf",
+    tulips: "Rotate a leaf around the corners of a square",
+
+    snowflake: "Repeat a branch at 60° intervals",
+    gear: "A circular mask cuts a hole through the wheel and its teeth",
+
+    stars: "Tile one star across four rows and columns",
+    meter: "Light up part of a row by changing each bar’s opacity",
+
+    grid: "Color each cell by its row and column",
+    checkers: "Row and column numbers determine where the pieces go",
+
     logo: "Two copies of one curve form a reusable logo",
     logos: "Import the logo and vary its opacity across a grid",
-    meter: "Light up part of a row by changing each bar’s opacity",
-    orb: "A radial gradient gives a circle depth",
-    pacman: "A mask shapes the face and Tile.X repeats the dots",
-    pokey: "A path draws the body and two circles form the eyes",
-    protractor: "Rotate ruler marks and keep the labels upright",
-    rosette: "Rotate an ellipse twelve times around the center",
+
     ruler: "Separate major and minor marks into layers",
-    snowflake: "Repeat a branch at 60° intervals",
+    protractor: "Rotate ruler marks and keep the labels upright",
+
+    hatch: "Parallel lines stop at the edge of an ellipse",
+    arc: "Length, endpoints and bounds of an elliptical arc",
+
     squared: "Adjust grid dimensions and line spacing",
-    stars: "Tile one star across four rows and columns",
-    tulips: "Rotate a leaf around the corners of a square",
+    copperplate: "Slanted guides restart at each row of the grid",
+
     weave: "Clip a striped pattern and center a circle",
-  }
+    fan: "Rotate rectangles around a pivot and vary their opacity",
+  })
 </script>
 
 <section class="showcase" id="examples" aria-labelledby="heading">
@@ -55,14 +63,14 @@
     <table>
       <thead><tr><th>Example</th><th>What to Inspect</th></tr></thead>
       <tbody>
-        {#each all as name (name)}
-          <tr><td><a href={"#" + name}>{title(name)}</a></td><td>{descriptions[name]}</td></tr>
+        {#each all as [name, description] (name)}
+          <tr><td><a href={"#" + name}>{title(name)}</a></td><td>{description}</td></tr>
         {/each}
       </tbody>
     </table>
   </details>
   <div class="gallery">
-    {#each all as name (name)}<Card {name} />{/each}
+    {#each all as [name] (name)}<Card {name} />{/each}
   </div>
 </section>
 
