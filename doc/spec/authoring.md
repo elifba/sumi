@@ -230,6 +230,14 @@ grid, `<Tile nx={10} ny={5} d={5} href="#dot" />` uses equal spacing. Use `d={[d
 
 ### Fill a span
 
+Use `Tile.rows(height, blocks)` for consecutive blocks with different vertical steps. Each block supplies a positive
+`count` and `dy`. The result gives the original `block`, its start `y`, and the number `ny` of rows that start at or
+before the lower edge. Skip placement when `ny` is zero. Each block reserves its full requested height. Apply a clip to
+trim the shapes that cross the boundary.
+
+After rendering, `Tile.indices(parent, "row")` and `Tile.indices(parent, "col")` report unique one-based indices in
+placement order across direct Tile children of a PreRender occurrence. The indices stay in memory.
+
 For `Tile.X`, `Tile.Y`, `Repeat.X` and `Repeat.Y`, supply a positive `span` in local coordinates to set the available
 length. The span starts at the first placement origin. The component does not clip the result.
 

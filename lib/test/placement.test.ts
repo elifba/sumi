@@ -225,3 +225,36 @@ test("Viewports, ancestor transforms and use offsets compose before measuring cu
   assert.deepEqual(inspectScene(tree).pitch("#p"), [6])
   assert.equal(inspectScene(tree).select("#p")[0]?.geometryBboxMm?.x, 1.123456 - 6)
 })
+
+test("Tile reports direct occupied indices across runs and includes starts on the crop edge", () => {
+  const blocks = [
+    { count: 2, dy: 20 },
+    { count: 3, dy: 10 },
+    { count: 1, dy: 5 },
+  ]
+  assert.deepEqual(
+    Tile.rows(50, blocks).map(({ y, ny }) => [y, ny]),
+    [
+      [0, 2],
+      [40, 2],
+      [70, 0],
+    ],
+  )
+  const fractional = [{ count: 4, dy: 0.1 }]
+  assert.equal(Tile.rows(0.3, fractional)[0]?.ny, 4)
+  assert.equal(Tile.rows(0.29999, fractional)[0]?.ny, 3)
+  assert.throws(() => Tile.rows(10, [{ count: 1, dy: 0 }]), RangeError)
+  const { root } = renderSVG(
+    SVG({
+      canvas,
+      children: [
+        Tile({ def: "dot", nx: 2, ny: 1, d: 4, children: element("circle", { r: 1 }) }),
+        Tile({ href: "#dot", nx: 3, ny: 2, d: 5 }),
+        element("g", { children: Tile.Y({ href: "#dot", n: 5, d: 1 }) }),
+        element("use", { href: "#dot", class: "tile-col-8" }),
+      ],
+    }),
+  )
+  assert.deepEqual(Tile.indices(root, "row"), [1, 2])
+  assert.deepEqual(Tile.indices(root, "col"), [1, 2, 3])
+})

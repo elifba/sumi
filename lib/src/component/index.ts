@@ -1,3 +1,4 @@
+import type { Occurrence } from "../core/normalize.js"
 import type { RenderOptions } from "../core/extension.js"
 import { Canvas, Paper, convertUnit, type Unit } from "../canvas/index.js"
 import { sheets } from "../canvas/sheet.js"
@@ -163,6 +164,39 @@ export function Hatch({ box, region, angle, step, origin, limit, ...props }: Hat
 }
 
 type Placement = { row: number; col: number }
+const rowIndex = Symbol("row")
+const colIndex = Symbol("col")
+
+function indices(parent: Occurrence, axis: keyof Placement): readonly number[] {
+  if (axis !== "row" && axis !== "col") throw new TypeError("Expected a Tile row or column.")
+  const values = new Set<number>()
+  const key = axis === "row" ? rowIndex : colIndex
+  for (const child of parent.children) {
+    if (child.kind !== "element" || child.tag !== "use") continue
+    const index: unknown = Reflect.get(child.original.attrs, key)
+    if (typeof index === "number") values.add(index)
+  }
+  return Object.freeze([...values])
+}
+
+function placeRows<T extends { count: number; dy: number }>(
+  height: number,
+  blocks: readonly T[],
+): { block: T; y: number; ny: number }[] {
+  if (!Number.isFinite(height) || height <= 0) throw new RangeError("Invalid row height limit.")
+  let next = 0
+  return blocks.map((block) => {
+    const { count, dy } = block
+    const y = next
+    next += count * dy
+    if (!Number.isSafeInteger(count) || count < 1 || !Number.isFinite(dy) || dy <= 0 || !Number.isFinite(next))
+      throw new RangeError("Expected a positive row count and step.")
+    // A row on the lower edge can still paint above its origin.
+    const tolerance = Math.min(dy / 2, Number.EPSILON * height)
+    const ny = Math.max(0, Math.min(count, Math.floor((height - y + tolerance) / dy) + 1))
+    return { block, y, ny }
+  })
+}
 type PaintKeys = keyof typeof import("../core/vocabulary.js").presentation
 type TileProps = (
   | { href: string; def?: never; children?: never }
@@ -216,7 +250,7 @@ function tile(
     const top = row === 1 && y === 0 ? undefined : y + (row - 1) * dy
     for (let col = 1; col <= cols; col++) {
       const colClasses = (columns[col] ??= classes("col", col, cols))
-      const attrs: Record<string, unknown> = {}
+      const attrs: Record<string, unknown> = { [rowIndex]: row, [colIndex]: col }
       for (const [name, value] of entries) {
         const input = attributeValue(name, typeof value === "function" ? value({ row, col }) : value)
         if (input != null) attrs[name] = input
@@ -273,6 +307,8 @@ export const Tile = Object.assign(
     return tile(props, cols, rows, dx, dy)
   },
   {
+    indices,
+    rows: placeRows,
     X: (options: AxisTile) => axisTile(options, true),
     Y: (options: AxisTile) => axisTile(options, false),
   },
