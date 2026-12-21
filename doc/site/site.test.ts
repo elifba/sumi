@@ -187,6 +187,26 @@ test("Without JavaScript the source and preview remain available", async () => {
   await page.close()
 })
 
+test("Tablet galleries stack examples in portrait and pair them in landscape", async () => {
+  const page = await open()
+  await page.setViewportSize({ width: 834, height: 1194 })
+  await page.goto("/examples/")
+  const squared = page.getByRole("article", { name: "Squared" })
+  const copperplate = page.getByRole("article", { name: "Copperplate" })
+  const panel = squared.getByRole("tabpanel")
+  const preview = await panel.boundingBox()
+  const next = await copperplate.boundingBox()
+  assert(preview && next && next.y >= preview.y + preview.height)
+  assert(preview.height >= 440 && preview.height <= 480)
+  await squared.getByRole("tab", { name: "SVGX" }).click()
+  assert.equal((await panel.boundingBox())?.height, preview.height)
+  await page.setViewportSize({ width: 1194, height: 834 })
+  const left = await squared.boundingBox()
+  const right = await copperplate.boundingBox()
+  assert(left && right && left.y === right.y && left.x < right.x)
+  await page.close()
+})
+
 test("Landing page, navigation and example tabs work with the keyboard", async () => {
   const page = await open()
   await page.setViewportSize({ width: 1440, height: 900 })

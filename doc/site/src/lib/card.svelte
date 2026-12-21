@@ -77,6 +77,7 @@
     border-color: var(--accent);
   }
   article {
+    container-type: inline-size;
     min-inline-size: 0;
     border: 1px solid var(--divider);
     border-radius: 6px;
@@ -149,6 +150,15 @@
   .drawing {
     background: white;
     padding: 11%;
+  }
+  @container (inline-size >= 37.5rem) {
+    .drawing,
+    .source {
+      block-size: clamp(27.5rem, 60cqi, 30rem);
+    }
+    .drawing {
+      padding: 3cqi;
+    }
   }
   img {
     display: block;
