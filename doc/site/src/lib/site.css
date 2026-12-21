@@ -13,8 +13,7 @@
     font-size: clamp(0.9375rem, 0.9rem + 0.1vi, 1rem);
   }
   header,
-  main,
-  footer {
+  main {
     margin-inline: auto;
     max-inline-size: 86rem;
     padding-inline: var(--gutter);
@@ -138,8 +137,7 @@
     gap: var(--gap);
     flex-wrap: wrap;
   }
-  nav,
-  footer {
+  nav {
     padding-block: 0.55rem;
   }
   nav a {
@@ -217,12 +215,13 @@
     color: var(--on-accent);
   }
   footer {
-    margin-block-start: 4rem;
-    border-block-start: 1px solid var(--border);
+    justify-content: center;
+    gap: 0.25rem;
+    margin-block-start: 2rem;
+    padding-block: 0.25rem;
+    border-block-start: 1px solid var(--divider);
+    background: var(--soft);
     color: var(--muted);
-  }
-  footer span {
-    margin-inline-end: auto;
   }
   .gallery {
     display: grid;

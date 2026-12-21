@@ -1,5 +1,6 @@
 <script lang="ts">
   import Search from "#lib/search.svelte"
+  import Icon from "#lib/icon.svelte"
   import { Theme } from "@roktas/alef-ui"
   import { page } from "$app/state"
   import "@roktas/alef-ui/theme.css"
@@ -69,8 +70,9 @@
 </main>
 {#if !page.params.name}
   <footer>
-    <span>Sumi · Alef</span><a href="https://github.com/roktas/sumi">GitHub</a><a href="/fonts/garamond.txt">
-      Font license
+    <small>An Alef project</small>
+    <a class="icon" href="https://github.com/roktas/sumi" aria-label="Sumi on GitHub" title="Sumi on GitHub">
+      <Icon name="github" />
     </a>
   </footer>
 {/if}
