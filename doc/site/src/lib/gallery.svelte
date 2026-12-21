@@ -80,6 +80,8 @@
     align-items: center;
     justify-content: space-between;
     list-style: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
   summary::-webkit-details-marker {
     display: none;
@@ -97,6 +99,7 @@
   .contents details a {
     font-size: 0.875rem;
     padding-block: 0.48rem;
+    padding-inline-start: 1.65rem;
     color: var(--muted);
   }
   .contents a:hover,

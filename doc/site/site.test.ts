@@ -233,7 +233,13 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
       return text.getBoundingClientRect().left
     }),
   )
-  assert(starts.length > 1 && starts.every((left) => left === starts[0]))
+  const [heading, ...links] = starts
+  assert(links[0] > heading && links.every((left) => left === links[0]))
+  const summary = page.locator("aside summary")
+  await summary.click()
+  await summary.click({ clickCount: 3 })
+  assert(await page.locator("aside details").evaluate((details) => details.hasAttribute("open")))
+  assert.equal(await page.evaluate(() => getSelection()?.toString()), "")
   assert(
     await page.locator(".welcome > p:not(.brand-title)").evaluate((element) => {
       const lines = document.createRange()
