@@ -10,8 +10,11 @@
     orb: "A radial gradient gives a circle depth",
     heart: "A curved path masks part of a circle",
 
-    dots: "Fit a row of dots to a fixed width as the gap and radius change",
+    stars: "Tile one star across four rows and columns",
+    meter: "Light up part of a row by changing each bar’s opacity",
+
     rosette: "Rotate an ellipse twelve times around the center",
+    dots: "Fit a row of dots to a fixed width as the gap and radius change",
 
     clover: "Four rotations of a single leaf",
     tulips: "Rotate a leaf around the corners of a square",
@@ -19,8 +22,8 @@
     snowflake: "Repeat a branch at 60° intervals",
     gear: "A circular mask cuts a hole through the wheel and its teeth",
 
-    stars: "Tile one star across four rows and columns",
-    meter: "Light up part of a row by changing each bar’s opacity",
+    fan: "Rotate rectangles around a pivot and vary their opacity",
+    weave: "Clip a striped pattern and center a circle",
 
     grid: "Color each cell by its row and column",
     checkers: "Row and column numbers determine where the pieces go",
@@ -36,9 +39,6 @@
 
     squared: "Adjust grid dimensions and line spacing",
     copperplate: "Slanted guides restart at each row of the grid",
-
-    weave: "Clip a striped pattern and center a circle",
-    fan: "Rotate rectangles around a pivot and vary their opacity",
   })
 </script>
 
