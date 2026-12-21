@@ -28,7 +28,7 @@ ALEF_UI=../alef/.local/var/js/roktas-alef-ui-0.1.0.tgz npm run site
 ## Presentation
 
 Use the Compact logo in the header with the curve from [logo.svgx](../examples/logo.svgx) and a stroke width of 4.
-Center the rosette and its SVGX source below the heading and actions. Keep the hero and example grid on the same column
+Center the rosette and its SVGX source above the heading and actions. Keep the hero and example grid on the same column
 boundaries. Use the Alef sans-serif font for card titles. Use title case for headings and preserve the case of code
 identifiers. Use color for links and a visible indicator for keyboard focus. Keep links free of underlines in all
 states.
