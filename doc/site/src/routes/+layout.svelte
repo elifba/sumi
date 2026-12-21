@@ -62,6 +62,9 @@
     {/if}
     <a href="/examples/" aria-current={page.url.pathname.startsWith("/examples/") ? "location" : undefined}>Examples</a>
     <a href="/dsl/" aria-current={page.url.pathname === "/dsl/" ? "page" : undefined}>DSL</a>
+    <a class="icon" href="https://github.com/roktas/sumi" aria-label="Sumi on GitHub" title="Sumi on GitHub">
+      <Icon name="github" />
+    </a>
     <Theme />
   </nav>
 </header>
@@ -70,9 +73,6 @@
 </main>
 {#if !page.params.name}
   <footer>
-    <small>An Alef project</small>
-    <a class="icon" href="https://github.com/roktas/sumi" aria-label="Sumi on GitHub" title="Sumi on GitHub">
-      <Icon name="github" />
-    </a>
+    <small>An <a href="https://alef.tr">ALEF</a> Project</small>
   </footer>
 {/if}

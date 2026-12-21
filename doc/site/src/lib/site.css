@@ -216,12 +216,21 @@
   }
   footer {
     justify-content: center;
-    gap: 0.25rem;
     margin-block-start: 2rem;
     padding-block: 0.25rem;
     border-block-start: 1px solid var(--divider);
     background: var(--soft);
     color: var(--muted);
+  }
+  footer a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    font-variant-caps: all-small-caps;
+    font-synthesis: small-caps;
+    font-size: 1.15em;
+    font-weight: 650;
+    letter-spacing: 0.06em;
   }
   .gallery {
     display: grid;
