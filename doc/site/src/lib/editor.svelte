@@ -12,7 +12,7 @@
   const url = "/examples/" + original.name + ".svg"
   const configurable = original.params.length + original.style.length > 0
   let panel = $state("SVGX")
-  let scroll = $state(0)
+  let offset = $state("")
   let source = $state(original.source)
   let preview = $state(url)
   let status = $state("Original preview")
@@ -152,13 +152,16 @@
           hidden={panel !== "SVGX"}
         >
           <div class="editor">
-            <div aria-hidden="true" class="mirror" style:transform={"translateY(-" + scroll + "px)"}>
+            <div aria-hidden="true" class="mirror" style:transform={offset}>
               <Code {source} />
             </div>
             <textarea
               {id}
               aria-label="SVGX source"
-              onscroll={(event) => (scroll = event.currentTarget.scrollTop)}
+              wrap="off"
+              onscroll={({ currentTarget: input }) => {
+                offset = `translate(${-input.scrollLeft}px, ${-input.scrollTop}px)`
+              }}
               defaultValue={original.source}
               bind:value={source}
               spellcheck="false"
@@ -338,8 +341,7 @@
     inline-size: 100%;
     margin: 0;
     padding: 1rem;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+    white-space: pre;
     tab-size: 2;
     font: 0.875rem/1.6 var(--font-mono);
     border: 0;
@@ -348,12 +350,12 @@
   .mirror {
     position: absolute;
     inset: 0 0 auto;
-    overflow: hidden;
     pointer-events: none;
   }
   textarea {
     position: relative;
     block-size: 100%;
+    overflow: auto;
     resize: none;
     background: transparent;
     caret-color: var(--ink);

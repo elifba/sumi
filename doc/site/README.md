@@ -36,7 +36,8 @@ underlines in all states.
 On the home page, select either logo to replay the entrance. Select the rosette to pause or resume the animation.
 Double-click it to return to the first frame. Press `/` to focus the search field. Use the arrow keys to select search
 results or to switch between the preview, SVGX and SVG tabs. The gallery includes the SVGX and SVG text at build time.
-Switching tabs needs no network request.
+Switching tabs needs no network request. Keep the original line breaks in code cards and editors. Scroll horizontally to
+read long lines.
 
 The [DSL Catalog](src/lib/reference.ts) groups links by task and lists entries in alphabetical order. Select a letter to
 jump to the first entry for that letter. Expand an entry to edit its example in place. Each entry keeps its edits when

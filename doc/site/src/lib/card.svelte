@@ -83,6 +83,7 @@
     border-radius: 6px;
     overflow: clip;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
   .bar {
@@ -179,7 +180,6 @@
     padding-inline-end: 3.25rem;
     margin: 0;
     font: 0.875rem/1.6 var(--font-mono);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+    white-space: pre;
   }
 </style>

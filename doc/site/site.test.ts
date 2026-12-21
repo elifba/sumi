@@ -110,7 +110,14 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   await toggle.click()
   assert.equal(await gap.inputValue(), "11")
   await page.getByRole("tab", { name: "SVGX" }).click()
-  await page.getByLabel("SVGX source").waitFor()
+  const source = tile.getByLabel("SVGX source")
+  const code = tile.locator(".mirror code")
+  const start = (await code.boundingBox())!.x
+  await source.evaluate((input) => (input.scrollLeft = 100))
+  await page.waitForFunction(
+    (x) => document.querySelector(".mirror code")!.getBoundingClientRect().x === x - 100,
+    start,
+  )
   await page.keyboard.press("ArrowRight")
   assert.equal(await gap.inputValue(), "11")
   await run(page)
@@ -213,6 +220,7 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
   await copy.click()
   await card.getByRole("button", { name: "Copied" }).waitFor()
   await page.setViewportSize({ width: 390, height: 840 })
+  assert(await card.locator("pre").evaluate((pre) => pre.scrollWidth > pre.clientWidth))
   const height = await card.getByRole("tabpanel").evaluate((element) => element.clientHeight)
   await card.getByRole("tab", { name: "Preview" }).click()
   assert.equal(await card.getByRole("tabpanel").evaluate((element) => element.clientHeight), height)
