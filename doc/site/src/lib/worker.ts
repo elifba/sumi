@@ -1,13 +1,12 @@
 import * as sumi from "@roktas/sumi"
 import * as jsx from "@roktas/sumi/jsx-runtime"
-import * as geometry from "@roktas/sumi/geometry"
 import { transform } from "sucrase"
 import { script } from "./script.js"
 
 const libraries = new Map<string, unknown>([
   ["@roktas/sumi", sumi],
   ["@roktas/sumi/jsx-runtime", jsx],
-  ["@roktas/sumi/geometry", geometry],
+  ["@roktas/sumi/geometry", sumi.Geo],
 ])
 
 // Keep Prelude names outside module scope so local declarations can shadow them.

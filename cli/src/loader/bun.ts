@@ -5,7 +5,6 @@ import * as sumi from "@roktas/sumi"
 import * as runtime from "@roktas/sumi/jsx-runtime"
 import * as dev from "@roktas/sumi/jsx-dev-runtime"
 import * as core from "@roktas/sumi/core"
-import * as geometry from "@roktas/sumi/geometry"
 import * as matrix from "@roktas/sumi/matrix"
 import * as audit from "@roktas/sumi/audit"
 import * as canvas from "@roktas/sumi/canvas"
@@ -61,7 +60,7 @@ const modules = {
   "@roktas/sumi/jsx-runtime": runtime,
   "@roktas/sumi/jsx-dev-runtime": dev,
   "@roktas/sumi/core": core,
-  "@roktas/sumi/geometry": geometry,
+  "@roktas/sumi/geometry": sumi.Geo,
   "@roktas/sumi/matrix": matrix,
   "@roktas/sumi/audit": audit,
   "@roktas/sumi/canvas": canvas,

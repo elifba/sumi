@@ -52,6 +52,11 @@ const groups: Record<keyof typeof summaries, Entry[]> = {
     ['def(<circle id="dot" r={4} />)', "Register an element by ID for reuse in the drawing.", "logo"],
   ],
   "Measure and Place": [
+    [
+      "Geo.rotate(30)",
+      "Use Geo for geometry calculations such as rotation, curve bounds and rectangle fitting.",
+      "arc",
+    ],
     ["Grid(box, 6, 5)", "Divide a box into grid lines. Make every fifth line a major line.", "squared"],
     ["Ruler(100, 1, 10)", "Mark a span at regular intervals with a major mark every ten steps.", "ruler"],
     [
