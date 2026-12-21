@@ -47,8 +47,23 @@ function copy(node: Occurrence, inherited: Record<string, unknown>, prefix = "")
   return element(node.tag, { ...attrs, children })
 }
 
-export function extract(document: Document, target: string): Document {
-  const verified = sanitize(document)
+type Selection = { target: string; styles?: "local" | "computed" }
+
+export function extract(document: Document, selection: string | Selection): Document {
+  const { target, styles = "computed" } = typeof selection === "string" ? { target: selection } : selection
+  if (styles !== "computed" && styles !== "local") throw new TypeError("Invalid SVG style selection.")
+  let verified = sanitize(document)
+  if (styles === "local") {
+    // Validate the entire input before excluding editor styles. Resolve the remaining CSS and references again.
+    function local(node: VNode): VNode {
+      if (node.kind !== "element" || (node.attrs.id && "#" + node.attrs.id === target)) return node
+      return {
+        ...node,
+        children: node.children.filter((child) => child.kind !== "element" || child.tag !== "style").map(local),
+      }
+    }
+    verified = sanitize("kind" in verified ? local(verified) : verified.map(local))
+  }
   const { root, ids, prolog } = preRender(verified)
   const selected = target.startsWith("#") && ids.get(target.slice(1))
   if (!selected) throw new TypeError(`Unknown SVG target ${target}.`)
@@ -74,7 +89,11 @@ export function extract(document: Document, target: string): Document {
       }
       for (const [key, value] of Object.entries({ ...parent.original.attrs, ...parent.css })) {
         if (Object.hasOwn(attrs, key) || ["visibility", "display", "opacity", "overflow"].includes(key)) continue
-        if (Object.hasOwn(presentation, key) || (key.startsWith("xmlns:") && parent !== root)) attrs[key] = value
+        if (
+          (styles === "computed" && Object.hasOwn(presentation, key)) ||
+          (key.startsWith("xmlns:") && parent !== root)
+        )
+          attrs[key] = value
       }
     }
     if (docs.length) attrs["_:doc"] = docs.toReversed().join("\n")
@@ -118,10 +137,16 @@ export function extract(document: Document, target: string): Document {
   return sanitize([...prolog, element("svg", { ...attrs, children })])
 }
 
-export function fragment(document: Document, options?: string | { target?: string; prefix: string }): ElementNode {
-  const target = typeof options === "object" ? options.target : options
-  let result = target === undefined ? document : extract(document, target)
-  if (typeof options === "object") {
+type Fragment = string | (Selection & { prefix?: string }) | { prefix: string; target?: never }
+
+export function fragment(document: Document, options?: Fragment): ElementNode {
+  if (typeof options === "object" && options.target === undefined && options.prefix === undefined)
+    throw new TypeError("Expected a target or prefix.")
+  let result =
+    options === undefined || (typeof options === "object" && options.target === undefined)
+      ? document
+      : extract(document, options)
+  if (typeof options === "object" && options.prefix !== undefined) {
     if (
       typeof options.prefix !== "string" ||
       !/^[A-Za-z][A-Za-z0-9-]*$/.test(options.prefix) ||

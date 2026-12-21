@@ -1,6 +1,7 @@
 // saxes 6 declarations have unconstrained generic parameters under strict TypeScript.
 declare module "saxes" {
   export class SaxesParser {
+    readonly position: number
     constructor(options: { xmlns: true })
     on(
       event: "opentag",

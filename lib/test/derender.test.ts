@@ -1,7 +1,16 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { withStyles, canvasOf, exportSVG, preRender, element, SVG, Canvas, inspectScene } from "@roktas/sumi"
-import { Derender, SVG as Markup, decompile, evaluate, extract, include, sanitize } from "@roktas/sumi/derender"
+import {
+  Derender,
+  SVG as Markup,
+  decompile,
+  evaluate,
+  extract,
+  include,
+  preserve,
+  sanitize,
+} from "@roktas/sumi/derender"
 import { sample, unsafe, roundtrip } from "./consumer/imports.ts"
 
 test("The static SVG filter checks markup, expanded references and styles before output", () => {
@@ -233,4 +242,33 @@ test("Extract bounds the size of inherited documentation across dependencies", (
     `<svg xmlns:_="urn:test"><defs _:doc="${"a".repeat(65536)}">${shapes}</defs><g id="row">${uses}</g></svg>`,
   )
   assert.throws(() => extract(input, "#row"), /SVG work limit/)
+})
+
+test("A replacement sheet preserves a validated top-level group exactly", () => {
+  const group = '<g id="Draw" _:doc="keep">\r\n<!--🌿--><g><path d="M.0,0 L 1.234567890 0"/></g>\r\n</g>'
+  const source = '\uFEFF<svg xmlns:_="urn:a"><title>ç🌿</title>' + group + '<g id="old"/></svg>'
+  const sheet = '<svg xmlns:_="urn:a"><g id="guides"/><g id="Draw" /></svg>'
+  const result = preserve(source, sheet, "#Draw")
+  assert.equal(result, '<svg xmlns:_="urn:a"><g id="guides"/>' + group + "</svg>")
+  assert.equal(preserve(result, sheet, "#Draw"), result)
+  assert.throws(() => preserve(source, sheet.replace("urn:a", "urn:b"), "#Draw"))
+  assert.throws(() => preserve(source, sheet, "#old"))
+  assert.throws(() => preserve(source.replace("<!--🌿-->", '<use href="#old"/>'), sheet, "#Draw"))
+  assert.throws(() => preserve(source.replace("<!--🌿-->", '<g id="guides"/>'), sheet, "#Draw"))
+  assert.throws(() => preserve(source.replace("<!--🌿-->", "<script/>"), sheet, "#Draw"))
+})
+
+test("Local extraction keeps group styles, references and guidance without sheet paint", () => {
+  const xml =
+    '<svg xmlns:_="urn:a"><style>.line { stroke: red }</style><defs><path id="p" d="M0 0L1 1"/></defs><g _:doc="parent" fill="blue"><g id="a"><style>.line { opacity: 0.5 }</style><use id="b" class="line" href="#p"/></g></g></svg>'
+  const normal = preRender(include(xml, "#a"))
+  assert.match(normal.ids.get("b")?.attrs.style ?? "", /stroke:red/)
+  const tree = preRender(include(xml, { target: "#a", styles: "local", prefix: "left" }))
+  assert.equal(tree.ids.get("left-b")?.attrs.style, "opacity:0.5")
+  assert.equal(tree.ids.get("left-b")?.attrs.href, "#left-p")
+  assert.equal(tree.ids.get("left-a")?.attrs.fill, undefined)
+  assert.equal(tree.ids.get("left-a")?.attrs["_:doc"], "parent")
+  assert.throws(() =>
+    include(xml.replace("stroke: red", "stroke: url(https://example.org)"), { target: "#a", styles: "local" }),
+  )
 })

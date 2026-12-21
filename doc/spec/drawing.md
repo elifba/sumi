@@ -527,8 +527,8 @@ Use `inspectScene(evaluate(xml)).bbox("#id")` to measure source geometry, includ
 See the [Scene contract](protocol.md) for slanted measurements and coordinate units.
 
 The `derender` module unifies external Inkscape and Adobe Illustrator SVG ingestion with SVG-to-TSX conversion over the
-same `VNode` representation without `eval`. It exports callable lowercase functions (`sanitize`, `evaluate`, `include`,
-`extract`, `decompile`) implementing the operations below:
+same `VNode` representation without `eval`. It exports `sanitize`, `evaluate`, `include`, `extract` and `decompile`. The
+Node entry also exports `preserve`.
 
 - **Secure static mode (`Evaluate` and `Include`):** Parse XML in strict mode (`saxes` in CLI, `DOMParser` in browser
   hosts) using W3C SVG2 secure static mode through a shared `sanitize` filter as the baseline. The import layer rejects
@@ -557,6 +557,15 @@ same `VNode` representation without `eval`. It exports callable lowercase functi
   non-root target, keep the source SVG viewport and namespace bindings, place dependencies in `defs` once, and emit the
   selected subtree once in the body. Preserve its ID. Do not invent a crop or copy unrelated siblings. For Kata `#ZIGZ`,
   retain 1 `#ENTR` definition, 2 direct `<use>` references inside `#ZIGS`, and 4 rendered occurrences under `#ZIGZ`.
+
+Use `include(xml, { target: "#Draw", styles: "local" })` to detach a group from the editor stylesheet and inherited
+paint. Sumi checks the full input first. It keeps inline styles, style elements within the selection, required
+definitions and document scopes. The default `"computed"` mode copies matched styles. Both modes support `prefix`. Pass
+the same target and style choice to `extract(document, { target, styles })` for an existing document.
+
+In Node, `preserve(source, sheet, "#Draw")` replaces a top-level group in a new SVG sheet with the exact source XML of
+that group. Both strings must contain the group with the same ID and compatible private namespaces. Sumi validates both
+inputs and the result. The host owns file writes. Use this operation to refresh editor guides around a drawing.
 
 To place several imported SVGs on one sheet, call `include(xml, { prefix: "Left" })`. Each ID and its local references
 receive the prefix and a hyphen. For example, `#Curve` becomes `#Left-Curve`. Use a distinct prefix for each copy.
