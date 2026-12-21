@@ -1,4 +1,5 @@
 import { matches } from "./selector.js"
+import { documents, type ScopedDoc } from "./doc.js"
 import { convertUnit, type Canvas } from "../canvas/index.js"
 import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js"
 import {
@@ -78,6 +79,7 @@ export type Scene = Readonly<{
   canvas: SceneCanvas
   handles: readonly HandleDescriptor[]
   nodes: readonly SceneNode[]
+  doc: (stableKey?: string) => ScopedDoc[]
   bbox: (selector: string, options?: { slant?: number }) => Readonly<Rect>
   inventory: () => Inventory
   ink: () => readonly Readonly<{
@@ -557,6 +559,7 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
   const sheet = coordinates(canvas, root.map)
   const { document, nodes, placements, parts, marks } = measureSubtree(tree, tree.root, root)
   const boxes = new Map<string, Readonly<Rect>>()
+  let docs: Scene["doc"] | undefined
   const mm = convertUnit(1, canvas.unit, "mm") / canvas.scale
   function clearance(extent: Box | null, frame: Rect): number | null {
     if (!extent) return null
@@ -636,6 +639,10 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
   }
   return {
     canvas: sheet,
+    doc(key) {
+      docs ??= documents(tree, placements)
+      return docs(key)
+    },
     bbox(selector, { slant = 0 } = {}) {
       if (!Number.isFinite(slant) || Math.abs(slant) >= 90)
         throw new RangeError("Slant must be between -90 and 90 degrees.")

@@ -85,6 +85,7 @@ export type Props<T extends Tag> = DialectAttributes & {
     | (K extends "stroke-width" ? Geometric : K extends "transform" ? TransformList : never)
 } & {
   readonly key?: string | number
+  readonly doc?: string
   readonly children?: Child
 }
 

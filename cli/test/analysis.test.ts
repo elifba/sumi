@@ -133,3 +133,47 @@ test("A Finding leads to a declared geometric binding and an isolated trial", (t
   assert.equal(run("inspect", "board.tsx", "trace(.slant)").status, 2)
   assert.equal(inspect("brief").findings.failed, 0)
 })
+
+test("Inspect reads literal file documentation without executing code and resolves scoped docs", (t) => {
+  const { run, write } = setup(t)
+  write("only.svgx", 'export const doc = "Before editing"\nthrow new Error("Do not execute")')
+  assert.equal(JSON.parse(run("inspect", "only.svgx", "preamble").stdout).result.text, "Before editing")
+  write("bad.ts", "export const doc = String(12)")
+  assert.equal(run("inspect", "bad.ts", "preamble").status, 2)
+  write(
+    "part.svgx",
+    'export const doc = "Parts"\nexport function Part(){return <circle id="Dot" r={3} doc="Fixed radius"/>}',
+  )
+  const sheet = (text: string) =>
+    write(
+      "main.svgx",
+      'import { Part } from "./part.svgx"\nexport const doc = `@define pitch Distance between centers`\n<SVG size={40} doc="Sheet"><g doc="' +
+        text +
+        '"><Part /></g></SVG>',
+    )
+  sheet("First")
+  const data = JSON.parse(run("inspect", "main.svgx", "doc(#Dot)").stdout).result
+  assert.deepEqual(
+    data.modules.map((m: { text: string }) => m.text),
+    ["@define pitch Distance between centers", "Parts"],
+  )
+  assert.deepEqual(data.modules[0].definitions, [{ name: "pitch", text: "Distance between centers" }])
+  assert.deepEqual(
+    data.entries.map((e: { text: string }) => e.text),
+    ["Sheet", "First", "Fixed radius"],
+  )
+  assert.match(data.entries.at(-1).source.fileName, /part\.svgx$/)
+  const render = () => JSON.parse(run("render", "main.svgx").stdout)
+  const a = render()
+  sheet("Second")
+  const b = render()
+  assert.equal(a.svg, b.svg)
+  assert.ok(a.provenance.sourceSha256)
+  assert.notEqual(a.provenance.sourceSha256, b.provenance.sourceSha256)
+  assert.equal(a.provenance.geometryHash, b.provenance.geometryHash)
+  assert.equal(a.provenance.styleHash, b.provenance.styleHash)
+  write("sheet.svg", '<svg xmlns:_="urn:example" width="12" height="12"><g id="a" _:doc="Imported"/></svg>')
+  const imported = JSON.parse(run("inspect", "sheet.svg", "doc(#a)").stdout).result
+  assert.equal(imported.entries[0].origin, "derendered")
+  assert.equal(run("inspect", "sheet.svg", "doc(#missing)").status, 2)
+})

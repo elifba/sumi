@@ -288,14 +288,25 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   assert.equal(JSON.parse(historical).diff.sizeDiff, true)
   assert.match(scope, /<g id="local"\/>/)
   assert.match(scope, /<circle cx="14"/)
-  writeFileSync(join(isolated, "dots.svgx"), "export function Dot() { return <circle r={3} /> }")
+  writeFileSync(
+    join(isolated, "dots.svgx"),
+    'export const doc = "Dots"\nexport function Dot() { return <circle r={3} doc="Fixed radius" /> }',
+  )
   writeFileSync(
     join(isolated, "row.svgx"),
-    'import { Dot } from "./dots.svgx"\nconst span = 14\n<SVG size={20}><Repeat.X span={span} size="auto" gap={2}><Dot /></Repeat.X></SVG>',
+    'import { Dot } from "./dots.svgx"\nconst span = 14\n<SVG size={20} id="row" doc="Row"><Repeat.X span={span} size="auto" gap={2}><Dot /></Repeat.X></SVG>',
   )
   let face: Buffer | undefined
   for (const binary of [cli, standalone]) {
     const rowSVG = check(binary, "svgx", "row.svgx")
+    assert.doesNotMatch(rowSVG, /doc=|Fixed radius/)
+    assert.equal(JSON.parse(check(binary, "inspect", "dots.svgx", "preamble")).result.text, "Dots")
+    const docs = JSON.parse(check(binary, "inspect", "row.svgx", "doc")).result
+    assert.equal(docs.modules[0].text, "Dots")
+    assert.deepEqual(
+      docs.entries.map((entry: { text: string }) => entry.text),
+      ["Row", "Fixed radius", "Fixed radius"],
+    )
     assert.equal(rowSVG.match(/<circle r="3"/g)?.length, 2)
     assert.equal(JSON.parse(check(binary, "render", "row.svgx")).svg, rowSVG)
     const samples = Array.from({ length: 10 }, () => {

@@ -8,7 +8,7 @@ import {
   type VNode,
 } from "../core/index.js"
 import { imported } from "../core/vnode.js"
-import { sanitize } from "./sanitize.js"
+import { maxSize, sanitize } from "./sanitize.js"
 
 export function references(node: ElementNode): string[] {
   const refs = (imported.get(node)?.references ?? []).map((ref) => ref.slice(1))
@@ -21,6 +21,8 @@ export function references(node: ElementNode): string[] {
 
 function copy(node: Occurrence, inherited: Record<string, unknown>, prefix = ""): ElementNode {
   const attrs: Record<string, unknown> = { ...inherited, ...node.original.attrs }
+  if (inherited["_:doc"] && node.original.attrs["_:doc"])
+    attrs["_:doc"] = [inherited["_:doc"], node.original.attrs["_:doc"]].join("\n")
   // Materialize the matched rules because ancestor selectors no longer have their context.
   if (Object.keys(node.css).length)
     attrs.style = Object.entries(node.css)
@@ -60,14 +62,22 @@ export function extract(document: Document, target: string): Document {
       }
   }
   index(root)
-  function inherited(node: Occurrence): Record<string, unknown> {
+  let docSize = 0
+  function inherited(node: Occurrence, detached = false): Record<string, unknown> {
     const attrs: Record<string, unknown> = {}
+    const docs: string[] = []
     for (let parent = parents.get(node); parent; parent = parents.get(parent)) {
+      const text = parent.attrs["_:doc"]
+      if (detached && parent !== root && text) {
+        if ((docSize += text.length) > maxSize) throw new RangeError("SVG work limit exceeded.")
+        docs.push(text)
+      }
       for (const [key, value] of Object.entries({ ...parent.original.attrs, ...parent.css })) {
         if (Object.hasOwn(attrs, key) || ["visibility", "display", "opacity", "overflow"].includes(key)) continue
         if (Object.hasOwn(presentation, key) || (key.startsWith("xmlns:") && parent !== root)) attrs[key] = value
       }
     }
+    if (docs.length) attrs["_:doc"] = docs.toReversed().join("\n")
     return attrs
   }
   const needed = new Set<Occurrence>()
@@ -94,11 +104,11 @@ export function extract(document: Document, target: string): Document {
   for (const node of ids.values()) {
     const parent = parents.get(node)
     if (node !== selected && needed.has(node) && !(parent && needed.has(parent)))
-      dependencies.push(copy(node, inherited(node)))
+      dependencies.push(copy(node, inherited(node, true)))
   }
   const children = [
     ...(dependencies.length ? [element("defs", { children: dependencies })] : []),
-    copy(selected, inherited(selected)),
+    copy(selected, inherited(selected, true)),
   ]
   const attrs: Record<string, unknown> = { ...root.original.attrs }
   for (const key of Object.keys(presentation)) delete attrs[key]

@@ -93,6 +93,8 @@ export async function session(binary: string, cwd: string) {
       { input: "label.tsx", set: { paper: "a4", landscape: true, position: "right" }, precision: 6 },
       ["label.tsx", "--set=paper=a4", "--set=landscape=true", "--set=position=right", "--precision=6"],
     )
+    const docs = await call("inspect", { input: "row.svgx", query: "doc(#row)" }, ["row.svgx", "doc(#row)"])
+    assert.equal(docs.result.entries[0].text, "Row")
     await call("inspect", { input: "row.svgx", query: "snapshot" }, ["row.svgx", "snapshot"])
     await call("inspect", { input: "pacman.tsx", query: "snapshot" }, ["pacman.tsx", "snapshot"])
     await call("verify", { input: "pair.tsx", matrix: true }, ["pair.tsx", "--matrix"])

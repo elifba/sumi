@@ -13,6 +13,31 @@ The [examples](../examples) use the Prelude. Run `svgx doc/examples/fan.svgx` to
 `svgx doc/examples/copperplate.svgx --set slant=60 --style ink=navy --precision 6` to change the guide angle and frame
 color. Use six decimal places when comparing with the Onyx showcase.
 
+## Drawing documentation
+
+Use `doc` for design intent that a reader cannot infer from coordinates. Put file-wide guidance in a named export. Use
+the root for the whole Drawing and a group or element for a local constraint.
+
+```tsx
+export const doc = `@define pwidth Width of one part of a compound motif.`
+
+<SVG size={60} doc="Keep all parts on the same baseline.">
+  <g id="pair" doc="The two parts share a vertical edge.">
+    <rect x={10} y={20} width={20} height={20} />
+    <rect x={30} y={20} width={20} height={20} />
+  </g>
+</SVG>
+```
+
+Use a string literal or a template literal without substitutions for the file export. This lets
+[`inspect`](cli.md#inspect) read it before a host runs the module. Each module has its own file scope. Put guidance for
+all copies on the definition. Put guidance for one placement on its `<use>`. A `Tile` copies its `doc` to each generated
+placement. For a `Repeat`, document the enclosing group or the repeated element.
+
+The text is optional. A line of the form `@define name description` explains a local term. It does not declare a
+parameter or enforce a rule. Use a `Check` or `Lock` for constraints that require enforcement. See
+[Scene documentation](protocol.md#scene-documentation) and [SVG sources](drawing.md#derender).
+
 ## One SVG root
 
 Start with a static document. Use ordinary SVG attributes on its children.

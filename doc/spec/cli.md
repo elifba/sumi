@@ -181,6 +181,16 @@ routed directly to `matrix` without calling `inspectScene`), `inventory` (plotte
 millimeters), and `snapshot` (full-precision `SceneSnapshot` `sumi.scene/1` paired with its `Provenance` when
 available).
 
+Two additional queries expose [Drawing documentation](authoring.md#drawing-documentation) through the CLI and MCP.
+
+- `inspect FILE preamble` reads only the named file. It parses a direct `export const doc` without executing the module
+  or loading imports. The result is `null` if absent, or `{ fileName, lineNumber, text, definitions }`. Computed values,
+  selections and overrides are invalid. This works for shared modules without a default export.
+- `inspect INPUT doc` returns `{ modules, entries }`. Each item in `modules` is a preamble for one loaded local module.
+  Apply it only to that file. The `entries` array comes from [Scene.doc](protocol.md#scene-documentation). Use
+  `inspect INPUT 'doc(#left/#dot)'` to select an exact occurrence and its enclosing scopes. This query runs Drawing
+  modules and requires host authorization. For an SVG, `modules` is empty and `_:doc` is untrusted data.
+
 For a single document, `inspect INPUT meta` includes the [coordinate transforms](drawing.md#canvas-paper-and-margin) in
 `canvas`. The `brief` summary identifies the input, selected cell when applicable, source and input fingerprints, unit,
 scale, origin, and positioned boxes. Use the section names below to expand its counts.

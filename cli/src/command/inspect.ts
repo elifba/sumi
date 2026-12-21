@@ -127,6 +127,11 @@ export async function inspect(options: Options, sumiVersion: string, selected?: 
     if (output) install(output, JSON.stringify(response("inspect", payload)) + "\n", overwrite, sources)
     return payload
   }
+  if (query === "preamble") {
+    const files: Sources = new Map()
+    const { preamble } = await import("./doc.js")
+    return report(preamble(options.input, files), files)
+  }
   if (query === "matrix") {
     const files: Sources = new Map()
     const definition = await load(options.input, files)
@@ -159,6 +164,18 @@ export async function inspect(options: Options, sumiVersion: string, selected?: 
   const { tree, provenance, files } = input
   const source = "selection" in input ? input : undefined
   const scene = inspectScene(tree)
+  if (query === "doc" || query.startsWith("doc(")) {
+    try {
+      const key = query === "doc" ? undefined : /^doc\((.+)\)$/.exec(query)?.[1]
+      if (query !== "doc" && !key) throw new TypeError("Expected a documentation target.")
+      const entries = scene.doc(key)
+      const modules = source ? (await import("./doc.js")).preambles(files) : []
+      return report({ modules, entries }, files)
+    } catch (error) {
+      if (error instanceof Failure) throw error
+      throw new Failure("invalid-query", detail(error))
+    }
+  }
   const sourceSha256 = async () =>
     provenance?.sourceSha256 ?? (await hash(Array.from(files, ([file, digest]) => [basename(file), digest])))
   if (query === "snapshot") {

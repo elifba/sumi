@@ -25,6 +25,9 @@ links and anchors resolve.
 
 ## Before editing a Drawing or component
 
+Use `sumi inspect FILE preamble` for a module without running it. For authorized Drawings or static SVG sources, use
+`sumi inspect INPUT doc` or `sumi inspect INPUT 'doc(#id)'` to read the applicable scopes.
+
 Read the applicable `doc` text in the current source before proposing or making an edit. Start with the file preamble
 and root, then read the enclosing groups and the target element. For a `<use>` or shared Component, check both the
 placement and the definition, including the defining file. Keep placement-specific guidance local.

@@ -117,6 +117,21 @@ empty. For a clipped circle or ring, compute the visible ink bounds from both ra
 measurements unknown if the renderers disagree. This includes `maskContentUnits="objectBoundingBox"` with percentage
 coordinates or with `maskUnits="userSpaceOnUse"`. Keep the target geometry available for spatial queries and Locks.
 
+### Scene documentation
+
+`@roktas/sumi/scene` exports `parseDoc(text)`. It retains the full plain text and returns `{ text, definitions }`. Each
+complete `@define` line adds a `{ name, text }` entry in source order. Other lines remain ordinary text.
+
+`scene.doc()` lists nonblank entries once in source tree order, including hidden definitions. Pass an exact `stableKey`
+to read the enclosing scopes from the root to the target. For a placement such as `#left/#dot`, the placement comes
+first, then the referenced definition and its enclosing scopes. Shared ancestors appear once. An unknown key raises a
+`RangeError`.
+
+Each entry includes the parsed text, `stableKey`, `tag`, `origin` (`authored` or `derendered`) and `source` when
+available. On a referenced definition, `via` identifies the placement chain. The index is built on the first query.
+Authored documentation stays out of SVG output, geometry and style hashes, and Scene snapshots. Editing source text
+changes the source digest. File exports are available through [inspect](cli.md#inspect).
+
 ### Spatial predicates and physical inventory
 
 One shared library of eight spatial predicates in physical millimeters powers `inspect` queries, `Policy` checks, and

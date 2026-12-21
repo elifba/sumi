@@ -155,3 +155,82 @@ test("Compound class selectors match a single ancestor and retain specificity", 
   assert.equal(tree.ids.get("a")?.css.fill, "blue")
   assert.equal(tree.ids.get("b")?.css.fill, "red")
 })
+
+test("Scene documentation separates a placement from its shared definition", () => {
+  const shape = element("g", {
+    id: "shape",
+    doc: "Shared",
+    children: element("circle", { id: "dot", r: 2, doc: "Round" }),
+  })
+  const drawing = SVG({
+    size: 40,
+    doc: "Sheet",
+    children: [
+      element("defs", {
+        doc: "Library",
+        children: [shape, element("use", { id: "copy", href: "#shape", doc: "Copy" })],
+      }),
+      element("g", {
+        doc: "Row",
+        children: [
+          element("use", { id: "left", href: "#copy", doc: "Left" }),
+          element("use", { id: "right", href: "#shape", doc: "Right", x: 10 }),
+        ],
+      }),
+    ],
+  })
+  const scene = inspectScene(drawing)
+  const before = scene.snapshot()
+  const labels = (key?: string) => scene.doc(key).map(({ text }) => text)
+  assert.deepEqual(labels(), ["Sheet", "Library", "Shared", "Round", "Copy", "Row", "Left", "Right"])
+  assert.deepEqual(labels("#dot"), ["Sheet", "Library", "Shared", "Round"])
+  assert.deepEqual(labels("#left"), ["Sheet", "Row", "Left", "Library", "Copy", "Shared"])
+  assert.deepEqual(labels("#left/#copy/#dot"), ["Sheet", "Row", "Left", "Library", "Copy", "Shared", "Round"])
+  assert.deepEqual(labels("#right/#dot"), ["Sheet", "Row", "Right", "Library", "Shared", "Round"])
+  assert.equal(scene.doc("#left/#copy/#dot").at(-1)?.via, "#left/#copy")
+  assert.equal(scene.doc("#dot").at(-1)?.via, undefined)
+  assert.throws(() => scene.doc("#absent"), RangeError)
+  assert.deepEqual(scene.snapshot(), before)
+  assert.doesNotMatch(exportSVG(drawing), /doc=|Shared|Round/)
+  assert.throws(() => preRender(SVG({ size: 10, children: element("path", { doc: 4 }) })), /plain text/)
+})
+
+test("Derender keeps documentation inert, including the detached ancestors of dependencies", () => {
+  const xml = `<svg xmlns:_="urn:test" width="60" height="60" _:doc="Sheet">
+    <g _:doc="Shapes"><path id="curve" d="M0 0L1 1" _:doc="Keep &amp; reuse"/></g>
+    <g _:doc="Outer"><g _:doc="Inner"><use id="copy" href="#curve" _:doc="@define pwidth Part width"/></g></g>
+  </svg>`
+  const input = evaluate(xml)
+  const docs = inspectScene(input).doc("#copy")
+  assert.deepEqual(
+    docs.map(({ text }) => text),
+    ["Sheet", "Outer", "Inner", "@define pwidth Part width", "Shapes", "Keep & reuse"],
+  )
+  assert.ok(docs.every(({ origin }) => origin === "derendered"))
+  const part = extract(input, "#copy")
+  const source = exportSVG(part)
+  assert.match(source, /_:doc="Outer&#10;Inner&#10;@define pwidth Part width"/)
+  const restored = inspectScene(evaluate(source)).doc("#copy")
+  assert.deepEqual(
+    restored.flatMap(({ text }) => text.split("\n")),
+    docs.map(({ text }) => text),
+  )
+  assert.deepEqual(
+    restored.flatMap(({ definitions }) => definitions),
+    [{ name: "pwidth", text: "Part width" }],
+  )
+  assert.match(decompile(part), /_:doc=/)
+  const nested = SVG({ size: 60, children: include(xml, { prefix: "new", target: "#copy" }) })
+  assert.doesNotMatch(exportSVG(nested), /_:doc|Part width/)
+  assert.equal(inspectScene(nested).doc("#new-copy").at(-1)?.origin, "derendered")
+})
+
+test("Extract bounds the size of inherited documentation across dependencies", () => {
+  const ids = Array.from({ length: 65 }, (_, i) => "d" + i)
+  const shapes = ids.map((id) => `<g id="${id}"/>`).join("")
+  const uses = ids.map((id) => `<use href="#${id}"/>`).join("")
+  const input = evaluate(
+    `<svg xmlns:_="urn:test"><defs _:doc="${"a".repeat(65536)}">${shapes}</defs><g id="row">${uses}</g></svg>`,
+  )
+  assert.throws(() => extract(input, "#row"), /SVG work limit/)
+})

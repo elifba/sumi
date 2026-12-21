@@ -142,6 +142,8 @@ function check(tag: string, key: string, value: string, refs: Set<string>, bindi
   property(key, value, refs)
 }
 
+export const maxSize = 4194304
+
 export function sanitize(document: Document): Document {
   const sheet: Sheet = []
   const resources = new Set<string>()
@@ -198,7 +200,7 @@ export function sanitize(document: Document): Document {
       attrs[key] = value
     }
     stack.push(node)
-    if ((work += sheet.length * stack.length) > 2000000 || size > 4194304)
+    if ((work += sheet.length * stack.length) > 2000000 || size > maxSize)
       throw new RangeError("SVG work limit exceeded.")
     const css = cascade(stack, sheet, declarations(attrs.style ?? "", refs))
     for (const value of Object.values(css)) if (value.startsWith("url(#")) refs.add(value.slice(4, -1))

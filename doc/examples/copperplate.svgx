@@ -1,5 +1,7 @@
 import { params, rules, Squares } from "./squared.svgx"
 
+export const doc = "Measure the Copperplate slant from the writing line."
+
 SVG(
   {
     prolog: <XMLDecl standalone="no" />,
@@ -15,7 +17,7 @@ SVG(
       <Layer id="Guides">
         <Style rules={rules} />
         <rect width="100%" height="100%" fill="white" />
-        <Layer id="Slants">
+        <Layer id="Slants" doc="Restart the slanted guides at each row.">
           <Tile.Y def="slant-row" n={grid.rows} d={grid.row.height}>
             <Hatch
               box={grid.row}

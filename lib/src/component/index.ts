@@ -171,6 +171,7 @@ type TileProps = (
   x?: number
   y?: number
   id?: (row: number, col: number) => string
+  doc?: string
 } & { [K in PaintKeys]?: Props<"use">[K] | ((position: Placement) => Props<"use">[K]) }
 
 type AxisTile = TileProps & Spacing
@@ -188,7 +189,7 @@ function definition(id: string, children: TileProps["children"]) {
   return element("defs", { children: element("g", { id, children }) })
 }
 function tile(
-  { href, def, children, x = 0, y = 0, id, ...paint }: TileProps,
+  { href, def, children, x = 0, y = 0, id, doc, ...paint }: TileProps,
   cols: number,
   rows: number,
   dx: number,
@@ -221,6 +222,7 @@ function tile(
         if (input != null) attrs[name] = input
       }
       attrs.href = target
+      if (doc !== undefined) attrs.doc = doc
       const key = id && attributeValue("id", id(row, col))
       if (key != null) attrs.id = key
       attrs.class = Object.freeze([...rowClasses, ...colClasses])

@@ -323,6 +323,12 @@ function normalize(
     if (bound) locked = true
     for (const key of Object.keys(node.attrs)) {
       const value = node.attrs[key]
+      if (key === "doc" && !external) {
+        if (typeof value !== "string") throw new TypeError("Expected plain text for doc.")
+        continue
+      }
+      // Preserve source annotations on SVG round trips, but keep them out of composed artwork.
+      if (external && key === "_:doc" && !imported.has(original)) continue
       if (!external && key === "xlink:href" && !xlink) throw new TypeError("Declare xmlns:xlink on the root.")
       if (
         key === "transform" ||

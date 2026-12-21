@@ -131,6 +131,12 @@ export function parse(command: string, args: string[]): Options {
     )
       invalid("Expected a built-in Policy or a .ts or .js file.")
     if (values.checks?.some((path) => !/\.json$/i.test(path))) invalid("Expected a JSON Check file.")
+    if (
+      command === "inspect" &&
+      query === "preamble" &&
+      (values.matrix || values.variant !== undefined || values.set || values.style || values.profile !== undefined)
+    )
+      invalid("File documentation does not accept a selection or overrides.")
     if (values.matrix) {
       if (command === "svgx" || command === "derender" || values.variant !== undefined || query === "matrix")
         invalid("Unsupported --matrix combination.")
