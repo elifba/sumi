@@ -139,6 +139,13 @@
   }
   nav {
     padding-block: 0.55rem;
+    column-gap: 0;
+  }
+  nav > form {
+    margin-inline-end: 0.75rem;
+  }
+  nav > a:not(.home, .icon) {
+    padding-inline: 0.75rem;
   }
   nav a {
     min-block-size: 44px;
@@ -267,11 +274,6 @@
   legend {
     position: absolute;
     clip-path: inset(50%);
-  }
-  @media (width <= 26em) {
-    nav {
-      gap: 0.65rem;
-    }
   }
 }
 @layer layouts {
