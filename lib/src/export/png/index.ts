@@ -1,5 +1,6 @@
 import { convertUnit } from "@roktas/sumi/canvas"
-import { renderSVG, type Document, type RenderOptions } from "@roktas/sumi/core"
+import { rendered } from "#format"
+import { renderSVG, type Document, type RenderedSVG, type RenderOptions } from "@roktas/sumi/core"
 
 export class BackendUnavailable extends Error {
   readonly code = "backend-unavailable"
@@ -24,7 +25,7 @@ function pixels(length: string | undefined) {
 type Rasterize = (svg: string, width: number, height: number) => Promise<Uint8Array>
 export function encoder(defaultRasterize: Rasterize) {
   return async (
-    input: Document,
+    input: Document | RenderedSVG,
     {
       dpi,
       width: targetWidth,
@@ -40,9 +41,12 @@ export function encoder(defaultRasterize: Rasterize) {
       if (size !== undefined && (!Number.isSafeInteger(size) || size <= 0))
         throw new RangeError("Expected a positive pixel count.")
     }
-    const { svg, root } = renderSVG(input, options)
-    const w = pixels(root.attrs.width)
-    const h = pixels(root.attrs.height)
+    if ("root" in input && (options.precision !== undefined || options.extensions !== undefined))
+      throw new TypeError("Apply render options before exporting a rendered SVG.")
+    const image = rendered("root" in input ? input : renderSVG(input, options))
+    const { svg } = image
+    const w = pixels(image.width)
+    const h = pixels(image.height)
     const factor =
       targetWidth !== undefined ? targetWidth / w : targetHeight !== undefined ? targetHeight / h : (dpi ?? 96) / 96
     function scaled(length: number) {

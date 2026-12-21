@@ -103,9 +103,23 @@ function render(
   return [open, ...lines, (inline ? "" : indent) + "</" + tag + ">"].join(inline ? "" : "\n")
 }
 
-export function renderSVG(document: Document, options?: RenderOptions): PreRender & { svg: string } {
+export type RenderedSVG = PreRender & { readonly svg: string }
+type Image = { svg: string; width: string | undefined; height: string | undefined }
+const images = new WeakMap<RenderedSVG, Image>()
+
+// Keep the bytes and physical size together even if a host edits the inspection tree.
+export function rendered(result: RenderedSVG): Image {
+  const image = images.get(result)
+  if (!image) throw new TypeError("Expected the result of renderSVG.")
+  return image
+}
+
+export function renderSVG(document: Document, options?: RenderOptions): RenderedSVG {
   const tree = preRender(document, options)
-  return { ...tree, svg: serialize(tree) }
+  const result = { ...tree, svg: serialize(tree) }
+  const { width, height } = tree.root.attrs
+  images.set(result, { svg: result.svg, width, height })
+  return result
 }
 
 export function serialize(tree: PreRender): string {
@@ -115,5 +129,5 @@ export function serialize(tree: PreRender): string {
 }
 
 export function exportSVG(document: Document, options?: RenderOptions): string {
-  return renderSVG(document, options).svg
+  return serialize(preRender(document, options))
 }

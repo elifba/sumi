@@ -597,6 +597,9 @@ references, and significant whitespace.
 
 The `core` module owns `exportSVG`. The `export` module consumes the same validated document for other outputs.
 
+- **Reuse a render.** Pass the result of `renderSVG` directly to `exportPNG` to reuse its original SVG bytes and
+  physical size. Set precision and extensions when rendering. PNG resolution and the rasterizer remain export options.
+  The result must come from the same Sumi instance.
 - **PNG.** Call `await exportPNG(document, options)` from `@roktas/sumi/export` to get PNG bytes as a `Uint8Array`. The
   Node and Bun hosts use `rsvg-convert` on `PATH`. Browsers use a native canvas. Supply the SVG render options and an
   optional positive `dpi` (default 96). To make a proportional preview, supply a positive integer `width` or `height` in

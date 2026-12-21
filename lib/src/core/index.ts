@@ -16,7 +16,7 @@ export {
 } from "./vnode.js"
 export { Style, geometric, withStyles, validateProfile, type Profile, type Rules } from "./style.js"
 export { preRender, type Occurrence, type PreRender } from "./normalize.js"
-export { exportSVG, renderSVG } from "./format.js"
+export { exportSVG, renderSVG, type RenderedSVG } from "./format.js"
 export type { Extension, Dialect, RenderOptions } from "./extension.js"
 export { presentation, type DialectAttributes, type DialectElements } from "./vocabulary.js"
 export { decimal } from "./number.js"

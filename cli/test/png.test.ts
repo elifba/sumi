@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process"
 import { mkdirSync, readFileSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { test } from "node:test"
-import { element } from "@roktas/sumi/core"
+import { element, renderSVG } from "@roktas/sumi/core"
 import { exportPNG } from "@roktas/sumi/export"
 import pkg from "#manifest" with { type: "json" }
 import { setup } from "./setup.ts"
@@ -116,4 +116,17 @@ test("The host encoder writes reproducible PNGs for drawings, svgx and Matrix Pr
     assert.deepEqual(dimensions(file(item.output)), [288, 96])
     assert.equal(item.bytes, file(item.output).length)
   }
+})
+
+test("PNG reuses only the original rendered image and dimensions", async () => {
+  const image = renderSVG(element("svg", { width: 10, height: 5 }))
+  image.root.attrs.height = "1000"
+  const rasterize = async (svg: string, width: number, height: number) => {
+    assert.equal(svg, image.svg)
+    assert.deepEqual([width, height], [20, 10])
+    return new Uint8Array()
+  }
+  await assert.rejects(exportPNG(image, { width: 20, rasterize }), /invalid PNG/)
+  await assert.rejects(exportPNG({ ...image, svg: "<svg/>" }, { rasterize }), /result of renderSVG/)
+  await assert.rejects(exportPNG(image, { precision: 4, rasterize }), /render options/)
 })
