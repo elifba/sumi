@@ -229,19 +229,25 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
   assert.equal(await card.getByRole("tabpanel").evaluate((element) => element.clientHeight), height)
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width: 2560, height: 1440 })
-  const starts = await page.locator("aside summary, aside details a").evaluateAll((items) =>
-    items.map((item) => {
-      const text = document.createRange()
-      text.selectNodeContents(item)
-      return text.getBoundingClientRect().left
-    }),
-  )
-  const [heading, ...links] = starts
-  assert(links[0] > heading && links.every((left) => left === links[0]))
-  const summary = page.locator("aside summary")
+  const sidebar = page.getByRole("complementary")
+  assert.equal(await sidebar.getByRole("link", { name: "Examples" }).getAttribute("href"), "/examples/")
+  const summary = sidebar.locator("summary").filter({ hasText: "Start" })
   await summary.click()
   await summary.click({ clickCount: 3 })
-  assert(await page.locator("aside details").evaluate((details) => details.hasAttribute("open")))
+  assert(await sidebar.getByRole("link", { name: "Examples" }).isVisible())
+  const heading = page.getByRole("heading", { name: "Examples", exact: true })
+  const menu = await sidebar.boundingBox()
+  const title = await heading.boundingBox()
+  assert(menu && title && Math.abs(menu.y - title.y) < 1)
+  await heading.click()
+  const table = page.getByRole("table")
+  assert.deepEqual(
+    await table.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+    await page.getByRole("article").evaluateAll((cards) => cards.map((article) => "#" + article.id)),
+  )
+  assert((await table.locator("td:last-child").allTextContents()).every((text) => text.trim()))
+  await page.locator(".example-index summary").press("Enter")
+  assert(await table.isHidden())
   assert.equal(await page.evaluate(() => getSelection()?.toString()), "")
   assert(
     await page.locator(".welcome > p:not(.brand-title)").evaluate((element) => {

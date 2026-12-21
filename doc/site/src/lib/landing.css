@@ -169,3 +169,40 @@ footer a {
   letter-spacing: 0.06em;
   text-decoration: none;
 }
+.example-index > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  inline-size: fit-content;
+  min-block-size: 44px;
+  padding-block-end: 1.5rem;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+.example-index > summary::-webkit-details-marker {
+  display: none;
+}
+.example-index :is(h1, h2) {
+  font-size: 1.75rem;
+  color: inherit;
+  margin: 0;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
+.example-index > summary::after {
+  content: "";
+  border-block: 0.28rem solid transparent;
+  border-inline-start: 0.45rem solid currentColor;
+}
+.example-index[open] > summary::after {
+  transform: rotate(90deg);
+}
+.example-index > summary:focus-visible {
+  outline-offset: 4px;
+}
+@media (width <= 64rem) {
+  .example-index :is(h1, h2) {
+    font-size: 1.5rem;
+  }
+}
