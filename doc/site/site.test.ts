@@ -172,6 +172,7 @@ test("Without JavaScript the source and preview remain available", async () => {
   const page = await open(false)
   await page.goto("/dsl/#Layer")
   await page.locator("#Layer").getByRole("link", { name: "Copperplate example" }).click()
+  assert(await page.getByLabel("SVGX source").isDisabled())
   assert.equal(await page.getByLabel("SVGX source").inputValue(), readFileSync("doc/examples/copperplate.svgx", "utf8"))
   assert(
     await page

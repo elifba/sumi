@@ -5,7 +5,7 @@
   import { highlight } from "./highlight"
   import { title } from "./title"
   import { move } from "./tabs"
-  import { tick, untrack } from "svelte"
+  import { onMount, tick, untrack } from "svelte"
   type Example = (typeof import("./examples.json"))[number]
   let { example, compact = false }: { example: Example; compact?: boolean } = $props()
   const id = $props.id()
@@ -18,9 +18,14 @@
   let preview = $state(url)
   let status = $state("Original preview")
   let failure = $state("")
+  let interactive = $state(false)
   let busy = $state(false)
   let changed = $state(false)
   let edited = $derived(source !== original.source)
+
+  onMount(() => {
+    interactive = true
+  })
 
   function reset() {
     source = original.source
@@ -97,7 +102,7 @@
   }}
   novalidate
 >
-  <fieldset disabled={busy}>
+  <fieldset disabled={!interactive || busy}>
     <legend>{title(original.name)}</legend>
     <div class="workspace">
       <section aria-label="Drawing">
