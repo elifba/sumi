@@ -10,21 +10,21 @@
 <section class="showcase" id="examples" aria-labelledby="heading">
   <aside>
     <div class="contents">
-      <a href="/examples/dots/">Get started</a>
+      <a href="/examples/dots/">Get Started</a>
       <details open>
         <summary>Examples</summary>
         {#each all as name (name)}
           <a href={"#" + name} aria-current={page.url.hash === "#" + name ? "location" : undefined}>{title(name)}</a>
         {/each}
       </details>
-      <a href="/dsl/">DSL reference</a>
+      <a href="/dsl/">DSL</a>
     </div>
   </aside>
   <div>
     {#if page.url.pathname === "/"}<h2 id="heading">Examples</h2>{:else}<h1 id="heading">Examples</h1>{/if}
     <p>Open a drawing to edit it. Select SVGX for the source or SVG for the output.</p>
     <details class="index">
-      <summary>Explore examples</summary>
+      <summary>Explore Examples</summary>
       {#each all as name (name)}
         <a href={"#" + name}>{title(name)}</a>
       {/each}
@@ -76,11 +76,27 @@
     cursor: pointer;
   }
   summary {
-    display: list-item;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::after {
+    content: "";
+    inline-size: 0.625rem;
+    block-size: 0.625rem;
+    background: currentColor;
+    clip-path: polygon(10% 0, 95% 50%, 10% 100%);
+  }
+  details[open] > summary::after {
+    rotate: 90deg;
   }
   .contents details a {
     font-size: 0.875rem;
-    padding: 0.48rem 1rem;
+    padding-block: 0.48rem;
     color: var(--muted);
   }
   .contents a:hover,

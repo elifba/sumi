@@ -60,7 +60,7 @@
       <Search />
     {/if}
     <a href="/examples/" aria-current={page.url.pathname.startsWith("/examples/") ? "location" : undefined}>Examples</a>
-    <a href="/dsl/" aria-current={page.url.pathname === "/dsl/" ? "page" : undefined}>DSL reference</a>
+    <a href="/dsl/" aria-current={page.url.pathname === "/dsl/" ? "page" : undefined}>DSL</a>
     <Theme />
   </nav>
 </header>

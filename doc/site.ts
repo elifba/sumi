@@ -22,6 +22,7 @@ function fields(schema: Record<string, object>) {
 }
 const files = globSync("*.svgx", { cwd: "doc/examples" }).toSorted()
 const entries = []
+const outputs: Record<string, string> = {}
 cpSync("doc/examples/rosette.svgx", resolve(cwd, "src/lib/rosette.svgx"))
 mkdirSync(resolve(cwd, "static/examples"))
 for (const file of files) {
@@ -31,6 +32,7 @@ for (const file of files) {
   const { default: example } = await import("./examples/" + file)
   const drawing = isParametric(example)
   const svg = exportSVG(drawing ? example() : example)
+  outputs[name] = svg
   writeFileSync(resolve(cwd, "static/examples/" + name + ".svg"), svg)
   entries.push({
     name,
@@ -45,7 +47,18 @@ save(
   "names",
   entries.map(({ name }) => name),
 )
-save("examples", entries)
+save("outputs", outputs)
+save(
+  "examples",
+  entries.map((entry) => {
+    const modules: Record<string, string> = {}
+    for (const { name, source } of entries) {
+      const path = "./" + name + ".svgx"
+      if (entry.source.includes(path)) modules[path] = source
+    }
+    return { ...entry, modules }
+  }),
+)
 assert.deepEqual(new Set(reference.map((item) => item.name.split(".")[0])), new Set(prelude))
 for (const { example } of reference) assert(files.includes(example + ".svgx"), example)
 const checks = [

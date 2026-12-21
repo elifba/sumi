@@ -29,12 +29,18 @@ ALEF_UI=../alef/.local/var/js/roktas-alef-ui-0.1.0.tgz npm run site
 
 Use the Compact logo in the header and the Hero logo beside the drawing. Both use the curve from
 [logo.svgx](../examples/logo.svgx). Compact uses a stroke width of 4 and Hero uses 1.5. Keep the hero and example grid
-on the same column boundaries. Use the system sans-serif font for card titles. Use color for links and a visible outline
-for keyboard focus. Keep links free of underlines in all states.
+on the same column boundaries. Use the Alef sans-serif font for card titles. Use title case for headings and preserve
+the case of code identifiers. Use color for links and a visible indicator for keyboard focus. Keep links free of
+underlines in all states.
 
 On the home page, select either logo to replay the entrance. Select the rosette to pause or resume the animation.
 Double-click it to return to the first frame. Press `/` to focus the search field. Use the arrow keys to select search
-results or to switch between the preview, SVGX and SVG tabs.
+results or to switch between the preview, SVGX and SVG tabs. The gallery includes the SVGX and SVG text at build time.
+Switching tabs needs no network request.
+
+The [DSL Catalog](src/lib/reference.ts) groups links by task and lists entries in alphabetical order. Select a letter to
+jump to the first entry for that letter. Expand an entry to edit its example in place. Each entry keeps its edits when
+you collapse it. Without JavaScript, the link opens the standalone example.
 
 ## Edit and check examples
 
@@ -47,9 +53,9 @@ keeps changes in memory until the visitor resets the example or leaves the page.
 The branch geometry in [Snowflake](../examples/snowflake.svgx) comes from
 [SVG Tutorial](https://svg-tutorial.com/svg/use).
 
-Run `npm run site:test` with Playwright Chromium installed. The build checks the [DSL reference](src/lib/reference.ts)
-against the Prelude and type-checks each usage. Browser tests compare the downloads with `svgx`, check the parameter and
-source controls, and read an example with JavaScript disabled.
+Run `npm run site:test` with Playwright Chromium installed. The build checks the DSL Catalog against the Prelude and
+type-checks each usage. Browser tests compare the downloads with `svgx`, check the parameter and source controls, and
+read an example with JavaScript disabled.
 
 ## Browser execution
 

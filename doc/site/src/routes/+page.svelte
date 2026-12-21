@@ -20,12 +20,12 @@
   <Hero
     replay={logo.replay}
     product="Sumi"
-    headline="Create SVG drawings with TypeScript."
+    headline="Create SVG Drawings with TypeScript."
     summary="Write SVG elements directly in SVGX. Use geometry helpers and parameters to vary a drawing."
   >
     {#snippet actions()}
-      <a class="button" href="/examples/dots/">Get started</a>
-      <a class="button secondary" href="/dsl/">DSL reference</a>
+      <a class="button" href="/examples/dots/">Get Started</a>
+      <a class="button secondary" href="/dsl/">DSL Catalog</a>
     {/snippet}
     {#snippet artwork()}<Logo /><button class="replay" aria-label="Replay logo animation" onclick={logo.restart}
       ></button>{/snippet}
@@ -56,21 +56,21 @@
       </p>
     </section>
     <section>
-      <h2>Parametric drawings</h2>
+      <h2>Parametric Drawings</h2>
       <p>
         Change the spacing in <a href="/examples/dots/">Dots</a> or the pen angle in
         <a href="/examples/copperplate/">Copperplate</a>. Run the drawing in your browser and download the SVG.
       </p>
     </section>
     <section>
-      <h2>Reusable components</h2>
+      <h2>Reusable Components</h2>
       <p>
         Define a <a href="/examples/logo/">logo</a> once. Import it in another SVGX file and
         <a href="/examples/logos/">repeat it in a grid</a> with a different opacity at each position.
       </p>
     </section>
     <section>
-      <h2>Geometry and layout</h2>
+      <h2>Geometry and Layout</h2>
       <p>
         Measure <a href="/examples/arc/">curves</a>, mark intervals on a <a href="/examples/ruler/">ruler</a> or
         <a href="/examples/hatch/">hatch a shape</a> with parallel lines.

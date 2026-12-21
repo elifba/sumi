@@ -1,6 +1,13 @@
 type Entry = [usage: string, description: string, example: string]
-export const groups: Record<string, Entry[]> = {
-  "Set up a drawing": [
+export const summaries = {
+  "Set Up a Drawing": "Choose a canvas, set margins and organize layers and styles.",
+  "Repeat and Reuse": "Place copies of a shape or vary each item in a row or grid.",
+  "Measure and Place": "Find positions, draw guides and transform shapes.",
+  "Define Parameters": "Choose units, set defaults and limit the values a drawing accepts.",
+  "Generate Variants": "Combine parameter values and apply rules to a set of drawings.",
+}
+const groups: Record<keyof typeof summaries, Entry[]> = {
+  "Set Up a Drawing": [
     [
       '<SVG size={[120, 80]} unit="px" />',
       "Set the canvas size and coordinate system. Call SVG with options and a function for a parametric Drawing.",
@@ -19,7 +26,7 @@ export const groups: Record<string, Entry[]> = {
     ["<CDATA>one &amp; two</CDATA>", "Write literal character data inside an element.", "arc"],
     ["geometric(0.5)", "Mark a stroke width that affects geometry.", "squared"],
   ],
-  "Repeat and reuse": [
+  "Repeat and Reuse": [
     [
       '<Tile.X span={240} size="auto" gap={8} def="dot"><circle r={6} /></Tile.X>',
       "Fill a horizontal row. Measure each dot and leave a gap between adjacent edges.",
@@ -44,7 +51,7 @@ export const groups: Record<string, Entry[]> = {
     ["<Repeat.Y n={4} d={10}>{i => <circle r={i + 1} />}</Repeat.Y>", "Move vertically between calls.", "copperplate"],
     ['def(<circle id="dot" r={4} />)', "Register an element by ID for reuse in the drawing.", "logo"],
   ],
-  "Measure and place": [
+  "Measure and Place": [
     ["Grid(box, 6, 5)", "Divide a box into grid lines. Make every fifth line a major line.", "squared"],
     ["Ruler(100, 1, 10)", "Mark a span at regular intervals with a major mark every ten steps.", "ruler"],
     [
@@ -63,7 +70,7 @@ export const groups: Record<string, Entry[]> = {
     ["Skew.X(15)", "Shear along the x axis by an angle in degrees. Use Skew.Y for the other axis.", "copperplate"],
     ["Align(origin, box)", "Translate the first point or box center to the second.", "arc"],
   ],
-  "Define parameters": [
+  "Define Parameters": [
     ["int(8, [0, 40])", "Accept whole numbers from 0 to 40. Start at 8.", "dots"],
     ["num(1.5)", "Accept a number without a unit.", "dots"],
     ["mm(6, [3, 12])", "Set a length in millimeters with an inclusive range.", "squared"],
@@ -91,7 +98,7 @@ export const groups: Record<string, Entry[]> = {
     ["list([2, 4, 8])", "Keep a sequence of numbers in order.", "dots"],
     ['param.enum("wide", ["thin", "wide"])', "Select a default independently of the order of options.", "dots"],
   ],
-  "Generate variants": [
+  "Generate Variants": [
     [
       "drawing({ params: { side: mm(10) }, render: p => <SVG size={p.side} /> })",
       "Define a callable Drawing with an explicit render function.",

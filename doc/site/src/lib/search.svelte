@@ -27,8 +27,11 @@
 </script>
 
 <form
-  action="/dsl/"
   role="search"
+  onsubmit={(event) => {
+    event.preventDefault()
+    event.currentTarget.querySelector("a")?.click()
+  }}
   onfocusin={() => (active = true)}
   onfocusout={(event) => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) active = false
@@ -38,7 +41,6 @@
     aria-label="Search the DSL and examples"
     onkeydown={navigate}
     type="search"
-    name="q"
     placeholder="Search…"
     bind:value={query}
     oninput={() => (active = true)}
@@ -49,7 +51,7 @@
         <a onkeydown={navigate} href={item.href} onclick={() => (active = false)}>
           {item.name}<small>{item.href.startsWith("/dsl") ? "DSL" : "Example"}</small>
         </a>
-      {:else}<p>Press Enter to search descriptions.</p>
+      {:else}<p role="status">No matching names.</p>
       {/each}
     </div>
   {/if}

@@ -3,15 +3,14 @@
   import { title } from "./title"
   import Copy from "./copy.svelte"
   import Code from "./code.svelte"
+  import examples from "./examples.json"
+  import outputs from "./outputs.json"
   let { name }: { name: string } = $props()
   const views = ["Preview", "SVGX", "SVG"]
   let mode = $state("Preview")
   let file = $derived("/examples/" + name)
-  async function read(url: string) {
-    const response = await fetch(url)
-    if (!response.ok) throw new Error("Cannot load this file.")
-    return response.text()
-  }
+  const svg: Record<string, string> = outputs
+  let source = $derived(mode === "SVG" ? svg[name] : examples.find((item) => item.name === name)!.source)
 </script>
 
 <article id={name} aria-label={title(name)}>
@@ -62,20 +61,13 @@
     </div>
   </div>
   <div role="tabpanel" id={name + "-panel"} aria-labelledby={name + "-" + mode}>
-    {#if mode === "Preview"}
-      <a class="drawing" href={file + "/"} aria-label={"Edit " + title(name)}>
-        <img loading="lazy" src={file + ".svg"} alt="" />
-      </a>
-    {:else}
+    <a class="drawing" href={file + "/"} aria-label={"Edit " + title(name)} hidden={mode !== "Preview"}>
+      <img loading="lazy" src={file + ".svg"} alt="" />
+    </a>
+    {#if mode !== "Preview"}
       <div class="source">
-        {#await read(file + "." + mode.toLowerCase())}
-          <p role="status">Loading…</p>
-        {:then source}
-          <Copy {source} />
-          <pre><Code {source} svg={mode === "SVG"} /></pre>
-        {:catch}
-          <p role="alert">Cannot load this file. Select Preview to open the drawing.</p>
-        {/await}
+        <Copy {source} />
+        <pre><Code {source} svg={mode === "SVG"} /></pre>
       </div>
     {/if}
   </div>
@@ -141,11 +133,12 @@
   :focus-visible {
     outline-offset: -3px;
   }
+  .drawing:not([hidden]) {
+    display: block;
+  }
   .drawing,
   .source {
-    display: block;
     block-size: clamp(15.5rem, calc(52.6svb - 3.4rem), 23.5rem);
-    background: var(--surface);
   }
   @media (width<=40rem) {
     .drawing,
@@ -165,6 +158,7 @@
   }
   .source {
     position: relative;
+    background: var(--surface);
   }
   .source :global(.icon) {
     position: absolute;

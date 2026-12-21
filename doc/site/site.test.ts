@@ -59,18 +59,37 @@ test("Browser examples match svgx", async () => {
 test("Find Tile.X, change a parameter and recover from invalid input", async () => {
   const page = await open()
   await page.goto("/")
-  await page.getByRole("navigation").getByRole("link", { name: "DSL reference" }).click()
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "DSL" }).click()
+  await page.getByRole("heading", { name: "DSL Catalog" }).waitFor()
+  const letters = page.getByRole("navigation", { name: "Alphabetical Index" })
+  const names = await page.locator("article h3").allTextContents()
+  assert.deepEqual(
+    names,
+    names.toSorted((a, b) => a.localeCompare(b, "en")),
+  )
+  assert.deepEqual(await letters.getByRole("link").allTextContents(), [
+    ...new Set(names.map((name) => name[0].toUpperCase())),
+  ])
+  await letters.getByRole("link", { name: "T", exact: true }).click()
+  await page.waitForURL("**/dsl/#letter-t")
+  assert(await page.locator("#letter-t").evaluate((h) => h.getBoundingClientRect().top < innerHeight))
+  const index = page.getByRole("navigation", { name: "DSL by Task" })
+  assert.equal(await index.getByRole("link").count(), await page.getByRole("article").count())
+  await index.getByRole("link", { name: "Tile.X", exact: true }).click()
+  await page.waitForURL("**/dsl/#Tile.X")
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.getByRole("searchbox", { name: "Search the DSL", exact: true }).fill("Tile.X")
-  await page.getByRole("status").filter({ hasText: "1 entry" }).waitFor()
-  const [line, icon] = await page.locator("article code, article .icon").evaluateAll((items) =>
+  const tile = page.getByRole("article", { name: "Tile.X" })
+  const [line, icon] = await tile.locator("code, .icon").evaluateAll((items) =>
     items.map((item) => {
       const box = item.getClientRects()[0]
       return box.y + box.height / 2
     }),
   )
   assert(Math.abs(line - icon) < 2)
-  await page.getByRole("link", { name: "Open Dots" }).click()
+  const toggle = tile.getByRole("button", { name: "Dots example" })
+  await toggle.click()
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true")
+  assert.equal(new URL(page.url()).pathname, "/dsl/")
   await page.setViewportSize({ width: 768, height: 1024 })
   const tabs = page.getByRole("tablist")
   await tabs.getByRole("tab", { name: "Parameters" }).click()
@@ -86,6 +105,10 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   const bounds = (await gap.boundingBox())!
   assert(bounds.x >= editor.left && bounds.y + bounds.height <= editor.bottom)
   await gap.fill("11")
+  await toggle.click()
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false")
+  await toggle.click()
+  assert.equal(await gap.inputValue(), "11")
   await page.getByRole("tab", { name: "SVGX" }).click()
   await page.getByLabel("SVGX source").waitFor()
   await page.keyboard.press("ArrowRight")
@@ -98,10 +121,16 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   assert.equal(await preview.getAttribute("src"), previous)
   await gap.fill("16")
   await run(page)
-  assert.match(await page.getByRole("status").innerText(), /gap 16/)
+  assert.match(await page.getByRole("group", { name: "Dots" }).getByRole("status").innerText(), /gap 16/)
   assert.equal(await download(page), svg("dots", "--set", "gap=16"))
   await page.getByRole("button", { name: "Reset" }).click()
   assert.equal(await gap.inputValue(), "8")
+  await gap.fill("12")
+  const second = page.getByRole("article", { name: "Repeat.X" })
+  await second.getByRole("button", { name: "Dots example" }).click()
+  await second.getByRole("tab", { name: "Parameters" }).click()
+  assert.equal(await second.getByRole("spinbutton", { name: /Gap/ }).inputValue(), "8")
+  assert.equal(await tile.getByRole("spinbutton", { name: /Gap/ }).inputValue(), "12")
   await page.close()
 })
 
@@ -131,7 +160,8 @@ test("Run edited source in isolation and keep the last valid SVG on failure", as
 
 test("Without JavaScript the source and preview remain available", async () => {
   const page = await open(false)
-  await page.goto("/examples/copperplate/")
+  await page.goto("/dsl/#Layer")
+  await page.locator("#Layer").getByRole("link", { name: "Copperplate example" }).click()
   assert.equal(await page.getByLabel("SVGX source").inputValue(), readFileSync("doc/examples/copperplate.svgx", "utf8"))
   assert(
     await page
@@ -165,13 +195,13 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
   await page.waitForURL("**/dsl/#Tile.X")
   await page.goto("/#examples")
   const card = page.getByRole("article", { name: "Dots", exact: true })
+  await page.route("**/examples/dots.*", (route) => route.abort())
   await card.getByRole("tab", { name: "Preview" }).focus()
   await page.keyboard.press("ArrowRight")
   const source = card.locator("code")
   assert.equal(await source.textContent(), readFileSync("doc/examples/dots.svgx", "utf8"))
   assert((await source.locator(".tok-number").count()) > 0)
   await page.keyboard.press("End")
-  await page.waitForFunction(() => document.querySelector("#dots code")?.textContent?.startsWith("<svg"))
   assert.equal(await source.textContent(), svg("dots"))
   const copy = card.getByRole("button", { name: "Copy code" })
   await card.locator("pre").hover()
@@ -182,8 +212,20 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
   assert((await source.boundingBox())!.y < button.y + button.height)
   await copy.click()
   await card.getByRole("button", { name: "Copied" }).waitFor()
+  await page.setViewportSize({ width: 390, height: 840 })
+  const height = await card.getByRole("tabpanel").evaluate((element) => element.clientHeight)
+  await card.getByRole("tab", { name: "Preview" }).click()
+  assert.equal(await card.getByRole("tabpanel").evaluate((element) => element.clientHeight), height)
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width: 2560, height: 1440 })
+  const starts = await page.locator("aside summary, aside details a").evaluateAll((items) =>
+    items.map((item) => {
+      const text = document.createRange()
+      text.selectNodeContents(item)
+      return text.getBoundingClientRect().left
+    }),
+  )
+  assert(starts.length > 1 && starts.every((left) => left === starts[0]))
   assert(
     await page.locator(".welcome > p:not(.brand-title)").evaluate((element) => {
       const lines = document.createRange()

@@ -5,15 +5,9 @@
   import { title } from "./title"
   import { move } from "./tabs"
   import { tick, untrack } from "svelte"
-  type Field = { name: string; kind: string; default: number | string; range?: number[] }
-  type Example = {
-    name: string
-    source: string
-    modules: Record<string, string>
-    params: Field[]
-    style: Field[]
-  }
-  let { example }: { example: Example } = $props()
+  type Example = (typeof import("./examples.json"))[number]
+  let { example, compact = false }: { example: Example; compact?: boolean } = $props()
+  const id = $props.id()
   const original = untrack(() => example)
   const url = "/examples/" + original.name + ".svg"
   const configurable = original.params.length + original.style.length > 0
@@ -93,6 +87,7 @@
 </script>
 
 <form
+  class={{ compact }}
   onsubmit={submit}
   onreset={reset}
   oninput={() => {
@@ -128,8 +123,8 @@
                   type="button"
                   class="icon"
                   role="tab"
-                  id={"tab-" + view}
-                  aria-controls={"panel-" + view}
+                  id={id + "-tab-" + view}
+                  aria-controls={id + "-panel-" + view}
                   aria-label={view}
                   title={view}
                   aria-selected={panel === view}
@@ -142,7 +137,7 @@
               {/each}
             </div>
           {:else}
-            <label for="source">SVGX</label>
+            <label for={id}>SVGX</label>
           {/if}
           <div class="actions">
             <button type="submit" class="icon run" title="Run" aria-label="Run"><Icon name="run" /></button>
@@ -151,9 +146,9 @@
           </div>
         </div>
         <div
-          id="panel-SVGX"
+          id={id + "-panel-SVGX"}
           role={configurable ? "tabpanel" : undefined}
-          aria-labelledby={configurable ? "tab-SVGX" : undefined}
+          aria-labelledby={configurable ? id + "-tab-SVGX" : undefined}
           hidden={panel !== "SVGX"}
         >
           <div class="editor">
@@ -161,7 +156,7 @@
               <Code {source} />
             </div>
             <textarea
-              id="source"
+              {id}
               aria-label="SVGX source"
               onscroll={(event) => (scroll = event.currentTarget.scrollTop)}
               defaultValue={original.source}
@@ -171,7 +166,12 @@
           </div>
         </div>
         {#if configurable}
-          <div id="panel-Parameters" role="tabpanel" aria-labelledby="tab-Parameters" hidden={panel !== "Parameters"}>
+          <div
+            id={id + "-panel-Parameters"}
+            role="tabpanel"
+            aria-labelledby={id + "-tab-Parameters"}
+            hidden={panel !== "Parameters"}
+          >
             <div class="fields">
               {#if edited}
                 <p>Edited code uses its own defaults. Reset to use the original parameters.</p>
@@ -280,6 +280,27 @@
     overflow: clip;
     min-inline-size: 0;
   }
+  .compact {
+    padding-block: var(--gap) 0;
+  }
+  .compact .workspace {
+    --height: clamp(17rem, 42svb, 24rem);
+    gap: var(--gap);
+  }
+  .compact section {
+    border: 0;
+    border-radius: 0;
+  }
+  .compact .bar {
+    min-block-size: 2.75rem;
+    background: var(--soft);
+  }
+  @media (forced-colors: none) {
+    .compact textarea:focus-visible {
+      outline: none;
+      box-shadow: inset 0 -3px var(--keyboard-focus);
+    }
+  }
   .bar {
     display: flex;
     align-items: center;
@@ -353,7 +374,7 @@
     }
     .editor,
     .fields {
-      block-size: clamp(17rem, 55svb, 32rem);
+      block-size: min(var(--height), clamp(17rem, 55svb, 32rem));
     }
   }
   @media (scripting: none) {

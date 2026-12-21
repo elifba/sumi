@@ -1,87 +1,147 @@
 <script lang="ts">
-  import { groups, reference } from "#lib/reference.ts"
+  import { summaries, reference } from "#lib/reference.ts"
   import { title } from "#lib/title.ts"
   import Icon from "#lib/icon.svelte"
   import Code from "#lib/code.svelte"
-  import { page } from "$app/state"
-  let query = $derived(typeof window !== "undefined" ? (page.url.searchParams.get("q") ?? "") : "")
-  let group = $state("")
-  let alphabetical = $state(false)
-  let results = $derived.by(() => {
-    const term = query.trim().toLowerCase()
-    const matches = reference.filter(
-      (item) =>
-        (!group || item.task === group) &&
-        [item.name, item.usage, item.description, item.example].some((text) => text.toLowerCase().includes(term)),
-    )
-    return alphabetical ? matches.toSorted((a, b) => a.name.localeCompare(b.name, "en")) : matches
+  import Editor from "#lib/editor.svelte"
+  import examples from "#lib/examples.json"
+  import { onMount } from "svelte"
+  const sorted = reference.toSorted((a, b) => a.name.localeCompare(b.name, "en"))
+  const letters = Object.entries(Object.groupBy(sorted, (item) => item.name[0].toUpperCase()))
+  const topics = Object.entries(summaries).map(([task, summary]) => ({
+    task,
+    summary,
+    entries: sorted.filter((item) => item.task === task),
+  }))
+  let expanded = $state<Record<string, boolean>>({})
+  let interactive = $state(false)
+  onMount(() => {
+    interactive = true
   })
 </script>
 
-<svelte:head><title>DSL reference · Sumi</title></svelte:head>
-<h1>DSL reference</h1>
-<p>SVGX makes the Prelude available without imports. Use ordinary SVG elements alongside these names.</p>
-<div class="filters">
-  <label>Search the DSL<input type="search" placeholder="Tile.X, angle, paper…" bind:value={query} /></label>
-  <label>
-    Task<select bind:value={group}>
-      <option value="">All tasks</option>
-      {#each Object.keys(groups) as task (task)}<option>{task}</option>{/each}
-    </select>
-  </label>
-  <button aria-pressed={alphabetical} onclick={() => (alphabetical = !alphabetical)}>A–Z</button>
+<svelte:head><title>DSL Catalog · Sumi</title></svelte:head>
+<h1>DSL Catalog</h1>
+<div role="navigation" aria-label="Alphabetical Index" class="letters">
+  {#each letters as [letter] (letter)}
+    <a href={"#letter-" + letter.toLowerCase()}>{letter}</a>
+  {/each}
 </div>
-<p role="status">{results.length} {results.length === 1 ? "entry" : "entries"}</p>
-{#each results as item, i (item.name)}
-  {#if !alphabetical && item.task !== results[i - 1]?.task}<h2>{item.task}</h2>{/if}
-  <article id={item.name}>
-    <h3><a href={"#" + item.name}>{item.name}</a></h3>
-    <pre><Code source={item.usage} /></pre>
-    <p>{item.description}</p>
-    <a
-      class="icon"
-      href={"/examples/" + item.example + "/"}
-      aria-label={"Open " + title(item.example)}
-      title={"Open " + title(item.example)}
-    >
-      <Icon name="open" />
-    </a>
-  </article>
-{:else}
-  <button
-    onclick={() => {
-      group = ""
-      query = ""
-    }}
-  >
-    Clear filters
-  </button>
+<div class="topics" role="navigation" aria-label="DSL by Task">
+  {#each topics as { task, summary, entries } (task)}
+    <section>
+      <div>
+        <h2>{task}</h2>
+        <p>{summary}</p>
+      </div>
+      <div class="links">
+        {#each entries as { name } (name)}
+          <a href={"#" + name}><code>{name}</code></a>
+        {/each}
+      </div>
+    </section>
+  {/each}
+</div>
+{#each letters as [letter, entries] (letter)}
+  <h2 id={"letter-" + letter.toLowerCase()}>{letter}</h2>
+  {#each entries as item (item.name)}
+    {@const label = title(item.example) + " example"}
+    <article id={item.name} aria-label={item.name}>
+      <h3><a href={"#" + item.name}>{item.name}</a></h3>
+      <pre><Code source={item.usage} /></pre>
+      <p>{item.description}</p>
+      {#if interactive}
+        <button
+          class="icon"
+          aria-label={label}
+          title={(expanded[item.name] ? "Hide " : "Show ") + label}
+          aria-expanded={!!expanded[item.name]}
+          aria-controls={"example-" + item.name}
+          onclick={() => (expanded[item.name] = !expanded[item.name])}
+        >
+          <Icon name="expand" />
+        </button>
+        <div class="example" id={"example-" + item.name} hidden={!expanded[item.name]}>
+          {#if item.name in expanded}
+            <Editor compact example={examples.find((entry) => entry.name === item.example)!} />
+          {/if}
+        </div>
+      {:else}
+        <a class="icon" href={"/examples/" + item.example + "/"} aria-label={label} title={label}>
+          <Icon name="open" />
+        </a>
+      {/if}
+    </article>
+  {/each}
 {/each}
 
 <style>
+  .letters {
+    display: flex;
+    flex-wrap: wrap;
+    margin-block-end: 1rem;
+  }
+  .letters a {
+    display: grid;
+    place-items: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    font-weight: 650;
+    border-radius: var(--radius);
+  }
+  .letters a:hover {
+    background: var(--tint);
+  }
+  .topics {
+    margin-block: 1.5rem 2rem;
+    background: var(--surface);
+    border: 1px solid var(--divider);
+    border-radius: 0.6rem;
+  }
+  .topics section {
+    display: grid;
+    gap: 1rem 1.5rem;
+    padding: 1rem;
+  }
+  .topics section + section {
+    border-block-start: 1px solid var(--divider);
+  }
+  .topics h2 {
+    margin: 0 0 0.35rem;
+    font-size: 1.05rem;
+  }
+  .topics p {
+    margin: 0;
+    font-size: 0.9rem;
+  }
+  .links {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+    gap: 0.65rem;
+    align-content: start;
+  }
+  .links a {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--divider);
+    border-radius: 0.35rem;
+    color: var(--muted);
+    background: var(--soft);
+  }
+  .links a:is(:hover, :focus-visible, :active) {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--tint);
+  }
   pre {
     margin: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     font: 0.875rem/var(--line) var(--font-mono);
-    border-inline-start: 3px solid var(--accent);
     background: var(--soft);
     padding: var(--pad);
-  }
-  .filters {
-    align-items: end;
-  }
-  label {
-    min-inline-size: min(100%, 13rem);
-  }
-  select {
-    display: block;
-    inline-size: 100%;
-    margin-block-start: 0.4rem;
-  }
-  button[aria-pressed="true"] {
-    color: var(--on-accent);
-    background: var(--accent);
   }
   article {
     display: grid;
@@ -98,6 +158,14 @@
   article .icon {
     grid-area: 2/-2;
     block-size: var(--first);
+  }
+  .icon[aria-expanded="true"] {
+    color: var(--accent);
+    rotate: 180deg;
+  }
+  .example {
+    grid-column: 1/-1;
+    min-inline-size: 0;
   }
   article p,
   h3 {
@@ -117,6 +185,9 @@
     margin: 0;
   }
   @container (width>=44rem) {
+    .topics section {
+      grid-template-columns: minmax(12rem, 0.3fr) minmax(0, 1fr);
+    }
     h3 {
       grid-column: 1;
       line-height: var(--first);
