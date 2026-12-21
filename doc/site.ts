@@ -44,6 +44,7 @@ for (const file of files) {
   cpSync(resolve("doc/examples", file), resolve(cwd, "static/examples", file))
   const name = file.slice(0, -5)
   const source = readFileSync("doc/examples/" + file, "utf8")
+  assert.doesNotMatch(source, /\S\n(?:<SVG\b|SVG\()/, file + " needs a blank line before the Drawing.")
   const { default: example } = await import("./examples/" + file)
   const drawing = isParametric(example)
   const svg = exportSVG(drawing ? example() : example)

@@ -1,5 +1,6 @@
 const center = { x: 75, y: 50 }
 const ellipse = { kind: "arc", rx: 70, ry: 40, angle: -15 } as const
+
 const route = { ...ellipse, large: true, sweep: true }
 const remainder = { ...ellipse, large: false, sweep: false }
 
@@ -14,8 +15,10 @@ function at(degrees: number) {
 
 const from = at(180)
 const to = at(390)
-const arc = (curve: typeof route) =>
-  `M${from.x} ${from.y} A${curve.rx} ${curve.ry} ${curve.angle} ${Number(curve.large)} ${Number(curve.sweep)} ${to.x} ${to.y}`
+
+const arc = ({ rx, ry, angle, large, sweep }: Geo.Arc) =>
+  `M${from.x} ${from.y} A${rx} ${ry} ${angle} ` +
+  `${Number(large)} ${Number(sweep)} ${to.x} ${to.y}`
 
 <SVG size={[150, 100]} shape-rendering="crispEdges">
   <g fill="none" stroke="slategray" stroke-width={0.3} stroke-dasharray="2 2">

@@ -1,6 +1,7 @@
 const cols = 9
 const rows = 4
 const side = 20
+
 const colors = ["#FF6961", "#77DD77", "#FFD700"] as const
 
 function cell(col: number, row: number) {

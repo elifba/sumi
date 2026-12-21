@@ -203,8 +203,10 @@ pitch for the placements and the total span.
 ```svgx
 const count = 10
 const lit = 7
+
 const width = 10
 const margin = 5
+
 const pitch = width + 2
 const span = width + (count - 1) * pitch + 2 * margin
 

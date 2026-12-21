@@ -1,9 +1,7 @@
 const ellipse = { cx: 75, cy: 50, rx: 70, ry: 40 }
-const region = {
-  center: { x: ellipse.cx, y: ellipse.cy },
-  rx: ellipse.rx,
-  ry: ellipse.ry,
-}
+const { cx, cy, rx, ry } = ellipse
+const region = { center: { x: cx, y: cy }, rx, ry }
+
 <SVG size={[150, 100]} unit="px" shape-rendering="crispEdges">
   <ellipse {...ellipse} fill="#f8e6f8" />
   <Hatch

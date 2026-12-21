@@ -1,5 +1,6 @@
 const outer = { x: 0, y: 0, width: 120, height: 120 }
 const inner = { x: 0, y: 0, width: 44, height: 44 }
+
 <SVG size={120} unit="px">
   <defs>
     <pattern

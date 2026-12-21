@@ -1,5 +1,9 @@
 const center = { x: 75, y: 75 }
+
 const degrees = Ruler(180, 1, 10)
+const minors = degrees.minor.filter((a) => a % 5 !== 0)
+const halves = degrees.minor.filter((a) => a % 10 === 5)
+const labels = degrees.major.slice(1, -1)
 
 const ticks = (angles: readonly number[], length: number) =>
   angles.map((angle) => (
@@ -10,14 +14,8 @@ const ticks = (angles: readonly number[], length: number) =>
   <g fill="none" stroke="black" stroke-width={0.2}>
     <path d="M5 75 A70 70 0 0 1 145 75" />
     <path d="M5 75h140" />
-    {ticks(
-      degrees.minor.filter((a) => a % 5 !== 0),
-      2,
-    )}
-    {ticks(
-      degrees.minor.filter((a) => a % 10 === 5),
-      4,
-    )}
+    {ticks(minors, 2)}
+    {ticks(halves, 4)}
     {ticks(degrees.major, 6)}
     <path d="M73 75h4" />
     <path d="M75 73v4" />
@@ -28,7 +26,7 @@ const ticks = (angles: readonly number[], length: number) =>
     font-size="2.5pt"
     text-anchor="middle"
   >
-    {degrees.major.slice(1, -1).map((angle) => (
+    {labels.map((angle) => (
       <g transform={Rotate(angle, center)}>
         <text x={18} y={75} dy={1} transform={Rotate(-angle, { x: 18, y: 75 })}>
           {angle}

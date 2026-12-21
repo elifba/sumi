@@ -1,6 +1,7 @@
 const side = 100
 const margin = 50
 const count = 8
+
 const board = side * count
 const size = board + 2 * margin
 
@@ -17,11 +18,12 @@ const cell = (col: number, row: number) => (
 
 function pieces(row: number) {
   const offset = margin + side / 2
+  const first = row % 2 === 0 ? 1 : 0
   return (
     <Repeat n={count / 2}>
       {(i) => (
         <circle
-          cx={offset + (2 * i + 1 - (row % 2)) * side}
+          cx={offset + (first + 2 * i) * side}
           cy={offset + row * side}
           r={40}
           fill={row < 2 ? "#333" : "#f5f5f5"}

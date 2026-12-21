@@ -11,6 +11,7 @@ export const rules = {
   ".major": { fill: "none", stroke: "blue", strokeWidth: 0.4 },
   ".minor": { fill: "none", stroke: "magenta", strokeWidth: 0.12 },
 }
+
 export const params = {
   cols: int(15, [5, 30]),
   rows: int(10, [5, 30]),
