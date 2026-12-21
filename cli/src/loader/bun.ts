@@ -14,7 +14,7 @@ import * as extension from "@roktas/sumi/extension"
 import * as scene from "@roktas/sumi/scene"
 import * as output from "@roktas/sumi/export"
 import * as wire from "@roktas/sumi/wire"
-import { dependency, source, type Sources } from "./resolve.js"
+import { dependency, source, specifier, type Sources } from "./resolve.js"
 
 type Builder = {
   module(name: string, load: () => { loader: "object"; exports: object } | { loader: "tsx"; contents: string }): void
@@ -97,7 +97,8 @@ Bun.plugin({
       if (ext === ".js" || ext === ".mjs") return { loader: "js", contents: code }
       if (ext === ".json") return { loader: "json", contents: code }
       if (ext === ".tsx") return tsx(code)
-      if (ext === ".svgx") return tsx(script(code))
+      // Bun can skip onResolve for bare names. Expand them before it looks for packages.
+      if (ext === ".svgx") return tsx(script(code, (name) => specifier(path, name)))
     })
   },
 })
@@ -107,7 +108,7 @@ export async function drawing(entry: string, files: Sources): Promise<unknown> {
     Bun.plugin({
       name: "shebang",
       setup(build) {
-        build.module(entry, () => tsx(script(source(entry, files))))
+        build.module(entry, () => tsx(script(source(entry, files), (name) => specifier(entry, name))))
       },
     })
   }

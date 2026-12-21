@@ -38,12 +38,35 @@ function strip(code: string) {
   return code.replace(/^#![^\r\n]*/, (line) => " ".repeat(line.length))
 }
 
-export function project(code: string, runtime = false) {
+export function imports(body: ReturnType<typeof program>["body"]) {
+  return body.flatMap((node) => ("source" in node && node.source ? [node.source] : []))
+}
+
+export function project(code: string, runtime = false, resolve?: (name: string) => string) {
   if (runtime) code = strip(code)
   const {
     input,
     program: { body, directives },
   } = separate(code)
+  let text = ""
+  let cursor = 0
+  const mappings: number[][] = []
+  function insert(at: number, addition: string) {
+    const length = at - cursor
+    if (length) mappings.push([text.length, length, cursor, length, 0])
+    text += code.slice(cursor, at) + addition
+    cursor = at
+  }
+  if (resolve) {
+    for (const { value, start, end } of imports(body)) {
+      const path = resolve(value)
+      if (path === value || start == null || end == null) continue
+      // Keep the original module name selectable in the editor.
+      const index = path.indexOf(value)
+      if (index) insert(start + 1, path.slice(0, index))
+      insert(end - 1, path.slice(index + value.length))
+    }
+  }
   const last = body.at(-1)
   if (
     last?.type !== "ExpressionStatement" ||
@@ -57,29 +80,24 @@ export function project(code: string, runtime = false) {
     )
   ) {
     if (input !== code) throw new SyntaxError("Use one default Drawing per SVGX file.")
-    return { text: code, mappings: code ? [[0, code.length, 0, code.length, 0]] : [] }
+    insert(code.length, "")
+    return { text, mappings }
   }
   // Start before the newline to preserve JSX line and column positions.
   const start = body.at(-2)?.end ?? directives.at(-1)?.end ?? 0
   const end = input[last.end - 1] === ";" ? last.end - 1 : last.end
   const offset = input.length - code.length
-  const head = code.slice(0, start - offset)
+  const head = start - offset
   // For a same-line expression, let OXC capture the original columns before adding the export.
-  if (runtime && !code.slice(head.length, last.start - offset).includes("\n")) {
+  if (runtime && !code.slice(head, last.start - offset).includes("\n")) {
     return { text: code, mappings: [], finish: script }
   }
-  const insert = (head.length ? ";" : "") + "export default ("
-  const expression = code.slice(head.length, end - offset)
-  const tail = code.slice(end - offset)
-  const text = head + insert + expression + ")" + tail
-  const mappings = [
-    [0, head.length, 0, head.length, 0],
-    [head.length + insert.length, expression.length, head.length, expression.length, 0],
-    [text.length - tail.length, tail.length, code.length - tail.length, tail.length, 0],
-  ].filter((segment) => segment[1])
+  insert(head, (head ? ";" : "") + "export default (")
+  insert(end - offset, ")")
+  insert(code.length, "")
   return { text, mappings }
 }
 
-export function script(code: string): string {
-  return project(strip(code)).text
+export function script(code: string, resolve?: (name: string) => string): string {
+  return project(strip(code), false, resolve).text
 }

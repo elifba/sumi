@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { extname } from "node:path"
 import { transformSync } from "oxc-transform"
 import { prelude } from "@roktas/sumi"
-import { dependency, source, type Sources } from "./resolve.js"
+import { dependency, source, specifier, type Sources } from "./resolve.js"
 
 const local = createRequire(import.meta.url)
 const inject = Object.fromEntries(prelude.map((name): [string, [string, string]] => [name, ["@roktas/sumi", name]]))
@@ -15,8 +15,10 @@ export function register(entry?: string, files: Sources = new Map()) {
       if (context.parentURL && modules.has(context.parentURL)) {
         if (name === "@roktas/sumi" || name.startsWith("@roktas/sumi/"))
           return next(name, { ...context, parentURL: import.meta.url })
+        const parent = fileURLToPath(context.parentURL)
+        name = specifier(parent, name)
         if (name.startsWith("./") || name.startsWith("../") || name.startsWith("/") || name.startsWith("file:")) {
-          const path = dependency(fileURLToPath(context.parentURL), fileURLToPath(new URL(name, context.parentURL)))
+          const path = dependency(parent, fileURLToPath(new URL(name, context.parentURL)))
           const url = pathToFileURL(path).href
           modules.add(url)
           return { url, shortCircuit: true }

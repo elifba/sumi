@@ -1,6 +1,7 @@
 import { project } from "./loader/script.js"
+import { specifier } from "./loader/resolve.js"
 
-function respond(method: string, params: { content?: string }) {
+function respond(method: string, params: { content?: string; fileName: string }) {
   switch (method) {
     case "initialize":
       return { positionEncoding: "utf-16", diagnosticSource: "svgx" }
@@ -12,7 +13,7 @@ function respond(method: string, params: { content?: string }) {
       const text = params.content
       if (typeof text !== "string") throw new Error("Missing SVGX source.")
       try {
-        return { extension: ".tsx", ...project(text) }
+        return { extension: ".tsx", ...project(text, false, (name) => specifier(params.fileName, name)) }
       } catch (error) {
         // Let TypeScript diagnose incomplete input while the author types.
         if (!(error instanceof SyntaxError)) throw error

@@ -13,6 +13,7 @@ const libraries = new Map<string, unknown>([
 function execute(source: string, modules: Record<string, string>) {
   function load(path: string): unknown {
     if (libraries.has(path)) return libraries.get(path)
+    if (/^(?:\.\/)?[\w-]+$/.test(path)) path = "./" + path.replace(/^\.\//, "") + ".svgx"
     if (Object.hasOwn(modules, path)) return execute(modules[path], modules)
     throw new Error("Cannot import " + path + " in this example.")
   }

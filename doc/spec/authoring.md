@@ -335,15 +335,21 @@ export const Dots = () => (
 )
 ```
 
-In `row.svgx`, import the Component by its exact file name.
+In `row.svgx`, import the Component by the name of the sibling module.
 
 ```svgx
-import { Dots } from "./dots.svgx"
+import { Dots } from "dots"
 
 <SVG size={60} origin={[-10, -30]}>
   <Dots />
 </SVG>
 ```
+
+In SVGX and extensionless scripts, `"dots"`, `"./dots"` and `"./dots.svgx"` refer to the same file. Use `"parts/dots"`
+for a subdirectory or `"../dots"` for the parent directory. The loader looks for a `.svgx` file relative to the
+importing file first. If the file does not exist, normal module resolution applies. Use `node:` for built-in modules.
+Scoped packages such as `@roktas/sumi` and package imports that start with `#` keep their usual meaning. In `.ts` and
+`.tsx` files, use standard module paths.
 
 Run `svgx row.svgx` to print the SVG or `svgx row.svgx --save` to create `row.svg`. The loader evaluates the final
 expression once. A final JSX element or fragment can start on a new line after a declaration. The loader separates the

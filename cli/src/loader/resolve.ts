@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs"
-import { extname, sep } from "node:path"
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs"
+import { dirname, extname, join, sep } from "node:path"
 import { createHash } from "node:crypto"
 import { Failure, detail } from "../error.js"
 
@@ -8,6 +8,14 @@ export type Sources = Map<string, string>
 const imports = new Map<string, Set<string>>()
 const digests: Sources = new Map()
 const roots = new Map<string, string>()
+
+// Only an existing SVGX file takes precedence over a bare package name.
+export function specifier(parent: string, name: string): string {
+  const ext = extname(parent)
+  if ((ext && ext.toLowerCase() !== ".svgx") || !/^(?:\.\.?\/)*(?:[\w-]+\/)*[\w-]+$/.test(name)) return name
+  const path = (name.startsWith(".") ? name : "./" + name) + ".svgx"
+  return statSync(join(dirname(parent), path), { throwIfNoEntry: false })?.isFile() ? path : name
+}
 
 export function inside(path: string, root: string) {
   if (!path.startsWith(root + sep) || !existsSync(path) || !realpathSync(path).startsWith(root + sep))

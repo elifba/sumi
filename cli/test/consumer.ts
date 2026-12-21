@@ -294,7 +294,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   )
   writeFileSync(
     join(isolated, "row.svgx"),
-    'import { Dot } from "./dots.svgx"\nconst span = 14\n<SVG size={20} id="row" doc="Row"><Repeat.X span={span} size="auto" gap={2}><Dot /></Repeat.X></SVG>',
+    'import { Dot } from "dots"\nconst span = 14\n<SVG size={20} id="row" doc="Row"><Repeat.X span={span} size="auto" gap={2}><Dot /></Repeat.X></SVG>',
   )
   let face: Buffer | undefined
   for (const binary of [cli, standalone]) {

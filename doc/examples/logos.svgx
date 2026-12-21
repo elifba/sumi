@@ -1,4 +1,4 @@
-import { Logo } from "./logo.svgx"
+import { Logo } from "logo"
 
 const opacities = [0.8, 0.86, 0.92, 0.97, 1]
 

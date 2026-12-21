@@ -17,6 +17,8 @@ rmSync(engine, { force: true, recursive: true })
 mkdirSync(engine, { recursive: true })
 run("tar", "-xf", "../pkg/roktas-sumi-" + manifest.version + ".tgz", "-C", engine, "--strip-components=1")
 cpSync(resolve(engine, "cli/loader/script.js"), resolve(cwd, "src/lib/script.js"))
+const { imports, separate } = await import(resolve(engine, "cli/loader/script.js"))
+const { specifier } = await import(resolve(engine, "cli/loader/resolve.js"))
 
 function fields(schema: Record<string, object>) {
   return Object.entries(schema).map(([name, field]) => ({ name, ...field }))
@@ -64,13 +66,15 @@ save(
   entries.map(({ name }) => name),
 )
 save("listings", { listings, tokens })
+const siblings = new Map(entries.map(({ name, source }) => ["./" + name + ".svgx", source]))
 save(
   "examples",
   entries.map((entry) => {
     const modules: Record<string, string> = {}
-    for (const { name, source } of entries) {
-      const path = "./" + name + ".svgx"
-      if (entry.source.includes(path)) modules[path] = source
+    for (const { value } of imports(separate(entry.source).program.body)) {
+      const path = specifier("doc/examples/" + entry.name + ".svgx", value)
+      const source = siblings.get(path)
+      if (source !== undefined) modules[path] = source
     }
     return { ...entry, modules }
   }),

@@ -77,8 +77,8 @@ The CLI dispatches input kinds by these explicit rules:
 4. Extensionless files with an `svgx` shebang: If an extensionless file starts with a first line matching
    `^#!.*\bsvgx\b`, load it as host-authorized TSX with the hashbang line handled under standard ECMAScript syntax. This
    enables executable extensionless scripts across `svgx`, `render`, `inspect`, `verify`, and `diff`. Reject
-   extensionless files without a matching first line with exit code `2`. Use an explicit extension for imported modules.
-   See [Entry files](authoring.md#entry-files) for SVGX imports, implicit default exports, and type checks.
+   extensionless files without a matching first line with exit code `2`. See [Entry files](authoring.md#entry-files) for
+   SVGX imports, implicit default exports, and type checks.
 
 Resolve CLI file paths relative to the current working directory. Inside a saved `Variant`, resolve its referenced
 `drawing` or `matrix` path relative to the `Variant` file per

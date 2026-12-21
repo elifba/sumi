@@ -78,9 +78,9 @@ CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) s
 - `@roktas/sumi/jsx-runtime` and `@roktas/sumi/jsx-dev-runtime`: Automatic JSX runtimes (`lib/src/core/jsx/runtime.ts`
   and `lib/src/core/jsx/dev.ts`), `Fragment`, and the `JSX` namespace.
 - `@roktas/sumi/register`: Use `node --import @roktas/sumi/register app.ts` in a trusted Node application to import
-  local `.tsx` modules with the [Prelude](spec/drawing.md#prelude). Each file can export named functions or components.
-  The loader follows local imports from each TSX entry. Normal ESM caching applies. Scripts and automatic final
-  expressions stay on the CLI entry path. The registration lasts for the process.
+  local `.svgx` and `.tsx` modules with the [Prelude](spec/drawing.md#prelude). Each file can export named functions or
+  components. SVGX also supports [short local imports and a final expression](spec/authoring.md#entry-files). Normal ESM
+  caching applies. The registration lasts for the process.
 - `@roktas/sumi/prelude`: Type declarations for [Drawing projects](spec/drawing.md#prelude). Hosts read the frozen
   `prelude` list from `@roktas/sumi` to resolve the same names at load time. The type declarations require explicit
   project selection.

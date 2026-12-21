@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { mkdirSync } from "node:fs"
 import { relative, resolve } from "node:path"
 import { test } from "node:test"
 import { setup } from "./setup.ts"
@@ -7,7 +8,12 @@ import { setup } from "./setup.ts"
 test("SVGX shares implicit, named and explicit exports across the loader, mapper and CLI", (t) => {
   const { cwd, run, read, write } = setup(t)
   write("dot.svgx", "export function Dot({ r }: { r: number }) { return <circle r={r} /> }")
-  write("sheet.svgx", 'import { Dot } from "./dot.svgx"\nconst radius = 4\n\n<SVG size={10}><Dot r={radius} /></SVG>')
+  mkdirSync(resolve(cwd, "parts"))
+  write("parts/circles.svgx", 'export { Dot } from "../dot"')
+  write(
+    "sheet.svgx",
+    'import { Dot } from "parts/circles"\nconst radius = 4\n\n<SVG size={10}><Dot r={radius} /></SVG>',
+  )
   write("entry.svgx", 'import sheet from "./sheet.svgx"\nexport default sheet')
   write("bare.svgx", "<SVG size={10}><circle r={4} /></SVG>")
   const nodes = JSON.parse(run("inspect", "bare.svgx", "nodes").stdout).result
@@ -34,7 +40,7 @@ test("SVGX shares implicit, named and explicit exports across the loader, mapper
         allowImportingTsExtensions: true,
       },
       contentMappers: [{ package: relative(cwd, resolve(".")) }],
-      include: ["*.svgx", relative(cwd, resolve(".local/var/js/build/lib/prelude.d.ts"))],
+      include: ["**/*.svgx", relative(cwd, resolve(".local/var/js/build/lib/prelude.d.ts"))],
     }),
   )
   const check = () =>
@@ -46,6 +52,19 @@ test("SVGX shares implicit, named and explicit exports across the loader, mapper
   assert.equal(valid.status, 0, valid.stdout + valid.stderr)
   write("sheet.svgx", read("sheet.svgx").replace("r={radius}", 'r="four"'))
   assert.match(check().stdout, /sheet\.svgx\(4,21\): error TS2322/)
+})
+
+test("Only SVGX prefers a sibling over a package of the same name", (t) => {
+  const { cwd, run, write } = setup(t)
+  mkdirSync(resolve(cwd, "node_modules/dot"), { recursive: true })
+  write("node_modules/dot/index.js", "export const radius = 2")
+  const source = 'import { radius } from "dot"\nexport default <SVG size={10}><circle r={radius} /></SVG>'
+  write("entry.svgx", source)
+  write("entry.tsx", source)
+  assert.match(run("svgx", "entry.svgx").stdout, /<circle r="2"/)
+  write("dot.svgx", "export const radius = 4")
+  assert.match(run("svgx", "entry.svgx").stdout, /<circle r="4"/)
+  assert.match(run("svgx", "entry.tsx").stdout, /<circle r="2"/)
 })
 
 test("SVGX formatting and lint preserve source coordinates and the final JSX boundary", (t) => {

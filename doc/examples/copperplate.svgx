@@ -1,4 +1,4 @@
-import { params, rules, Squares } from "./squared.svgx"
+import { params, rules, Squares } from "squared"
 
 export const doc = "Measure the Copperplate slant from the writing line."
 

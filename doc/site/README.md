@@ -54,9 +54,9 @@ place. Each entry keeps its edits when you collapse it. Without JavaScript, the 
 
 Add a standalone SVGX file to [doc/examples](../examples). The build generates the gallery, source pages and initial
 SVGs from these files. Each example can use the Prelude, the Sumi root and geometry modules, and direct sibling SVGX
-imports. The Parameters tab in the source card shows numeric inputs and colors when the example defines them. Select Run
-to apply changes. Edited source runs with its own defaults. Reset restores the original source and values. The editor
-keeps changes in memory until the visitor resets the example or leaves the page.
+imports such as `import { Logo } from "logo"`. The Parameters tab in the source card shows numeric inputs and colors
+when the example defines them. Select Run to apply changes. Edited source runs with its own defaults. Reset restores the
+original source and values. The editor keeps changes in memory until the visitor resets the example or leaves the page.
 
 The branch geometry in [Snowflake](../examples/snowflake.svgx) comes from
 [SVG Tutorial](https://svg-tutorial.com/svg/use).
