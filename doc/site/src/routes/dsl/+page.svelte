@@ -3,6 +3,7 @@
   import { title } from "#lib/title.ts"
   import Icon from "#lib/icon.svelte"
   import Code from "#lib/code.svelte"
+  import { highlight } from "#lib/highlight.ts"
   import Editor from "#lib/editor.svelte"
   import examples from "#lib/examples.json"
   import { onMount } from "svelte"
@@ -57,7 +58,7 @@
     {@const label = title(item.example) + " example"}
     <article id={item.name} aria-label={item.name}>
       <h3><a href={"#" + item.name}>{item.name}</a></h3>
-      <pre><Code source={item.usage} /></pre>
+      <pre><Code tokens={highlight(item.usage)} /></pre>
       <p>{item.description}</p>
       {#if interactive}
         <button

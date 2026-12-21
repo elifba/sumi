@@ -19,6 +19,10 @@ the local Sumi package. The browser uses its built exports. The script also copi
 final SVGX expression. The site uses its own TypeScript compiler and configuration.
 
 Serve the contents of `.local/var/js/site/build/` at the root of a static HTTP host. No application server is necessary.
+The build creates Brotli (`.br`) and gzip (`.gz`) copies of pages and assets. Configure the host to select a copy from
+the browser's `Accept-Encoding` header and send the matching `Content-Encoding` header. Send `Vary: Accept-Encoding` so
+caches keep the versions separate.
+
 To try a local Alef UI archive, set `ALEF_UI` to its path. Only the staged package files change.
 
 ```sh

@@ -3,14 +3,13 @@
   import { title } from "./title"
   import Copy from "./copy.svelte"
   import Code from "./code.svelte"
-  import examples from "./examples.json"
-  import outputs from "./outputs.json"
+  import { listing } from "./listing"
   let { name }: { name: string } = $props()
   const views = ["Preview", "SVGX", "SVG"]
   let mode = $state("Preview")
   let file = $derived("/examples/" + name)
-  const svg: Record<string, string> = outputs
-  let source = $derived(mode === "SVG" ? svg[name] : examples.find((item) => item.name === name)!.source)
+  let tokens = $derived(listing(name, mode === "SVG" ? "svg" : "svgx"))
+  let source = $derived(tokens.map((token) => token.text).join(""))
 </script>
 
 <article id={name} aria-label={title(name)}>
@@ -67,7 +66,7 @@
     {#if mode !== "Preview"}
       <div class="source">
         <Copy {source} />
-        <pre><Code {source} svg={mode === "SVG"} /></pre>
+        <pre><Code {tokens} /></pre>
       </div>
     {/if}
   </div>

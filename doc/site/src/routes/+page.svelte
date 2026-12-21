@@ -2,7 +2,7 @@
   import { Hero } from "@roktas/alef-ui"
   import Gallery from "#lib/gallery.svelte"
   import Code from "#lib/code.svelte"
-  import source from "#lib/rosette.svgx?raw"
+  import { listing } from "#lib/listing.ts"
   import { getLogo } from "#lib/logo.svelte"
   import { prefersReducedMotion } from "svelte/motion"
   const logo = getLogo()
@@ -43,7 +43,7 @@
         }}
       >
         <span class="rosette" aria-hidden="true"></span>
-        <span class="sample"><Code {source} /></span>
+        <span class="sample"><Code tokens={listing("rosette")} /></span>
       </button>
     {/snippet}
   </Hero>

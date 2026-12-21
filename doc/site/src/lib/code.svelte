@@ -1,24 +1,6 @@
-<script lang="ts" module>
-  import { classHighlighter, highlightTree } from "@lezer/highlight"
-  import { parser as javascript } from "@lezer/javascript"
-  import { parser as xml } from "@lezer/xml"
-  const tsx = javascript.configure({ dialect: "ts jsx" })
-  function highlight(source: string, svg: boolean) {
-    const tokens: { text: string; style: string }[] = []
-    let offset = 0
-    highlightTree((svg ? xml : tsx).parse(source), classHighlighter, (from, to, style) => {
-      if (offset < from) tokens.push({ text: source.slice(offset, from), style: "" })
-      tokens.push({ text: source.slice(from, to), style })
-      offset = to
-    })
-    if (offset < source.length) tokens.push({ text: source.slice(offset), style: "" })
-    return tokens
-  }
-</script>
-
 <script lang="ts">
-  let { source, svg = false }: { source: string; svg?: boolean } = $props()
-  let tokens = $derived(highlight(source, svg))
+  import type { Token } from "./highlight"
+  let { tokens }: { tokens: Token[] } = $props()
 </script>
 
 <code>

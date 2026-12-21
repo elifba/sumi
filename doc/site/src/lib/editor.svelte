@@ -2,6 +2,7 @@
   import Copy from "./copy.svelte"
   import Icon from "./icon.svelte"
   import Code from "./code.svelte"
+  import { highlight } from "./highlight"
   import { title } from "./title"
   import { move } from "./tabs"
   import { tick, untrack } from "svelte"
@@ -153,7 +154,7 @@
         >
           <div class="editor">
             <div aria-hidden="true" class="mirror" style:transform={offset}>
-              <Code {source} />
+              <Code tokens={highlight(source)} />
             </div>
             <textarea
               {id}

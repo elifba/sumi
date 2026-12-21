@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import type { Token } from "./site/src/lib/highlight.ts"
 import { reference } from "./site/src/lib/reference.ts"
 import { cwd, run } from "./site/setup.ts"
 import { cpSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -22,8 +23,22 @@ function fields(schema: Record<string, object>) {
 }
 const files = globSync("*.svgx", { cwd: "doc/examples" }).toSorted()
 const entries = []
-const outputs: Record<string, string> = {}
-cpSync("doc/examples/rosette.svgx", resolve(cwd, "src/lib/rosette.svgx"))
+const { highlight, xml }: typeof import("./site/src/lib/highlight.ts") = await import(
+  resolve(cwd, "src/lib/highlight.ts")
+)
+const listings: Record<string, { svgx: number[]; svg: number[] }> = {}
+const tokens: Token[] = []
+const indices = new Map<string, number>()
+
+// Share repeated tokens across the gallery without shipping the parsers to the landing page.
+function encode(source: string, parser?: typeof xml): number[] {
+  const ids = highlight(source, parser).map((token) =>
+    indices.getOrInsertComputed(JSON.stringify(token), () => tokens.push(token) - 1),
+  )
+  assert.equal(ids.map((id) => tokens[id].text).join(""), source)
+  return ids
+}
+
 mkdirSync(resolve(cwd, "static/examples"))
 for (const file of files) {
   cpSync(resolve("doc/examples", file), resolve(cwd, "static/examples", file))
@@ -32,7 +47,7 @@ for (const file of files) {
   const { default: example } = await import("./examples/" + file)
   const drawing = isParametric(example)
   const svg = exportSVG(drawing ? example() : example)
-  outputs[name] = svg
+  listings[name] = { svgx: encode(source), svg: encode(svg, xml) }
   writeFileSync(resolve(cwd, "static/examples/" + name + ".svg"), svg)
   entries.push({
     name,
@@ -47,7 +62,7 @@ save(
   "names",
   entries.map(({ name }) => name),
 )
-save("outputs", outputs)
+save("listings", { listings, tokens })
 save(
   "examples",
   entries.map((entry) => {
