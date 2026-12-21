@@ -6,8 +6,9 @@ updated: 2026-12-21
 
 # Sumi specification
 
-Sumi is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. It owns the
-`lib/`, `cli/`, and `doc/` surfaces with zero UI, zero HTTP server, and zero embedded LLM logic.
+Sumi is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. The engine
+(`lib/` and `cli/`) has no UI, HTTP server or embedded LLM logic. The [static site](site/README.md) in `doc/site/`
+consumes the packed engine. Keep its browser code and dependencies separate from the engine.
 
 Read this overview for module boundaries and canonical vocabulary. Then read the specification owner for each subsystem.
 
@@ -101,10 +102,10 @@ CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) s
    splits by host or sub-concern, use nested single-word directories instead of compound filenames (for example,
    `core/jsx/runtime.ts`, `core/jsx/dev.ts`, `cli/src/loader/node.ts`, `cli/src/loader/bun.ts`, `export/png/node.ts`,
    `export/png/browser.ts`, `matrix/solver.ts`). Exceptions are external tool-mandated root files (`package-lock.json`,
-   `.node-version`), standard uppercase repository root files (`README.md`, `LICENSE`, `DICT.md`, `AGENTS.md`), and
-   automatic JSX protocol keys in `package.json` `exports` (`./jsx-runtime`, `./jsx-dev-runtime`). Specification
-   examples such as `parallel-pen.matrix.ts` and `laser-box.matrix.tsx` represent authored consumer paths outside Sumi's
-   own source tree.
+   `.node-version`), standard uppercase repository root files (`README.md`, `LICENSE`, `DICT.md`, `AGENTS.md`),
+   SvelteKit route names under `doc/site/`, and automatic JSX protocol keys in `package.json` `exports`
+   (`./jsx-runtime`, `./jsx-dev-runtime`). Specification examples such as `parallel-pen.matrix.ts` and
+   `laser-box.matrix.tsx` represent authored consumer paths outside Sumi's own source tree.
 3. **Singular concern-based modules:** Name each library module with one short, singular word describing a single
    cohesive concern (`core`, `geometry`, `canvas`, `derender`, `extension`, `component`, `scene`, `matrix`, `dom`,
    `export`, `audit`, `wire`). Avoid generic catch-all names (`util`, `helpers`, `common`, `more`, `misc`) and avoid

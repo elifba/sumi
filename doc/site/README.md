@@ -1,0 +1,57 @@
+# Sumi site
+
+The static SvelteKit site uses [Alef UI](https://github.com/roktas/alef/tree/main/ui) for the landing page and theme. It
+reads the [SVGX examples](../examples) from the same files as the CLI. Keep Svelte and the browser compiler in this
+private package.
+
+## Build and preview
+
+Run these commands from the Sumi repository root with Node 26 or later.
+
+```sh
+npm run setup
+npm run site
+(cd .local/var/js/site && node_modules/vite/bin/vite.js preview)
+```
+
+The [build script](../site.ts) copies the site into `.local/var/js/site/`, installs its locked dependencies and unpacks
+the local Sumi package. The browser uses its built exports. The script also copies the CLI code that identifies the
+final SVGX expression. The site uses its own TypeScript compiler and configuration.
+
+Serve the contents of `.local/var/js/site/build/` at the root of a static HTTP host. No application server is necessary.
+To try a local Alef UI archive, set `ALEF_UI` to its path. Only the staged package files change.
+
+```sh
+ALEF_UI=../alef/.local/var/js/roktas-alef-ui-0.1.0.tgz npm run site
+```
+
+## Presentation
+
+Use the Compact logo in the header and the Hero logo beside the drawing. Both use the curve from
+[logo.svgx](../examples/logo.svgx). Compact uses a stroke width of 4 and Hero uses 1.5. Keep the hero and example grid
+on the same column boundaries. Use the system sans-serif font for card titles. Use color for links and a visible outline
+for keyboard focus. Keep links free of underlines in all states.
+
+On the home page, select either logo to replay the entrance. Select the rosette to pause or resume the animation.
+Double-click it to return to the first frame. Press `/` to focus the search field. Use the arrow keys to select search
+results or to switch between the preview, SVGX and SVG tabs.
+
+## Edit and check examples
+
+Add a standalone SVGX file to [doc/examples](../examples). The build generates the gallery, source pages and initial
+SVGs from these files. Each example can use the Prelude, the Sumi root and geometry modules, and direct sibling SVGX
+imports. The controls support numeric parameters and colors. Source edits run with the defaults in the edited code. The
+editor keeps changes in memory until the visitor resets the example or leaves the page.
+
+Run `npm run site:test` with Playwright Chromium installed. The build checks the [DSL reference](src/lib/reference.ts)
+against the Prelude and type-checks each usage. Browser tests compare the downloads with `svgx`, check the parameter and
+source controls, and read an example with JavaScript disabled.
+
+## Browser execution
+
+Only Run loads the compiler. Sucrase transpiles the edited SVGX without type checking. Each run uses a temporary worker
+inside a sandboxed frame with an opaque origin. Its content security policy blocks network access. Execution stops after
+five seconds. The page checks the returned SVG before it offers the file for download. It displays the result as an
+image. Keep executable example code and returned markup out of the page DOM.
+
+The site includes [EB Garamond](static/fonts/garamond.txt) under the SIL Open Font License.

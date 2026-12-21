@@ -1,0 +1,74 @@
+import assert from "node:assert/strict"
+import { reference } from "./site/src/lib/reference.ts"
+import { cwd, run } from "./site/setup.ts"
+import { cpSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { exportSVG, isParametric, prelude } from "@roktas/sumi"
+import manifest from "#manifest" with { type: "json" }
+
+for (const name of ["vite.config.js", "tsconfig.json", "src", "static"]) {
+  const target = resolve(cwd, name)
+  rmSync(target, { force: true, recursive: true })
+  cpSync(resolve("doc/site", name), target, { recursive: true })
+}
+const engine = resolve(cwd, "node_modules/@roktas/sumi")
+rmSync(engine, { force: true, recursive: true })
+mkdirSync(engine, { recursive: true })
+run("tar", "-xf", "../pkg/roktas-sumi-" + manifest.version + ".tgz", "-C", engine, "--strip-components=1")
+cpSync(resolve(engine, "cli/loader/script.js"), resolve(cwd, "src/lib/script.js"))
+
+function fields(schema: Record<string, object>) {
+  return Object.entries(schema).map(([name, field]) => ({ name, ...field }))
+}
+const files = globSync("*.svgx", { cwd: "doc/examples" }).toSorted()
+const entries = []
+cpSync("doc/examples/rosette.svgx", resolve(cwd, "src/lib/rosette.svgx"))
+mkdirSync(resolve(cwd, "static/examples"))
+for (const file of files) {
+  cpSync(resolve("doc/examples", file), resolve(cwd, "static/examples", file))
+  const name = file.slice(0, -5)
+  const source = readFileSync("doc/examples/" + file, "utf8")
+  const { default: example } = await import("./examples/" + file)
+  const drawing = isParametric(example)
+  const svg = exportSVG(drawing ? example() : example)
+  writeFileSync(resolve(cwd, "static/examples/" + name + ".svg"), svg)
+  entries.push({
+    name,
+    source,
+    params: fields(drawing ? example.params : {}),
+    style: fields(drawing ? example.style : {}),
+  })
+}
+const save = (name: string, data: unknown) =>
+  writeFileSync(resolve(cwd, "src/lib/" + name + ".json"), JSON.stringify(data))
+save(
+  "names",
+  entries.map(({ name }) => name),
+)
+save("examples", entries)
+assert.deepEqual(new Set(reference.map((item) => item.name.split(".")[0])), new Set(prelude))
+for (const { example } of reference) assert(files.includes(example + ".svgx"), example)
+const checks = [
+  'import type {} from "@roktas/sumi/prelude"',
+  "const box = {x:0,y:0,width:90,height:60}",
+  "const origin = {x:0,y:0}",
+  "const dots = SVG({size:100,params:{gap:int(8)}}, p=><circle r={p.gap}/>)",
+  ...reference.map(({ usage }, i) => "const entry" + i + " = (" + usage + ")"),
+]
+writeFileSync(resolve(cwd, "reference.tsx"), checks.join("\n"))
+run(
+  "node_modules/typescript/bin/tsc",
+  "--ignoreConfig",
+  "--noEmit",
+  "--strict",
+  "--skipLibCheck",
+  "--module",
+  "nodenext",
+  "--jsx",
+  "react-jsx",
+  "--jsxImportSource",
+  "@roktas/sumi",
+  "reference.tsx",
+)
+run("node_modules/vite/bin/vite.js", "build")
+run("node_modules/svelte-check/bin/svelte-check", "--tsconfig", "./tsconfig.json")

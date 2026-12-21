@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#800080" />
+    <link rel="icon" href="/examples/logo.svg" />
+    <script>
+      try {
+        const theme = localStorage.getItem("alef:theme")
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme
+      } catch {}
+    </script>
+    <noscript
+      ><style>
+        .theme,
+        .filters,
+        .actions,
+        .fields {
+          display: none !important;
+        }
+      </style></noscript
+    >
+    %sveltekit.head%
+  </head>
+  <body>
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>

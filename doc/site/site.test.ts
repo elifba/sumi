@@ -1,0 +1,170 @@
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { globSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import { after, before, test } from "node:test"
+import { chromium, type Browser, type Page } from "../../.local/var/js/node_modules/playwright/index.mjs"
+
+let browser: Browser
+before(async () => {
+  browser = await chromium.launch()
+})
+after(async () => {
+  await browser.close()
+})
+
+async function open(javaScriptEnabled = true) {
+  const page = await browser.newPage({
+    javaScriptEnabled,
+    baseURL: "https://site.test",
+    viewport: { width: 360, height: 800 },
+  })
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url())
+    assert.equal(url.origin, "https://site.test")
+    const path = join(".local/var/js/site/build", url.pathname, url.pathname.endsWith("/") ? "index.html" : "")
+    return route.fulfill({ path })
+  })
+  page.setDefaultTimeout(8000)
+  return page
+}
+
+function svg(name: string, ...flags: string[]) {
+  return execFileSync(".local/var/js/build/cli/svgx.js", ["doc/examples/" + name + ".svgx", ...flags], {
+    encoding: "utf8",
+  })
+}
+async function run(page: Page) {
+  await page.getByRole("button", { name: "Run" }).click()
+  await page.waitForFunction(() => !document.querySelector("fieldset")?.disabled)
+}
+async function download(page: Page) {
+  const result = page.waitForEvent("download")
+  await page.getByRole("link", { name: "Download SVG" }).click()
+  return readFileSync(await (await result).path(), "utf8")
+}
+
+test("Browser examples match svgx", async () => {
+  const page = await open()
+  for (const file of globSync("*.svgx", { cwd: "doc/examples" })) {
+    const name = file.slice(0, -5)
+    await page.goto("/examples/" + name + "/")
+    await run(page)
+    assert.match(await page.getByRole("status").innerText(), /Preview updated/, name)
+    assert.equal(await download(page), svg(name), name)
+  }
+  await page.close()
+})
+
+test("Find Tile.X, change a parameter and recover from invalid input", async () => {
+  const page = await open()
+  await page.goto("/")
+  await page.getByRole("navigation").getByRole("link", { name: "DSL reference" }).click()
+  await page.getByRole("searchbox").fill("Tile.X")
+  await page.getByRole("link", { name: "Open Dots" }).click()
+  await page.setViewportSize({ width: 768, height: 1024 })
+  const gap = page.getByRole("spinbutton", { name: /Gap/ })
+  const preview = page.getByRole("img", { name: "Dots preview" })
+  assert.equal(await gap.inputValue(), "8")
+  const [image, editor] = await page
+    .locator(".workspace section")
+    .evaluateAll((items) => items.map((node) => node.getBoundingClientRect().toJSON()))
+  assert.equal(image.y, editor.y)
+  assert.equal(image.height, editor.height)
+  assert(image.right <= editor.left)
+  assert((await gap.boundingBox())!.y >= image.bottom)
+  await gap.fill("11")
+  await run(page)
+  const previous = await preview.getAttribute("src")
+  await gap.fill("-1")
+  await run(page)
+  assert.match(await page.getByRole("alert").innerText(), /0 to 40/)
+  assert.equal(await preview.getAttribute("src"), previous)
+  await gap.fill("16")
+  await run(page)
+  assert.match(await page.getByRole("status").innerText(), /gap 16/)
+  assert.equal(await download(page), svg("dots", "--set", "gap=16"))
+  await page.getByRole("button", { name: "Reset" }).click()
+  assert.equal(await gap.inputValue(), "8")
+  await page.close()
+})
+
+test("Run edited source in isolation and keep the last valid SVG on failure", async () => {
+  const page = await open()
+  await page.goto("/examples/dots/")
+  const source = page.getByLabel("SVGX source")
+  await source.fill((await source.inputValue()).replace("int(8,", "int(14,"))
+  await run(page)
+  const expected = svg("dots", "--set", "gap=14")
+  assert.equal(await download(page), expected)
+  for (const code of [
+    "<SVG",
+    'postMessage({svg:\'<svg xmlns="http://www.w3.org/2000/svg" onload="alert()"/>\'})',
+    "while (true) {}",
+  ]) {
+    await source.fill(code)
+    await run(page)
+    assert.match(await page.getByRole("alert").innerText(), /last valid/)
+    assert.equal(await download(page), expected)
+  }
+  await page.getByRole("button", { name: "Reset" }).click()
+  await run(page)
+  assert.equal(await download(page), svg("dots"))
+  await page.close()
+})
+
+test("Without JavaScript the source and preview remain available", async () => {
+  const page = await open(false)
+  await page.goto("/examples/copperplate/")
+  assert.equal(await page.getByLabel("SVGX source").inputValue(), readFileSync("doc/examples/copperplate.svgx", "utf8"))
+  assert(
+    await page
+      .getByRole("img", { name: "Copperplate preview" })
+      .evaluate((image: HTMLImageElement) => image.naturalWidth > 0),
+  )
+  await page.close()
+})
+
+test("Landing page, navigation and example tabs work with the keyboard", async () => {
+  const page = await open()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/")
+  const logo = page.getByRole("link", { name: "Sumi home" })
+  const hero = page.locator(".hero-mark")
+  await hero.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
+  await page.mouse.move(1100, 640)
+  await page.waitForFunction(
+    () => new DOMMatrixReadOnly(getComputedStyle(document.querySelector(".hero-mark svg")!).transform).m41 > 5,
+  )
+  await logo.click()
+  await page.waitForFunction(() =>
+    [".home svg", ".hero-mark"].every(
+      (selector) => document.querySelector(selector)?.getAnimations()[0]?.playState === "running",
+    ),
+  )
+  await page.keyboard.press("/")
+  await page.keyboard.type("Tile.X")
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  await page.waitForURL("**/dsl/#Tile.X")
+  await page.goto("/#examples")
+  const card = page.getByRole("article", { name: "Dots", exact: true })
+  await card.getByRole("tab", { name: "Preview" }).focus()
+  await page.keyboard.press("ArrowRight")
+  const source = card.locator("code")
+  assert.equal(await source.textContent(), readFileSync("doc/examples/dots.svgx", "utf8"))
+  assert((await source.locator(".tok-number").count()) > 0)
+  await page.keyboard.press("End")
+  await page.waitForFunction(() => document.querySelector("#dots code")?.textContent?.startsWith("<svg"))
+  assert.equal(await source.textContent(), svg("dots"))
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  for (const width of [320, 390, 768, 1024, 1280, 1440, 1680]) {
+    await page.setViewportSize({ width, height: 800 })
+    const [intro, gallery] = await page
+      .locator(".hero, .gallery")
+      .evaluateAll((items) => items.map((element) => element.getBoundingClientRect().width))
+    assert.equal(intro, gallery)
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  await page.close()
+})

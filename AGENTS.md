@@ -1,7 +1,8 @@
 # Sumi Agent Instructions
 
-Sumi is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. It owns `lib/`,
-`cli/`, and `doc/` with zero UI, zero HTTP server, and zero embedded AI.
+Sumi is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. The engine
+(`lib/` and `cli/`) has no UI, HTTP server or embedded AI. The static documentation site in `doc/site/` consumes the
+packed engine.
 
 ## Before editing
 
@@ -52,8 +53,8 @@ Load only the skills whose guidance applies to the active task.
 | `mint`           | Only when the user explicitly requests a repository history reset                              |
 
 UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `good-css`, `modern-css`,
-`modern-web-guidance`) belong to `../iris`. The `ruby` skill is not needed for read-only inspection of `../onyx` or
-`../kata`.
+`modern-web-guidance`) apply to `doc/site/` and `../iris`. The `ruby` skill is not needed for read-only inspection of
+`../onyx` or `../kata`.
 
 ## Sibling repositories
 
@@ -72,9 +73,9 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 - `../iris` consumes `@roktas/sumi/*` subpaths, `@roktas/sumi/dom`, `solveHandle`, `Proof` registration, and versioned
   wire packets through built package `exports` (`.js` and `.d.ts`). Never point `svelte-check` at raw `sumi` `.tsx`
   sources or extend `sumi/tsconfig.json`, because `"jsxImportSource": "@roktas/sumi"` and TypeScript 7 settings must
-  stay isolated from Svelte compilation. Keep UI, HTTP or WebSocket hosting, workspace state, and hardware adapters
-  outside `sumi`. Treat `../iris/mockup/` as exploratory Phase 0 history only, and never infer production schemas or
-  field names from mockup code.
+  stay isolated from Svelte compilation. Keep application UI, HTTP or WebSocket hosting, workspace state, and hardware
+  adapters outside the engine. Treat `../iris/mockup/` as exploratory Phase 0 history only, and never infer production
+  schemas or field names from mockup code.
 - `../kata` supplies real Inkscape SVG fixtures under `../kata/src/` (including `../kata/src/copp/src/page/classic.svg`
   `#ZIGZ` and `UPST`), prepared Page parity cases, and the zero-memory reproduction trial. Keep publication concepts
   (`Page`, `Zine`, `Book`, `Opus`, `Form`, `Cell`, `Prom`, product codes, cache, locks) and `toji imprint` preparation
@@ -95,11 +96,11 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 - Name all Sumi directories and source, test, and documentation files with lowercase single ASCII words (zero `-` or
   `_`). Split variants into nested directories such as `core/jsx/{runtime,dev}.ts`, `cli/src/loader/{node,bun}.ts`, and
   `export/png/{node,browser}.ts`, keeping hyphens only in external tool root files (`package-lock.json`,
-  `.node-version`), standard uppercase root files (`README.md`, `LICENSE`, `DICT.md`, `AGENTS.md`), and `./jsx-runtime`
-  / `./jsx-dev-runtime` `exports` keys. Follow W3C DOM acronym casing (`<SVG>`, `<XMLDecl>`, `<CDATA>`, `exportSVG`,
-  `enrichWithDOM`, `exportPNG`, `exportPDF`, standalone lowercase `dom/` or `svg`, and `variantId` / `overlayId` /
-  `questionId`). Name every CLI command and flag with one lowercase ASCII word (zero hyphens, underscores, or short
-  aliases).
+  `.node-version`), standard uppercase root files (`README.md`, `LICENSE`, `DICT.md`, `AGENTS.md`), SvelteKit route
+  names under `doc/site/`, and `./jsx-runtime` / `./jsx-dev-runtime` `exports` keys. Follow W3C DOM acronym casing
+  (`<SVG>`, `<XMLDecl>`, `<CDATA>`, `exportSVG`, `enrichWithDOM`, `exportPNG`, `exportPDF`, standalone lowercase `dom/`
+  or `svg`, and `variantId` / `overlayId` / `questionId`). Name every CLI command and flag with one lowercase ASCII word
+  (zero hyphens, underscores, or short aliases).
 - Route public SVG serialization (`exportSVG`), DOM mounting (`@roktas/sumi/dom`), and export entries
   (`@roktas/sumi/export`) through `PreRender` (`lib/src/core`) validation first. Keep `exportSVG` output canonical,
   human-readable pure W3C SVG formatted inside `core` with zero synthetic IDs and zero `data-sumi-*` attributes, and map
@@ -130,6 +131,9 @@ consumers. In the Phase 1 packed consumer check, type-check the unpacked `@rokta
 TypeScript 7 and TypeScript 6 in an isolated consumer directory so `../iris` (`svelte-check`) consumes `@roktas/sumi/*`
 exports cleanly without replacing the project compiler. Use the package format and lint scripts to include SVGX modules.
 Use `oxfmt` for formatting (including Markdown) and `oxlint` for linting. Do not add competing formatters or linters.
+
+For changes to [the site](doc/site/README.md), run `npm run site:test` after setup. Keep its Svelte dependencies and
+TypeScript configuration in `doc/site/`. The format scripts use the staged site compiler for Svelte files.
 
 Run headless unit and integration suites with `node --test`. Run `@roktas/sumi/dom`, `needs-dom`, and multi-mount
 isolation tests (Shadow DOM or `<iframe>`) in Playwright. Build standalone CLI releases with

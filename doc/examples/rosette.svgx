@@ -1,0 +1,9 @@
+function petal(i: number) {
+  return <ellipse rx={14} ry={54} transform={Rotate(i * 15)} />
+}
+
+<SVG size={120} origin="center" unit="px">
+  <g fill="none" stroke="purple" stroke-width={2}>
+    <Repeat n={12}>{petal}</Repeat>
+  </g>
+</SVG>

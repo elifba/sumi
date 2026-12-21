@@ -1,0 +1,13 @@
+SVG(
+  {
+    size: [240, 40],
+    unit: "px",
+    params: { gap: int(8, [0, 40]), radius: int(6, [2, 16]) },
+    style: { ink: color("purple") },
+  },
+  (p, s) => (
+    <Tile.X span={240} size="auto" gap={p.gap} align="center" def="dot">
+      <circle cy={20} r={p.radius} fill={s.ink} />
+    </Tile.X>
+  ),
+)
