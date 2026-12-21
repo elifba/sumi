@@ -189,6 +189,23 @@ function intrinsic(tag: string, props: Inputs, source?: Source): ElementNode {
 export function attributeValue(name: string, value: unknown) {
   const input = resolve(name, value)
   if (name === "transform" && input instanceof TransformList) return input.toString()
+  if (name === "points" && Array.isArray(input) && input[0] && typeof input[0] === "object")
+    return input
+      .map((point: unknown) => {
+        if (
+          !point ||
+          typeof point !== "object" ||
+          !("x" in point) ||
+          !("y" in point) ||
+          typeof point.x !== "number" ||
+          typeof point.y !== "number" ||
+          !Number.isFinite(point.x) ||
+          !Number.isFinite(point.y)
+        )
+          throw new TypeError("Invalid SVG point.")
+        return point.x + "," + point.y
+      })
+      .join(" ")
   return Array.isArray(input) ? Object.freeze([...input]) : input
 }
 

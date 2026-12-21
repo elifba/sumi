@@ -1,7 +1,7 @@
 import { rotate } from "./affine.js"
 import { anchors, place, type Line, type Point, type Polygon, type Rect } from "./linear.js"
 export * from "./linear.js"
-export { apply, compose, inverse, rotate, translate, identity, type Affine } from "./affine.js"
+export { apply, compose, fit, inverse, rotate, translate, identity, type Affine } from "./affine.js"
 export { arcGeometry, curveBounds, curveLength, curvePoint, type Arc, type Bezier } from "./curve.js"
 export { pitch } from "./pitch.js"
 export type Circle = Readonly<{ center: Point; radius: number }>

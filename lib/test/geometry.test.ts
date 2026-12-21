@@ -3,6 +3,8 @@ import { test } from "node:test"
 import {
   Canvas,
   Grid,
+  Geo,
+  element,
   Hatch,
   Repeat,
   Ruler,
@@ -347,4 +349,31 @@ test("Geometric widths propagate and reject CSS or Profile changes before export
       ),
     /geometric/,
   )
+})
+
+test("A fitted grid can be drawn locally with center marks and edge lines", () => {
+  const { offset, grid } = Grid.local({ x: 1, y: 2, width: 23, height: 34 }, 2, 5)
+  assert.deepEqual([offset.x, offset.y], [2.5, 4])
+  assert.deepEqual(grid.box, { x: 0, y: 0, width: 20, height: 30 })
+  assert.deepEqual(
+    grid.border.vertical.map((l) => l.from.x),
+    [0, 20],
+  )
+  assert.deepEqual(
+    Grid.ticks(grid.halves.horizontal, true).map((l) => l.from.y),
+    [5, 25],
+  )
+  assert.equal(Grid.ticks(grid.major.horizontal, true).length, 4)
+})
+
+test("Geometry points keep coordinate pairs and fit by uniform scaling", () => {
+  const map = Geo.fit({ x: -2, y: 1, width: 4, height: 2 }, { x: 10, y: 2, width: 12, height: 10 })
+  assert.deepEqual(map, [3, 0, 0, 3, 16, 1])
+  const points = [
+    { x: -2, y: 1 },
+    { x: 2, y: 3 },
+  ].map((p) => Geo.apply(map, p))
+  assert.match(exportSVG(element("svg", { children: element("polyline", { points }) })), /points="10,4 22,10"/)
+  assert.throws(() => element("polygon", { points: [{ x: NaN, y: 0 }] }))
+  assert.throws(() => Geo.fit({ x: 0, y: 0, width: 0, height: 2 }, { x: 0, y: 0, width: 1, height: 1 }))
 })

@@ -2,6 +2,10 @@ import { place, type Rect, type Line } from "../geometry/index.js"
 
 type Scale = Readonly<{ margin: number; length: number; minor: readonly number[]; major: readonly number[] }>
 export function Ruler(span: number, unit: number, multiple: number): Scale {
+  return ruler(span, unit, multiple, false)
+}
+
+function ruler(span: number, unit: number, multiple: number, local: boolean): Scale {
   if (
     !Number.isFinite(span) ||
     span <= 0 ||
@@ -16,7 +20,7 @@ export function Ruler(span: number, unit: number, multiple: number): Scale {
   if (count < 1 || count * multiple > 100000) throw new RangeError("Ruler requires 1 to 100000 minor intervals.")
   const length = count * multiple * unit
   const margin = (span - length) / 2
-  const minor = Array.from({ length: count * multiple + 1 }, (_, i) => margin + i * unit)
+  const minor = Array.from({ length: count * multiple + 1 }, (_, i) => (local ? 0 : margin) + i * unit)
   return Object.freeze({
     margin,
     length,
@@ -26,30 +30,68 @@ export function Ruler(span: number, unit: number, multiple: number): Scale {
 }
 
 type Lines = Readonly<{ horizontal: readonly Line[]; vertical: readonly Line[] }>
-export type Grid = Readonly<{ box: Rect; row: Rect; rows: number; minor: Lines; major: Lines }>
+export type Grid = Readonly<{
+  box: Rect
+  row: Rect
+  rows: number
+  minor: Lines
+  major: Lines
+  halves: Lines
+  border: Lines
+}>
 
-export function Grid(area: Rect, unit: number, multiple: number): Grid {
-  const x = Ruler(area.width, unit, multiple),
-    y = Ruler(area.height, unit, multiple)
-  const box = Object.freeze({ ...place(area, x.margin, y.margin), width: x.length, height: y.length })
-  const horizontal = y.minor.map((offset) =>
+function halves(lines: readonly Line[], dx: number, dy: number): readonly Line[] {
+  return lines.slice(1).map(({ from, to }) => ({ from: place(from, dx, dy), to: place(to, dx, dy) }))
+}
+
+function border(lines: readonly Line[]): readonly Line[] {
+  return lines.filter((_, i) => i === 0 || i === lines.length - 1)
+}
+
+function ticks(lines: readonly Line[], omitCenter = false): readonly Line[] {
+  return omitCenter ? lines.filter((_, i) => 2 * i !== lines.length - 1) : lines
+}
+
+export const Grid = Object.assign(
+  (area: Rect, unit: number, multiple: number) => layout(area, unit, multiple, false).grid,
+  { ticks, local: (area: Rect, unit: number, multiple: number) => layout(area, unit, multiple, true) },
+)
+
+function layout(area: Rect, unit: number, multiple: number, local: boolean) {
+  const x = ruler(area.width, unit, multiple, local),
+    y = ruler(area.height, unit, multiple, local)
+  const origin = local ? { x: 0, y: 0 } : area
+  const left = local ? 0 : x.margin,
+    top = local ? 0 : y.margin
+  const offset = place(area, x.margin, y.margin)
+  const box = Object.freeze({ ...(local ? origin : offset), width: x.length, height: y.length })
+  const horizontal = y.minor.map((pos) =>
     Object.freeze({
-      from: place(area, x.margin, offset),
-      to: place(area, x.margin + x.length, offset),
+      from: place(origin, left, pos),
+      to: place(origin, left + x.length, pos),
     }),
   )
-  const vertical = x.minor.map((offset) =>
+  const vertical = x.minor.map((pos) =>
     Object.freeze({
-      from: place(area, offset, y.margin),
-      to: place(area, offset, y.margin + y.length),
+      from: place(origin, pos, top),
+      to: place(origin, pos, top + y.length),
     }),
   )
   const major = (_: Line, index: number) => index % multiple === 0
-  return {
+  const majorLines = { horizontal: horizontal.filter(major), vertical: vertical.filter(major) }
+  const half = (unit * multiple) / 2
+  const grid: Grid = {
     box,
     row: { ...box, height: unit * multiple },
     rows: y.major.length - 1,
     minor: { horizontal, vertical },
-    major: { horizontal: horizontal.filter(major), vertical: vertical.filter(major) },
+    major: majorLines,
+    get halves() {
+      return { horizontal: halves(majorLines.horizontal, 0, -half), vertical: halves(majorLines.vertical, -half, 0) }
+    },
+    get border() {
+      return { horizontal: border(majorLines.horizontal), vertical: border(majorLines.vertical) }
+    },
   }
+  return { offset, grid }
 }

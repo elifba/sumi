@@ -77,6 +77,7 @@ members.
 
 - Use `Canvas`, `Paper`, `Margin`, `Grid`, and `Ruler` for the sheet and layout.
 - Use `SVG`, `Layer`, `Path`, `Hatch`, `Repeat`, `Tile`, `Style`, `XMLDecl`, `CDATA`, and `def` for content.
+- Use `Geo` for geometry values and types such as `Geo.hatch` and `Geo.Line`.
 - Use `place`, `inset`, and `geometric` for geometry and the [input builders](authoring.md#editable-inputs) for Params.
 - Use `matrix`, `axis`, and `rule` for [Matrix expansion](matrix.md#matrix-expansion-models).
 
@@ -459,6 +460,14 @@ nonfinite coordinates and undefined directions.
 `Ruler` fits whole major intervals of `unit × multiple` into the available span. Split the remainder equally between the
 two margins. Include both endpoints in minor and major ticks, including coincident ticks. With a span of 93, unit 1, and
 multiple 10, the fitted length is 90 and each margin gains 1.5.
+
+Use `Grid.local(area, unit, multiple)` to get a fitted `grid` at the origin and its separate `offset` in the sheet. Each
+grid exposes `halves` between major lines and `border` at the outer edges. Pass a set of lines to
+`Grid.ticks(lines, true)` to omit the center pair of endpoints when a line coincides with the midpoint.
+
+`Geo.fit(source, target)` returns the affine transform for a centered uniform fit of two rectangles (`xMidYMid meet`).
+Both rectangles must have positive dimensions. The `points` attribute of `polygon` and `polyline` accepts the points of
+a geometry shape, a flat list or a string. Sumi keeps coordinate pairs in their original order.
 
 At the `PathData` boundary, `core` parses SVG path `d` syntax and rounds numeric operands for serialization while
 preserving arc flags. `geometry` evaluates curves, extrema, lengths, and bounds directly from full-precision numeric

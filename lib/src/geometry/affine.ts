@@ -1,4 +1,4 @@
-import type { Point } from "./index.js"
+import type { Point, Rect } from "./index.js"
 
 export type Affine = readonly [number, number, number, number, number, number]
 export const identity: Affine = Object.freeze([1, 0, 0, 1, 0, 0])
@@ -21,6 +21,20 @@ export function compose([a, b, c, d, e, f]: Affine, [u, v, w, z, x, y]: Affine):
 
 export function translate(x: number, y: number): Affine {
   return [1, 0, 0, 1, x, y]
+}
+
+// The centered uniform transform for SVG xMidYMid meet.
+export function fit(source: Rect, target: Rect): Affine {
+  const scale = Math.min(target.width / source.width, target.height / source.height)
+  const dx = target.x + (target.width - source.width * scale) / 2 - source.x * scale
+  const dy = target.y + (target.height - source.height * scale) / 2 - source.y * scale
+  if (
+    ![source.width, source.height, target.width, target.height, scale].every((n) => Number.isFinite(n) && n > 0) ||
+    !Number.isFinite(dx) ||
+    !Number.isFinite(dy)
+  )
+    throw new RangeError("Invalid rectangle for fitting.")
+  return [scale, 0, 0, scale, dx, dy]
 }
 
 export function inverse([a, b, c, d, e, f]: Affine): Affine {

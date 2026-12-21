@@ -1,5 +1,5 @@
 import { convertUnit, type Canvas } from "../canvas/index.js"
-import { compose, inverse, rotate, translate, type Affine, type Rect } from "../geometry/index.js"
+import { compose, fit, inverse, rotate, translate, type Affine, type Rect } from "../geometry/index.js"
 import type { Occurrence } from "../core/index.js"
 import { project, type Box } from "./bounds.js"
 import { appearance, type Appearance } from "./paint.js"
@@ -253,6 +253,8 @@ function frame(node: Occurrence, width: number, height: number, unit: number): V
   const sx = width / w,
     sy = height / h
   const aspect = node.attrs.preserveAspectRatio?.trim().replace(/\s+/g, " ") ?? "xMidYMid meet"
+  if (aspect === "xMidYMid meet" || aspect === "xMidYMid")
+    return { width: w, height: h, map: fit({ x, y, width: w, height: h }, { x: 0, y: 0, width, height }) }
   if (aspect === "none") return { width: w, height: h, map: [sx, 0, 0, sy, -x * sx, -y * sy] }
   const match = /^x(Min|Mid|Max)Y(Min|Mid|Max)(?:\s+(meet|slice))?$/.exec(aspect)
   if (!match) throw new TypeError("Invalid preserveAspectRatio.")

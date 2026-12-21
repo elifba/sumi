@@ -81,6 +81,7 @@ export interface DialectAttributes {}
 export type Props<T extends Tag> = DialectAttributes & {
   readonly [K in keyof Attributes<T>]?:
     | Value<Attributes<T>[K]>
+    | (K extends "points" ? readonly Readonly<{ x: number; y: number }>[] : never)
     | Slot<K>
     | (K extends "stroke-width" ? Geometric : K extends "transform" ? TransformList : never)
 } & {

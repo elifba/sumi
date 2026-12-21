@@ -453,7 +453,12 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     import label from "./implicit.js";
     const sheet: Canvas = Canvas(Paper.a6);
     const grid: Grid = Grid(sheet.inner, 2, 5);
-    <SVG canvas={sheet}><Hatch box={grid.box} angle={55} step={6} /></SVG>;
+    const origin: Geo.Point = { x: 0, y: 0 }
+    const corner = Geo.apply(Geo.fit(grid.box, sheet.inner), origin)
+    const sheetWithGuides = <SVG canvas={sheet}>
+      <polyline points={[origin, corner]} />
+      <Hatch box={grid.box} angle={55} step={6} />
+    </SVG>
     // @ts-expect-error Missing height.
     Canvas({width: 10});
     // @ts-expect-error The canvas prop requires a Canvas.
