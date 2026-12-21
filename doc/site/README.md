@@ -6,6 +6,9 @@ private package.
 
 ## Build and preview
 
+On each push to `main`, the [Site workflow](../../.github/workflows/site.yml) builds and tests the site. If the tests
+pass, GitHub Pages publishes it at [sumi.alef.tr](https://sumi.alef.tr/).
+
 Run these commands from the Sumi repository root with Node 26 or later.
 
 ```sh
@@ -26,7 +29,7 @@ caches keep the versions separate.
 To try a local Alef UI archive, set `ALEF_UI` to its path. Only the staged package files change.
 
 ```sh
-ALEF_UI=../alef/.local/var/js/roktas-alef-ui-0.1.0.tgz npm run site
+ALEF_UI=../alef/.local/var/js/roktas-alef-ui-0.2.0.tgz npm run site
 ```
 
 ## Presentation
