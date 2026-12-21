@@ -93,18 +93,19 @@
   }
   .letters h2 {
     margin: 0;
+    font-size: 2rem;
   }
   .letters a {
     display: grid;
     place-items: center;
     min-inline-size: clamp(2rem, 5.8cqi, 2.75rem);
     min-block-size: 44px;
-    color: var(--muted);
+    color: color-mix(in oklch, var(--muted) 82%, var(--paper));
     border-radius: var(--radius);
   }
   .letters a[aria-current] {
     color: var(--accent);
-    font-weight: 750;
+    font-weight: 800;
   }
   .letters a:is(:hover, :focus-visible) {
     color: var(--accent);
