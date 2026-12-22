@@ -200,10 +200,11 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     )
   const bad = readFileSync(join(isolated, "spread.tsx"), "utf8").replace("r={3}", 'stroke-wdith="2"')
   writeFileSync(join(isolated, "bad.tsx"), bad)
+  writeFileSync(join(isolated, "settings.json"), JSON.stringify({ height: 9 }))
   writeFileSync(join(isolated, "data.svg"), "export default 1;")
   writeFileSync(
     join(isolated, "import.tsx"),
-    'import value from "./data.svg"; import {SVG, Canvas} from "@roktas/sumi"; export default <SVG canvas={Canvas({width:value,height:1})} />;',
+    'import value from "./data.svg"; import settings from "./settings.json" with { type: "json" }; import {SVG, Canvas} from "@roktas/sumi"; export default <SVG canvas={Canvas({width:value.length,height:settings.height})} />;',
   )
   const labelArgs = ["render", "label.tsx", "--set=paper=a4", "--set=landscape=true", "--set=position=right"]
   const labelReport = check(cli, ...labelArgs)
@@ -434,9 +435,8 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     const invalid = spawnSync(binary, ["render", "bad.tsx"], { cwd: isolated, encoding: "utf8" })
     assert.equal(invalid.status, 2)
     assert.match(invalid.stderr, /stroke-wdith/)
-    const data = spawnSync(binary, ["render", "import.tsx"], { cwd: isolated, encoding: "utf8" })
-    assert.equal(data.status, 2)
-    assert.equal(JSON.parse(data.stdout).diagnostics[0].code, "invalid-input")
+    const data = check(binary, "render", "import.tsx")
+    assert.match(JSON.parse(data).svg, /width="17mm" height="9mm"/)
   }
 
   cpSync("lib/test/browser/mount.ts", join(cwd, "mount.ts"))

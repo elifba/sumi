@@ -182,8 +182,10 @@ function indices(parent: Occurrence, axis: keyof Placement): readonly number[] {
 function placeRows<T extends { count: number; dy: number }>(
   height: number,
   blocks: readonly T[],
+  { fit = "origin" }: { fit?: "origin" | "complete" } = {},
 ): { block: T; y: number; ny: number }[] {
   if (!Number.isFinite(height) || height <= 0) throw new RangeError("Invalid row height limit.")
+  if (fit !== "origin" && fit !== "complete") throw new TypeError("Invalid row fit.")
   let next = 0
   return blocks.map((block) => {
     const { count, dy } = block
@@ -191,9 +193,9 @@ function placeRows<T extends { count: number; dy: number }>(
     next += count * dy
     if (!Number.isSafeInteger(count) || count < 1 || !Number.isFinite(dy) || dy <= 0 || !Number.isFinite(next))
       throw new RangeError("Expected a positive row count and step.")
-    // A row on the lower edge can still paint above its origin.
-    const tolerance = Math.min(dy / 2, Number.EPSILON * height)
-    const ny = Math.max(0, Math.min(count, Math.floor((height - y + tolerance) / dy) + 1))
+    const tolerance = Math.min(dy / 2, Number.EPSILON * height * (fit === "complete" ? blocks.length + 1 : 1))
+    const complete = Math.floor((height - y + tolerance) / dy)
+    const ny = Math.max(0, Math.min(count, fit === "complete" ? complete : complete + 1))
     return { block, y, ny }
   })
 }

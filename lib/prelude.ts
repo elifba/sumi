@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs"
 import { prelude } from "@roktas/sumi"
 
 const declarations = [
+  '/// <reference path="./assets.d.ts" />',
   'import * as Sumi from "@roktas/sumi"',
   "declare global {",
   "  export import Geo = Sumi.Geo",
@@ -11,3 +12,7 @@ const declarations = [
   "",
 ]
 writeFileSync(".local/var/js/build/lib/prelude.d.ts", declarations.join("\n"))
+writeFileSync(
+  ".local/var/js/build/lib/assets.d.ts",
+  'declare module "*.svg" { const xml: string; export default xml }\n',
+)

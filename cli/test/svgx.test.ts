@@ -48,6 +48,8 @@ test("SVGX shares implicit, named and explicit exports across the loader, mapper
       cwd,
       encoding: "utf8",
     })
+  write("asset.svg", "<svg/>")
+  write("asset.svgx", 'import xml from "./asset.svg"\n<SVG size={xml.length} />')
   const valid = check()
   assert.equal(valid.status, 0, valid.stdout + valid.stderr)
   write("sheet.svgx", read("sheet.svgx").replace("r={radius}", 'r="four"'))

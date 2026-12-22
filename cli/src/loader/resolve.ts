@@ -39,19 +39,22 @@ export function source(path: string, files: Sources): string {
   try {
     const canonical = realpathSync(path)
     const extension = extname(path).toLowerCase()
-    if (/\.svg$/i.test(canonical) || (extension !== ".json" && /\.json$/i.test(canonical)))
+    if (/\.(svg|json)$/i.test(canonical) && extension !== extname(canonical).toLowerCase())
       throw new Failure("invalid-input", "Cannot load SVG or JSON data as code.")
     const bytes = readFileSync(canonical)
     files.set(canonical, createHash("sha256").update(bytes).digest("hex"))
     return bytes.toString("utf8")
   } catch (error) {
     if (error instanceof Failure) throw error
-    throw new Failure("input-read-error", detail(error), 6)
+    const parent = [...imports].find(([, children]) => children.has(path))?.[0]
+    const message = parent ? "Import from " + parent + " failed. " + detail(error) : detail(error)
+    throw new Failure("input-read-error", message, 6)
   }
 }
 
 function resolve(path: string): string {
-  if (!/\.(?:svgx|tsx?|m?js|json)$/i.test(path)) throw new Failure("invalid-input", `Unsupported local import ${path}.`)
+  if (!/\.(?:svgx?|tsx?|m?js|json)$/i.test(path))
+    throw new Failure("invalid-input", `Unsupported local import ${path}.`)
   if (!path.endsWith(".js") || existsSync(path)) return path
   const stem = path.slice(0, -3)
   const ts = stem + ".ts"

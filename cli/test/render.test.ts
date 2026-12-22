@@ -518,6 +518,33 @@ test("svgx installs complete files and protects inputs, hard links and symlinks"
   assert.equal(output.svg, undefined)
 })
 
+test("A local SVG import supplies text and protects the input from overwrite", (t) => {
+  const { run, write, read } = setup(t)
+  const text = 'throw Error("data");\n'
+  write("data.svg", text)
+  write("sheet.svgx", 'import xml from "./data.svg"\n<SVG size={xml.length} />')
+  const result = run("render", "sheet.svgx")
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(JSON.parse(result.stdout).svg, new RegExp('width="' + text.length + 'mm"'))
+  assert.equal(run("render", "sheet.svgx", "--output=data.svg", "--overwrite").status, 6)
+  assert.equal(read("data.svg"), text)
+  write("data.svg", text.toUpperCase())
+  const changed = JSON.parse(run("render", "sheet.svgx").stdout)
+  const original = JSON.parse(result.stdout)
+  assert.equal(changed.svg, original.svg)
+  assert.notEqual(changed.provenance.sourceSha256, original.provenance.sourceSha256)
+})
+
+test("A missing SVG identifies the asset and its importing module", (t) => {
+  const { run, write } = setup(t)
+  write("sheet.svgx", 'import xml from "./missing.svg"\n<SVG size={xml.length} />')
+  const result = run("render", "sheet.svgx")
+  assert.equal(result.status, 6)
+  const [error] = JSON.parse(result.stdout).diagnostics
+  assert.equal(error.code, "input-read-error")
+  assert.match(error.detail, /sheet\.svgx.*missing\.svg/)
+})
+
 test("A local alias cannot load SVG data as executable code", (t) => {
   const { run, write, cwd } = setup(t)
   write("data.svg", "export default 1;")

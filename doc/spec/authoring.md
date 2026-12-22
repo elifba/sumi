@@ -237,6 +237,10 @@ Use `Tile.rows(height, blocks)` for consecutive blocks with different vertical s
 before the lower edge. Skip placement when `ny` is zero. Each block reserves its full requested height. Apply a clip to
 trim the shapes that cross the boundary.
 
+Use `Tile.rows(height, blocks, { fit: "complete" })` to count only complete steps. A step that ends at the lower edge
+fits. A step that crosses that edge or starts there does not fit. Compare `ny` with `block.count` to find the first
+incomplete block.
+
 After rendering, `Tile.indices(parent, "row")` and `Tile.indices(parent, "col")` report unique one-based indices in
 placement order across direct Tile children of a PreRender occurrence. The indices stay in memory.
 
@@ -324,6 +328,10 @@ strings remain valid.
 Use `.svgx` for a Drawing or a shared Component. The file contains executable TypeScript with JSX. The loader supplies
 the [Prelude](drawing.md#prelude) and uses the last top-level expression as the default export. An explicit default
 export takes precedence. A module with only named exports can supply Components to other files.
+
+Use a relative import such as `import xml from "./master.svg"` to read a local SVG as UTF-8 text. The Node and Bun
+loaders include the original bytes in the source fingerprint. They never execute the SVG. Pass the text to `include`
+from `@roktas/sumi/derender` to select artwork.
 
 In `dots.svgx`, define a Component.
 

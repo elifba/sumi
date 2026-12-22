@@ -34,8 +34,10 @@ export function register(entry?: string, files: Sources = new Map()) {
       const path = fileURLToPath(url)
       const code = source(path, files)
       const ext = extname(path).toLowerCase()
+      if (ext === ".svg")
+        return { source: "export default " + JSON.stringify(code), format: "module", shortCircuit: true }
       if ([".js", ".mjs"].includes(ext)) return { source: code, format: "module", shortCircuit: true }
-      if (ext === ".json") return next(url, context)
+      if (ext === ".json") return { format: "json", source: code, shortCircuit: true }
       const implicit = ext === ".svgx" || !ext
       const mapped = implicit ? (local("./script.js") as typeof import("./script.js")).project(code, true) : undefined
       const result = transformSync(path, mapped?.text ?? code, {

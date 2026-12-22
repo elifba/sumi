@@ -240,7 +240,13 @@ test("Tile reports direct occupied indices across runs and includes starts on th
       [70, 0],
     ],
   )
+  assert.deepEqual(
+    Tile.rows(50, blocks, { fit: "complete" }).map(({ ny }) => ny),
+    [2, 1, 0],
+  )
   const fractional = [{ count: 4, dy: 0.1 }]
+  assert.equal(Tile.rows(0.3, fractional, { fit: "complete" })[0]?.ny, 3)
+  assert.equal(Tile.rows(0.29999, fractional, { fit: "complete" })[0]?.ny, 2)
   assert.equal(Tile.rows(0.3, fractional)[0]?.ny, 4)
   assert.equal(Tile.rows(0.29999, fractional)[0]?.ny, 3)
   assert.throws(() => Tile.rows(10, [{ count: 1, dy: 0 }]), RangeError)

@@ -24,7 +24,9 @@ type Builder = {
   ): void
   onLoad(
     options: { filter: RegExp },
-    load: (args: { path: string }) => { loader: "tsx" | "ts" | "js" | "json"; contents: string } | undefined,
+    load: (args: {
+      path: string
+    }) => { loader: "tsx" | "ts" | "js"; contents: string } | { loader: "object"; exports: object } | undefined,
   ): void
 }
 type Loader = "ts" | "tsx"
@@ -94,8 +96,9 @@ Bun.plugin({
       const code = source(path, files)
       const ext = extname(path).toLowerCase()
       if (ext === ".ts") return { loader: "ts", contents: imports(code, "ts") }
+      if (ext === ".svg") return { loader: "object", exports: { default: code } }
       if (ext === ".js" || ext === ".mjs") return { loader: "js", contents: code }
-      if (ext === ".json") return { loader: "json", contents: code }
+      if (ext === ".json") return { loader: "object", exports: { default: JSON.parse(code) } }
       if (ext === ".tsx") return tsx(code)
       // Bun can skip onResolve for bare names. Expand them before it looks for packages.
       if (ext === ".svgx") return tsx(script(code, (name) => specifier(path, name)))
