@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, inspectScene, type Child } from "@roktas/sumi"
+import { Canvas, SVG, element, Scene, type Child } from "@roktas/sumi"
 import { decodeChecks, verify } from "@roktas/sumi/audit"
 
 const schemaVersion = "sumi.checks/1"
@@ -33,7 +33,7 @@ const clearance = {
 }
 
 function run(children: Child, ...entries: unknown[]) {
-  const scene = inspectScene(SVG({ canvas: Canvas({ width: 50, height: 30 }), children }))
+  const scene = Scene(SVG({ canvas: Canvas({ width: 50, height: 30 }), children }))
   const checks = decodeChecks({ schemaVersion, checks: entries })
   return verify({ params: {}, scene, style: {} }, { checks }).findings
 }
@@ -110,7 +110,7 @@ test("Saved membership compares each run with the approved keys and measures new
   const checks = decodeChecks({ schemaVersion, checks: [group] })
   keys.pop()
   const inspect = (xs: number[]) => {
-    const scene = inspectScene(SVG({ canvas: Canvas({ width: 50, height: 30 }), children: xs.map(row) }))
+    const scene = Scene(SVG({ canvas: Canvas({ width: 50, height: 30 }), children: xs.map(row) }))
     return verify({ params: {}, scene, style: {} }, { checks }).findings[0]
   }
   const moved = inspect([42, 22, 32])

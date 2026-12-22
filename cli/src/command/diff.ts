@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { dirname, resolve } from "node:path"
-import { inspectScene, type PreRender, type Provenance, type Variant } from "@roktas/sumi"
+import { Scene, type PreRender, type Provenance, type Variant } from "@roktas/sumi"
 import { diff, MissingBaseline, type Side, type SemanticDiff } from "@roktas/sumi/audit"
 import { decodeScene } from "@roktas/sumi/wire"
 import { decodeBaseline } from "../baseline.js"
@@ -13,7 +13,7 @@ import { prepare, type Selected } from "./render.js"
 
 type Current = { provenance: Provenance | null; saved?: Variant }
 function side({ tree, provenance, saved }: Current & { tree: PreRender }): Side & Current {
-  return { snapshot: inspectScene(tree).snapshot(provenance ?? {}), provenance, ...(saved && { saved }) }
+  return { snapshot: Scene(tree).snapshot(provenance ?? {}), provenance, ...(saved && { saved }) }
 }
 
 export async function baseline<T>(

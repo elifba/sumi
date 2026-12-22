@@ -1,5 +1,5 @@
 import { mountVNode } from "@roktas/sumi/dom"
-import { SVG, Tile, Repeat, mm, inspectScene, renderSVG, type Document } from "@roktas/sumi"
+import { SVG, Tile, Repeat, mm, Scene, renderSVG, type Document } from "@roktas/sumi"
 import copperplate from "../../lib/test/consumer/copperplate.tsx"
 
 const params = { radius: mm(1, [0.5, 2]) }
@@ -49,7 +49,7 @@ function measure(host: HTMLElement | undefined, name: string, draw: (step: numbe
     const built = performance.now()
     const tree = host ? mountVNode(doc, host).tree : renderSVG(doc)
     const formatted = performance.now()
-    const scene = inspectScene(tree)
+    const scene = Scene(tree)
     const end = performance.now()
     nodes = scene.nodes.length
     if (i < 0) continue

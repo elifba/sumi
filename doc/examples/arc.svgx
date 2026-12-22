@@ -6,7 +6,7 @@ const remainder = { ...ellipse, large: false, sweep: false }
 
 function at(degrees: number) {
   const radians = (degrees * Math.PI) / 180
-  const { x, y } = Geo.apply(Geo.rotate(ellipse.angle), {
+  const { x, y } = G.apply(G.rotate(ellipse.angle), {
     x: ellipse.rx * Math.cos(radians),
     y: ellipse.ry * Math.sin(radians),
   })
@@ -16,14 +16,14 @@ function at(degrees: number) {
 const from = at(180)
 const to = at(390)
 
-const arc = ({ rx, ry, angle, large, sweep }: Geo.Arc) =>
+const arc = ({ rx, ry, angle, large, sweep }: G.Arc) =>
   `M${from.x} ${from.y} A${rx} ${ry} ${angle} ` +
   `${Number(large)} ${Number(sweep)} ${to.x} ${to.y}`
 
 <SVG size={[150, 100]} shape-rendering="crispEdges">
   <g fill="none" stroke="slategray" stroke-width={0.3} stroke-dasharray="2 2">
     <path id="arc-remainder" d={arc(remainder)} />
-    <rect {...Geo.curveBounds(from, to, route)} />
+    <rect {...G.curveBounds(from, to, route)} />
   </g>
   <path
     id="arc-route"
@@ -35,12 +35,12 @@ const arc = ({ rx, ry, angle, large, sweep }: Geo.Arc) =>
   <g font-family="monospace" font-size={5} text-anchor="middle">
     <text dy={7}>
       <textPath href="#arc-route" startOffset="50%">
-        {Geo.curveLength(from, to, route)?.toFixed(1)}
+        {G.curveLength(from, to, route)?.toFixed(1)}
       </textPath>
     </text>
     <text dy={-4} fill="slategray">
       <textPath href="#arc-remainder" startOffset="50%">
-        {Geo.curveLength(from, to, remainder)?.toFixed(1)}
+        {G.curveLength(from, to, remainder)?.toFixed(1)}
       </textPath>
     </text>
   </g>

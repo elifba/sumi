@@ -549,7 +549,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
   return { document, nodes, placements, parts, marks }
 }
 
-export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene {
+export function Scene(input: Document | PreRender, canvas: Canvas): Scene {
   const tree = "root" in input ? input : preRender(input)
   const root = viewport(tree.root, canvas)
   const sheet = coordinates(canvas, root.map)

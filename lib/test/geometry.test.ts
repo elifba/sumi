@@ -3,7 +3,7 @@ import { test } from "node:test"
 import {
   Canvas,
   Grid,
-  Geo,
+  G,
   element,
   Hatch,
   Repeat,
@@ -17,7 +17,7 @@ import {
   hashes,
   hatch,
   inset,
-  inspectScene,
+  Scene,
   param,
   pitch,
   preRender,
@@ -257,7 +257,7 @@ test("Placement keys, coordinates and pitch use full precision in millimeters", 
     ],
   })
   const tree = preRender(doc, { precision: 1 })
-  const scene = inspectScene(tree)
+  const scene = Scene(tree)
   assert.equal(scene.select("#row-*").length, 2)
   const key = "#row-2/#pair/path"
   const [instance] = scene.select(key)
@@ -367,13 +367,13 @@ test("A fitted grid can be drawn locally with center marks and edge lines", () =
 })
 
 test("Geometry points keep coordinate pairs and fit by uniform scaling", () => {
-  const map = Geo.fit({ x: -2, y: 1, width: 4, height: 2 }, { x: 10, y: 2, width: 12, height: 10 })
+  const map = G.fit({ x: -2, y: 1, width: 4, height: 2 }, { x: 10, y: 2, width: 12, height: 10 })
   assert.deepEqual(map, [3, 0, 0, 3, 16, 1])
   const points = [
     { x: -2, y: 1 },
     { x: 2, y: 3 },
-  ].map((p) => Geo.apply(map, p))
+  ].map((p) => G.apply(map, p))
   assert.match(exportSVG(element("svg", { children: element("polyline", { points }) })), /points="10,4 22,10"/)
   assert.throws(() => element("polygon", { points: [{ x: NaN, y: 0 }] }))
-  assert.throws(() => Geo.fit({ x: 0, y: 0, width: 0, height: 2 }, { x: 0, y: 0, width: 1, height: 1 }))
+  assert.throws(() => G.fit({ x: 0, y: 0, width: 0, height: 2 }, { x: 0, y: 0, width: 1, height: 1 }))
 })

@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Sumi specification
@@ -71,10 +71,10 @@ only `index.ts` and the 12 concern-separated module directories below. The autom
 CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) share one public package export map:
 
 - `@roktas/sumi`: Validated top-level authoring and render facade combining `core`, `geometry`, `canvas`, `component`,
-  `scene`, and `matrix`. It re-exports parametric `SVG(...)` and `matrix(...)`, validated `exportSVG` and
-  `createElement`, and composes `scene` measurement with `Canvas.fit` when fitting a `VNode` tree in one call. Both
-  `@roktas/sumi/dom` and `@roktas/sumi/export` run the same resolution and `PreRender` validation pass before consuming
-  a tree.
+  `scene`, and `matrix`. The facade and Prelude expose `Scene(drawing)` for measurement and `G` for geometry. The facade
+  re-exports parametric `SVG(...)` and `matrix(...)`, validated `exportSVG` and `createElement`, and composes `scene`
+  measurement with `Canvas.fit` when fitting a `VNode` tree in one call. Both `@roktas/sumi/dom` and
+  `@roktas/sumi/export` run the same resolution and `PreRender` validation pass before consuming a tree.
 - `@roktas/sumi/jsx-runtime` and `@roktas/sumi/jsx-dev-runtime`: Automatic JSX runtimes (`lib/src/core/jsx/runtime.ts`
   and `lib/src/core/jsx/dev.ts`), `Fragment`, and the `JSX` namespace.
 - `@roktas/sumi/register`: Use `node --import @roktas/sumi/register app.ts` in a trusted Node application to import

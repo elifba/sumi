@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, Tile, def, element, hashes, inspectScene, renderSVG } from "@roktas/sumi"
+import { Canvas, SVG, Tile, def, element, hashes, Scene, renderSVG } from "@roktas/sumi"
 import { evaluate, include } from "@roktas/sumi/derender"
 
 const canvas = Canvas({ width: 210, height: 297 })
@@ -40,7 +40,7 @@ test("A crop resolves as geometry with a stable hash across ID changes", async (
   assert.notEqual(original.geometryHash, (await hashes(placements("Crop", 181), canvas)).geometryHash)
   assert.match(tree.svg, /clip-path="url\(#Crop\)"/)
   assert.equal(tree.ids.get("Tile")?.children.length, 56)
-  const scene = inspectScene(tree)
+  const scene = Scene(tree)
   const positions = scene.select("#shape")
   assert.equal(positions.length, 56)
   assert.equal(scene.select("#shape.outline").length, 56)
@@ -88,11 +88,11 @@ test("Polygon and polyline measurements use the original coordinate pairs under 
     { precision: 4 },
   )
   assert.match(tree.svg, /points="1 2 4,2 1 8"/)
-  const shape = inspectScene(tree).select("#shape")[0]
+  const shape = Scene(tree).select("#shape")[0]
   assert.equal(shape?.geometryBboxMm?.x, 1.00004 * 1000)
   assert.equal(shape?.geometryBboxMm?.h, 6000)
   assert.deepEqual(shape?.inkBboxMm, shape?.geometryBboxMm)
-  const lines = inspectScene(
+  const lines = Scene(
     evaluate(`<svg width="20mm" height="10mm" viewBox="0 0 20 10">
     <polyline class="rule" points="1,2 4,2 10,2" stroke="red"/>
     <polyline class="rule" points="1,5 4,5 10,5" stroke="red"/>
@@ -104,7 +104,7 @@ test("Polygon and polyline measurements use the original coordinate pairs under 
 })
 
 test("A mask resolves its region and paint in separate coordinate systems", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     evaluate(`<svg width="100mm" height="50mm" viewBox="0 0 100 50">
       <defs fill="white">
         <mask id="crop" x="25%" y="0" width="50%" height="100%">
@@ -127,7 +127,7 @@ test("A mask resolves its region and paint in separate coordinate systems", () =
 })
 
 test("Renderer-dependent mask extents leave the target geometry available", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     evaluate(`<svg width="100mm" height="50mm" viewBox="0 0 100 50">
       <defs>
         <mask id="mixed" maskUnits="userSpaceOnUse" x="0" y="0" width="35" height="30" maskContentUnits="objectBoundingBox">
@@ -147,7 +147,7 @@ test("Renderer-dependent mask extents leave the target geometry available", () =
 })
 
 test("Nested viewports resolve percentages in their own viewBox before alignment", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 200 100">
     <g transform="translate(2 3)">
       <svg x="10%" y="5%" width="50%" height="40" viewBox="5 -5 20 20" preserveAspectRatio="xMaxYMid meet">
@@ -162,7 +162,7 @@ test("Nested viewports resolve percentages in their own viewBox before alignment
 })
 
 test("A nested viewport clips before viewBox alignment unless overflow is visible", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     evaluate(`<svg width="100mm" height="100mm" viewBox="0 0 100 100">
       <g transform="translate(2 3) scale(2)">
         <svg x="5" y="6" width="20" height="10" viewBox="0 0 10 10">
@@ -181,7 +181,7 @@ test("A nested viewport clips before viewBox alignment unless overflow is visibl
 })
 
 test("Each use sizes its symbol viewport independently", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 200 100">
     <defs>
       <symbol id="tile" viewBox="0 0 10 5" preserveAspectRatio="none">
@@ -206,12 +206,12 @@ test("Viewports, ancestor transforms and use offsets compose before measuring cu
   const svg = evaluate(
     '<svg width="200mm" height="100mm" viewBox="0 0 50 50"><defs><path id="a" d="M0 0 Q5 8 10 0"/></defs><g transform="translate(5,2) rotate(90)"><use href="#a" x="3"/></g></svg>',
   )
-  const scene = inspectScene(svg)
+  const scene = Scene(svg)
   assert.deepEqual(scene.select("#a")[0]?.geometryBboxMm, { x: 52, y: 10, w: 8, h: 20 })
   const doc = evaluate(
     '<svg width="100mm" height="50mm" viewBox="0 0 50 50" preserveAspectRatio="none"><path id="arc" d="M0 0A10 5 0 0 1 20 0"/></svg>',
   )
-  assert.deepEqual(inspectScene(doc).select("#arc")[0]?.geometryBboxMm, { x: 0, y: -5, w: 40, h: 5 })
+  assert.deepEqual(Scene(doc).select("#arc")[0]?.geometryBboxMm, { x: 0, y: -5, w: 40, h: 5 })
   const rotated = SVG({
     canvas,
     children: element("path", {
@@ -222,8 +222,8 @@ test("Viewports, ancestor transforms and use offsets compose before measuring cu
   })
   const tree = renderSVG(rotated, { precision: 1 })
   assert.match(tree.svg, /translate\(1.1 0\)/)
-  assert.deepEqual(inspectScene(tree).pitch("#p"), [6])
-  assert.equal(inspectScene(tree).select("#p")[0]?.geometryBboxMm?.x, 1.123456 - 6)
+  assert.deepEqual(Scene(tree).pitch("#p"), [6])
+  assert.equal(Scene(tree).select("#p")[0]?.geometryBboxMm?.x, 1.123456 - 6)
 })
 
 test("Tile fills the remaining span when the final block omits its count", () => {

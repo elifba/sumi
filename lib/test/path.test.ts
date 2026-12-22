@@ -7,7 +7,7 @@ import {
   curveLength,
   curvePoint,
   element,
-  inspectScene,
+  Scene,
   renderSVG,
   type Arc,
   type Bezier,
@@ -17,7 +17,7 @@ function path(d: string) {
   const tree = renderSVG(
     SVG({ canvas: Canvas({ width: 60, height: 60 }), children: element("path", { id: "shape", d }) }),
   )
-  const [shape] = inspectScene(tree).select("#shape")
+  const [shape] = Scene(tree).select("#shape")
   assert.ok(shape)
   return { svg: tree.svg, box: shape.geometryBboxMm, fillable: shape.fillable }
 }

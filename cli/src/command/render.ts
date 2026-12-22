@@ -3,7 +3,7 @@ import { dirname, relative, resolve, sep } from "node:path"
 import {
   canvasOf,
   convertUnit,
-  inspectScene,
+  Scene,
   isDrawing,
   isMatrix,
   isParametric,
@@ -275,7 +275,7 @@ async function registration(clean: Prepared, { profile: override, paper }: Optio
   const tag = "M1 " + digest.slice(0, 16)
   const { exportProof } = await import("@roktas/sumi/export")
   try {
-    const scene = inspectScene(review.tree)
+    const scene = Scene(review.tree)
     const visible = paper ? [] : scene.select(scene.ink().map((mark) => mark.stableKey))
     const unknown = visible.find((node) => node.bboxKind.ink === "unknown")
     const ink = visible.flatMap((node) =>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, geometric, inspectScene, renderSVG } from "@roktas/sumi"
+import { Canvas, SVG, element, geometric, Scene, renderSVG } from "@roktas/sumi"
 import { decodeScene } from "@roktas/sumi/wire"
 import { evaluate } from "@roktas/sumi/derender"
 
@@ -24,9 +24,9 @@ test("A snapshot retains sub-precision motion and locked width before SVG serial
   const a = drawing(0.01),
     b = drawing(0.01004)
   assert.equal(a.svg, b.svg)
-  const scene = inspectScene(b)
+  const scene = Scene(b)
   const snapshot = scene.snapshot({ sourceSha256: "a".repeat(64), inputsSha256: "0".repeat(64) })
-  const first = inspectScene(a).snapshot().nodes[1]?.segments?.[0]?.fromMm
+  const first = Scene(a).snapshot().nodes[1]?.segments?.[0]?.fromMm
   const second = snapshot.nodes[1]
   assert.ok(first && second)
   assert.equal(first.x, 10)
@@ -45,7 +45,7 @@ test("A snapshot retains sub-precision motion and locked width before SVG serial
 })
 
 test("Repeated placements inherit paint independently and keep their own coordinates", () => {
-  const { nodes } = inspectScene(
+  const { nodes } = Scene(
     evaluate(`<svg width="20mm" height="10mm" viewBox="0 0 20 10">
       <defs><g id="unit"><circle r="1" cx="2" cy="3"/></g></defs>
       <g fill="red" opacity="0.5">
@@ -67,7 +67,7 @@ test("Repeated placements inherit paint independently and keep their own coordin
 })
 
 test("Reusable paths keep document-space control points, arc axes, subpaths and inherited paint", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     evaluate(`<svg width="20mm" height="10mm" viewBox="0 0 10 5">
     <defs><path id="shape" d="M1 0 C2 0 2 3 1 3 Z M1 0 A1 1 0 0 1 0 1"/></defs>
     <g fill="red"><use id="first" href="#shape"/><use id="second" href="#shape" x="4" fill="blue"/></g>
@@ -102,7 +102,7 @@ test("Reusable paths keep document-space control points, arc axes, subpaths and 
 })
 
 test("Equal bounds cannot conceal a diagonal reversal", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas,
       children: [element("line", { x1: 0, y1: 0, x2: 5, y2: 5 }), element("line", { x1: 0, y1: 5, x2: 5, y2: 0 })],
@@ -114,7 +114,7 @@ test("Equal bounds cannot conceal a diagonal reversal", () => {
 })
 
 test("Text spans keep their own style and parent when font metrics are unavailable", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     evaluate(
       '<svg width="30mm" height="10mm"><text id="line" fill="navy">A<tspan id="word" font-size="12">B</tspan></text></svg>',
     ),
@@ -129,7 +129,7 @@ test("Text spans keep their own style and parent when font metrics are unavailab
 })
 
 test("The thin decoder rejects malformed evidence at each schema boundary", () => {
-  const valid = inspectScene(drawing(0.01)).snapshot()
+  const valid = Scene(drawing(0.01)).snapshot()
   const [root, item] = valid.nodes
   assert.ok(root && item)
   const bad = [

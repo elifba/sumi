@@ -8,7 +8,7 @@ import {
   mergeRules,
   scopedCSS,
   validateProfile,
-  Geo,
+  G,
   element,
   drawing,
   hashes,
@@ -99,7 +99,7 @@ test("Imported rules validate values and retain inherited properties", () => {
 })
 
 test("An affine fit is a finite SVG matrix", () => {
-  const transform = Geo.fit({ x: 1, y: 2, width: 20, height: 30 }, { x: 0, y: 0, width: 40, height: 60 })
+  const transform = G.fit({ x: 1, y: 2, width: 20, height: 30 }, { x: 0, y: 0, width: 40, height: 60 })
   const tree = renderSVG(
     SVG({ canvas, children: element("rect", { id: "fitted", x: 1, y: 2, width: 20, height: 30, transform }) }),
   )

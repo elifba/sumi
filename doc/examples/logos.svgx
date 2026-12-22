@@ -1,10 +1,9 @@
-import { inspectScene } from "@roktas/sumi"
 import logo, { Logo } from "logo"
 
 export const doc = "Logos on the same diagonal share an opacity."
 
 const gap = 5
-const pitch = inspectScene(logo).size("#curve").height + gap
+const pitch = Scene(logo).size("#curve").height + gap
 const cols = 4
 const rows = 2
 

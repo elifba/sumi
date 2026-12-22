@@ -114,8 +114,8 @@ Use `inputCheck(id, title, evaluate)` for a Check that needs only the resolved P
 `check.evaluate(selection.params)` before drawing to report an issue early. Register the same Check in the Drawing for
 normal verification. An early result cannot certify Scene or Matrix Checks.
 
-Use an affine tuple from `Geo.fit` directly as `transform`. The six finite coefficients produce a `matrix(...)`
-transform. Equivalent transform lists can produce different SVG bytes.
+Use an affine tuple from `G.fit` directly as `transform`. The six finite coefficients produce a `matrix(...)` transform.
+Equivalent transform lists can produce different SVG bytes.
 
 Declare each field once. Use its key for property access, diagnostics, CLI edits, and inspection. Preserve the builder's
 kind and literal choices in the inferred types. Validate loaded inputs even when the host skips type checking.
@@ -249,14 +249,16 @@ grid, `<Tile nx={10} ny={5} d={5} href="#dot" />` uses equal spacing. Use `d={[d
 
 ### Measure a definition
 
+The Prelude supplies `Scene` and the geometry namespace `G`. You can use `Scene` as both a function and a type, as in
+`const scene: Scene = Scene(logo)`.
+
 [Logo](../examples/logo.svgx) exports the Drawing as its default and `Logo` as a named Component.
 [Logos](../examples/logos.svgx) measures the source curve and places copies with a different stroke width.
 
 ```svgx
-import { inspectScene } from "@roktas/sumi"
 import logo, { Logo } from "logo"
 
-const pitch = inspectScene(logo).size("#curve").height + 5
+const pitch = Scene(logo).size("#curve").height + 5
 
 <SVG size={[4 * pitch, 2 * pitch + 5]} unit="px">
   <Tile def="logo" nx={4} ny={2} x={5} y={5} d={pitch}>

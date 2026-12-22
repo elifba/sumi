@@ -1,18 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { Canvas, Margin, Paper } from "@roktas/sumi/canvas"
-import {
-  SVG,
-  apply,
-  compose,
-  element,
-  exportSVG,
-  fitCanvas,
-  inspectScene,
-  inverse,
-  rotate,
-  type Point,
-} from "@roktas/sumi"
+import { SVG, apply, compose, element, exportSVG, fitCanvas, Scene, inverse, rotate, type Point } from "@roktas/sumi"
 import { evaluate } from "@roktas/sumi/derender"
 
 test("Paper presets and local sizes are immutable and keep their units", () => {
@@ -91,7 +80,7 @@ test("A Scene maps local coordinates through trim millimeters to PDF points in a
       bleed: [1, 2, 3, 4].map((n) => n * scale),
       unit,
     })
-    const { localToMm, mmToLocal, mmToPDF, pdfToMm } = inspectScene(SVG({ canvas: sheet })).canvas
+    const { localToMm, mmToLocal, mmToPDF, pdfToMm } = Scene(SVG({ canvas: sheet })).canvas
     const zero = apply(localToMm, { x: 0, y: 0 })
     close(zero, { x: 10, y: 5 })
     close(apply(mmToPDF, zero), { x: (14 * 72) / 25.4, y: (58 * 72) / 25.4 })
@@ -102,7 +91,7 @@ test("A Scene maps local coordinates through trim millimeters to PDF points in a
 })
 
 test("Imported viewport mappings include letterboxing and invert consistently", () => {
-  const { canvas } = inspectScene(evaluate('<svg width="200mm" height="100mm" viewBox="5 -3 50 50"/>'))
+  const { canvas } = Scene(evaluate('<svg width="200mm" height="100mm" viewBox="5 -3 50 50"/>'))
   close(apply(canvas.localToMm, { x: 5, y: -3 }), { x: 50, y: 0 })
   close(apply(canvas.mmToLocal, { x: 150, y: 100 }), { x: 55, y: 47 })
   const matrix = rotate(37, 5, -2)
@@ -146,7 +135,7 @@ test("Architectural scale preserves sheet dimensions and physical measurements",
   assert.equal(canvas.rotate().scale, 50)
   const root = SVG({ canvas, children: element("rect", { id: "room", width: 5000, height: 1000 }) })
   assert.match(exportSVG(root), /width="126mm" height="64mm" viewBox="-700 -550 6300 3200"/)
-  const scene = inspectScene(root)
+  const scene = Scene(root)
   assert.deepEqual(scene.select("#room")[0]?.geometryBboxMm, { x: 10, y: 10, w: 100, h: 20 })
   assert.deepEqual(scene.clearance("#room"), [10])
   close(apply(scene.canvas.mmToPDF, { x: 0, y: 0 }), { x: (4 * 72) / 25.4, y: (63 * 72) / 25.4 })

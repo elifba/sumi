@@ -11,7 +11,7 @@ export async function hash(value: JSONValue): Promise<string> {
   return Array.from(new Uint8Array(result), (n) => n.toString(16).padStart(2, "0")).join("")
 }
 
-export { inspectScene, type Scene, type SceneNode } from "./measure.js"
+export { Scene, type SceneNode } from "./measure.js"
 export { parseDoc, type Doc, type ScopedDoc } from "./doc.js"
 export type { Inventory } from "./inventory.js"
 export { decodeScene, type SceneSnapshot, type SnapshotNode, type Fingerprints } from "./schema.js"

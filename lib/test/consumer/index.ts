@@ -4,7 +4,7 @@ import label from "./label.js"
 import { solveHandle } from "@roktas/sumi/matrix"
 import { exportSVG, preRender } from "@roktas/sumi/core"
 import { canvasOf } from "@roktas/sumi/component"
-import { hashes, inspectScene } from "@roktas/sumi/scene"
+import { hashes, Scene } from "@roktas/sumi/scene"
 import { diff } from "@roktas/sumi/audit"
 import { decodeScene, decodeDiff, type SceneSnapshot, type SemanticDiff } from "@roktas/sumi/wire"
 
@@ -26,16 +26,16 @@ const document = sheet()
 const guide = preRender(document)
 export const copperplate = exportSVG(document)
 export const guideHashes = hashes(guide, canvasOf(guide.original))
-const scene = inspectScene(guide, canvasOf(guide.original))
+const scene = Scene(guide, canvasOf(guide.original))
 export const inventory = scene.inventory()
 export const snapshot: SceneSnapshot = decodeScene(JSON.parse(JSON.stringify(scene.snapshot())))
 const filled = preRender(sheet({}, { profile: "filled" }))
 const comparison = diff(
   { snapshot, provenance: null },
-  { snapshot: inspectScene(filled, canvasOf(filled.original)).snapshot(), provenance: null },
+  { snapshot: Scene(filled, canvasOf(filled.original)).snapshot(), provenance: null },
 )
 export const changes: SemanticDiff = decodeDiff(JSON.parse(JSON.stringify(comparison)))
 const tree = preRender(drawing)
 export const digests = hashes(tree, canvasOf(tree.original))
-export const gaps = inspectScene(tree, canvasOf(tree.original)).distance("#dot-1", "#dot-2")
+export const gaps = Scene(tree, canvasOf(tree.original)).distance("#dot-1", "#dot-2")
 export const location = tree.ids.get("dot-2")?.meta.source

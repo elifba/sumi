@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, inspectScene, type Child } from "@roktas/sumi"
+import { Canvas, SVG, element, Scene, type Child } from "@roktas/sumi"
 import {
   builtin,
   composePolicies,
@@ -22,7 +22,7 @@ function input(children: Child) {
   return {
     params: {},
     style: {},
-    scene: inspectScene(SVG({ canvas: Canvas({ width: 50, height: 30, bleed: 1, origin: "paper" }), children })),
+    scene: Scene(SVG({ canvas: Canvas({ width: 50, height: 30, bleed: 1, origin: "paper" }), children })),
   }
 }
 const line = (id: string, y: number, width: number) =>

@@ -1,4 +1,4 @@
-import { inspectScene, isMatrix, type Provenance, type Scene, type Variant } from "@roktas/sumi"
+import { Scene, isMatrix, type Provenance, type Variant } from "@roktas/sumi"
 import { checkLocks, MissingBaseline, type Side } from "@roktas/sumi/audit"
 import { detail, Failure } from "../error.js"
 import { load, type Sources } from "../loader/resolve.js"
@@ -49,7 +49,7 @@ export async function guards(
             files: sources,
             signal,
           })
-          const guard = { baseline: { snapshot: inspectScene(tree).snapshot(provenance), provenance }, targets }
+          const guard = { baseline: { snapshot: Scene(tree).snapshot(provenance), provenance }, targets }
           if (selected.has(id)) byId.set(id, guard)
           else {
             check(guard, guard.baseline)

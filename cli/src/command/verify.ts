@@ -1,4 +1,4 @@
-import { inspectScene } from "@roktas/sumi"
+import { Scene } from "@roktas/sumi"
 import {
   builtin,
   composePolicies,
@@ -88,7 +88,7 @@ export async function verification(options: Options, version: string, batch?: re
   function assess(source: Awaited<ReturnType<typeof singleSource>>, selected?: Selected) {
     const { params, style, profile } = source.selection
     try {
-      const scene = inspectScene(source.tree)
+      const scene = Scene(source.tree)
       const evidence = locks.evaluate(scene, source.provenance, selected)
       const { uncertifiedChecks, ...report } = verify(
         { params, scene, style },

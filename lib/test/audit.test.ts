@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, drawing, element, inspectScene, matrix, param } from "@roktas/sumi"
+import { Canvas, SVG, drawing, element, Scene, matrix, param } from "@roktas/sumi"
 import { check, composePolicies, policy, verify, verifySet } from "@roktas/sumi/audit"
 
 const canvas = Canvas({ width: 50, height: 30 })
@@ -54,7 +54,7 @@ test("Drawing Checks follow each cell while a whole-set Check needs its peers", 
   const cells = cards.expand().cells
   const inputs = cells.map((cell) => {
     const selection = cell.resolve()
-    return { ...selection, variantId: cell.variantId, scene: inspectScene(cell.render(selection)) }
+    return { ...selection, variantId: cell.variantId, scene: Scene(cell.render(selection)) }
   })
   const reports = inputs.map((input) => verify(input, { checks: card.checks, policy: declared }))
   assert.deepEqual(
@@ -88,8 +88,7 @@ test("Policy extensions preserve baseline thresholds and reject conflicting Chec
   assert.throws(() => base.extend({ disable: ["missing"] }))
   assert.throws(() => policy([pair, pair]))
   assert.throws(
-    () =>
-      verify({ params: { width: 15 }, scene: inspectScene(card()), style: {} }, { checks: card.checks, policy: base }),
+    () => verify({ params: { width: 15 }, scene: Scene(card()), style: {} }, { checks: card.checks, policy: base }),
     /Duplicate/,
   )
 })

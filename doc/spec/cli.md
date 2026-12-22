@@ -196,9 +196,8 @@ to `brief`.
 
 Accepted sections are `brief` (concise summary of roughly 300 tokens), `anchors` (`<Repeat>` run summaries), `nodes`
 (expanded subtree with `NodeMeta` and boxes), `meta` (document metadata and `Provenance`), `matrix` (axis metadata
-routed directly to `matrix` without calling `inspectScene`), `inventory` (plotter, laser, and print profiles in
-millimeters), and `snapshot` (full-precision `SceneSnapshot` `sumi.scene/1` paired with its `Provenance` when
-available).
+routed directly to `matrix` without calling `Scene`), `inventory` (plotter, laser, and print profiles in millimeters),
+and `snapshot` (full-precision `SceneSnapshot` `sumi.scene/1` paired with its `Provenance` when available).
 
 Two additional queries expose [Drawing documentation](authoring.md#drawing-documentation) through the CLI and MCP.
 
@@ -206,7 +205,7 @@ Two additional queries expose [Drawing documentation](authoring.md#drawing-docum
   or loading imports. The result is `null` if absent, or `{ fileName, lineNumber, text, definitions }`. Computed values,
   selections and overrides are invalid. This works for shared modules without a default export.
 - `inspect INPUT doc` returns `{ modules, entries }`. Each item in `modules` is a preamble for one loaded local module.
-  Apply it only to that file. The `entries` array comes from [Scene.doc](protocol.md#scene-documentation). Use
+  Apply it only to that file. The `entries` array comes from [scene.doc](protocol.md#scene-documentation). Use
   `inspect INPUT 'doc(#left/#dot)'` to select an exact occurrence and its enclosing scopes. This query runs Drawing
   modules and requires host authorization. For an SVG, `modules` is empty and `_:doc` is untrusted data.
 
@@ -233,7 +232,7 @@ cannot be changed through Style. Use the Param for a trial edit.
 `sharedSummary` when supplied. This query does not run Rule patches or render a Drawing.
 
 `inspect INPUT inventory` returns the [physical inventory](protocol.md#spatial-predicates-and-physical-inventory) from
-`Scene.inventory()`. An `"incomplete"` measurement does not change the exit code.
+`scene.inventory()`. An `"incomplete"` measurement does not change the exit code.
 
 On a single document, `inspect INPUT snapshot` emits `snapshot` (`sumi.scene/1`) and `provenance` from the same render.
 Use `provenance: null` for an external `.svg` or incomplete render. With `--output FILE.json`, write only

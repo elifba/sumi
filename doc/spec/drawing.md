@@ -73,7 +73,8 @@ members.
 
 - Use `Canvas`, `Paper`, `Margin`, `Grid`, and `Ruler` for the sheet and layout.
 - Use `SVG`, `Layer`, `Path`, `Hatch`, `Repeat`, `Tile`, `Style`, `XMLDecl`, `CDATA`, and `def` for content.
-- Use `Geo` for geometry values and types such as `Geo.hatch` and `Geo.Line`.
+- Use `Scene(drawing)` to [measure a definition](authoring.md#measure-a-definition) or inspect the drawing.
+- Use `G` for geometry values and types such as `G.hatch` and `G.Line`.
 - Use `place`, `inset`, and `geometric` for geometry and the [input builders](authoring.md#editable-inputs) for Params.
 - Use `matrix`, `axis`, and `rule` for [Matrix expansion](matrix.md#matrix-expansion-models).
 
@@ -96,9 +97,9 @@ For editor support and type checks, install `@roktas/sumi` and give the Drawing 
 ```
 
 Add any other required type packages to `types`. The declarations apply to every file in this TypeScript project. They
-reuse the types of the package exports, including the `Canvas`, `Paper`, `Grid`, and `Margin` type names. For SVGX, use
-TypeScript 7.1 or later and run `tsc --runExternalCode` in a trusted project. This flag permits the compiler to run the
-configured mapper. For plain TSX, omit `contentMappers` and run `tsc --noEmit`.
+reuse the types of the package exports, including the `Canvas`, `Paper`, `Grid`, `Margin`, and `Scene` type names. For
+SVGX, use TypeScript 7.1 or later and run `tsc --runExternalCode` in a trusted project. This flag permits the compiler
+to run the configured mapper. For plain TSX, omit `contentMappers` and run `tsc --noEmit`.
 
 TypeScript only adds the JSX runtime imports when it emits JavaScript. For code that runs outside a Prelude-aware
 loader, write explicit imports such as `import { Canvas, SVG } from "@roktas/sumi"` and omit `@roktas/sumi/prelude` from
@@ -163,8 +164,8 @@ ID and `<style>` selector collisions.
 
 Call `mountVNode(document, host, options?)` with a dedicated HTML host. The function validates the document before it
 attaches an open shadow root or replaces the previous SVG in that host. It returns the live SVG `root`, the `meta` map,
-and the validated `tree` for `inspectScene(mount.tree)`. Read the metadata of a hit with `mount.meta.get(element)`. Use
-a separate host for each simultaneous mount.
+and the validated `tree` for `Scene(mount.tree)`. Read the metadata of a hit with `mount.meta.get(element)`. Use a
+separate host for each simultaneous mount.
 
 **Numeric precision:** Geometric math runs in full IEEE 754 `number` precision. `exportSVG(vnode, { precision: 4 })`
 rounds numeric SVG attributes and parsed numeric values inside `d`, `points`, transforms, and CSS lengths to `precision`
@@ -404,7 +405,7 @@ facing spreads, and content sizing:
   convert to Canvas units before the body runs. Protocol points ending in `Mm` measure millimeters from `trim`'s
   top-left corner (`x` right, `y` down). Every `Scene` publishes forward and inverse transforms between local
   coordinates, document millimeters, and PDF points (bottom-left origin relative to `MediaBox`). Use
-  `apply(matrix, point)` with the `Scene.canvas` matrices `localToMm`, `mmToLocal`, `mmToPDF`, and `pdfToMm`. Local
+  `G.apply(matrix, point)` with the `scene.canvas` matrices `localToMm`, `mmToLocal`, `mmToPDF`, and `pdfToMm`. Local
   coordinates use the root SVG user space.
 - **Architectural scale:** Set a finite positive `scale` for a 1:`scale` drawing (default 1). Paper dimensions, margins
   and bleed inputs use paper units. The positioned boxes and explicit origin use drawing units. At `scale: 50` on a
@@ -467,7 +468,7 @@ Use `Grid.local(area, unit, multiple)` to get a fitted `grid` at the origin and 
 grid exposes `halves` between major lines and `border` at the outer edges. Pass a set of lines to
 `Grid.ticks(lines, true)` to omit the center pair of endpoints when a line coincides with the midpoint.
 
-`Geo.fit(source, target)` returns the affine transform for a centered uniform fit of two rectangles (`xMidYMid meet`).
+`G.fit(source, target)` returns the affine transform for a centered uniform fit of two rectangles (`xMidYMid meet`).
 Both rectangles must have positive dimensions. The `points` attribute of `polygon` and `polyline` accepts the points of
 a geometry shape, a flat list or a string. Sumi keeps coordinate pairs in their original order.
 
@@ -548,8 +549,8 @@ Direct SVG round trips and decompilation preserve `_:doc`. When `extract` detach
 the documentation of the removed ancestors and that element with newlines, outermost first. The root keeps its own text.
 When a Drawing embeds imported artwork, the text remains available for inspection and stays out of the composed SVG.
 
-Use `inspectScene(evaluate(xml)).bbox("#id")` to measure source geometry, including definitions in hidden editor layers.
-See the [Scene contract](protocol.md) for slanted measurements and coordinate units.
+Use `Scene(evaluate(xml)).bbox("#id")` to measure source geometry, including definitions in hidden editor layers. See
+the [Scene contract](protocol.md) for slanted measurements and coordinate units.
 
 The `derender` module unifies external Inkscape and Adobe Illustrator SVG ingestion with SVG-to-TSX conversion over the
 same `VNode` representation without `eval`. It exports `sanitize`, `evaluate`, `include`, `extract` and `decompile`. The

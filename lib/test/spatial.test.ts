@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, inspectScene } from "@roktas/sumi"
+import { Canvas, SVG, element, Scene } from "@roktas/sumi"
 
 test("Alignment compares extreme centers inclusively and spacing sorts without changing document order", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 40, height: 20 }),
       children: [
@@ -27,7 +27,7 @@ test("Alignment compares extreme centers inclusively and spacing sorts without c
 })
 
 test("Signed clearance measures the correct sheet edge in millimeters and keeps missing evidence distinct", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 10, height: 6, unit: "cm", margin: 1, bleed: 0.5 }),
       children: [
@@ -55,7 +55,7 @@ test("Signed clearance measures the correct sheet edge in millimeters and keeps 
 })
 
 test("Rotated rectangle bounds include the tips of miter joins", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 20, height: 20 }),
       children: ["miter", "bevel"].map((join) =>
@@ -83,7 +83,7 @@ test("Rotated rectangle bounds include the tips of miter joins", () => {
 })
 
 test("Perpendicular ink gaps exclude the two half widths even when the boxes overlap", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 40, height: 40 }),
       children: [
@@ -125,7 +125,7 @@ test("Perpendicular ink gaps exclude the two half widths even when the boxes ove
 })
 
 test("Repeated placements keep occurrence keys and visit each pair once in document order", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 8, height: 4, unit: "cm" }),
       children: [
@@ -149,7 +149,7 @@ test("Repeated placements keep occurrence keys and visit each pair once in docum
 })
 
 test("Containment includes the boundary and checks the full segment across a concave region", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 20, height: 20 }),
       children: [
@@ -172,7 +172,7 @@ test("Containment includes the boundary and checks the full segment across a con
 })
 
 test("Shared edges distinguish adjacent rectangles from coincident interiors", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 32, height: 20 }),
       children: [
@@ -192,7 +192,7 @@ test("Shared edges distinguish adjacent rectangles from coincident interiors", (
 })
 
 test("Ink distance respects hollow strokes, butt caps, hidden paint and unknown geometry", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 24, height: 24 }),
       children: [
@@ -231,7 +231,7 @@ test("Ink distance respects hollow strokes, butt caps, hidden paint and unknown 
 })
 
 test("Curve distances use radial extrema, group members and visible stroke widths", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 50, height: 50 }),
       children: [
@@ -264,7 +264,7 @@ test("Curve distances use radial extrema, group members and visible stroke width
 })
 
 test("A spanning segment measures curve extrema, crossings and tangencies in its own frame", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 40, height: 40 }),
       children: [
@@ -308,7 +308,7 @@ test("A spanning segment measures curve extrema, crossings and tangencies in its
 })
 
 test("Finite segments distinguish curve crossings, endpoint contact and ellipse interiors", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 40, height: 40 }),
       children: [
@@ -351,7 +351,7 @@ test("Finite segments distinguish curve crossings, endpoint contact and ellipse 
 test("Rotating a tangent preserves contact and a nearby gap before SVG rounding", () => {
   for (const angle of [1, 37, 89, 128, 233, 357])
     for (const span of [1, 6]) {
-      const scene = inspectScene(
+      const scene = Scene(
         SVG({
           canvas: Canvas({ width: 200, height: 200 }),
           children: element("g", {
@@ -374,7 +374,7 @@ test("Rotating a tangent preserves contact and a nearby gap before SVG rounding"
 })
 
 test("Straight paths distinguish crossings, shared endpoints and separate subpaths", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 25, height: 25 }),
       children: [
@@ -398,7 +398,7 @@ test("Straight paths distinguish crossings, shared endpoints and separate subpat
 test("Compound polygons respect holes, nested winding and disconnected islands", () => {
   const outer = "M1 1H19V19H1Z",
     inner = "M5 5H15V15H5Z"
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 25, height: 25 }),
       children: [
@@ -434,7 +434,7 @@ function rect(x: number, y: number, width: number, height: number) {
 }
 
 test("A group covers targets across shared edges and overlaps but preserves gaps and holes", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas: Canvas({ width: 20, height: 20 }),
       children: [
@@ -471,7 +471,7 @@ test("A group covers targets across shared edges and overlaps but preserves gaps
 
 test("A large selection stops before expanding more than 200,000 pairs", () => {
   const dot = element("circle", { class: "dot", r: 1 })
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({ canvas: Canvas({ width: 10, height: 10 }), children: Array.from({ length: 633 }, () => dot) }),
   )
   assert.throws(() => scene.overlaps(".dot"), /pair limit/)

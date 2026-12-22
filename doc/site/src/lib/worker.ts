@@ -6,7 +6,7 @@ import { script } from "./script.js"
 const libraries = new Map<string, unknown>([
   ["@roktas/sumi", sumi],
   ["@roktas/sumi/jsx-runtime", jsx],
-  ["@roktas/sumi/geometry", sumi.Geo],
+  ["@roktas/sumi/geometry", sumi.G],
 ])
 
 // Keep Prelude names outside module scope so local declarations can shadow them.

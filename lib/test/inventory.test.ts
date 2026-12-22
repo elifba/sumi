@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, convertUnit, element, inspectScene, renderSVG, withStyles } from "@roktas/sumi"
+import { Canvas, SVG, convertUnit, element, Scene, renderSVG, withStyles } from "@roktas/sumi"
 
 const canvas = Canvas({ width: 40, height: 30 })
 
@@ -23,7 +23,7 @@ test("Travel uses physical millimeters in all five units and counts only visible
         }),
       ],
     })
-    const scene = inspectScene(tree)
+    const scene = Scene(tree)
     const { plotter, laser, print } = scene.inventory()
     assert.equal(plotter.passes, 2)
     assert.equal(plotter.penLifts, 1)
@@ -47,7 +47,7 @@ test("Travel uses physical millimeters in all five units and counts only visible
 })
 
 test("A closing command contributes length, and repeated segments count in either direction", () => {
-  const { plotter, laser } = inspectScene(
+  const { plotter, laser } = Scene(
     SVG({
       canvas,
       children: element("path", {
@@ -66,14 +66,14 @@ test("Near closure uses unrounded endpoints and includes exactly 0.01 mm", () =>
     canvas,
     children: element("path", { stroke: "red", d: "M0 1 H1 H0.00999 M1 2 H4 H1.01 M0 3 H1 H0.01001" }),
   })
-  const { laser, print } = inspectScene(tree).inventory()
+  const { laser, print } = Scene(tree).inventory()
   assert.deepEqual(print.swatches, ["red"])
   assert.equal(laser.openCount, 3)
   assert.equal(laser.nearClosedCount, 2)
 })
 
 test("A fractional dash period ends in a gap without an extra pass or ink at the endpoint", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas,
       children: [
@@ -108,13 +108,13 @@ test("Dash measurements use the winning full-precision pattern even at zero SVG 
     [solid, 1],
   ] as const) {
     const tree = renderSVG(input, { precision: 0 })
-    assert.equal(inspectScene(tree).inventory().plotter.penDownMm, length)
+    assert.equal(Scene(tree).inventory().plotter.penDownMm, length)
     assert.match(tree.svg, /stroke-dasharray="0 2"/)
   }
 })
 
 test("A dashed circle follows the arc with the pen down and the chord with the pen up", () => {
-  const { plotter, laser, print } = inspectScene(
+  const { plotter, laser, print } = Scene(
     SVG({
       canvas,
       children: element("circle", {
@@ -137,7 +137,7 @@ test("A dashed circle follows the arc with the pen down and the chord with the p
 })
 
 test("A reflected quarter circle uses the ends of the painted sector for print clearance", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas,
       children: [
@@ -161,7 +161,7 @@ test("A reflected quarter circle uses the ends of the painted sector for print c
 })
 
 test("Dashes preserve arc length, transformed endpoints and phase across a following line", () => {
-  const { plotter, laser } = inspectScene(
+  const { plotter, laser } = Scene(
     SVG({
       canvas,
       children: element("path", {
@@ -182,7 +182,7 @@ test("Dashes preserve arc length, transformed endpoints and phase across a follo
 
 test("Bézier and elliptical dashes share a bounded error allowance with the cuts", () => {
   const style = { stroke: "blue", fill: "none", "stroke-dasharray": "0.6 0.6" }
-  const { plotter, laser } = inspectScene(
+  const { plotter, laser } = Scene(
     SVG({
       canvas,
       children: element("path", {
@@ -194,7 +194,7 @@ test("Bézier and elliptical dashes share a bounded error allowance with the cut
   assert.equal(plotter.passes, 2)
   assert.ok(typeof plotter.penDownMm === "number" && Math.abs(plotter.penDownMm - 1.2) < 0.001)
   assert.ok(typeof laser.cutLengthMm === "number" && Math.abs(laser.cutLengthMm - 2) < 0.001)
-  const oval = inspectScene(
+  const oval = Scene(
     SVG({
       canvas,
       children: element("ellipse", {
@@ -207,7 +207,7 @@ test("Bézier and elliptical dashes share a bounded error allowance with the cut
   ).inventory()
   assert.equal(oval.plotter.passes, 10)
   assert.ok(typeof oval.plotter.penDownMm === "number" && Math.abs(oval.plotter.penDownMm - 20) < 0.001)
-  const uncertain = inspectScene(
+  const uncertain = Scene(
     SVG({
       canvas,
       children: element("path", {
@@ -229,7 +229,7 @@ test("A clipped cubic preserves the hidden dash phase and its original direction
   const style = { stroke: "black", fill: "none", "clip-path": "url(#crop)", "stroke-dasharray": [0.6, 1] }
   const forward = element("path", { ...style, d: "M0 0C0 1 1 1 1 0" })
   const reverse = element("path", { ...style, d: "M1 0C1 1 0 1 0 0" })
-  const { plotter, laser } = inspectScene(SVG({ canvas, children: [crop, forward, reverse] })).inventory()
+  const { plotter, laser } = Scene(SVG({ canvas, children: [crop, forward, reverse] })).inventory()
   // The forward pass paints 0.6 mm. Only the last 0.4 mm of the reverse pass is visible.
   assert.equal(laser.openCount, 2)
   assert.equal(laser.duplicateSegments, 1)
@@ -237,7 +237,7 @@ test("A clipped cubic preserves the hidden dash phase and its original direction
   assert.equal(plotter.passes, 2)
   assert.ok(typeof plotter.penDownMm === "number" && Math.abs(plotter.penDownMm - 1) <= 0.001)
   const boundary = element("path", { ...style, d: "M1 0C1 1 0 1 0 0", "stroke-dasharray": [1, 10] })
-  const uncertain = inspectScene(SVG({ canvas, children: [crop, boundary] })).inventory()
+  const uncertain = Scene(SVG({ canvas, children: [crop, boundary] })).inventory()
   assert.equal(uncertain.plotter.passes, "incomplete")
   assert.ok(typeof uncertain.plotter.penDownMm === "number" && uncertain.plotter.penDownMm < 0.001)
   assert.equal(uncertain.laser.openCount, 1)
@@ -247,7 +247,7 @@ test("A strip through an ellipse preserves two arcs and omits an isolated tangen
   const crop = element("defs", {
     children: element("clipPath", { id: "crop", children: element("rect", { x: 7, width: 6, height: 20 }) }),
   })
-  const { plotter, laser } = inspectScene(
+  const { plotter, laser } = Scene(
     SVG({
       canvas,
       children: [
@@ -295,7 +295,7 @@ test("Plotting keeps the dash phase through corners, resets at moves and clips a
       }),
     ],
   })
-  const { plotter, laser } = inspectScene(tree).inventory()
+  const { plotter, laser } = Scene(tree).inventory()
   // The clipped runs are (1,1)-(2,1)-(2,2), (2,4)-(2,5), (1,8)-(3,8) and (5,8)-(8,8), before scaling.
   assert.deepEqual(plotter, { passes: 4, penLifts: 3, penDownMm: 16, penUpMm: 2 * (4 + Math.sqrt(10)) })
   assert.equal(laser.cutLengthMm, 26)
@@ -303,7 +303,7 @@ test("Plotting keeps the dash phase through corners, resets at moves and clips a
 })
 
 test("Nested crops intersect visible ink and cut paths in millimeters", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     SVG({
       canvas,
       children: [
@@ -342,7 +342,7 @@ test("Nested crops intersect visible ink and cut paths in millimeters", () => {
 test("A rectangular crop tests the centerline and the ink extent independently", () => {
   const crop = element("clipPath", { id: "crop", children: element("rect", { width: 20, height: 20 }) })
   const drawing = (x: number) =>
-    inspectScene(
+    Scene(
       SVG({
         canvas,
         children: [
@@ -388,7 +388,7 @@ test("A crop inside a ring keeps only the underlying fill", () => {
     children: element("clipPath", { id: "crop", children: element("rect", { x: 9, y: 9, width: 2, height: 2 }) }),
   })
   const paint = (fill: string) =>
-    inspectScene(
+    Scene(
       SVG({
         canvas,
         children: [
@@ -414,7 +414,7 @@ test("A crop splits circular runs at the boundary after placing dashes in traver
     children: element("clipPath", { id: "crop", children: element("rect", { width: 10, height: 20 }) }),
   })
   const style = { stroke: "black", fill: "none", "clip-path": "url(#crop)" }
-  const circle = inspectScene(
+  const circle = Scene(
     SVG({
       canvas,
       children: [crop, element("circle", { ...style, cx: 10, cy: 10, r: 4, "stroke-dasharray": [Math.PI, Math.PI] })],
@@ -427,7 +427,7 @@ test("A crop splits circular runs at the boundary after placing dashes in traver
   assert.ok(
     typeof circle.plotter.penUpMm === "number" && Math.abs(circle.plotter.penUpMm - 8 * Math.sin(Math.PI / 8)) < 1e-12,
   )
-  const arc = inspectScene(
+  const arc = Scene(
     SVG({
       canvas,
       children: [
@@ -449,7 +449,7 @@ test("A crop splits circular runs at the boundary after placing dashes in traver
 })
 
 test("A narrow strip exposes two separate circular arcs and a tangent exposes no length", () => {
-  const drawing = inspectScene(
+  const drawing = Scene(
     SVG({
       canvas,
       children: [
@@ -474,7 +474,7 @@ test("A narrow strip exposes two separate circular arcs and a tangent exposes no
 })
 
 test("Opposite traversals of a clipped arc count as duplicate cuts with no travel between them", () => {
-  const { plotter, laser } = inspectScene(
+  const { plotter, laser } = Scene(
     SVG({
       canvas,
       children: [
@@ -500,7 +500,7 @@ test("Luminance masks restrict plotter, laser and print without painting the mas
     ["black", 0],
     ["gray", "incomplete"],
   ] as const) {
-    const scene = inspectScene(
+    const scene = Scene(
       SVG({
         canvas,
         children: [
@@ -534,7 +534,7 @@ test("Mask layers add white paint and remove black paint in order", () => {
   const height = 20
   const layer = (x: number, width: number, fill: string) => element("rect", { x, width, height, fill })
   const cut = (x: number) =>
-    inspectScene(
+    Scene(
       SVG({
         canvas,
         children: [
@@ -565,8 +565,8 @@ test("A change of Profile updates print paint and ink without changing the solid
     canvas,
     children: element("rect", { class: "box", x: 2, y: 3, width: 8, height: 4, fill: "none", stroke: "blue" }),
   })
-  const before = inspectScene(drawing).inventory()
-  const after = inspectScene(withStyles(drawing, undefined, { ".box": { strokeWidth: 2, fill: "red" } })).inventory()
+  const before = Scene(drawing).inventory()
+  const after = Scene(withStyles(drawing, undefined, { ".box": { strokeWidth: 2, fill: "red" } })).inventory()
   assert.deepEqual(after.laser, before.laser)
   assert.equal(after.laser.closedCount, 1)
   assert.equal(after.laser.cutLengthMm, 24)
@@ -590,7 +590,7 @@ test("Curves use the path length budget and unresolved print bounds leave travel
       element("text", { children: "Label" }),
     ],
   })
-  const { laser, plotter, print } = inspectScene(doc).inventory()
+  const { laser, plotter, print } = Scene(doc).inventory()
   assert.ok(typeof laser.cutLengthMm === "number" && Math.abs(laser.cutLengthMm - 12 - 4 * Math.PI) <= 0.001)
   assert.equal(laser.duplicateSegments, 1)
   assert.equal(plotter.penDownMm, laser.cutLengthMm)
@@ -602,14 +602,14 @@ test("Curves use the path length budget and unresolved print bounds leave travel
 })
 
 test("A blank sheet has no ink, travel, cuts or lifts", () => {
-  const { print, plotter, laser } = inspectScene(SVG({ canvas })).inventory()
+  const { print, plotter, laser } = Scene(SVG({ canvas })).inventory()
   assert.deepEqual(print, { minMarginMm: null, minStrokeMm: null, inkBoundsMm: null, swatches: [] })
   assert.deepEqual(plotter, { penDownMm: 0, penUpMm: 0, passes: 0, penLifts: 0 })
   assert.deepEqual(laser, { cutLengthMm: 0, openCount: 0, closedCount: 0, nearClosedCount: 0, duplicateSegments: 0 })
 })
 
 test("Independent subpaths have butt caps and no connecting fill or join", () => {
-  const { plotter, print } = inspectScene(
+  const { plotter, print } = Scene(
     SVG({
       canvas,
       children: element("path", {
@@ -625,7 +625,7 @@ test("Independent subpaths have butt caps and no connecting fill or join", () =>
 })
 
 test("A curve beyond the length error budget keeps its known endpoints and counts", () => {
-  const { plotter, laser } = inspectScene(
+  const { plotter, laser } = Scene(
     SVG({
       canvas,
       children: element("path", {

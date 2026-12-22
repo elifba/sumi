@@ -11,7 +11,7 @@ import {
   anchors,
   element,
   exportSVG,
-  inspectScene,
+  Scene,
   place,
   solveHandle,
 } from "@roktas/sumi"
@@ -20,7 +20,7 @@ test("Root dimensions and independent viewBox preserve physical coordinates", ()
   const canvas = Canvas({ width: 100, height: 100, origin: "center" })
   assert.equal(exportSVG(SVG({ size: 100, origin: "center" })), exportSVG(SVG({ canvas })))
   assert.match(exportSVG(SVG({ paper: "a4", margin: 15, bleed: 3 })), /width="216mm"/)
-  const scene = inspectScene(SVG({ size: [24, 48], unit: "px", viewBox: "0 0 96 96", preserveAspectRatio: "none" }))
+  const scene = Scene(SVG({ size: [24, 48], unit: "px", viewBox: "0 0 96 96", preserveAspectRatio: "none" }))
   assert.deepEqual(scene.canvas.localToMm, [25.4 / 384, 0, 0, 25.4 / 192, 0, 0])
   assert.throws(() => SVG({ viewBox: [0, 0, 10, 0] }))
 })
@@ -123,7 +123,7 @@ test("Handles accept placed points and keep methods out of the Scene", () => {
     params: { x: 5 },
   })
   assert.equal(preview.params.x, 7)
-  const handle = inspectScene(drawing()).handles[0]
+  const handle = Scene(drawing()).handles[0]
   assert.ok(handle)
   assert.deepEqual(Reflect.ownKeys(handle.pos), ["x", "y"])
 })
@@ -135,7 +135,7 @@ test("A prolog belongs to the serialized document only", () => {
   const body = () => shape
   const sheet = SVG({ size: 2, params: {}, prolog: [declaration, note] }, body)
   assert.deepEqual(
-    inspectScene(sheet()).nodes.map((node) => node.tag),
+    Scene(sheet()).nodes.map((node) => node.tag),
     ["svg", "rect"],
   )
   assert.throws(() => SVG({ size: 2, prolog: [note, declaration] }, body), /prolog/)

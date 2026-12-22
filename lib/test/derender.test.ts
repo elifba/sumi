@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { renderSVG, withStyles, canvasOf, exportSVG, preRender, element, SVG, Canvas, inspectScene } from "@roktas/sumi"
+import { renderSVG, withStyles, canvasOf, exportSVG, preRender, element, SVG, Canvas, Scene } from "@roktas/sumi"
 import {
   Derender,
   SVG as Markup,
@@ -35,11 +35,11 @@ test("Imported SVG preserves private strings, mixed text, declarations and the e
   assert.match(svg, /_:width="21.010"\s+sodipodi:nodetypes="cc"/)
   assert.equal(roundtrip(svg), svg)
   assert.equal(canvasOf(preRender(evaluate('<svg width="180" height="90"/>')).original).unit, "px")
-  assert.equal(inspectScene(tree).select("#ENTR").length, 7)
+  assert.equal(Scene(tree).select("#ENTR").length, 7)
 })
 
 test("Definition bounds use local geometry, including curve extrema and transformed references", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 20 10">
     <defs>
       <path id="curve" d="M0 0 Q0 10 10 0" stroke="red" stroke-width="8"/>
@@ -65,7 +65,7 @@ test("Definition bounds use local geometry, including curve extrema and transfor
 })
 
 test("A definition size rounds projected extents in source units before placement", () => {
-  const scene = inspectScene(
+  const scene = Scene(
     evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 20 10">
     <defs>
       <rect id="unit" x="0.0004" width="1.2345" height="3.0002"/>
@@ -94,7 +94,7 @@ test("Extraction retains one shared shape, literal IDs and the target's own visi
   const selected = extract(evaluate(sample), "#ZIGZ")
   const tree = preRender(selected)
   assert.equal(tree.ids.get("ZIGS")?.children.length, 2)
-  assert.equal(inspectScene(tree).select("#ENTR").length, 4)
+  assert.equal(Scene(tree).select("#ENTR").length, 4)
   assert.equal(tree.ids.get("ENTR")?.css.fill, "red")
   assert.equal(tree.ids.get("ZIGZ")?.attrs.transform, "translate(0 1)")
   assert.doesNotMatch(exportSVG(selected), /display:none/)
@@ -208,7 +208,7 @@ test("Scene documentation separates a placement from its shared definition", () 
       }),
     ],
   })
-  const scene = inspectScene(drawing)
+  const scene = Scene(drawing)
   const before = scene.snapshot()
   const labels = (key?: string) => scene.doc(key).map(({ text }) => text)
   assert.deepEqual(labels(), ["Sheet", "Library", "Shared", "Round", "Copy", "Row", "Left", "Right"])
@@ -230,7 +230,7 @@ test("Derender keeps documentation inert, including the detached ancestors of de
     <g _:doc="Outer"><g _:doc="Inner"><use id="copy" href="#curve" _:doc="@define pwidth Part width"/></g></g>
   </svg>`
   const input = evaluate(xml)
-  const docs = inspectScene(input).doc("#copy")
+  const docs = Scene(input).doc("#copy")
   assert.deepEqual(
     docs.map(({ text }) => text),
     ["Sheet", "Outer", "Inner", "@define pwidth Part width", "Shapes", "Keep & reuse"],
@@ -239,7 +239,7 @@ test("Derender keeps documentation inert, including the detached ancestors of de
   const part = extract(input, "#copy")
   const source = exportSVG(part)
   assert.match(source, /_:doc="Outer&#10;Inner&#10;@define pwidth Part width"/)
-  const restored = inspectScene(evaluate(source)).doc("#copy")
+  const restored = Scene(evaluate(source)).doc("#copy")
   assert.deepEqual(
     restored.flatMap(({ text }) => text.split("\n")),
     docs.map(({ text }) => text),
@@ -251,7 +251,7 @@ test("Derender keeps documentation inert, including the detached ancestors of de
   assert.match(decompile(part), /_:doc=/)
   const nested = SVG({ size: 60, children: include(xml, { prefix: "new", target: "#copy" }) })
   assert.doesNotMatch(exportSVG(nested), /_:doc|Part width/)
-  assert.equal(inspectScene(nested).doc("#new-copy").at(-1)?.origin, "derendered")
+  assert.equal(Scene(nested).doc("#new-copy").at(-1)?.origin, "derendered")
 })
 
 test("Extract bounds the size of inherited documentation across dependencies", () => {
@@ -302,12 +302,12 @@ test("Selected motifs retain ancestors, shared dependencies and source evidence"
   const svg = exportSVG(group)
   assert.doesNotMatch(svg, /unused|sheet\.svg/)
   assert.equal(svg.match(/id="unit"/g)?.length, 1)
-  assert.equal(inspectScene(group).doc("#left")[0]?.resource, "sheet.svg")
+  assert.equal(Scene(group).doc("#left")[0]?.resource, "sheet.svg")
   assert.match(svg, /translate/)
   const authored = renderSVG(SVG({ size: 40, children: group.children }))
   assert.doesNotMatch(authored.svg, /Sheet/)
   const embedded = include(authored, { prefix: "Fig" })
-  const doc = inspectScene(embedded)
+  const doc = Scene(embedded)
     .doc("#Fig-left")
     .find((d) => d.text === "Sheet")
   assert.equal(doc?.resource, "sheet.svg")

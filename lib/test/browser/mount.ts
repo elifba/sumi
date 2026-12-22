@@ -1,4 +1,4 @@
-import { Comment, SVG, Style, XMLDecl, element, inspectScene } from "@roktas/sumi"
+import { Comment, SVG, Style, XMLDecl, element, Scene } from "@roktas/sumi"
 import { enrichWithDOM, mountVNode } from "@roktas/sumi/dom"
 import { evaluate } from "@roktas/sumi/derender"
 import { decodeScene } from "@roktas/sumi/wire"
@@ -31,7 +31,7 @@ export async function measurements() {
   const filtered = mount.root.querySelector<SVGTextElement>("#filtered")
   if (!filtered) throw new Error("Missing text.")
   filtered.style.filter = "blur(2px)"
-  const scene = inspectScene(mount.tree)
+  const scene = Scene(mount.tree)
   const before = scene.clearance("#label")
   const snapshot = await enrichWithDOM(scene, mount, { sourceSha256: "f".repeat(64), preview: exportPNG })
   target.style.display = "none"

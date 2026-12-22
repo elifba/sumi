@@ -13,7 +13,7 @@ import {
   createElement,
   def,
   element,
-  inspectScene,
+  Scene,
   exportSVG,
   preRender,
   hashes,
@@ -226,7 +226,7 @@ test("Definitions resolve at the call site and hoist once before typed styles", 
   assert.equal(svg.match(/id="pair_dot"/g)?.length, 1)
   assert.ok(svg.indexOf('id="pair"') < svg.indexOf('id="pair_dot"'))
   assert.ok(svg.indexOf("</defs>") < svg.indexOf("<style>"))
-  assert.equal(inspectScene(doc).select("#pair_dot").length, 2)
+  assert.equal(Scene(doc).select("#pair_dot").length, 2)
   for (const side of ["left", "right"]) {
     const tree = preRender(drawing(jsx("g", { id: side, children: [dot, jsx("use", { href: "#./dot" })] })))
     assert.equal(tree.ids.get(side + "_dot")?.tag, "circle")

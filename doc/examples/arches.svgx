@@ -1,7 +1,6 @@
-import { inspectScene } from "@roktas/sumi"
 import sample, { arch, slant } from "arch"
 
-const { width, height } = inspectScene(sample).size("#arch", {
+const { width, height } = Scene(sample).size("#arch", {
   slant,
   decimals: 3,
 })

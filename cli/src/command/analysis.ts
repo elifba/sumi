@@ -1,4 +1,4 @@
-import { isNumeric, inspectScene, parameters, type Scene } from "@roktas/sumi"
+import { isNumeric, Scene, parameters } from "@roktas/sumi"
 import { verify } from "@roktas/sumi/audit"
 import { detail, Failure } from "../error.js"
 import { numeric } from "../parse.js"
@@ -72,14 +72,14 @@ export function assessment(source: Prepared | undefined, scene: Scene) {
 export async function analyze(source: Prepared, query: string, signal?: AbortSignal) {
   const result = []
   const trials = samples(source, query)
-  const baseline = inspectScene(source.tree)
+  const baseline = Scene(source.tree)
   const { findings, uncertifiedChecks } = assessment(source, baseline)
   const failed = new Set(findings.filter((item) => item.status === "fail").map((item) => item.id))
   for (const { param, value } of trials) {
     signal?.throwIfAborted()
     const base = source.selection.params[param]
     const trial = base === value ? source : await source.revise({ params: { [param]: value } })
-    const scene = trial === source ? baseline : inspectScene(trial.tree)
+    const scene = trial === source ? baseline : Scene(trial.tree)
     const current = trial === source ? findings : assessment(trial, scene).findings
     const newFailures = current.filter((item) => item.status === "fail" && !failed.has(item.id))
     const unresolved = current.filter((item) => item.status === "needs-dom").map((item) => item.checkId)

@@ -14,7 +14,7 @@ import {
   type ElementNode,
   type VNode,
 } from "../core/vnode.js"
-import { inspectScene } from "../scene/measure.js"
+import { Scene } from "../scene/measure.js"
 import type { Box } from "../scene/bounds.js"
 
 type Extent = { size: number; origin: number }
@@ -69,7 +69,7 @@ function ruler(root: ElementNode, visit: (node: ElementNode) => ElementNode): Me
       viewBox: [0, 0, width, height],
       children: [element("defs", { children: external.map(visit) }), group],
     })
-    const scene = inspectScene(preRender(probe, { precision: 16 }), canvas)
+    const scene = Scene(preRender(probe, { precision: 16 }), canvas)
     const item = scene.nodes[0]
     if (item?.bboxKind.geometry !== "analytic" || !item.geometryBboxMm)
       throw new RangeError("Cannot measure the geometry. Supply a numeric size.")

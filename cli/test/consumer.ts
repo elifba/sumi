@@ -275,7 +275,11 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     const Layer = () => <g id="local" />;
     function dot(Grid: number) { return <circle cx={Grid} r={1}/>; }
     if ("Canvas" in globalThis) throw Error("Leaked binding.");
-    export default <SVG canvas={sheet}><Layer />{dot(Grid(sheet.inner, 2, 5).rows)}</SVG>;
+    const drawing = <SVG canvas={sheet}><Layer />{dot(Grid(sheet.inner, 2, 5).rows)}</SVG>;
+    const scene: Scene = Scene(drawing);
+    const origin: G.Point = G.apply(scene.canvas.localToMm, { x: 0, y: 0 });
+    if (origin.x !== 0 || origin.y !== 0) throw Error("Invalid canvas transform.");
+    export default drawing;
   `,
   )
   const scope = check(cli, "svgx", "scope.tsx")
@@ -453,12 +457,13 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     import label from "./implicit.js";
     const sheet: Canvas = Canvas(Paper.a6);
     const grid: Grid = Grid(sheet.inner, 2, 5);
-    const origin: Geo.Point = { x: 0, y: 0 }
-    const corner = Geo.apply(Geo.fit(grid.box, sheet.inner), origin)
+    const origin: G.Point = { x: 0, y: 0 }
+    const corner = G.apply(G.fit(grid.box, sheet.inner), origin)
     const sheetWithGuides = <SVG canvas={sheet}>
       <polyline points={[origin, corner]} />
       <Hatch box={grid.box} angle={55} step={6} />
     </SVG>
+    const scene: Scene = Scene(sheetWithGuides)
     // @ts-expect-error Missing height.
     Canvas({width: 10});
     // @ts-expect-error The canvas prop requires a Canvas.

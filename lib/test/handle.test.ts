@@ -8,7 +8,7 @@ import {
   element,
   exportSVG,
   hashes,
-  inspectScene,
+  Scene,
   matrix,
   param,
   preRender,
@@ -47,8 +47,8 @@ test("Handle positions and guides inherit scope and transforms without changing 
     b = box({ visible: false })
   assert.equal(exportSVG(a), exportSVG(b))
   assert.deepEqual(await hashes(preRender(a), sheet), await hashes(preRender(b), sheet))
-  const scene = inspectScene(a)
-  assert.deepEqual(scene.snapshot(), inspectScene(b).snapshot())
+  const scene = Scene(a)
+  assert.deepEqual(scene.snapshot(), Scene(b).snapshot())
   assert.deepEqual(scene.handles, [
     ...[0, 1].map((i) => ({
       id: "frame_inner_row-" + i + "_tip",

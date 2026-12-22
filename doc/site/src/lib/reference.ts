@@ -58,10 +58,11 @@ const groups: Record<keyof typeof summaries, Entry[]> = {
   ],
   "Measure and Place": [
     [
-      "Geo.rotate(30)",
-      "Use Geo for geometry calculations such as rotation, curve bounds and rectangle fitting.",
-      "arc",
+      'Scene(<SVG size={60}><circle id="dot" r={4} /></SVG>).size("#dot")',
+      "Measure a definition in source units. This circle is 8 units wide and 8 high.",
+      "logos",
     ],
+    ["G.rotate(30)", "Use G for geometry calculations such as rotation, curve bounds and rectangle fitting.", "arc"],
     ["Grid(box, 6, 5)", "Divide a box into grid lines. Make every fifth line a major line.", "squared"],
     ["Ruler(100, 1, 10)", "Mark a span at regular intervals with a major mark every ten steps.", "ruler"],
     [

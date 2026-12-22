@@ -8,7 +8,7 @@ import {
   element,
   exportSVG,
   hashes,
-  inspectScene,
+  Scene,
   preRender,
   revise,
   type Extension,
@@ -50,7 +50,7 @@ test("Dialects apply to one document and descriptive markup stays out of both ha
   )
   const attached = SVG({ canvas, extensions, children: layer })
   assert.equal(exportSVG(attached), result)
-  assert.equal(inspectScene(attached).select("#guides_bar").length, 1)
+  assert.equal(Scene(attached).select("#guides_bar").length, 1)
   assert.deepEqual(await hashes(preRender(attached), canvas), await hashes(preRender(plain), canvas))
   assert.match(exportSVG(plain), /<g id="guides">/)
   assert.throws(
@@ -96,7 +96,7 @@ test("Transforms cannot introduce broken references or duplicate IDs", () => {
       canvas,
       extensions: [{ name: "broken", transform: ({ root }) => revise(root.original, { children }) }],
     })
-    for (const action of [() => exportSVG(doc), () => inspectScene(doc)]) assert.throws(action, /Duplicate|Unresolved/)
+    for (const action of [() => exportSVG(doc), () => Scene(doc)]) assert.throws(action, /Duplicate|Unresolved/)
   }
 })
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, drawing, element, inspectScene, parameters, recoverSpacing, solveHandle } from "@roktas/sumi"
+import { Canvas, SVG, drawing, element, Scene, parameters, recoverSpacing, solveHandle } from "@roktas/sumi"
 import { evaluate } from "@roktas/sumi/derender"
 import { verify } from "@roktas/sumi/audit"
 
@@ -11,7 +11,7 @@ function lines(centers: number[]) {
 
 test("An SVG row supports two distinct spacing rules and an interactive span change", () => {
   const marks = positions.toReversed().map((x) => `<line class="mark" x1="${2 * x}" x2="${2 * x}" y2="40"/>`)
-  const scene = inspectScene(evaluate(`<svg width="100mm" height="20mm" viewBox="0 0 200 40">${marks.join("")}</svg>`))
+  const scene = Scene(evaluate(`<svg width="100mm" height="20mm" viewBox="0 0 200 40">${marks.join("")}</svg>`))
   const recovered = recoverSpacing({ scene, selector: ".mark" }, "x")
   assert.equal(recovered.pitchMm, 20)
   assert.deepEqual(
@@ -42,7 +42,7 @@ test("An SVG row supports two distinct spacing rules and an interactive span cha
   assert.equal(next.status, "ok")
   assert.deepEqual(fixed.centers(next.params), [10, 40, 70, 100, 130])
   for (const values of [params, next.params]) {
-    const input = { scene: inspectScene(sheet(values)), params: values, style: {} }
+    const input = { scene: Scene(sheet(values)), params: values, style: {} }
     assert.equal(verify(input, { checks: sheet.checks }).findings[0]?.status, "pass")
   }
   const pitch = recovered.fixedPitch(".guide")
@@ -54,13 +54,13 @@ test("An SVG row supports two distinct spacing rules and an interactive span cha
   })
   for (const span of [100, 140]) {
     const values = parameters(second.params, { span })
-    const output = inspectScene(second(values))
+    const output = Scene(second(values))
     const checks = second.checks
     assert.deepEqual(pitch.centers(values), span === 100 ? positions : [...positions, 110, 130])
     assert.equal(verify({ scene: output, params: values, style: {} }, { checks }).findings[0]?.status, "pass")
     if (span === 140)
       assert.equal(
-        verify({ scene: inspectScene(sheet({ span })), params: values, style: {} }, { checks }).findings[0]?.status,
+        verify({ scene: Scene(sheet({ span })), params: values, style: {} }, { checks }).findings[0]?.status,
         "fail",
       )
   }

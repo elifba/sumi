@@ -50,12 +50,15 @@ source. A Diff records both targets. Its spatial updates name side `A` or `B`. R
 
 ## Scene and SceneSnapshot
 
+In the Prelude and `@roktas/sumi`, `const scene = Scene(drawing)` uses the drawing's Canvas by default. Pass a second
+argument to specify the Canvas. The `@roktas/sumi/scene` entry point requires both arguments.
+
 Every rendered `Drawing` or ingested SVG yields a structured inspection graph across four explicit assurance stages
 without pixel reads on the headless path:
 
-1. **`analytic` / `needs-dom` (browserless):** `inspectScene(vnode)` computes analytical bounds in document millimeters
-   (`trim` top-left origin) with `bboxKind.geometry: "analytic"` for pure vector shapes. It builds physical `inventory`,
-   evaluates `<Handle />` descriptors (`id`, `pos`, `label`, `guide`), publishes `Scene.canvas` forward and inverse
+1. **`analytic` / `needs-dom` (browserless):** `Scene(vnode)` computes analytical bounds in document millimeters (`trim`
+   top-left origin) with `bboxKind.geometry: "analytic"` for pure vector shapes. It builds physical `inventory`,
+   evaluates `<Handle />` descriptors (`id`, `pos`, `label`, `guide`), publishes `scene.canvas` forward and inverse
    transforms, and runs spatial predicates. Distinguish missing font metrics that `dom` enrichment can resolve from
    unsupported effects (such as arbitrary filters) that remain `incomplete`. Mark only affected kinds `unknown`, and
    return `needs-dom` on dependent Checks.
@@ -82,12 +85,11 @@ is available. The result contains `schemaVersion: "sumi.scene/1"`, the serializa
 `nodes` in document order. Use `decodeScene(value)` from `@roktas/sumi/scene` or `@roktas/sumi/wire` to validate a
 parsed JSON value. Only the SVG root has `parent: null`. Each other `parent` refers to an earlier `stableKey`.
 
-Call `await enrichWithDOM(scene, mount, fingerprints?)` from `@roktas/sumi/dom` with the Scene from
-`inspectScene(mount.tree)`. The function returns a new snapshot and leaves the headless Scene unchanged. It rejects a
-different source tree or precision and a mount that disconnects while fonts load. The local SVG bounds of text and `use`
-placements map through `localToMm`. Browser zoom and the host's CSS transform do not enter that map. A rotated or skewed
-local box can exceed the transformed glyph bounds. The node and dependent groups record `conservative: true` in this
-case.
+Call `await enrichWithDOM(scene, mount, fingerprints?)` from `@roktas/sumi/dom` with the Scene from `Scene(mount.tree)`.
+The function returns a new snapshot and leaves the headless Scene unchanged. It rejects a different source tree or
+precision and a mount that disconnects while fonts load. The local SVG bounds of text and `use` placements map through
+`localToMm`. Browser zoom and the host's CSS transform do not enter that map. A rotated or skewed local box can exceed
+the transformed glyph bounds. The node and dependent groups record `conservative: true` in this case.
 
 To include a preview, add `preview: exportPNG` from `@roktas/sumi/export` to the third argument. The snapshot then
 carries `previewPNG` as base64 without a data URL prefix. The preview uses the Drawing and its render options. It
@@ -196,7 +198,7 @@ Checks default to `"ink"` basis.
 `"needs-dom"` if geometry is unknown. `clearance` returns one result per occurrence in document order. Each result is a
 signed distance in millimeters, `null` for a known empty bound, or `"needs-dom"` for an unknown bound.
 
-Use `Scene.bbox("#id", { slant: 35 })` to measure a definition in source user units. The result is a read-only
+Use `scene.bbox("#id", { slant: 35 })` to measure a definition in source user units. The result is a read-only
 `{ x, y, width, height }` rectangle. The query includes the element's transform, its children and referenced geometry.
 It excludes ancestor transforms, placement outside the definition, stroke thickness and clipping. The root viewport
 resolves percentages. The optional slant in degrees must be strictly between −90 and 90. The default is zero. The query
@@ -210,7 +212,7 @@ through 100 to round each extent once with the [numeric precision rule](drawing.
 leaves the cached bounds and the output precision unchanged. Apply spacing factors and placement scales to the result.
 See [Measure a definition](authoring.md#measure-a-definition) for examples with and without slant.
 
-`Scene.inventory()` converts all five `Canvas` units to physical millimeters and reports three profiles: plotter
+`scene.inventory()` converts all five `Canvas` units to physical millimeters and reports three profiles: plotter
 centerlines (`penDownMm`, `penUpMm`, `penLifts`, `passes`), laser cuts (`closedCount`, `openCount`, `cutLengthMm`,
 `duplicateSegments`, `nearClosedCount`), and print appearance (`minStrokeMm`, `minMarginMm`, `swatches`, `inkBoundsMm`).
 When `Profile` changes, `inventory()` refreshes even with an unchanged `geometryHash`.
@@ -239,7 +241,7 @@ lifts, and pen-up travel. Retain the pen-down length when it meets the tolerance
 To respect agent context windows, `inspect` supports three token-budgeted tiers: concise `brief` (~300 tokens default,
 reporting canvas boxes, revision, node and anchor counts, `bboxKind` summary, unresolved counts and Check counts),
 `anchors` (summarizing numbered keys), and `nodes` (expanding the queried subtree with full `stableKey`, `fillable`,
-`strokeWidthLocked`, optional `strokeWidthParam`, boxes, and `bboxKind`). `Scene.subtree(selector)` uses the occurrence
+`strokeWidthLocked`, optional `strokeWidthParam`, boxes, and `bboxKind`). `scene.subtree(selector)` uses the occurrence
 hierarchy, including placements. The [trace query](cli.md#inspect) follows the parent chain and reports a binding only
 when the author supplied it. `scene` exposes resolved `<Handle />` positions and guides for parametric renders while
 solver callbacks stay in `matrix`. The CLI and root facade route `inspect INPUT matrix` directly to `matrix` so static

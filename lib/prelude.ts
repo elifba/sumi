@@ -5,9 +5,9 @@ const declarations = [
   '/// <reference path="./assets.d.ts" />',
   'import * as Sumi from "@roktas/sumi"',
   "declare global {",
-  "  export import Geo = Sumi.Geo",
-  ...prelude.filter((name) => name !== "Geo").map((name) => `  const ${name}: typeof Sumi.${name}`),
-  ...["Canvas", "Grid", "Margin", "Paper"].map((name) => `  type ${name} = Sumi.${name}`),
+  "  export import G = Sumi.G",
+  ...prelude.filter((name) => name !== "G").map((name) => `  const ${name}: typeof Sumi.${name}`),
+  ...["Canvas", "Grid", "Margin", "Paper", "Scene"].map((name) => `  type ${name} = Sumi.${name}`),
   "}",
   "",
 ]

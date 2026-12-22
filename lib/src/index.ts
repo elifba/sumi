@@ -1,14 +1,13 @@
-import { hash, hashes } from "./scene/index.js"
+import { hash, hashes, Scene as measure } from "./scene/index.js"
 import type { Selection } from "./matrix/index.js"
 import { preRender, type Document, type PreRender } from "./core/index.js"
 import { canvasOf, type HostViewport } from "./component/index.js"
-import { inspectScene as measure, type Scene } from "./scene/index.js"
 import { Canvas, convertUnit, type FitOptions } from "./canvas/index.js"
 import { compose, type Affine } from "./geometry/index.js"
 
 export * from "./core/index.js"
 export * from "./geometry/index.js"
-export * as Geo from "./geometry/index.js"
+export * as G from "./geometry/index.js"
 export * from "./matrix/index.js"
 export * from "./canvas/index.js"
 export { Layer, Path, Repeat, Tile, Hatch, canvasOf, isDrawing, type HostViewport } from "./component/index.js"
@@ -53,7 +52,8 @@ export const prelude = Object.freeze([
   "list",
   "Canvas",
   "Grid",
-  "Geo",
+  "G",
+  "Scene",
   "Margin",
   "Paper",
   "Ruler",
@@ -84,7 +84,8 @@ export const prelude = Object.freeze([
   "rule",
 ] as const satisfies readonly (keyof typeof import("./index.js"))[])
 
-export function inspectScene(input: Document | PreRender, canvas?: Canvas): Scene {
+export type Scene = ReturnType<typeof measure>
+export function Scene(input: Document | PreRender, canvas?: Canvas): Scene {
   const tree = "root" in input ? input : preRender(input)
   return measure(tree, canvas ?? canvasOf(tree.original))
 }

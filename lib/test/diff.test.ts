@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, inspectScene, renderSVG, type Child } from "@roktas/sumi"
+import { Canvas, SVG, element, Scene, renderSVG, type Child } from "@roktas/sumi"
 import { diff, MissingBaseline, type Side } from "@roktas/sumi/audit"
 import { decodeDiff, type Provenance } from "@roktas/sumi/wire"
 
@@ -15,7 +15,7 @@ const provenance = {
   sumiVersion: "0.1.0",
 } satisfies Provenance
 function side(children: Child, sheet = canvas): Side {
-  const snapshot = inspectScene(SVG({ canvas: sheet, children })).snapshot()
+  const snapshot = Scene(SVG({ canvas: sheet, children })).snapshot()
   return { snapshot, provenance }
 }
 function line(dx = 0, dy = 0, stroke = "black") {
@@ -64,7 +64,7 @@ test("Path evidence compares topology, arc flags and control points before round
   const a = path("M0 0 C0.01 0 0.02 0 0.03 0")
   const b = path("M0 0 C0.01004 0 0.02 0 0.03 0")
   assert.equal(a.svg, b.svg)
-  const input = (tree: typeof a) => ({ snapshot: inspectScene(tree).snapshot(), provenance })
+  const input = (tree: typeof a) => ({ snapshot: Scene(tree).snapshot(), provenance })
   const options = { locks: ["#p"] }
   assert.equal(diff(input(a), input(b), options).verdict, "lock-violation")
   for (const [first, last] of [

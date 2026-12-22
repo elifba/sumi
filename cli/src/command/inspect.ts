@@ -1,5 +1,5 @@
 import { basename } from "node:path"
-import { hash, inspectScene, isMatrix, recoverSpacing, type Scene } from "@roktas/sumi"
+import { hash, Scene, isMatrix, recoverSpacing } from "@roktas/sumi"
 import { load, type Sources } from "../loader/resolve.js"
 import { decodeBaseline } from "../baseline.js"
 import { analyze, assessment } from "./analysis.js"
@@ -163,7 +163,7 @@ export async function inspect(options: Options, sumiVersion: string, selected?: 
     : await prepare(options, sumiVersion, selected)
   const { tree, provenance, files } = input
   const source = "selection" in input ? input : undefined
-  const scene = inspectScene(tree)
+  const scene = Scene(tree)
   if (query === "doc" || query.startsWith("doc(")) {
     try {
       const key = query === "doc" ? undefined : /^doc\((.+)\)$/.exec(query)?.[1]
