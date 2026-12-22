@@ -1,10 +1,17 @@
 const width = 150
 const height = 20
 
-const ruler = Ruler(width, 1, 10)
-const minors = ruler.minor.filter((x) => x % 5 !== 0)
-const halves = ruler.minor.filter((x) => x % 10 === 5)
-const majors = ruler.major.slice(1, -1)
+export function marks(span: number) {
+  const { minor, major } = Ruler(span, 1, 10)
+  return {
+    minors: minor.filter((x) => x % 5 !== 0),
+    halves: minor.filter((x) => x % 10 === 5),
+    majors: major,
+    labels: major.slice(1, -1),
+  }
+}
+
+const { minors, halves, labels } = marks(width)
 
 const ticks = (x: number, length: number) => (
   <>
@@ -19,7 +26,7 @@ const ticks = (x: number, length: number) => (
     <Layer id="minors">{minors.map((x) => ticks(x, 2))}</Layer>
     <Layer id="halves">{halves.map((x) => ticks(x, 4))}</Layer>
     <Layer id="majors" stroke-width={0.3}>
-      {majors.map((x) => ticks(x, 6))}
+      {labels.map((x) => ticks(x, 6))}
     </Layer>
     <Layer
       id="labels"
@@ -29,7 +36,7 @@ const ticks = (x: number, length: number) => (
       font-family="monospace"
       text-anchor="middle"
     >
-      {majors.map((x) => (
+      {labels.map((x) => (
         <text x={x} y={11.5}>
           {x / 10}
         </text>

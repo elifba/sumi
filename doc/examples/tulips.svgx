@@ -6,9 +6,7 @@ const half = side / 2
 const anchor = { x: 1.211941, y: 8.784891 }
 
 <SVG size={26} origin="center" unit="px" fill="purple">
-  <defs>
-    <path id="leaf" d={leaf} />
-  </defs>
+  {def(<path id="leaf" d={leaf} />)}
   <Repeat n={4}>
     {(i) => (
       <use

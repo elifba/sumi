@@ -1,16 +1,24 @@
-import { Logo } from "logo"
+import { inspectScene } from "@roktas/sumi"
+import logo, { Logo } from "logo"
 
-const opacities = [0.8, 0.86, 0.92, 0.97, 1]
+export const doc = "Logos on the same diagonal share an opacity."
 
-<SVG size={[260, 135]} unit="px">
+const gap = 5
+const pitch = inspectScene(logo).size("#curve").height + gap
+const cols = 4
+const rows = 2
+
+const diagonals = [0.8, 0.86, 0.92, 0.97, 1]
+
+<SVG size={[cols * pitch, rows * pitch + gap]} unit="px">
   <Tile
     def="logo"
-    nx={4}
-    ny={2}
-    x={5}
-    y={5}
-    d={65}
-    opacity={({ col, row }) => opacities[col + row - 2] ?? 1}
+    nx={cols}
+    ny={rows}
+    x={gap}
+    y={gap}
+    d={pitch}
+    opacity={({ col, row }) => diagonals[col - 1 + (row - 1)]}
   >
     <Logo weight={2} />
   </Tile>

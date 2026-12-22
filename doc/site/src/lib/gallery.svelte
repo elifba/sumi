@@ -29,13 +29,16 @@
     checkers: "Row and column numbers determine where the pieces go",
 
     logo: "Two copies of one curve form a reusable logo",
-    logos: "Import the logo and vary its opacity across a grid",
+    logos: "Measure the logo and vary its opacity by diagonal",
 
     ruler: "Separate major and minor marks into layers",
-    protractor: "Rotate ruler marks and keep the labels upright",
+    protractor: "Reuse the ruler marks and keep the labels upright",
 
     hatch: "Parallel lines stop at the edge of an ellipse",
     arc: "Length, endpoints and bounds of an elliptical arc",
+
+    arch: "Fit a pen stroke inside a slanted box",
+    arches: "Measure the arch and fill the space below the first row",
 
     squared: "Adjust grid dimensions and line spacing",
     copperplate: "Slanted guides restart at each row of the grid",

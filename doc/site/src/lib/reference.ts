@@ -32,10 +32,15 @@ const groups: Record<keyof typeof summaries, Entry[]> = {
       "Fill a horizontal row. Measure each dot and leave a gap between adjacent edges.",
       "dots",
     ],
+    [
+      'Tile.rows(106, [{ count: 1, dy: 26 }, { dy: 20 }], { fit: "complete" })',
+      "Reserve 26 units for one row. Fill the remaining 80 units with four complete rows. Each block gives its start y and row count ny.",
+      "arches",
+    ],
     ['<Tile.Y n={5} d={12} href="#row" />', "Place a column of copies with a vertical step of 12.", "copperplate"],
     [
       '<Tile nx={4} ny={2} d={65} href="#logo" />',
-      "Reuse one definition across a grid. Give d a pair for unequal steps.",
+      "Reuse one definition across a grid. Rows and columns start at 1. Give d a pair for unequal steps.",
       "logos",
     ],
     [
@@ -49,7 +54,7 @@ const groups: Record<keyof typeof summaries, Entry[]> = {
       "dots",
     ],
     ["<Repeat.Y n={4} d={10}>{i => <circle r={i + 1} />}</Repeat.Y>", "Move vertically between calls.", "copperplate"],
-    ['def(<circle id="dot" r={4} />)', "Register an element by ID for reuse in the drawing.", "logo"],
+    ['def(<path id="leaf" d="M0 10Q10 10 10 0Q0 0 0 10" />)', "Place a reusable shape in the root defs.", "clover"],
   ],
   "Measure and Place": [
     [
@@ -72,8 +77,8 @@ const groups: Record<keyof typeof summaries, Entry[]> = {
     ["Rotate(60, origin)", "Rotate by degrees about a point.", "snowflake"],
     ["Scale(2)", "Double both dimensions. Scale.X and Scale.Y change one dimension.", "logo"],
     ["Flip.X()", "Reverse the x coordinate. Flip.Y reverses the y coordinate.", "logo"],
-    ["Skew.X(15)", "Shear along the x axis by an angle in degrees. Use Skew.Y for the other axis.", "copperplate"],
-    ["Align(origin, box)", "Translate the first point or box center to the second.", "arc"],
+    ["Skew.X(-15)", "Lean the top of a shape 15 degrees to the right. Use Skew.Y for the other axis.", "arch"],
+    ["Align(origin, box)", "Translate the first point or box center to the second.", "weave"],
   ],
   "Define Parameters": [
     ["int(8, [0, 40])", "Accept whole numbers from 0 to 40. Start at 8.", "dots"],
@@ -124,7 +129,7 @@ const groups: Record<keyof typeof summaries, Entry[]> = {
 }
 export const reference = Object.entries(groups).flatMap(([task, items]) =>
   items.map(([usage, description, example]) => {
-    const name = usage.match(/^<?[a-zA-Z]+(?:\.[XY]\b)?/)![0].replace("<", "")
+    const name = usage.match(/^<?[a-zA-Z]+(?:\.(?:[XY]|rows)\b)?/)![0].replace("<", "")
     return { task, name, usage, description, example }
   }),
 )

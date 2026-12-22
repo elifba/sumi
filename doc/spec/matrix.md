@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-20
+updated: 2026-12-22
 ---
 
 # Matrix specification
@@ -142,7 +142,8 @@ keys by UTF-16 code unit and emit key/value pairs in that order. Use ECMAScript 
 and finite numbers. Keep array order. Apply the [SVG numeric rules](drawing.md#tsx-runtime-and-vnode-tree) before
 encoding. Store 64 lowercase hexadecimal characters. Only on-screen summaries can abbreviate these digests to the first
 eight characters. [Proof registration](drawing.md#proof-registration) uses both full digests to compute a separate
-lookup key.
+lookup key. Compute the digests before adding the marks or a separate sheet for the Proof. The original Canvas
+determines the geometry even when the caller selects a larger sheet with [`--paper`](cli.md#render).
 
 - Geometry contains the Canvas unit, positioned boxes, viewBox, and ordered placement tree. Include element kind,
   geometry attributes, transforms, significant text, font metrics inputs, and resolved reference geometry. Keep hidden

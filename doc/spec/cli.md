@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-17
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # CLI specification
@@ -139,8 +139,8 @@ region, when available.
 conflicting file suffix with exit code `2`. Ignore directory suffixes on `--matrix`. The default is `svg`.
 
 The `png` and `pdf` formats require `--output` (a directory when `--matrix` is set). The `png` encoder uses optional
-host `rsvg-convert` (`librsvg`). The `pdf` encoder uses the optional Rust/Wasm backend. If a requested encoder is
-absent, return exit code `6` with code `backend-unavailable`.
+host `rsvg-convert` (`librsvg`). The current CLI ships without the optional Rust/Wasm PDF encoder. If a requested
+encoder is absent, return exit code `6` with code `backend-unavailable`.
 
 `--precision N` sets decimal places for SVG serialization and canonical hashes (`0` through `100`, integer, default `4`
 for a new render).
@@ -168,6 +168,16 @@ Include the proof registration record for each completed Proof in stdout JSON, i
 Use `render INPUT --proof --paper=a3` to center an A4 Drawing at full scale on A3. Supply a Paper preset name. The
 original sheet, including its bleed, must leave at least 6 mm on all sides. This option requires `--proof`. MCP accepts
 the preset name in `paper`. Use `--set=paper=...` to change a Drawing parameter named `paper`.
+
+For example, print the [Copperplate guides](../examples/copperplate.svgx) in black and gray on A5.
+
+```sh
+sumi render doc/examples/copperplate.svgx --proof --profile=print --paper=a5 --output=proof.svg
+```
+
+The 90 × 60 mm Drawing stays at full scale. The top-left marker is 4 mm from each paper edge, or (−25, −71) mm from the
+original trim origin. Print at actual size. Changing only `--paper` keeps the same `M1` tag. When comparing tags, keep
+the same output directory because the source path in Provenance is relative to it.
 
 Use `--crop x,y,width,height[,zoom]` for a detail view. Specify the rectangle in document millimeters from the trim
 origin. Width, height, and zoom must be positive. Zoom defaults to 1. For example, `--crop=10,20,5,4,8` shows a 5 × 4 mm

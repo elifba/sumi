@@ -58,22 +58,22 @@
     <section>
       <h2>Parametric Drawings</h2>
       <p>
-        Change the spacing in <a href="/examples/dots/">Dots</a> or the pen angle in
+        Change the spacing in <a href="/examples/dots/">Dots</a> or the slant of the guides in
         <a href="/examples/copperplate/">Copperplate</a>. Run the drawing in your browser and download the SVG.
       </p>
     </section>
     <section>
       <h2>Reusable Components</h2>
       <p>
-        Define a <a href="/examples/logo/">logo</a> once. Import it in another SVGX file and
-        <a href="/examples/logos/">repeat it in a grid</a> with a different opacity at each position.
+        Define a <a href="/examples/logo/">logo</a> once. In <a href="/examples/logos/">Logos</a>, its height sets the
+        grid spacing. Copies on the same diagonal share an opacity.
       </p>
     </section>
     <section>
       <h2>Geometry and Layout</h2>
       <p>
-        Measure <a href="/examples/arc/">curves</a>, mark intervals on a <a href="/examples/ruler/">ruler</a> or
-        <a href="/examples/hatch/">hatch a shape</a> with parallel lines.
+        Measure a slanted <a href="/examples/arch/">arch</a> and <a href="/examples/arches/">repeat it in rows</a>.
+        Change the available height to see how many complete rows fit.
       </p>
     </section>
   </div>

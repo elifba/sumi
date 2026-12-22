@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Drawing specification
@@ -48,13 +48,9 @@ const canvas = Canvas({ width: pitch + 2 * margin, height: 2 * margin })
 
 export default (
   <SVG canvas={canvas}>
-    <defs>
-      <circle id="dot" cy={margin} r={2} />
-    </defs>
-    <g id="dots">
-      <use href="#dot" x={margin} />
-      <use href="#dot" x={margin + pitch} />
-    </g>
+    <Tile.X def="dot" n={2} x={margin} d={pitch}>
+      <circle cy={margin} r={2} />
+    </Tile.X>
   </SVG>
 )
 ```
@@ -506,7 +502,8 @@ Sumi separates document primitives, pure sheet builders, TSX drawing components,
   Use `d={[dx, dy]}` for separate steps and `d={step}` for equal steps. Use `Tile.X` or `Tile.Y` for a single axis. Keep
   each placement a direct child of the same parent when several tiles start at different positions. Number classes from
   one (`tile-row-1`, `tile-col-1`). A single position is both first and last. Let authors supply an ID per placement for
-  prepared controls. Without one, keep the placement anonymous.
+  prepared controls. Without one, keep the placement anonymous. Use [`Tile.rows`](authoring.md#fill-a-span) for blocks
+  with different vertical steps. Only the last block can omit `count`.
 - **`Extension` and `Dialect` (`core` contract, `extension` built-ins):** `core` defines the stateless `Extension` and
   `Dialect` interfaces and hook runner (staying pure W3C SVG with zero global registry), while `extension`
   (`lib/src/extension/`, exposed via `@roktas/sumi/extension`) provides the built-in `Dialect` implementations
@@ -638,11 +635,11 @@ The `core` module owns `exportSVG`. The `export` module consumes the same valida
   function. It receives the validated SVG string and pixel dimensions and must return PNG bytes as a `Uint8Array`. Sumi
   checks the PNG signature and dimensions. A missing encoder raises `BackendUnavailable` with code
   `backend-unavailable`.
-- **Offline static PDF (optional `@roktas/sumi/export` backend):** Rust/Wasm pipeline (`usvg` + `svg2pdf` + `lopdf`)
-  cached for offline PWA and identical CLI execution. It writes static vector PDF using `Canvas` `bleed` (`MediaBox`),
-  `trim` (`TrimBox`), and `inner` (`ArtBox`), plus root-only XMP metadata without invented dates. It also supports
-  placeholder stamping, A5-to-A4 imposition, and 1 to 2 embedded WOFF2 or TTF label fonts. Prepared editable PDF
-  production (such as `toji imprint`) stays outside Sumi core in consumer projects or dedicated adapters.
+- **Offline static PDF.** The current package ships without a PDF encoder. The optional Rust/Wasm design uses `usvg`,
+  `svg2pdf` and `lopdf` for offline browser and CLI use. Map `Canvas` `bleed` to `MediaBox`, `trim` to `TrimBox` and
+  `inner` to `ArtBox`. Keep XMP metadata at the root and omit invented dates. The design includes placeholder stamping,
+  A5-to-A4 imposition and one or two embedded WOFF2 or TTF label fonts. Consumer projects and adapters handle editable
+  PDF production with tools such as `toji imprint`.
 - **Proof output.** The caller selects the review Profile and prepares the [registration data](#proof-registration). It
   passes the resolved review tree, Scene Canvas, ink bounds, and formatted tag to `exportProof`. The optional fifth
   argument selects a separate `Paper`. The module checks clearances, adds the marks, validates the final document
@@ -670,7 +667,8 @@ With `--proof --paper NAME`, center the original trim on the selected Paper. Kee
 Clip to the original bleed box even if the Drawing permits overflow. This box bounds all ink, including text with
 unknown metrics. Require at least 6 mm of clear space on each side of the box. Place marks only along the new paper
 edges. Keep local coordinates and marker centers relative to the original trim. Map PDF coordinates to the new sheet.
-For example, an A4 Drawing on A3 has its top-left marker at (−39.5, −57.5) mm.
+For example, an A4 Drawing on A3 has its top-left marker at (−39.5, −57.5) mm. The [CLI example](cli.md#render) uses the
+same placement rules for a smaller Drawing on A5.
 
 Print ASCII `M1 <key>` in the strip using 8 pt text. For SVG, draw the glyphs as vector strokes and put the same text in
 the group's `<title>`. Include round caps and joins in the measured bounds. This keeps placement independent of host

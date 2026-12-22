@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-20
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Drawing authoring
@@ -12,6 +12,10 @@ variation and [CLI](cli.md#invocation-and-input-kinds) for running files.
 The [examples](../examples) use the Prelude. Run `svgx doc/examples/fan.svgx` to print SVG. Use
 `svgx doc/examples/copperplate.svgx --set slant=60 --style ink=navy --precision 6` to change the guide angle and frame
 color. Use six decimal places when comparing with the Onyx showcase.
+
+Open [Logos](../examples/logos.svgx) to measure a shape before repeating it. In [Arches](../examples/arches.svgx),
+change the available height to [fit complete rows](#fill-a-span). To print a Drawing with registration marks,
+[choose a separate Paper](cli.md#render) if the Drawing fills the sheet.
 
 ## Drawing documentation
 
@@ -189,6 +193,12 @@ Reuse an immutable subtree directly. With `const dot = <circle id="./disc" r={4}
 needed. Use a local function for differences between shapes. For example, Fan can pass `blade` to
 `opacities.map(blade)`.
 
+Use `def` to put a reusable element in the root `defs`. [Clover](../examples/clover.svgx) and
+[Tulips](../examples/tulips.svgx) each define one leaf. The four `use` elements rotate that leaf about the origin.
+
+For related scales, share the positions. [Ruler](../examples/ruler.svgx) exports `marks`.
+[Protractor](../examples/protractor.svgx) uses those positions as angles and keeps the labels upright.
+
 For independent lines with common attributes, give `Path` either one `line` or a list of `lines`. Copperplate can draw
 each set of guides in one call.
 
@@ -237,6 +247,32 @@ and `d`. Each iteration has a translated group so child transforms stay intact.
 Follow the [axis rule](../spec.md#naming-conventions). `Tile.X` advances horizontally and `Tile.Y` vertically. For a
 grid, `<Tile nx={10} ny={5} d={5} href="#dot" />` uses equal spacing. Use `d={[dx, dy]}` for separate steps.
 
+### Measure a definition
+
+[Logo](../examples/logo.svgx) exports the Drawing as its default and `Logo` as a named Component.
+[Logos](../examples/logos.svgx) measures the source curve and places copies with a different stroke width.
+
+```svgx
+import { inspectScene } from "@roktas/sumi"
+import logo, { Logo } from "logo"
+
+const pitch = inspectScene(logo).size("#curve").height + 5
+
+<SVG size={[4 * pitch, 2 * pitch + 5]} unit="px">
+  <Tile def="logo" nx={4} ny={2} x={5} y={5} d={pitch}>
+    <Logo weight={2} />
+  </Tile>
+</SVG>
+```
+
+The curve is 60 source units high. Its height excludes the stroke. The step is 65 units on both axes. The full example
+uses the one-based column and row to select an opacity for each diagonal.
+
+Use [`scene.size`](protocol.md#spatial-predicates-and-physical-inventory) for the extents. Use `scene.bbox` when you
+also need the position. [Arch](../examples/arch.svgx) leans 15 degrees from vertical.
+`scene.size("#arch", { slant: 15, decimals: 3 })` measures between parallel sides at that slant. The result is 12 units
+wide and 18 high. The height is the vertical distance between the horizontal edges.
+
 ### Fill a span
 
 Use `Tile.rows(height, blocks)` for consecutive blocks with different vertical steps. Supply a positive step `dy` and a
@@ -248,6 +284,17 @@ Use `Tile.rows(height, blocks, { fit: "complete" })` to count only complete step
 fits. A step that crosses that edge or starts there does not fit. For example,
 `Tile.rows(240, [{ dy: 18 }], { fit: "complete" })` gives 13 rows. Compare `ny` with each explicit `block.count` to find
 the first incomplete block.
+
+[Arches](../examples/arches.svgx) reserves one 26 mm step for the model. The remaining rows use a 20 mm step. At 106 mm,
+the second block starts at `y = 26` and contains four rows. Try both sides of the first boundary.
+
+```sh
+svgx doc/examples/arches.svgx --set span=45
+svgx doc/examples/arches.svgx --set span=46
+```
+
+At 45 mm only the model fits. At 46 mm the first practice row fits exactly. For a regular grid, use `grid.rows` and
+`grid.row.height` directly as in [Copperplate](../examples/copperplate.svgx).
 
 After rendering, `Tile.indices(parent, "row")` and `Tile.indices(parent, "col")` report unique one-based indices in
 placement order across direct Tile children of a PreRender occurrence. The indices stay in memory.

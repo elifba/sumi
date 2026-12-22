@@ -56,6 +56,27 @@ test("Browser examples match svgx", async () => {
   await page.close()
 })
 
+test("Tile.rows keeps the first row and fits only complete practice rows", async () => {
+  const page = await open()
+  await page.goto("/dsl/#Tile.rows")
+  const entry = page.getByRole("article", { name: "Tile.rows", exact: true })
+  await entry.getByRole("button", { name: "Arches example" }).click()
+  await entry.getByRole("tab", { name: "Parameters" }).click()
+  const span = entry.getByRole("spinbutton", { name: /Span/ })
+  for (const [height, rows] of [
+    [45, 0],
+    [46, 1],
+    [106, 4],
+  ] as const) {
+    await span.fill(String(height))
+    await run(page)
+    const result = await download(page)
+    assert.equal(result.match(/href="#arch"/g)?.length, 8 * (1 + rows))
+    assert.equal(result, svg("arches", "--set=span=" + height))
+  }
+  await page.close()
+})
+
 test("Find Tile.X, change a parameter and recover from invalid input", async () => {
   const page = await open()
   await page.goto("/")
@@ -270,7 +291,10 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
   await heading.click()
   const table = page.getByRole("table")
   const cards = await page.getByRole("article").evaluateAll((items) => items.map((item) => item.id))
-  assert.deepEqual(cards.map((name) => name + ".svgx").sort(), globSync("*.svgx", { cwd: "doc/examples" }).sort())
+  assert.deepEqual(
+    cards.map((name) => name + ".svgx").toSorted(),
+    globSync("*.svgx", { cwd: "doc/examples" }).toSorted(),
+  )
   const squared = await page.getByRole("article", { name: "Squared" }).boundingBox()
   const copperplate = await page.getByRole("article", { name: "Copperplate" }).boundingBox()
   assert(squared && copperplate && squared.y === copperplate.y && squared.x < copperplate.x)

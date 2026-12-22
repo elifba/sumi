@@ -1,9 +1,8 @@
+import { marks } from "ruler"
+
 const center = { x: 75, y: 75 }
 
-const degrees = Ruler(180, 1, 10)
-const minors = degrees.minor.filter((a) => a % 5 !== 0)
-const halves = degrees.minor.filter((a) => a % 10 === 5)
-const labels = degrees.major.slice(1, -1)
+const { minors, halves, majors, labels } = marks(180)
 
 const ticks = (angles: readonly number[], length: number) =>
   angles.map((angle) => (
@@ -16,7 +15,7 @@ const ticks = (angles: readonly number[], length: number) =>
     <path d="M5 75h140" />
     {ticks(minors, 2)}
     {ticks(halves, 4)}
-    {ticks(degrees.major, 6)}
+    {ticks(majors, 6)}
     <path d="M73 75h4" />
     <path d="M75 73v4" />
   </g>

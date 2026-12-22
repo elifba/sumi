@@ -1,0 +1,43 @@
+import { inspectScene } from "@roktas/sumi"
+import sample, { arch, slant } from "arch"
+
+const { width, height } = inspectScene(sample).size("#arch", {
+  slant,
+  decimals: 3,
+})
+const cols = 8
+const pitch = width + 3
+
+const blocks = [
+  { count: 1, dy: height + 8, fill: "purple" },
+  { dy: height + 2, fill: "thistle" },
+]
+
+SVG(
+  {
+    params: { span: mm(106, [26, 166]) },
+    size: ({ span }) => [cols * pitch + 4, span],
+    origin: [-6, -1],
+  },
+  ({ span }) => {
+    const rows = Tile.rows(span, blocks, { fit: "complete" })
+    return (
+      <>
+        {def(arch)}
+        {rows.map(({ block, y, ny }) => {
+          if (!ny) return null
+          return (
+            <Tile
+              href="#arch"
+              y={y}
+              nx={cols}
+              ny={ny}
+              d={[pitch, block.dy]}
+              fill={block.fill}
+            />
+          )
+        })}
+      </>
+    )
+  },
+)

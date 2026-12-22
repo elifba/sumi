@@ -58,6 +58,12 @@ imports such as `import { Logo } from "logo"`. The Parameters tab in the source 
 when the example defines them. Select Run to apply changes. Edited source runs with its own defaults. Reset restores the
 original source and values. The editor keeps changes in memory until the visitor resets the example or leaves the page.
 
+Keep sibling imports with the example when you run it outside the site. [Logos](../examples/logos.svgx) reads the height
+of the curve in [Logo](../examples/logo.svgx). [Arches](../examples/arches.svgx) uses the stroke and slant from
+[Arch](../examples/arch.svgx). In the DSL Catalog, open `Tile.rows` and change Span from 45 to 46 mm. The first practice
+row appears below the model. See [Drawing authoring](../spec/authoring.md#measure-a-definition) for the measurement and
+[the CLI](../spec/cli.md#render) for full-scale Proofs on separate paper.
+
 The branch geometry in [Snowflake](../examples/snowflake.svgx) comes from
 [SVG Tutorial](https://svg-tutorial.com/svg/use).
 

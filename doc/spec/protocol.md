@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # Protocol specification
@@ -208,6 +208,7 @@ Use `scene.size("#id", { slant: 35, decimals: 3 })` for the width and height in 
 slant and cache as `bbox`. By default, it returns both extents at full precision. Set `decimals` to an integer from 0
 through 100 to round each extent once with the [numeric precision rule](drawing.md#tsx-runtime-and-vnode-tree). This
 leaves the cached bounds and the output precision unchanged. Apply spacing factors and placement scales to the result.
+See [Measure a definition](authoring.md#measure-a-definition) for examples with and without slant.
 
 `Scene.inventory()` converts all five `Canvas` units to physical millimeters and reports three profiles: plotter
 centerlines (`penDownMm`, `penUpMm`, `penLifts`, `passes`), laser cuts (`closedCount`, `openCount`, `cutLengthMm`,

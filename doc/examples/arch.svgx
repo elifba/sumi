@@ -1,0 +1,22 @@
+export const slant = 15
+const lean = Skew.X(-slant)
+
+export const arch = (
+  <path
+    id="arch"
+    transform={lean}
+    d="M0 18V7C0 2 2 0 6 0S12 2 12 7V18L9 16V7C9 0 1 0 1 7V18Z"
+  />
+)
+
+<SVG size={[21, 22]} origin={[-7, -2]} fill="purple">
+  <rect
+    width={12}
+    height={18}
+    transform={lean}
+    fill="lavender"
+    stroke="slategray"
+    stroke-width={0.12}
+  />
+  {arch}
+</SVG>
