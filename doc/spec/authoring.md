@@ -239,14 +239,15 @@ grid, `<Tile nx={10} ny={5} d={5} href="#dot" />` uses equal spacing. Use `d={[d
 
 ### Fill a span
 
-Use `Tile.rows(height, blocks)` for consecutive blocks with different vertical steps. Each block supplies a positive
-`count` and `dy`. The result gives the original `block`, its start `y`, and the number `ny` of rows that start at or
-before the lower edge. Skip placement when `ny` is zero. Each block reserves its full requested height. Apply a clip to
-trim the shapes that cross the boundary.
+Use `Tile.rows(height, blocks)` for consecutive blocks with different vertical steps. Supply a positive step `dy` and a
+positive integer `count`. Omit `count` on the last block to fill the remaining span. The result gives the original
+`block`, its start `y`, and the number `ny` of rows that start at or before the lower edge. Skip placement when `ny` is
+zero. Each fixed block reserves its full requested height. Apply a clip to trim shapes at the boundary.
 
 Use `Tile.rows(height, blocks, { fit: "complete" })` to count only complete steps. A step that ends at the lower edge
-fits. A step that crosses that edge or starts there does not fit. Compare `ny` with `block.count` to find the first
-incomplete block.
+fits. A step that crosses that edge or starts there does not fit. For example,
+`Tile.rows(240, [{ dy: 18 }], { fit: "complete" })` gives 13 rows. Compare `ny` with each explicit `block.count` to find
+the first incomplete block.
 
 After rendering, `Tile.indices(parent, "row")` and `Tile.indices(parent, "col")` report unique one-based indices in
 placement order across direct Tile children of a PreRender occurrence. The indices stay in memory.

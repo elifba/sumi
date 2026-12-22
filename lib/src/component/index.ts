@@ -179,7 +179,7 @@ function indices(parent: Occurrence, axis: keyof Placement): readonly number[] {
   return Object.freeze([...values])
 }
 
-function placeRows<T extends { count: number; dy: number }>(
+function placeRows<T extends { count?: number; dy: number }>(
   height: number,
   blocks: readonly T[],
   { fit = "origin" }: { fit?: "origin" | "complete" } = {},
@@ -187,15 +187,18 @@ function placeRows<T extends { count: number; dy: number }>(
   if (!Number.isFinite(height) || height <= 0) throw new RangeError("Invalid row height limit.")
   if (fit !== "origin" && fit !== "complete") throw new TypeError("Invalid row fit.")
   let next = 0
-  return blocks.map((block) => {
+  return blocks.map((block, index) => {
     const { count, dy } = block
-    const y = next
-    next += count * dy
-    if (!Number.isSafeInteger(count) || count < 1 || !Number.isFinite(dy) || dy <= 0 || !Number.isFinite(next))
+    if (count === undefined && index !== blocks.length - 1) throw new RangeError("Only the last block can omit count.")
+    if (!Number.isFinite(dy) || dy <= 0 || (count !== undefined && (!Number.isSafeInteger(count) || count < 1)))
       throw new RangeError("Expected a positive row count and step.")
+    const y = next
     const tolerance = Math.min(dy / 2, Number.EPSILON * height * (fit === "complete" ? blocks.length + 1 : 1))
     const complete = Math.floor((height - y + tolerance) / dy)
-    const ny = Math.max(0, Math.min(count, fit === "complete" ? complete : complete + 1))
+    const capacity = Math.max(0, fit === "complete" ? complete : complete + 1)
+    const ny = count === undefined ? capacity : Math.min(count, capacity)
+    next += (count ?? ny) * dy
+    if (!Number.isSafeInteger(ny) || !Number.isFinite(next)) throw new RangeError("Row count or position out of range.")
     return { block, y, ny }
   })
 }

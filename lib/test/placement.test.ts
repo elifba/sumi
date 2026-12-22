@@ -226,6 +226,19 @@ test("Viewports, ancestor transforms and use offsets compose before measuring cu
   assert.equal(inspectScene(tree).select("#p")[0]?.geometryBboxMm?.x, 1.123456 - 6)
 })
 
+test("Tile fills the remaining span when the final block omits its count", () => {
+  const fit = { fit: "complete" } as const
+  const last = { dy: 60 }
+  const blocks = [{ count: 3, dy: 30 }, last]
+  assert.deepEqual(Tile.rows(150, blocks, fit)[1], { block: last, y: 90, ny: 1 })
+  assert.equal(Tile.rows(149, blocks, fit)[1]?.ny, 0)
+  assert.equal(Tile.rows(150, blocks)[1]?.ny, 2)
+  assert.equal(Tile.rows(240, [{ dy: 18 }], fit)[0]?.ny, 13)
+  assert.equal(Tile.rows(0.3, [{ dy: 0.1 }], fit)[0]?.ny, 3)
+  assert.throws(() => Tile.rows(150, [last, last]), /last block/)
+  assert.throws(() => Tile.rows(1, [{ dy: Number.MIN_VALUE }]), RangeError)
+})
+
 test("Tile reports direct occupied indices across runs and includes starts on the crop edge", () => {
   const blocks = [
     { count: 2, dy: 20 },
