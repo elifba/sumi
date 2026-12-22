@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Preview from "./preview.svelte"
+  import { originals, theme, type Pair } from "./theme"
   import Copy from "./copy.svelte"
   import Icon from "./icon.svelte"
   import Code from "./code.svelte"
@@ -10,12 +12,14 @@
   let { example, compact = false }: { example: Example; compact?: boolean } = $props()
   const id = $props.id()
   const original = untrack(() => example)
-  const url = "/examples/" + original.name + ".svg"
-  const configurable = original.params.length + original.style.length > 0
+  const initial = originals(original.name)
+  const modes = ["light", "dark"] as const
+  let colors = $state<Record<string, string>>({})
+  let scheme = $derived($theme ?? "light")
   let panel = $state("SVGX")
   let offset = $state("")
   let source = $state(original.source)
-  let preview = $state(url)
+  let preview = $state.raw<Pair>(initial)
   let status = $state("Original preview")
   let failure = $state("")
   let interactive = $state(false)
@@ -29,7 +33,8 @@
 
   function reset() {
     source = original.source
-    preview = url
+    preview = initial
+    colors = {}
     status = "Original preview"
     failure = ""
     changed = false
@@ -39,7 +44,6 @@
     if (busy) return
     const fields = new FormData(event.currentTarget)
     const params: Record<string, number> = {}
-    const style: Record<string, string> = {}
     const values: string[] = []
     failure = ""
     if (!edited) {
@@ -68,20 +72,14 @@
         params[name] = value
         values.push(name + " " + value)
       }
-      for (const { name } of original.style) {
-        style[name] = String(fields.get(name))
-        values.push(name + " " + style[name])
+      for (const [name, value] of Object.entries(colors)) {
+        values.push(name + " " + value)
       }
     }
     busy = true
     try {
       const { run } = await import("./run")
-      const svg = await run({ source, modules: original.modules, params, style })
-      const href = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)
-      const image = new Image()
-      image.src = href
-      await image.decode()
-      preview = href
+      preview = await run({ source, modules: original.modules, params, style: edited ? {} : { ...colors } })
       status = "Preview updated" + (values.length ? " · " + values.join(", ") : "")
       changed = false
     } catch (error) {
@@ -108,55 +106,50 @@
       <section aria-label="Drawing">
         <div class="bar">
           Preview
-          <a
-            class="icon"
-            href={preview}
-            download={original.name + ".svg"}
-            aria-label="Download SVG"
-            title="Download SVG"
-          >
-            <Icon name="download" />
-          </a>
+          {#each $theme ? [$theme] : modes as mode (mode)}
+            <a
+              class="icon"
+              class:light={!$theme && mode === "light"}
+              class:dark={!$theme && mode === "dark"}
+              href={preview[mode]}
+              download={original.name + ".svg"}
+              aria-label="Download SVG"
+              title="Download SVG"
+            >
+              <Icon name="download" />
+            </a>
+          {/each}
         </div>
-        <img class="preview" alt={title(original.name) + " preview"} src={preview} />
+        <div class="preview"><Preview alt={title(original.name) + " preview"} images={preview} /></div>
       </section>
       <section aria-label="Source">
         <div class="bar">
-          {#if configurable}
-            <div role="tablist" aria-label="Editor">
-              {#each ["SVGX", "Parameters"] as view, i (view)}
-                <button
-                  type="button"
-                  class="icon"
-                  role="tab"
-                  id={id + "-tab-" + view}
-                  aria-controls={id + "-panel-" + view}
-                  aria-label={view}
-                  title={view}
-                  aria-selected={panel === view}
-                  tabindex={panel === view ? 0 : -1}
-                  onclick={() => (panel = view)}
-                  onkeydown={(e) => move(e, i)}
-                >
-                  <Icon name={view === "SVGX" ? "source" : "parameters"} />
-                </button>
-              {/each}
-            </div>
-          {:else}
-            <label for={id}>SVGX</label>
-          {/if}
+          <div role="tablist" aria-label="Editor">
+            {#each ["SVGX", "Parameters"] as view, i (view)}
+              <button
+                type="button"
+                class="icon"
+                role="tab"
+                id={id + "-tab-" + view}
+                aria-controls={id + "-panel-" + view}
+                aria-label={view}
+                title={view}
+                aria-selected={panel === view}
+                tabindex={panel === view ? 0 : -1}
+                onclick={() => (panel = view)}
+                onkeydown={(e) => move(e, i)}
+              >
+                <Icon name={view === "SVGX" ? "source" : "parameters"} />
+              </button>
+            {/each}
+          </div>
           <div class="actions">
             <button type="submit" class="icon run" title="Run" aria-label="Run"><Icon name="run" /></button>
             <button type="reset" class="icon" title="Reset" aria-label="Reset"><Icon name="reset" /></button>
             {#if panel === "SVGX"}<Copy {source} />{/if}
           </div>
         </div>
-        <div
-          id={id + "-panel-SVGX"}
-          role={configurable ? "tabpanel" : undefined}
-          aria-labelledby={configurable ? id + "-tab-SVGX" : undefined}
-          hidden={panel !== "SVGX"}
-        >
+        <div id={id + "-panel-SVGX"} role="tabpanel" aria-labelledby={id + "-tab-SVGX"} hidden={panel !== "SVGX"}>
           <div class="editor">
             <div aria-hidden="true" class="mirror" style:transform={offset}>
               <Code tokens={highlight(source)} />
@@ -174,46 +167,52 @@
               autocapitalize="off"></textarea>
           </div>
         </div>
-        {#if configurable}
-          <div
-            id={id + "-panel-Parameters"}
-            role="tabpanel"
-            aria-labelledby={id + "-tab-Parameters"}
-            hidden={panel !== "Parameters"}
-          >
-            <div class="fields">
-              {#if edited}
-                <p>Edited code uses its own defaults. Reset to use the original parameters.</p>
-              {:else}
-                {#each original.params as field (field.name)}
-                  {@const name = field.name}
-                  <label>
-                    <span>
-                      {title(name.replace(/[A-Z]/g, (c) => " " + c.toLowerCase()))}
-                      {#if field.range}<small>
-                          {field.range.join("–")}
-                          {field.kind === "int" ? "" : field.kind}
-                        </small>{/if}
-                    </span>
-                    <input
-                      type="number"
-                      {name}
-                      defaultValue={field.default}
-                      min={field.range?.[0]}
-                      max={field.range?.[1]}
-                      step={field.kind === "int" ? 1 : "any"}
-                      required
-                    />
-                  </label>
-                {/each}
-                {#each original.style as field (field.name)}
-                  {@const name = field.name}
-                  <label>{title(name)}<input type="color" {name} defaultValue={String(field.default)} /></label>
-                {/each}
-              {/if}
-            </div>
+        <div
+          id={id + "-panel-Parameters"}
+          role="tabpanel"
+          aria-labelledby={id + "-tab-Parameters"}
+          hidden={panel !== "Parameters"}
+        >
+          <div class="fields">
+            {#if edited}
+              <p>Edited code uses its own defaults. Reset to use the original parameters.</p>
+            {:else}
+              {#each original.params as field (field.name)}
+                {@const name = field.name}
+                <label>
+                  <span>
+                    {title(name.replace(/[A-Z]/g, (c) => " " + c.toLowerCase()))}
+                    {#if field.range}<small>
+                        {field.range.join("–")}
+                        {field.kind === "int" ? "" : field.kind}
+                      </small>{/if}
+                  </span>
+                  <input
+                    type="number"
+                    {name}
+                    defaultValue={field.default}
+                    min={field.range?.[0]}
+                    max={field.range?.[1]}
+                    step={field.kind === "int" ? 1 : "any"}
+                    required
+                  />
+                </label>
+              {/each}
+              {#each original.style as field (field.name)}
+                {@const name = field.name}
+                <label>
+                  {title(name)}<input
+                    type="color"
+                    {name}
+                    defaultValue={String(field[scheme])}
+                    value={colors[name] ?? String(field[scheme])}
+                    oninput={(event) => (colors[name] = event.currentTarget.value)}
+                  />
+                </label>
+              {/each}
+            {/if}
           </div>
-        {/if}
+        </div>
         {#if failure}<p role="alert">{failure} The preview still shows the last valid drawing.</p>{/if}
       </section>
     </div>
@@ -300,6 +299,16 @@
     border: 0;
     border-radius: 0;
   }
+  @media (prefers-color-scheme: dark) {
+    a.light {
+      display: none;
+    }
+  }
+  @media (prefers-color-scheme: light) {
+    a.dark {
+      display: none;
+    }
+  }
   .compact .bar {
     min-block-size: 2.75rem;
     background: var(--soft);
@@ -332,9 +341,8 @@
     block-size: var(--height);
   }
   .preview {
-    object-fit: contain;
     padding: 7%;
-    background: white;
+    background: var(--surface);
   }
   .editor {
     position: relative;

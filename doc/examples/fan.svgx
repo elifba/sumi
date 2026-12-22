@@ -17,15 +17,23 @@ function blade(opacity: number, index: number) {
   )
 }
 
-<SVG
-  size={[160, 120]}
-  unit="px"
-  fill="purple"
-  stroke="white"
-  stroke-width={1.5}
->
-  <g transform={Translate(80, 96)}>
-    {opacities.map(blade)}
-    <circle r={4} fill="white" stroke="none" />
-  </g>
-</SVG>
+SVG(
+  {
+    size: [160, 120],
+    unit: "px",
+    params: {},
+    style: { ink: color("purple"), paper: color("white") },
+    profiles: { dark: { ink: "#e5c39c", paper: "#222222" } },
+  },
+  (_, s) => (
+    <g
+      fill={s.ink}
+      stroke={s.paper}
+      stroke-width={1.5}
+      transform={Translate(80, 96)}
+    >
+      {opacities.map(blade)}
+      <circle r={4} fill={s.paper} stroke="none" />
+    </g>
+  ),
+)

@@ -5,48 +5,77 @@ const count = 8
 const board = side * count
 const size = board + 2 * margin
 
-const cell = (col: number, row: number) => (
-  <rect
-    x={margin + col * side}
-    y={margin + row * side}
-    width={side}
-    height={side}
-    fill={(row + col) % 2 ? "#d4a76f" : "#6a3f2b"}
-    stroke="white"
-  />
-)
+SVG(
+  {
+    size,
+    unit: "px",
+    params: {},
+    style: {
+      light: color("#d4a76f"),
+      dark: color("#6a3f2b"),
+      frame: color("#d1bfa7"),
+      black: color("#333"),
+      white: color("#f5f5f5"),
+      line: color("white"),
+    },
+    profiles: {
+      dark: {
+        light: "#b88a55",
+        dark: "#69432a",
+        frame: "#705f4b",
+        black: "#161616",
+        white: "#e8e2dc",
+        line: "#d3a778",
+      },
+    },
+  },
+  (_, s) => {
+    const cell = (col: number, row: number) => (
+      <rect
+        x={margin + col * side}
+        y={margin + row * side}
+        width={side}
+        height={side}
+        fill={(row + col) % 2 ? s.light : s.dark}
+        stroke={s.line}
+      />
+    )
 
-function pieces(row: number) {
-  const offset = margin + side / 2
-  const first = row % 2 === 0 ? 1 : 0
-  return (
-    <Repeat n={count / 2}>
-      {(i) => (
-        <circle
-          cx={offset + (first + 2 * i) * side}
-          cy={offset + row * side}
-          r={40}
-          fill={row < 2 ? "#333" : "#f5f5f5"}
-          filter="drop-shadow(8px 8px 8px rgba(0, 0, 0, 0.5))"
+    function pieces(row: number) {
+      const offset = margin + side / 2
+      const first = row % 2 === 0 ? 1 : 0
+      return (
+        <Repeat n={count / 2}>
+          {(i) => (
+            <circle
+              cx={offset + (first + 2 * i) * side}
+              cy={offset + row * side}
+              r={40}
+              fill={row < 2 ? s.black : s.white}
+              filter="drop-shadow(8px 8px 8px rgba(0, 0, 0, 0.5))"
+            />
+          )}
+        </Repeat>
+      )
+    }
+
+    return (
+      <>
+        <rect width={size} height={size} fill={s.frame} stroke={s.dark} />
+        <rect
+          x={margin}
+          y={margin}
+          width={board}
+          height={board}
+          fill={s.dark}
+          stroke={s.dark}
+          stroke-width={35}
         />
-      )}
-    </Repeat>
-  )
-}
-
-<SVG size={size} unit="px">
-  <rect width={size} height={size} fill="#d1bfa7" stroke="#6a3f2b" />
-  <rect
-    x={margin}
-    y={margin}
-    width={board}
-    height={board}
-    fill="#6a3f2b"
-    stroke="#6a3f2b"
-    stroke-width={35}
-  />
-  <Repeat nx={count} ny={count}>
-    {cell}
-  </Repeat>
-  {[0, 1, 6, 7].map(pieces)}
-</SVG>
+        <Repeat nx={count} ny={count}>
+          {cell}
+        </Repeat>
+        {[0, 1, 6, 7].map(pieces)}
+      </>
+    )
+  },
+)

@@ -1,4 +1,4 @@
-import { params, rules, Squares } from "squared"
+import { params, Rules, Squares, style, dark } from "squared"
 
 export const doc = "Measure the Copperplate slant from the writing line."
 
@@ -8,15 +8,18 @@ SVG(
     params: { ...params, slant: deg(55, [45, 65]) },
     size: (p) => [p.cols * p.unit, p.rows * p.unit],
     "shape-rendering": "geometricPrecision",
-    style: { ink: color("blue"), guide: color("green") },
-    profiles: { print: { ink: "black", guide: "gray" } },
+    style: { ...style, guide: color("green") },
+    profiles: {
+      dark: { ...dark, guide: "#7bd88f" },
+      print: { ink: "black", guide: "gray" },
+    },
   },
   (p, s, { canvas, stroke }) => {
     const grid = Grid(canvas.inner, p.unit, p.step)
     return (
       <Layer id="Guides">
-        <Style rules={rules} />
-        <rect width="100%" height="100%" fill="white" />
+        <Rules {...s} />
+        <rect width="100%" height="100%" fill={s.paper} />
         <Layer id="Slants" doc="Restart the slanted guides at each row.">
           <Tile.Y def="slant-row" n={grid.rows} d={grid.row.height}>
             <Hatch

@@ -3,12 +3,14 @@
   import { title } from "./title"
   import Copy from "./copy.svelte"
   import Code from "./code.svelte"
+  import Preview from "./preview.svelte"
+  import { originals, theme } from "./theme"
   import { listing } from "./listing"
   let { name }: { name: string } = $props()
   const views = ["Preview", "SVGX", "SVG"]
   let mode = $state("Preview")
   let file = $derived("/examples/" + name)
-  let tokens = $derived(listing(name, mode === "SVG" ? "svg" : "svgx"))
+  let tokens = $derived(listing(name, mode === "SVG" ? ($theme ?? "light") : "svgx"))
   let source = $derived(tokens.map((token) => token.text).join(""))
 </script>
 
@@ -61,7 +63,7 @@
   </div>
   <div role="tabpanel" id={name + "-panel"} aria-labelledby={name + "-" + mode}>
     <a class="drawing" href={file + "/"} aria-label={"Edit " + title(name)} hidden={mode !== "Preview"}>
-      <img loading="lazy" src={file + ".svg"} alt="" />
+      <Preview images={originals(name)} />
     </a>
     {#if mode !== "Preview"}
       <div class="source">
@@ -152,7 +154,7 @@
     }
   }
   .drawing {
-    background: white;
+    background: var(--surface);
     padding: 11%;
   }
   @container (inline-size >= 37.5rem) {
@@ -163,12 +165,6 @@
     .drawing {
       padding: 3cqi;
     }
-  }
-  img {
-    display: block;
-    inline-size: 100%;
-    block-size: 100%;
-    object-fit: contain;
   }
   .source {
     position: relative;

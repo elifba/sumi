@@ -2,24 +2,49 @@ const cols = 9
 const rows = 4
 const side = 20
 
-const colors = ["#FF6961", "#77DD77", "#FFD700"] as const
+SVG(
+  {
+    size: [cols * side, rows * side],
+    unit: "px",
+    params: {},
+    style: {
+      red: color("#ff6961"),
+      green: color("#77dd77"),
+      gold: color("#ffd700"),
+      paper: color("white"),
+    },
+    profiles: {
+      dark: {
+        red: "#f27b72",
+        green: "#7fdc9c",
+        gold: "#f1c95b",
+        paper: "#222222",
+      },
+    },
+  },
+  (_, s) => {
+    const colors = [s.red, s.green, s.gold] as const
 
-function cell(col: number, row: number) {
-  const fill = colors[(col + row) % colors.length] ?? colors[0]
-  return (
-    <rect
-      x={col * side}
-      y={row * side}
-      width={side}
-      height={side}
-      rx={side / 10}
-      fill={fill}
-    />
-  )
-}
+    function cell(col: number, row: number) {
+      const fill = colors[(col + row) % colors.length] ?? colors[0]
+      return (
+        <rect
+          x={col * side}
+          y={row * side}
+          width={side}
+          height={side}
+          rx={side / 10}
+          fill={fill}
+        />
+      )
+    }
 
-<SVG size={[cols * side, rows * side]} unit="px" stroke="white">
-  <Repeat nx={cols} ny={rows}>
-    {cell}
-  </Repeat>
-</SVG>
+    return (
+      <g stroke={s.paper}>
+        <Repeat nx={cols} ny={rows}>
+          {cell}
+        </Repeat>
+      </g>
+    )
+  },
+)

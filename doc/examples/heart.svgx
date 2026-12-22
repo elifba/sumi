@@ -2,11 +2,23 @@ const heart =
   "M10 35 A20 20 0 0 1 50 35 A20 20 0 0 1 90 35 Q90 65 50 95 Q10 65 10 35 Z"
 const size = { width: 100, height: 100 }
 
-<SVG size={120} unit="px" origin={[-10, -10]}>
-  <mask id="heart" maskUnits="userSpaceOnUse" x={0} y={0} {...size}>
-    <rect {...size} fill="white" />
-    <path d={heart} fill="black" />
-  </mask>
-  <polygon points="-10,120 120,120 120,-10" fill="#e5c39c" />
-  <circle cx={50} cy={50} r={50} fill="purple" mask="url(#heart)" />
-</SVG>
+SVG(
+  {
+    size: 120,
+    unit: "px",
+    origin: [-10, -10],
+    params: {},
+    style: { ink: color("purple"), corner: color("#e5c39c") },
+    profiles: { dark: { ink: "#e5c39c", corner: "#800080" } },
+  },
+  (_, s) => (
+    <>
+      <mask id="heart" maskUnits="userSpaceOnUse" x={0} y={0} {...size}>
+        <rect {...size} fill="white" />
+        <path d={heart} fill="black" />
+      </mask>
+      <polygon points="-10,120 120,120 120,-10" fill={s.corner} />
+      <circle cx={50} cy={50} r={50} fill={s.ink} mask="url(#heart)" />
+    </>
+  ),
+)

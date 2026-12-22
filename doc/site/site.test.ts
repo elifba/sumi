@@ -48,16 +48,62 @@ test("Browser examples match svgx", async () => {
   const page = await open()
   for (const file of globSync("*.svgx", { cwd: "doc/examples" })) {
     const name = file.slice(0, -5)
+    await page.emulateMedia({ colorScheme: "light" })
     await page.goto("/examples/" + name + "/")
     await run(page)
     assert.match(await page.getByRole("status").innerText(), /Preview updated/, name)
     assert.equal(await download(page), svg(name), name)
+    const light = await page.locator("a[download]").getAttribute("href")
+    await page.emulateMedia({ colorScheme: "dark" })
+    await page.waitForFunction((previous) => {
+      const link = document.querySelector<HTMLAnchorElement>("a[download]")!
+      const image = document.querySelector<HTMLImageElement>("picture img")!
+      return link.href !== previous && image.complete && image.currentSrc === link.href
+    }, light)
+    assert.equal(await download(page), svg(name, "--profile=dark"), name)
   }
+  await page.close()
+})
+
+test("A saved theme selects the drawing and preserves explicit edits", async () => {
+  const page = await open()
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto("/examples/#dots")
+  const toggle = page.getByRole("button", { name: "Dark theme" })
+  const card = page.getByRole("article", { name: "Dots", exact: true })
+  await toggle.click()
+  await page.waitForFunction(() =>
+    document.querySelector<HTMLImageElement>("#dots img")?.currentSrc.endsWith("/dots.dark.svg"),
+  )
+  await card.getByRole("tab", { name: "SVG", exact: true }).click()
+  assert.equal(await card.locator("code").textContent(), svg("dots", "--profile=dark"))
+  await page.goto("/examples/dots/")
+  await page.getByRole("tab", { name: "Parameters" }).click()
+  const link = page.getByRole("link", { name: "Download SVG" })
+  const color = page.getByLabel("Ink", { exact: true })
+  assert.equal(await color.inputValue(), "#e5c39c")
+  assert.equal(await link.getAttribute("href"), "/examples/dots.dark.svg")
+  await color.fill("#de1234")
+  await page.getByRole("spinbutton", { name: /Gap/ }).fill("12")
+  await run(page)
+  const edited = svg("dots", "--set=gap=12", "--style=ink=#de1234")
+  assert.equal(await download(page), edited)
+  await toggle.click()
+  assert.equal(await color.inputValue(), "#de1234")
+  assert.equal(await download(page), edited)
+  await page.getByRole("button", { name: "Reset" }).click()
+  assert.equal(await color.inputValue(), "#800080")
+  assert.equal(await link.getAttribute("href"), "/examples/dots.svg")
+  await toggle.click()
+  assert.equal(await color.inputValue(), "#e5c39c")
+  await page.getByRole("button", { name: "Reset" }).click()
+  assert.equal(await color.inputValue(), "#e5c39c")
   await page.close()
 })
 
 test("Tile.rows keeps the first row and fits only complete practice rows", async () => {
   const page = await open()
+  await page.emulateMedia({ colorScheme: "dark" })
   await page.goto("/dsl/#Tile.rows")
   const entry = page.getByRole("article", { name: "Tile.rows", exact: true })
   await entry.getByRole("button", { name: "Arches example" }).click()
@@ -72,7 +118,7 @@ test("Tile.rows keeps the first row and fits only complete practice rows", async
     await run(page)
     const result = await download(page)
     assert.equal(result.match(/href="#arch"/g)?.length, 8 * (1 + rows))
-    assert.equal(result, svg("arches", "--set=span=" + height))
+    assert.equal(result, svg("arches", "--profile=dark", "--set=span=" + height))
   }
   await page.close()
 })
@@ -182,7 +228,7 @@ test("Run edited source in isolation and keep the last valid SVG on failure", as
   assert.equal(await download(page), expected)
   for (const code of [
     "<SVG",
-    'postMessage({svg:\'<svg xmlns="http://www.w3.org/2000/svg" onload="alert()"/>\'})',
+    'postMessage({light:\'<svg xmlns="http://www.w3.org/2000/svg"/>\', dark:\'<svg xmlns="http://www.w3.org/2000/svg" onload="alert()"/>\'})',
     "while (true) {}",
   ]) {
     await source.fill(code)
@@ -198,6 +244,7 @@ test("Run edited source in isolation and keep the last valid SVG on failure", as
 
 test("Without JavaScript the source and preview remain available", async () => {
   const page = await open(false)
+  await page.emulateMedia({ colorScheme: "dark" })
   await page.goto("/dsl/#Layer")
   await page.locator("#Layer").getByRole("link", { name: "Copperplate example" }).click()
   assert(await page.getByLabel("SVGX source").isDisabled())
@@ -205,7 +252,13 @@ test("Without JavaScript the source and preview remain available", async () => {
   assert(
     await page
       .getByRole("img", { name: "Copperplate preview" })
-      .evaluate((image: HTMLImageElement) => image.naturalWidth > 0),
+      .evaluate(
+        (image: HTMLImageElement) => image.naturalWidth > 0 && image.currentSrc.endsWith("copperplate.dark.svg"),
+      ),
+  )
+  assert.equal(
+    await page.getByRole("link", { name: "Download SVG" }).getAttribute("href"),
+    "/examples/copperplate.dark.svg",
   )
   await page.close()
 })

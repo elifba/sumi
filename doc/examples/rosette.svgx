@@ -2,8 +2,14 @@ const petal = (i: number) => (
   <ellipse rx={14} ry={54} transform={Rotate(i * 15)} />
 )
 
-<SVG size={120} origin="center" unit="px">
-  <g fill="none" stroke="purple" stroke-width={2}>
-    <Repeat n={12}>{petal}</Repeat>
-  </g>
-</SVG>
+const style = { ink: color("purple") }
+const profiles = { dark: { ink: "#e5c39c" } }
+
+SVG(
+  { size: 120, origin: "center", unit: "px", params: {}, style, profiles },
+  (_, s) => (
+    <g fill="none" stroke={s.ink} stroke-width={2}>
+      <Repeat n={12}>{petal}</Repeat>
+    </g>
+  ),
+)

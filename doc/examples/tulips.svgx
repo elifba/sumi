@@ -5,17 +5,29 @@ const side = 3.5
 const half = side / 2
 const anchor = { x: 1.211941, y: 8.784891 }
 
-<SVG size={26} origin="center" unit="px" fill="purple">
-  {def(<path id="leaf" d={leaf} />)}
-  <Repeat n={4}>
-    {(i) => (
-      <use
-        href="#leaf"
-        x={half - anchor.x}
-        y={-half - anchor.y}
-        transform={Rotate(i * 90)}
-      />
-    )}
-  </Repeat>
-  <rect x={-half} y={-half} width={side} height={side} />
-</SVG>
+SVG(
+  {
+    size: 26,
+    origin: "center",
+    unit: "px",
+    params: {},
+    style: { ink: color("purple") },
+    profiles: { dark: { ink: "#e5c39c" } },
+  },
+  (_, s) => (
+    <g fill={s.ink}>
+      {def(<path id="leaf" d={leaf} />)}
+      <Repeat n={4}>
+        {(i) => (
+          <use
+            href="#leaf"
+            x={half - anchor.x}
+            y={-half - anchor.y}
+            transform={Rotate(i * 90)}
+          />
+        )}
+      </Repeat>
+      <rect x={-half} y={-half} width={side} height={side} />
+    </g>
+  ),
+)

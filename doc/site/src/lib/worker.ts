@@ -36,9 +36,14 @@ self.addEventListener(
     let result
     try {
       const drawing = execute(data.source, data.modules).default
-      const document = sumi.isParametric(drawing) ? drawing(data.params, { style: data.style }) : drawing
-      if (!sumi.isDrawing(document)) throw new Error("End the example with an SVG drawing.")
-      result = { svg: sumi.exportSVG(document) }
+      function render(profile?: string) {
+        const document = sumi.isParametric(drawing) ? drawing(data.params, { style: data.style, profile }) : drawing
+        if (!sumi.isDrawing(document)) throw new Error("End the example with an SVG drawing.")
+        return sumi.exportSVG(document)
+      }
+      const light = render()
+      const dark = sumi.isParametric(drawing) && drawing.profiles.dark ? render("dark") : light
+      result = { light, dark }
     } catch (error) {
       result = { error: error instanceof Error ? error.message : String(error) }
     }

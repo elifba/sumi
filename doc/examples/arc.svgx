@@ -19,32 +19,47 @@ const path = ({ rx, ry, angle, large, sweep }: G.Arc) =>
   `M${from.x} ${from.y} A${rx} ${ry} ${angle} ` +
   `${Number(large)} ${Number(sweep)} ${to.x} ${to.y}`
 
-<SVG size={[150, 100]} shape-rendering="crispEdges">
-  <g fill="none" stroke="slategray" stroke-width={0.3} stroke-dasharray="2 2">
-    <path id="arc-remainder" d={path(remainder)} />
-    <rect {...G.curveBounds(from, to, route)} />
-  </g>
-  <path
-    id="arc-route"
-    d={path(route)}
-    fill="none"
-    stroke="purple"
-    stroke-width={1}
-  />
-  <g font-family="monospace" font-size={5} text-anchor="middle">
-    <text dy={7}>
-      <textPath href="#arc-route" startOffset="50%">
-        {G.curveLength(from, to, route)?.toFixed(1)}
-      </textPath>
-    </text>
-    <text dy={-4} fill="slategray">
-      <textPath href="#arc-remainder" startOffset="50%">
-        {G.curveLength(from, to, remainder)?.toFixed(1)}
-      </textPath>
-    </text>
-  </g>
-  {[from, to].map((p) => (
-    <circle cx={p.x} cy={p.y} r={1.5} fill="purple" />
-  ))}
-  <circle cx={center.x} cy={center.y} r={1} />
-</SVG>
+SVG(
+  {
+    size: [150, 100],
+    "shape-rendering": "crispEdges",
+    params: {},
+    style: {
+      ink: color("purple"),
+      guide: color("slategray"),
+      label: color("black"),
+    },
+    profiles: { dark: { ink: "#e5c39c", guide: "#9baac0", label: "#ededed" } },
+  },
+  (_, s) => (
+    <g fill={s.label}>
+      <g fill="none" stroke={s.guide} stroke-width={0.3} stroke-dasharray="2 2">
+        <path id="arc-remainder" d={path(remainder)} />
+        <rect {...G.curveBounds(from, to, route)} />
+      </g>
+      <path
+        id="arc-route"
+        d={path(route)}
+        fill="none"
+        stroke={s.ink}
+        stroke-width={1}
+      />
+      <g font-family="monospace" font-size={5} text-anchor="middle">
+        <text dy={7}>
+          <textPath href="#arc-route" startOffset="50%">
+            {G.curveLength(from, to, route)?.toFixed(1)}
+          </textPath>
+        </text>
+        <text dy={-4} fill={s.guide}>
+          <textPath href="#arc-remainder" startOffset="50%">
+            {G.curveLength(from, to, remainder)?.toFixed(1)}
+          </textPath>
+        </text>
+      </g>
+      {[from, to].map((p) => (
+        <circle cx={p.x} cy={p.y} r={1.5} fill={s.ink} />
+      ))}
+      <circle cx={center.x} cy={center.y} r={1} />
+    </g>
+  ),
+)

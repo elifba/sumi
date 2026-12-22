@@ -9,14 +9,29 @@ export const arch = (
   />
 )
 
-<SVG size={[21, 22]} origin={[-7, -2]} fill="purple">
-  <rect
-    width={12}
-    height={18}
-    transform={lean}
-    fill="lavender"
-    stroke="slategray"
-    stroke-width={0.12}
-  />
-  {arch}
-</SVG>
+SVG(
+  {
+    size: [21, 22],
+    origin: [-7, -2],
+    params: {},
+    style: {
+      ink: color("purple"),
+      tint: color("lavender"),
+      frame: color("slategray"),
+    },
+    profiles: { dark: { ink: "#e5c39c", tint: "#39322c", frame: "#a89784" } },
+  },
+  (_, s) => (
+    <g fill={s.ink}>
+      <rect
+        width={12}
+        height={18}
+        transform={lean}
+        fill={s.tint}
+        stroke={s.frame}
+        stroke-width={0.12}
+      />
+      {arch}
+    </g>
+  ),
+)

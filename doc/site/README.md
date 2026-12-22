@@ -52,12 +52,16 @@ place. Each entry keeps its edits when you collapse it. Without JavaScript, the 
 
 ## Edit and check examples
 
-Add a standalone SVGX file to [doc/examples](../examples). The build generates the gallery, source pages and initial
-SVGs from these files. Each example can use the Prelude, the Sumi root, math and geometry modules, and direct sibling
-SVGX imports such as `import { Logo } from "logo"`. The Parameters tab in the source card shows numeric inputs and
-colors when the example defines them. Select Run to apply changes. Edited source runs with its own defaults. Reset
-restores the original source and values. The editor keeps changes in memory until the visitor resets the example or
-leaves the page.
+Add a standalone SVGX file to [doc/examples](../examples). Use Style defaults for the light theme and a `dark` Profile
+for the dark theme. Keep mask colors that control visibility fixed. The build checks that the two profiles change the
+appearance and preserve the geometry. The preview, SVG tab and download use the selected theme. Without JavaScript, the
+preview and download follow the system setting.
+
+Each example can use the Prelude, the Sumi root, math and geometry modules, and direct sibling SVGX imports such as
+`import { Logo, palette } from "logo"`. The Parameters tab in the source card shows numeric inputs and colors. Select
+Run to apply changes. Explicit colors override both themes. Switching themes preserves edits. Edited source runs with
+its own defaults. Reset restores the original source and values. The editor keeps changes in memory until the visitor
+resets the example or leaves the page.
 
 Keep sibling imports with the example when you run it outside the site. [Logos](../examples/logos.svgx) reads the height
 of the curve in [Logo](../examples/logo.svgx). [Arches](../examples/arches.svgx) uses the stroke and slant from
@@ -69,14 +73,14 @@ The branch geometry in [Snowflake](../examples/snowflake.svgx) comes from
 [SVG Tutorial](https://svg-tutorial.com/svg/use).
 
 Run `npm run site:test` with Playwright Chromium installed. The build checks the DSL Catalog against the Prelude and
-type-checks each usage. Browser tests compare the downloads with `svgx`, check the parameter and source controls, and
-read an example with JavaScript disabled.
+type-checks each usage. Browser tests compare downloads in both themes with `svgx`, check the parameter and source
+controls, and read an example with JavaScript disabled.
 
 ## Browser execution
 
 Only Run loads the compiler. Sucrase transpiles the edited SVGX without type checking. Each run uses a temporary worker
 inside a sandboxed frame with an opaque origin. Its content security policy blocks network access. Execution stops after
-five seconds. The page checks the returned SVG before it offers the file for download. It displays the result as an
-image. Keep executable example code and returned markup out of the page DOM.
+five seconds. The page checks both SVGs before it offers either for download. It displays the result as an image. Keep
+executable example code and returned markup out of the page DOM.
 
 The site includes [EB Garamond](static/fonts/garamond.txt) under the SIL Open Font License.

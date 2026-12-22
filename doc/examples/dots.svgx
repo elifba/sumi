@@ -4,6 +4,7 @@ SVG(
     unit: "px",
     params: { gap: int(8, [0, 40]), radius: int(6, [2, 16]) },
     style: { ink: color("purple") },
+    profiles: { dark: { ink: "#e5c39c" } },
   },
   (p, s) => (
     <Tile.X span={240} size="auto" gap={p.gap} align="center" def="dot">

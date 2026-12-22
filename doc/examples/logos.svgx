@@ -1,24 +1,32 @@
-import logo, { Logo } from "logo"
+import logo, { Logo, palette } from "logo"
 
 export const doc = "Logos on the same diagonal share an opacity."
 
 const gap = 5
-const pitch = Scene(logo).size("#curve").height + gap
+const pitch = Scene(logo()).size("#curve").height + gap
 const cols = 4
 const rows = 2
 
 const diagonals = [0.8, 0.86, 0.92, 0.97, 1]
 
-<SVG size={[cols * pitch, rows * pitch + gap]} unit="px">
-  <Tile
-    def="logo"
-    nx={cols}
-    ny={rows}
-    x={gap}
-    y={gap}
-    d={pitch}
-    opacity={({ col, row }) => diagonals[col - 1 + (row - 1)]}
-  >
-    <Logo weight={2} />
-  </Tile>
-</SVG>
+SVG(
+  {
+    size: [cols * pitch, rows * pitch + gap],
+    unit: "px",
+    params: {},
+    ...palette,
+  },
+  (_, s) => (
+    <Tile
+      def="logo"
+      nx={cols}
+      ny={rows}
+      x={gap}
+      y={gap}
+      d={pitch}
+      opacity={({ col, row }) => diagonals[col - 1 + (row - 1)]}
+    >
+      <Logo weight={2} {...s} />
+    </Tile>
+  ),
+)

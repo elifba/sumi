@@ -4,7 +4,7 @@ import { reference } from "./site/src/lib/reference.ts"
 import { cwd, run } from "./site/setup.ts"
 import { cpSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { exportSVG, isParametric, prelude } from "@roktas/sumi"
+import { canvasOf, hashes, isParametric, prelude, renderSVG } from "@roktas/sumi"
 import manifest from "#manifest" with { type: "json" }
 
 for (const name of ["vite.config.js", "tsconfig.json", "src", "static"]) {
@@ -20,15 +20,12 @@ cpSync(resolve(engine, "cli/loader/script.js"), resolve(cwd, "src/lib/script.js"
 const { imports, separate } = await import(resolve(engine, "cli/loader/script.js"))
 const { specifier } = await import(resolve(engine, "cli/loader/resolve.js"))
 
-function fields(schema: Record<string, object>) {
-  return Object.entries(schema).map(([name, field]) => ({ name, ...field }))
-}
 const files = globSync("*.svgx", { cwd: "doc/examples" }).toSorted()
 const entries = []
 const { highlight, xml }: typeof import("./site/src/lib/highlight.ts") = await import(
   resolve(cwd, "src/lib/highlight.ts")
 )
-const listings: Record<string, { svgx: number[]; svg: number[] }> = {}
+const listings: Record<string, { svgx: number[]; light: number[]; dark: number[] }> = {}
 const tokens: Token[] = []
 const indices = new Map<string, number>()
 
@@ -48,15 +45,27 @@ for (const file of files) {
   const source = readFileSync("doc/examples/" + file, "utf8")
   assert.doesNotMatch(source, /\S\n(?:<SVG\b|SVG\()/, file + " needs a blank line before the Drawing.")
   const { default: example } = await import("./examples/" + file)
-  const drawing = isParametric(example)
-  const svg = exportSVG(drawing ? example() : example)
-  listings[name] = { svgx: encode(source), svg: encode(svg, xml) }
-  writeFileSync(resolve(cwd, "static/examples/" + name + ".svg"), svg)
+  assert(isParametric(example) && example.profiles.dark, file + " needs a dark Profile.")
+  const light = renderSVG(example())
+  const dark = renderSVG(example({}, { profile: "dark" }))
+  const a = await hashes(light, canvasOf(light.original))
+  const b = await hashes(dark, canvasOf(dark.original))
+  assert.equal(a.geometryHash, b.geometryHash, file)
+  assert.notEqual(a.styleHash, b.styleHash, file)
+  function saveDrawing(suffix: string, tree: typeof light) {
+    const { svg } = tree
+    writeFileSync(resolve(cwd, "static/examples/" + name + suffix + ".svg"), svg)
+    return encode(svg, xml)
+  }
+  listings[name] = { svgx: encode(source), light: saveDrawing("", light), dark: saveDrawing(".dark", dark) }
   entries.push({
     name,
     source,
-    params: fields(drawing ? example.params : {}),
-    style: fields(drawing ? example.style : {}),
+    params: Object.entries(example.params).map(([key, field]) => ({ name: key, ...field })),
+    style: Object.entries(example.style).map(([key, field]) => {
+      assert.equal(field.kind, "color")
+      return { name: key, light: field.default, dark: example.profiles.dark[key] ?? field.default }
+    }),
   })
 }
 const save = (name: string, data: unknown) =>

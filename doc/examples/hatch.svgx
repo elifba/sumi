@@ -2,14 +2,26 @@ const ellipse = { cx: 75, cy: 50, rx: 70, ry: 40 }
 const { cx, cy, rx, ry } = ellipse
 const region = { center: { x: cx, y: cy }, rx, ry }
 
-<SVG size={[150, 100]} unit="px" shape-rendering="crispEdges">
-  <ellipse {...ellipse} fill="#f8e6f8" />
-  <Hatch
-    region={region}
-    angle={35}
-    step={6}
-    stroke="purple"
-    stroke-width={0.5}
-  />
-  <ellipse {...ellipse} fill="none" stroke="blue" stroke-width={1.5} />
-</SVG>
+SVG(
+  {
+    size: [150, 100],
+    unit: "px",
+    "shape-rendering": "crispEdges",
+    params: {},
+    style: { ink: color("purple"), tint: color("#f8e6f8"), rim: color("blue") },
+    profiles: { dark: { ink: "#e5c39c", tint: "#2c251e", rim: "#60a5fa" } },
+  },
+  (_, s) => (
+    <>
+      <ellipse {...ellipse} fill={s.tint} />
+      <Hatch
+        region={region}
+        angle={35}
+        step={6}
+        stroke={s.ink}
+        stroke-width={0.5}
+      />
+      <ellipse {...ellipse} fill="none" stroke={s.rim} stroke-width={1.5} />
+    </>
+  ),
+)

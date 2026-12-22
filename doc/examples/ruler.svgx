@@ -20,27 +20,37 @@ const ticks = (x: number, length: number) => (
   </>
 )
 
-<SVG size={[170, 30]} margin={[5, 10]} shape-rendering="geometricPrecision">
-  <g id="ruler" stroke="black" stroke-width={0.15} fill="none">
-    <rect id="frame" width={width} height={height} />
-    <Layer id="minors">{minors.map((x) => ticks(x, 2))}</Layer>
-    <Layer id="halves">{halves.map((x) => ticks(x, 4))}</Layer>
-    <Layer id="majors" stroke-width={0.3}>
-      {labels.map((x) => ticks(x, 6))}
-    </Layer>
-    <Layer
-      id="labels"
-      stroke="none"
-      fill="black"
-      font-size="3pt"
-      font-family="monospace"
-      text-anchor="middle"
-    >
-      {labels.map((x) => (
-        <text x={x} y={11.5}>
-          {x / 10}
-        </text>
-      ))}
-    </Layer>
-  </g>
-</SVG>
+SVG(
+  {
+    size: [170, 30],
+    margin: [5, 10],
+    "shape-rendering": "geometricPrecision",
+    params: {},
+    style: { ink: color("black") },
+    profiles: { dark: { ink: "#ededed" } },
+  },
+  (_, s) => (
+    <g id="ruler" stroke={s.ink} stroke-width={0.15} fill="none">
+      <rect id="frame" width={width} height={height} />
+      <Layer id="minors">{minors.map((x) => ticks(x, 2))}</Layer>
+      <Layer id="halves">{halves.map((x) => ticks(x, 4))}</Layer>
+      <Layer id="majors" stroke-width={0.3}>
+        {labels.map((x) => ticks(x, 6))}
+      </Layer>
+      <Layer
+        id="labels"
+        stroke="none"
+        fill={s.ink}
+        font-size="3pt"
+        font-family="monospace"
+        text-anchor="middle"
+      >
+        {labels.map((x) => (
+          <text x={x} y={11.5}>
+            {x / 10}
+          </text>
+        ))}
+      </Layer>
+    </g>
+  ),
+)

@@ -168,8 +168,12 @@ With `preserveAspectRatio="none"` and a 24 × 48 px viewport, the same length sp
 
 Declare appearance fields in `style`. For example,
 `style: { ink: color("navy"), weight: mm(0.5), opacity: percent(75) }` gives the body typed, opaque references in `s`.
-Use `s.ink` for both `fill` and `stroke`. Accept CSS color names and hexadecimal colors with or without `#`. Reject
-unknown names. Equivalent colors produce the same `styleHash`.
+Use `s.ink` for `fill`, `stroke` or `stop-color`. Accept CSS color names and hexadecimal colors with or without `#`.
+Reject unknown names. Equivalent colors produce the same `styleHash`.
+
+Use `References<typeof style>` from `@roktas/sumi` to pass a set of Style references to a Component.
+[Orb](../examples/orb.svgx) uses a Profile to change the colors of a radial gradient. Run
+`svgx doc/examples/orb.svgx --profile dark` to see the result.
 
 Restrict references to compatible appearance properties, including those in `<Style>` rules. Keep editable Style values
 out of coordinate math and protect geometric strokes. Resolve references before attaching Canvas metadata. Changing only
@@ -269,21 +273,24 @@ grid, `<Tile nx={10} ny={5} d={5} href="#dot" />` uses equal spacing. Use `d={[d
 ### Measure a definition
 
 The Prelude supplies `Scene` and the geometry namespace `G`. You can use `Scene` as both a function and a type, as in
-`const scene: Scene = Scene(logo)`.
+`const scene: Scene = Scene(logo())`.
 
-[Logo](../examples/logo.svgx) exports the Drawing as its default and `Logo` as a named Component.
+[Logo](../examples/logo.svgx) exports a Parametric Drawing, the `Logo` Component and its palette.
 [Logos](../examples/logos.svgx) measures the source curve and places copies with a different stroke width.
 
 ```svgx
-import logo, { Logo } from "logo"
+import logo, { Logo, palette } from "logo"
 
-const pitch = Scene(logo).size("#curve").height + 5
+const pitch = Scene(logo()).size("#curve").height + 5
 
-<SVG size={[4 * pitch, 2 * pitch + 5]} unit="px">
-  <Tile def="logo" nx={4} ny={2} x={5} y={5} d={pitch}>
-    <Logo weight={2} />
-  </Tile>
-</SVG>
+SVG(
+  { size: [4 * pitch, 2 * pitch + 5], unit: "px", params: {}, ...palette },
+  (_, s) => (
+    <Tile def="logo" nx={4} ny={2} x={5} y={5} d={pitch}>
+      <Logo weight={2} {...s} />
+    </Tile>
+  ),
+)
 ```
 
 The curve is 60 source units high. Its height excludes the stroke. The step is 65 units on both axes. The full example
