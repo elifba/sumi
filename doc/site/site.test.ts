@@ -267,11 +267,15 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
   const panel = (await card.getByRole("tabpanel").boundingBox())!
   const button = (await copy.boundingBox())!
   assert(button.x + button.width > panel.x + panel.width - 16)
-  assert(button.y < panel.y + 16)
-  assert((await source.boundingBox())!.y < button.y + button.height)
+  const bottom = panel.y + panel.height - button.y - button.height
+  assert(bottom >= 0 && bottom < 16)
   await copy.click()
   await card.getByRole("button", { name: "Copied" }).waitFor()
   await page.setViewportSize({ width: 390, height: 840 })
+  const tabs = await card
+    .getByRole("tab")
+    .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().toJSON()))
+  assert(tabs.every((tab, i) => tab.width >= 48 && (!i || tab.left > tabs[i - 1].right)))
   assert(await card.locator("pre").evaluate((pre) => pre.scrollWidth > pre.clientWidth))
   const height = await card.getByRole("tabpanel").evaluate((element) => element.clientHeight)
   await card.getByRole("tab", { name: "Preview" }).click()

@@ -94,6 +94,10 @@
     flex-wrap: wrap;
     border-block-end: 1px solid var(--border);
   }
+  [role="tablist"] {
+    display: flex;
+    gap: 0.25rem;
+  }
   @media (scripting: none) {
     [role="tablist"] {
       display: none;
@@ -116,7 +120,7 @@
     display: inline-grid;
     place-items: center;
     padding: 0;
-    inline-size: clamp(44px, 5vi, 56px);
+    inline-size: clamp(48px, 5.5vi, 62px);
     block-size: 48px;
     border: 0;
     border-block-end: 2px solid transparent;
@@ -172,7 +176,7 @@
   }
   .source :global(.icon) {
     position: absolute;
-    inset-block-start: 0.25rem;
+    inset-block-end: 0.25rem;
     inset-inline-end: 0.25rem;
     background: var(--surface);
   }
