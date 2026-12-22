@@ -39,6 +39,7 @@ function paper({ width, height, unit = "mm", name = "custom" }: Size): Paper {
 
 export const Paper = Object.freeze(
   Object.assign(paper, {
+    a3: paper({ name: "a3", width: 297, height: 420 }),
     a4: paper({ name: "a4", width: 210, height: 297 }),
     a5: paper({ name: "a5", width: 148, height: 210 }),
     a6: paper({ name: "a6", width: 105, height: 148 }),

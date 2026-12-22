@@ -16,7 +16,8 @@
     "#bounds": "./.local/var/js/build/lib/scene/bounds.js",
     "#codec": "./.local/var/js/build/lib/core/codec.js",
     "#format": "./.local/var/js/build/lib/core/format.js",
-    "#manifest": "./package.json"
+    "#manifest": "./package.json",
+    "#placement": "./.local/var/js/build/lib/canvas/placement.js"
   },
   "exports": {
     ".": "./.local/var/js/build/lib/index.js",

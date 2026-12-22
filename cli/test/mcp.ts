@@ -81,9 +81,10 @@ export async function session(binary: string, cwd: string) {
       const trials = await call("inspect", { input: "cell.json", query }, ["cell.json", query])
       assert.ok(trials.result.length >= 3)
     }
-    const sheetProof = await call("render", { input: "cell.json", proof: true, profile: "filled" }, [
+    const sheetProof = await call("render", { input: "cell.json", proof: true, profile: "filled", paper: "a3" }, [
       "cell.json",
       "--proof",
+      "--paper=a3",
       "--profile=filled",
     ])
     assert.equal(sheetProof.proof.profile, "filled")

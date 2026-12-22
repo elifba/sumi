@@ -2,16 +2,8 @@ import { matches } from "./selector.js"
 import { documents, type ScopedDoc } from "./doc.js"
 import { convertUnit, type Canvas } from "../canvas/index.js"
 import { decimal, preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js"
-import {
-  clipBox,
-  coordinates,
-  local,
-  descend,
-  intersect,
-  viewport,
-  type SceneCanvas,
-  type Viewport,
-} from "./transform.js"
+import { coordinates, type SceneCanvas } from "../canvas/placement.js"
+import { clipBox, local, descend, intersect, viewport, type Viewport } from "./transform.js"
 import {
   apply,
   compose,

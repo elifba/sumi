@@ -27,7 +27,7 @@ no underscores, and no short single-letter aliases such as `-h`, `-v`, or `-o`.
 
 | Command                       | Accepted flags                                                                                                                                                         | Success on stdout                                                                                  |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `sumi render INPUT`           | `--format`, `--output`, `--overwrite`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--proof`, `--crop`, `--precision`, `--jsonl`                         | JSON with inline `svg` (when `--output` is absent) or `output`, `provenance`, and optional `proof` |
+| `sumi render INPUT`           | `--format`, `--output`, `--overwrite`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--proof`, `--paper`, `--crop`, `--precision`, `--jsonl`              | JSON with inline `svg` (when `--output` is absent) or `output`, `provenance`, and optional `proof` |
 | `sumi inspect INPUT [QUERY]`  | `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--precision`, `--output`, `--overwrite`, `--jsonl`                                                          | JSON for `brief` (default), section, selector, or predicate call                                   |
 | `sumi verify INPUT`           | `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--precision`, `--output`, `--overwrite`, `--jsonl` | JSON report with effective checks, `findings`, optional `relaxedFrom`, and optional `variant`      |
 | `sumi diff INPUT_A [INPUT_B]` | `--baseline`, `--sequence`, `--lock`, `--output`, `--overwrite`, `--jsonl`                                                                                             | JSON wrapping `SemanticDiff` (`sumi.diff/1`)                                                       |
@@ -164,6 +164,10 @@ cell. Continue to install complete Proofs for other cells on exit `3`.
 `--proof` prepares fiducials and the `M1 <key>` tag per [Proof registration](drawing.md#proof-registration). With
 `--proof`, `--profile` selects the review appearance only while the clean `Profile` and `Provenance` remain unchanged.
 Include the proof registration record for each completed Proof in stdout JSON, including when writing to `--output`.
+
+Use `render INPUT --proof --paper=a3` to center an A4 Drawing at full scale on A3. Supply a Paper preset name. The
+original sheet, including its bleed, must leave at least 6 mm on all sides. This option requires `--proof`. MCP accepts
+the preset name in `paper`. Use `--set=paper=...` to change a Drawing parameter named `paper`.
 
 Use `--crop x,y,width,height[,zoom]` for a detail view. Specify the rectangle in document millimeters from the trim
 origin. Width, height, and zoom must be positive. Zoom defaults to 1. For example, `--crop=10,20,5,4,8` shows a 5 × 4 mm
@@ -412,7 +416,7 @@ for a single `Drawing` input. Reject `--save` on `Matrix` or `Variant` inputs, a
 When you pass `--save` or `--output`, stdout stays empty on success and the file follows the no-clobber (`--overwrite`),
 source-protection, and atomic installation rules. The `png` and `pdf` formats require `--output` or `--save`.
 
-Reject `--matrix`, `--jsonl`, `--proof`, `--crop`, `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`,
+Reject `--matrix`, `--jsonl`, `--proof`, `--paper`, `--crop`, `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`,
 `--sequence`, `--target`, and `--keep` with exit code `2`.
 
 On validation, operational, or cancellation failures (exit codes `2`, `6`, or `130`), stdout stays empty so shell

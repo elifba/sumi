@@ -1,5 +1,5 @@
 import { convertUnit, type Canvas } from "../canvas/index.js"
-import { compose, fit, inverse, rotate, translate, type Affine, type Rect } from "../geometry/index.js"
+import { compose, fit, rotate, translate, type Affine, type Rect } from "../geometry/index.js"
 import type { Occurrence } from "../core/index.js"
 import { project, type Box } from "./bounds.js"
 import { appearance, type Appearance } from "./paint.js"
@@ -170,29 +170,6 @@ export function clipBox(clip: Occurrence, view: Viewport, box: Box | null, inher
     visible = result
   }
   return visible
-}
-
-export type SceneCanvas = Canvas &
-  Readonly<{
-    localToMm: Affine
-    mmToLocal: Affine
-    mmToPDF: Affine
-    pdfToMm: Affine
-  }>
-
-export function coordinates(canvas: Canvas, localToMm: Affine): SceneCanvas {
-  const { trim, bleed, unit, scale } = canvas
-  const points = convertUnit(1, "mm", "pt")
-  const left = convertUnit((trim.x - bleed.x) / scale, unit, "pt")
-  const bottom = convertUnit((bleed.y - trim.y + bleed.height) / scale, unit, "pt")
-  const mmToPDF: Affine = [points, 0, 0, -points, left, bottom]
-  return Object.freeze({
-    ...canvas,
-    localToMm: Object.freeze(localToMm),
-    mmToLocal: Object.freeze(inverse(localToMm)),
-    mmToPDF: Object.freeze(mmToPDF),
-    pdfToMm: Object.freeze(inverse(mmToPDF)),
-  })
 }
 
 export function trimSize({ trim, unit, scale = 1 }: Pick<Canvas, "trim" | "unit"> & { scale?: number }) {

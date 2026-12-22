@@ -1,10 +1,15 @@
-import { convertUnit, type Canvas } from "@roktas/sumi/canvas"
-import { decimal, element, renderSVG, revise, type PreRender } from "@roktas/sumi/core"
+import { nestSVG } from "#format"
+import { coordinates, type SceneCanvas } from "#placement"
+import { convertUnit, type Paper } from "@roktas/sumi/canvas"
+import { decimal, element, renderSVG, revise, type Document, type PreRender } from "@roktas/sumi/core"
 import { label } from "./tag.js"
 
 type Box = Readonly<{ x: number; y: number; w: number; h: number }>
-type Affine = readonly [number, number, number, number, number, number]
-type Placement = Readonly<Record<"localToMm" | "mmToLocal" | "mmToPDF" | "pdfToMm", Affine>>
+type Proof = Pick<SceneCanvas, "localToMm" | "mmToLocal" | "mmToPDF" | "pdfToMm"> & {
+  document: Document
+  svg: string
+  markers: { x: number; y: number }[]
+}
 
 function overlaps(a: Box, b: Box): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
@@ -14,13 +19,50 @@ function centered(x: number, y: number, w: number, h = w): Box {
   return { x: x - w / 2, y: y - h / 2, w, h }
 }
 
+function frame({ original, ids }: PreRender, source: SceneCanvas, stock: Paper) {
+  const { trim, bleed, unit, scale } = source
+  const dx = (convertUnit(stock.width, stock.unit, unit) - source.paper.width) / 2
+  const dy = (convertUnit(stock.height, stock.unit, unit) - source.paper.height) / 2
+  const left = trim.x - bleed.x
+  const top = trim.y - bleed.y
+  const clear = Math.min(
+    dx * scale - Math.max(left, bleed.width - trim.width - left),
+    dy * scale - Math.max(top, bleed.height - trim.height - top),
+  )
+  if (clear < source.toUnit(6, "mm"))
+    throw new RangeError("Insufficient clear space for Proof marks around the original sheet.")
+  const canvas = coordinates(source.with({ bleed: [dy, dx] }), source.localToMm)
+  const { x, y, width, height } = canvas.bleed
+  // Clip explicitly because the Drawing can set overflow to visible even on nested SVGs.
+  let id = "ProofBounds"
+  while (ids.has(id)) id += "X"
+  const clip = element("clipPath", { id, children: element("rect", bleed) })
+  const { metadata, namespaces, sheet } = nestSVG(original, bleed)
+  const outer = revise(original, {
+    attrs: {
+      ...namespaces,
+      width: stock.width + stock.unit,
+      height: stock.height + stock.unit,
+      viewBox: [x, y, width, height],
+    },
+    children: [
+      ...metadata,
+      element("defs", { children: clip }),
+      element("g", { "clip-path": "url(#" + id + ")", children: sheet }),
+    ],
+  })
+  return { original: outer, canvas }
+}
+
 export function exportProof(
   review: PreRender,
-  canvas: Canvas & Placement,
+  source: SceneCanvas,
   ink: readonly ((Box & { stableKey?: string }) | null)[],
   tag: string,
-) {
-  const { root, original, precision } = review
+  stock?: Paper,
+): Proof | null {
+  const { root, precision } = review
+  const { original, canvas } = stock ? frame(review, source, stock) : { original: review.original, canvas: source }
   const { trim, bleed, unit, localToMm, mmToLocal, mmToPDF, pdfToMm } = canvas
   const text = label(canvas, tag)
   const mm = (value: number) => convertUnit(value / canvas.scale, unit, "mm")
@@ -38,7 +80,7 @@ export function exportProof(
   )
     throw new TypeError("Proof marks require an opaque, untransformed SVG root without clipping.")
   let conflict = ""
-  for (const sheet of [paper, outer]) {
+  for (const sheet of stock ? [outer] : [paper, outer]) {
     const { x, y, w, h } = sheet
     if (w < text.width + 12 || h <= 12) continue
     const markers = [
@@ -60,13 +102,13 @@ export function exportProof(
       { x: x + w - 6, y, w: 6, h: 6 },
       { x, y: y + h - 6, w, h: 6 },
     ]
-    const hit = ink.find((box) => box && reserved.some((area) => overlaps(box, area)))
+    const hit = !stock && ink.find((box) => box && reserved.some((area) => overlaps(box, area)))
     if (hit) {
       const region = ["top left", "top right", "bottom strip"][reserved.findIndex((area) => overlaps(hit, area))]
       conflict = ` ${hit.stableKey ?? "Ink"} overlaps the ${region} of the ${sheet === outer ? "bleed" : "trim"}.`
       continue
     }
-    if (ink.includes(null)) return null
+    if (!stock && ink.includes(null)) return null
 
     function coordinate(value: number, printed = Number(decimal(value, precision))) {
       if (Math.abs(mm(printed - value)) > 0.01) throw new RangeError("Increase precision to place the Proof marks.")
@@ -87,6 +129,12 @@ export function exportProof(
         stroke: "none",
       })
     }
+    if (stock) {
+      for (const box of [source.bleed, bleed]) {
+        coordinate(box.x + box.width, coordinate(box.x) + coordinate(box.width))
+        coordinate(box.y + box.height, coordinate(box.y) + coordinate(box.height))
+      }
+    }
     coordinate(canvas.toUnit(0.8, "pt"))
     const group = element("g", {
       visibility: "visible",
@@ -102,6 +150,11 @@ export function exportProof(
     const marked = revise(original, { children: [...original.children, group] })
     const document = [...review.prolog, marked]
     const result = renderSVG(document, { precision })
+    if (stock) {
+      const clipped = result.root.children.at(-2)
+      if (clipped?.kind !== "element" || !clipped.attrs["clip-path"] || clipped.css["clip-path"] || clipped.transforms)
+        throw new TypeError("Drawing styles override the Proof clip.")
+    }
     const marks = result.root.children.at(-1)
     if (
       marks?.kind !== "element" ||

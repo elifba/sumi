@@ -1,5 +1,6 @@
 import { extname } from "node:path"
 import { parseArgs } from "node:util"
+import { Paper } from "@roktas/sumi/canvas"
 import { Failure, detail } from "./error.js"
 
 export type Options = {
@@ -11,6 +12,7 @@ export type Options = {
   params: Readonly<Record<string, string>>
   profile: string | undefined
   proof: boolean
+  paper?: Paper
   crop?: { x: number; y: number; width: number; height: number; zoom: number }
   format: "svg" | "png"
   query: string | undefined
@@ -56,6 +58,7 @@ export function parse(command: string, args: string[]): Options {
         checks: { type: "string", multiple: true },
         profile: { type: "string" },
         proof: { type: "boolean" },
+        paper: { type: "string" },
         crop: { type: "string" },
         target: { type: "string" },
         keep: { type: "string" },
@@ -89,6 +92,12 @@ export function parse(command: string, args: string[]): Options {
       crop = { x, y, width, height, zoom }
     }
     if (values.proof && command !== "render") invalid("Use --proof with render.")
+    let paper
+    if (values.paper !== undefined) {
+      if (!values.proof) invalid("Use --paper with render --proof.")
+      paper = Object.values(Paper).find((preset) => preset.name === values.paper)
+      if (!paper) invalid("Expected a Paper preset for --paper.")
+    }
     if (values.fix && (command !== "verify" || (values.matrix && values.output !== undefined)))
       invalid("Use --fix with verify. Omit --output for Matrix repairs.")
     if (values.fix && operand && /\.svg$/i.test(operand))
@@ -199,6 +208,7 @@ export function parse(command: string, args: string[]): Options {
     return {
       input,
       ...(crop && { crop }),
+      ...(paper && { paper }),
       format,
       checks: values.checks ?? [],
       ...(values.policy !== undefined && { policy: values.policy }),

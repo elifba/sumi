@@ -79,6 +79,9 @@ test("The host encoder writes reproducible PNGs for drawings, svgx and Matrix Pr
   const crop = run("render", "sheet.tsx", "--crop=60,20,5,4,8", "--output=detail.png")
   assert.equal(crop.status, 0, crop.stderr)
   assert.deepEqual(dimensions(file("detail.png")), [152, 121])
+  const proof = run("render", "sheet.tsx", "--proof", "--paper=a4", "--output=proof.png")
+  assert.equal(proof.status, 0, proof.stderr)
+  assert.deepEqual(dimensions(file("proof.png")), [794, 1123])
   write(
     "solid.tsx",
     `export default <SVG canvas={Canvas({width:40,height:32})}>

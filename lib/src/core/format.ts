@@ -1,6 +1,21 @@
 import type { RenderOptions } from "./extension.js"
 import { preRender, type Occurrence, type PreRender } from "./normalize.js"
-import type { Document } from "./vnode.js"
+import { revise, type Document, type ElementNode } from "./vnode.js"
+
+// Keep percentages relative to the original viewport and metadata on the outer root.
+export function nestSVG(original: ElementNode, viewport: ElementNode["attrs"]) {
+  const metadata = [],
+    children = []
+  for (const child of original.children) {
+    if (child.kind === "element" && child.tag === "metadata") metadata.push(child)
+    else children.push(child)
+  }
+  const sheet = revise(original, { attrs: { ...original.attrs, ...viewport }, children })
+  const namespaces = Object.fromEntries(
+    Object.entries(original.attrs).filter(([key]) => key === "xmlns" || key.startsWith("xmlns:")),
+  )
+  return { metadata, namespaces, sheet }
+}
 
 function escape(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\r", "&#13;")

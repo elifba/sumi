@@ -22,6 +22,7 @@ import {
   type Variant,
   decodeVariant,
 } from "@roktas/sumi"
+import { nestSVG } from "#format"
 import type { Patch } from "@roktas/sumi/audit"
 import { Failure, detail } from "../error.js"
 import { load, type Sources } from "../loader/resolve.js"
@@ -258,7 +259,7 @@ export async function prepare(
   return result
 }
 
-async function registration(clean: Prepared, override: string | undefined) {
+async function registration(clean: Prepared, { profile: override, paper }: Options) {
   const { provenance } = clean
   const review = override === undefined ? clean : await clean.revise({ profile: override })
   if (review.provenance.geometryHash !== provenance.geometryHash)
@@ -275,7 +276,7 @@ async function registration(clean: Prepared, override: string | undefined) {
   const { exportProof } = await import("@roktas/sumi/export")
   try {
     const scene = inspectScene(review.tree)
-    const visible = scene.select(scene.ink().map((mark) => mark.stableKey))
+    const visible = paper ? [] : scene.select(scene.ink().map((mark) => mark.stableKey))
     const unknown = visible.find((node) => node.bboxKind.ink === "unknown")
     const ink = visible.flatMap((node) =>
       node.bboxKind.ink === "unknown"
@@ -284,7 +285,7 @@ async function registration(clean: Prepared, override: string | undefined) {
           ? [{ ...node.inkBboxMm, stableKey: node.stableKey }]
           : [],
     )
-    const result = exportProof(review.tree, scene.canvas, ink, tag)
+    const result = exportProof(review.tree, scene.canvas, ink, tag, paper)
     if (!result) return { unknown: unknown?.stableKey }
     const { document, svg, ...placement } = result
     return { document, svg, proof: { profile, printedStyleHash, tag, ...placement } }
@@ -305,23 +306,10 @@ async function crop(
   const paper = (mm: number) => decimal(mm * zoom, precision) + "mm"
   if ([width, height].some((mm) => paper(mm) === "0mm" || decimal(drawingLength(mm), precision) === "0"))
     throw new RangeError("Increase precision to represent the crop.")
-  // Keep the original viewport for percentage lengths and nested SVG content.
-  const metadata = [],
-    children = []
-  for (const child of original.children) {
-    if (child.kind === "element" && child.tag === "metadata") metadata.push(child)
-    else children.push(child)
-  }
   const viewport = imported
     ? { x: "0", y: "0", width: original.attrs.width ?? "300", height: original.attrs.height ?? "150" }
     : bleed
-  const sheet = revise(original, {
-    attrs: { ...original.attrs, ...viewport },
-    children,
-  })
-  const namespaces = Object.fromEntries(
-    Object.entries(original.attrs).filter(([key]) => key === "xmlns" || key.startsWith("xmlns:")),
-  )
+  const { metadata, namespaces, sheet } = nestSVG(original, viewport)
   const frame = revise(original, {
     attrs: {
       ...namespaces,
@@ -342,7 +330,7 @@ export async function render(
 ): Promise<{ svg: string; payload: object; failure?: Failure }> {
   const clean = await prepare(options.proof ? { ...options, profile: undefined } : options, sumiVersion, selected)
   const { provenance, files } = clean
-  const result = options.proof ? await registration(clean, options.profile) : undefined
+  const result = options.proof ? await registration(clean, options) : undefined
   if (result && "unknown" in result)
     return {
       svg: "",

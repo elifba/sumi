@@ -3,7 +3,8 @@ import { apply, arcGeometry, type Point, type Affine, type Line, type Arc, type 
 import type { SceneNode } from "./measure.js"
 import type { Appearance } from "./paint.js"
 import { decodeScene, type Fingerprints, type SceneSnapshot, type SnapshotNode } from "./schema.js"
-import type { Viewport, SceneCanvas } from "./transform.js"
+import type { SceneCanvas } from "../canvas/placement.js"
+import type { Viewport } from "./transform.js"
 
 export type Placement = {
   record: SceneNode

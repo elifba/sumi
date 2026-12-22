@@ -56,7 +56,7 @@ const tools = [
   schema(
     "render",
     "Render a Drawing, saved Variant or Matrix.",
-    { ...selection, format: string, proof: toggle, crop: string },
+    { ...selection, format: string, proof: toggle, paper: string, crop: string },
     select,
   ),
   schema(

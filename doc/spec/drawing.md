@@ -388,9 +388,9 @@ facing spreads, and content sizing:
   before rotation. Rotate an explicit trim origin as `[−oy − height, ox]` about local zero. Recompute named origins.
   `portrait()` and `landscape()` leave squares and matching orientations unchanged. `.with(...)` returns a new value.
 - **`Paper` type and presets:** `Paper` acts as both TypeScript type and value with zero global mutable registry.
-  Authors use read-only presets (`Paper.a4`, `Paper.a5`, `Paper.a6`, `Paper.us`, `Paper.business`, `Paper.icon64`) or
-  create local sizes via `Paper({ width, height, unit, name })`. Pass a size to `Canvas(Paper.a4)` or add layout options
-  with `Canvas({ ...Paper.a4, margin: [5, 10] })`.
+  Authors use read-only presets (`Paper.a3`, `Paper.a4`, `Paper.a5`, `Paper.a6`, `Paper.us`, `Paper.business`,
+  `Paper.icon64`) or create local sizes via `Paper({ width, height, unit, name })`. Pass a size to `Canvas(Paper.a4)` or
+  add layout options with `Canvas({ ...Paper.a4, margin: [5, 10] })`.
 - **Positioned boxes (`inner`, `trim`, `bleed`):** `Canvas` exposes `inner`, `trim`, and `bleed` as positioned `Rect`
   values in active units. After conversion to PDF points, they supply the PDF `ArtBox` (`inner`), `TrimBox` (`trim`),
   and `MediaBox` (`bleed`). Use the bleed box for the viewport and default `viewBox`. An explicit
@@ -644,9 +644,9 @@ The `core` module owns `exportSVG`. The `export` module consumes the same valida
   placeholder stamping, A5-to-A4 imposition, and 1 to 2 embedded WOFF2 or TTF label fonts. Prepared editable PDF
   production (such as `toji imprint`) stays outside Sumi core in consumer projects or dedicated adapters.
 - **Proof output.** The caller selects the review Profile and prepares the [registration data](#proof-registration). It
-  passes the resolved review tree, Canvas, measured ink bounds, and formatted tag to `export`. The module checks
-  clearances, adds the marks, validates the final document through `PreRender`, and returns the marker centers and
-  placement transforms.
+  passes the resolved review tree, Scene Canvas, ink bounds, and formatted tag to `exportProof`. The optional fifth
+  argument selects a separate `Paper`. The module checks clearances, adds the marks, validates the final document
+  through `PreRender`, and returns the marker centers and placement transforms.
 
 ### Proof registration
 
@@ -655,9 +655,9 @@ For `render --proof`, first resolve the clean render with its own Profile and an
 Keep the clean Profile and Provenance unchanged. For example, printing an `outlined` Variant with
 `--proof --profile filled` keeps its `outlined` Style digest in Provenance.
 
-Reject a review appearance that changes the clean geometry. Before adding marks, use `scene` to measure the review ink
-bounds at full precision. Compute `printedStyleHash` from the review Style at the clean render's serialization
-precision. Exclude registration marks from all hashes.
+Reject a review appearance that changes the clean geometry. Compute `printedStyleHash` from the review Style at the
+clean render's serialization precision. Exclude the Proof paper and registration marks from all hashes. For marks on the
+original sheet, use `scene` to measure the review ink bounds at full precision.
 
 For each logical sheet, return the four marker centers in trim-relative millimeters in clockwise order from top left.
 Use 3 mm black squares. Only the top-left marker has a central 1 mm white square. Place centers 4 mm inward from each
@@ -665,6 +665,12 @@ adjacent trim edge. Reserve 6 mm corner squares and a 6 mm high strip between th
 trim positions conflict with ink, use the same layout relative to the outer bleed box. In that case all marks must fit
 outside trim. Reject overlaps, unknown clearances, and insufficient printable space. Never move or scale artwork to make
 room.
+
+With `--proof --paper NAME`, center the original trim on the selected Paper. Keep the original viewport at full scale.
+Clip to the original bleed box even if the Drawing permits overflow. This box bounds all ink, including text with
+unknown metrics. Require at least 6 mm of clear space on each side of the box. Place marks only along the new paper
+edges. Keep local coordinates and marker centers relative to the original trim. Map PDF coordinates to the new sheet.
+For example, an A4 Drawing on A3 has its top-left marker at (−39.5, −57.5) mm.
 
 Print ASCII `M1 <key>` in the strip using 8 pt text. For SVG, draw the glyphs as vector strokes and put the same text in
 the group's `<title>`. Include round caps and joins in the measured bounds. This keeps placement independent of host

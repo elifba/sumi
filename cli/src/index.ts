@@ -57,7 +57,7 @@ try {
       )
     if (command === "--help" || command === "render")
       console.log(
-        `sumi render ${input} ${flags} [--proof | --crop X,Y,W,H[,ZOOM]] [--precision N] [--format svg|png|pdf] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,
+        `sumi render ${input} ${flags} [--proof [--paper NAME] | --crop X,Y,W,H[,ZOOM]] [--precision N] [--format svg|png|pdf] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,
       )
   } else if (command === "mcp") {
     if (args.length) throw new Failure("invalid-flag", "mcp does not accept arguments.")

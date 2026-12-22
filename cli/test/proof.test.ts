@@ -35,6 +35,25 @@ test("Proof keeps the clean Matrix selection and hashes the printed appearance s
     "--proof",
   ]
   assert.equal(JSON.parse(run(...single).stdout).svg, item.svg)
+  const larger = run(...single, "--paper=a3")
+  assert.equal(larger.status, 0, larger.stderr)
+  const framed = JSON.parse(larger.stdout)
+  assert.deepEqual(framed.provenance, item.provenance)
+  assert.equal(framed.proof.tag, tag)
+  assert.equal(framed.proof.printedStyleHash, printedStyleHash)
+  assert.deepEqual(framed.proof.localToMm, item.proof.localToMm)
+  assert.match(framed.svg, /width="297mm" height="420mm" viewBox="-43.5 -61.5 297 420"/)
+  assert.deepEqual(framed.proof.markers, [
+    { x: -39.5, y: -57.5 },
+    { x: 249.5, y: -57.5 },
+    { x: 249.5, y: 354.5 },
+    { x: -39.5, y: 354.5 },
+  ])
+  const pdf = apply(framed.proof.mmToPDF, framed.proof.markers[3])
+  assert.ok(Math.abs(pdf.x - convertUnit(4, "mm", "pt")) < 1e-8)
+  assert.ok(Math.abs(pdf.y - pdf.x) < 1e-8)
+  const point = apply(framed.proof.pdfToMm, pdf)
+  assert.ok(Math.abs(point.x + 39.5) < 1e-8 && Math.abs(point.y - 354.5) < 1e-8)
   assert.equal(run("svgx", matrix, "--proof").status, 2)
 })
 
@@ -91,6 +110,55 @@ test("Proof maps asymmetric trim and bleed in all Canvas units without moving ar
     }
     const clean = JSON.parse(run("render", "sheet.tsx", "--precision=8").stdout)
     assert.ok(svg.startsWith(clean.svg.split("</svg>")[0]))
+  }
+})
+
+test("Separate Proof paper confines unmeasured ink to the original bleed at full scale", (t) => {
+  const { run, write, read } = setup(t)
+  write(
+    "label.tsx",
+    `export default <SVG width={14.8} height={21} unit="cm" scale={10}
+    origin="center" bleed={[0.2,0.3,0.4,0.5]}>
+    <Style rules={{"*":{overflow:"visible"}}}/>
+    <text id="ProofBounds" x="50%" y="50%">Unknown</text>
+  </SVG>`,
+  )
+  const args = ["render", "label.tsx", "--proof"]
+  assert.equal(run(...args).status, 3)
+  const result = run(...args, "--paper=a4")
+  assert.equal(result.status, 0, result.stderr)
+  const { svg, proof } = JSON.parse(result.stdout)
+  assert.match(svg, /width="210mm" height="297mm" viewBox="-105 -148.5 210 297"/)
+  assert.match(svg, /clip-path="url\(#ProofBoundsX\)"/)
+  assert.match(svg, /<rect x="-79" y="-107" width="156" height="216"/)
+  assert.match(svg, /<svg [^>]*width="156" height="216" viewBox="-79 -107 156 216"/)
+  assert.match(svg, /x="50%" y="50%"/)
+  assert.deepEqual(proof.markers[0], { x: -27, y: -39.5 })
+  assert.deepEqual(apply(proof.localToMm, { x: 0, y: 0 }), { x: 74, y: 105 })
+  write("out.svg", "keep")
+  const small = run(...args, "--paper=a5", "--output=out.svg", "--overwrite")
+  assert.equal(small.status, 2)
+  assert.match(small.stderr, /Insufficient clear space/)
+  assert.equal(read("out.svg"), "keep")
+  assert.equal(run("render", "label.tsx", "--paper=a4").status, 2)
+  assert.equal(run(...args, "--paper=name").status, 2)
+  assert.equal(run(...args, "--paper=a4", "--crop=0,0,20,20").status, 2)
+})
+
+test("Separate Proof paper reserves 6 mm beyond each edge of the original bleed", (t) => {
+  const { run, write } = setup(t)
+  for (const [left, status] of [
+    [4, 0],
+    [4.1, 2],
+  ]) {
+    write(
+      "edge.tsx",
+      `export default <SVG width={190} height={285} bleed={[0,0,0,${left}]}>
+      <rect width="100%" height="100%"/>
+    </SVG>`,
+    )
+    const result = run("render", "edge.tsx", "--proof", "--paper=a4")
+    assert.equal(result.status, status, result.stderr)
   }
 })
 
