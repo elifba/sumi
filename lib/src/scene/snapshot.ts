@@ -1,5 +1,6 @@
+import { arcRadians } from "../geometry/curve.js"
 import type { Occurrence } from "../core/index.js"
-import { apply, arcGeometry, type Point, type Affine, type Line, type Arc, type Bezier } from "../geometry/index.js"
+import { apply, type Point, type Affine, type Line, type Arc, type Bezier } from "../geometry/index.js"
 import type { SceneNode } from "./measure.js"
 import type { Appearance } from "./paint.js"
 import { decodeScene, type Fingerprints, type SceneSnapshot, type SnapshotNode } from "./schema.js"
@@ -21,7 +22,7 @@ export function project({ from, to, curve }: Line & { curve?: Arc | Bezier }, ma
   if (!curve) return edge
   if (curve.kind === "bezier")
     return { ...edge, bezier: { firstMm: apply(map, curve.first), lastMm: apply(map, curve.last) } }
-  const { center, u, v } = arcGeometry(from, to, curve, map)
+  const { center, u, v } = arcRadians(from, to, curve, map)
   return { ...edge, arc: { centerMm: center, uMm: u, vMm: v, large: curve.large, sweep: curve.sweep } }
 }
 

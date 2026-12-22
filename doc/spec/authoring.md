@@ -108,6 +108,25 @@ does not use. For example, a frame can use `inset(canvas.inner, p.frameWidth / 2
 `stroke-width={stroke.frameWidth}`. This binds the stroke to the length Param even if another field has the same value.
 Only length fields appear on `stroke`. Use `geometric(expression)` for a computed width.
 
+## Angles and measurements
+
+[Arc](../examples/arc.svgx) combines [math](drawing.md#math) and [geometry](drawing.md#two-dimensional-geometry). Use
+`M` for scalar values and `G` for points and transforms. Both namespaces use degrees.
+
+```svgx
+const angle = 30
+const radius = 20
+const x = radius * M.cos(angle)
+const y = radius * M.sin(angle)
+const tip = G.snap({ x, y }, 0.5)
+```
+
+To recover the center and angles from an SVG arc, use `const { center, start, span } = G.arc(from, to, route)` with the
+endpoints and `G.Arc` descriptor from the example. `start` and `span` use degrees.
+
+Keep the full precision until the design calls for a grid step or a fixed number of decimals. Use `M.round(x, 2)` for a
+numeric result and `x.toFixed(2)` for a label that must show two decimal places.
+
 ## Editable inputs
 
 Use `inputCheck(id, title, evaluate)` for a Check that needs only the resolved Params. Call

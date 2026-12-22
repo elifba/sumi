@@ -6,9 +6,9 @@ updated: 2026-12-22
 
 # Drawing specification
 
-This document specifies the `core`, `geometry`, `canvas`, `extension`, `component`, `derender`, and `export` boundaries
-for a pure 2D SVG `Drawing`. Parametric `Variant` definitions and multi-variant `Matrix` expansion live in the
-[Matrix specification](matrix.md). See [Drawing authoring](authoring.md), including
+This document specifies the `core`, `math`, `geometry`, `canvas`, `extension`, `component`, `derender`, and `export`
+boundaries for a pure 2D SVG `Drawing`. Parametric `Variant` definitions and multi-variant `Matrix` expansion live in
+the [Matrix specification](matrix.md). See [Drawing authoring](authoring.md), including
 [repetition](authoring.md#reuse-and-repetition) and [placement](authoring.md#placement-and-transforms).
 
 - [Ownership and boundaries](#ownership-and-boundaries)
@@ -20,6 +20,7 @@ for a pure 2D SVG `Drawing`. Parametric `Variant` definitions and multi-variant 
 - [W3C SVG standard and PreRender](#w3c-svg-standard-and-prerender)
 - [Typed Style and hoisting](#typed-style-and-hoisting)
 - [Canvas, Paper, and Margin](#canvas-paper-and-margin)
+- [Math](#math)
 - [Two-dimensional geometry](#two-dimensional-geometry)
 - [Components and Extensions](#components-and-extensions)
 - [Derender](#derender)
@@ -74,6 +75,7 @@ members.
 - Use `Canvas`, `Paper`, `Margin`, `Grid`, and `Ruler` for the sheet and layout.
 - Use `SVG`, `Layer`, `Path`, `Hatch`, `Repeat`, `Tile`, `Style`, `XMLDecl`, `CDATA`, and `def` for content.
 - Use `Scene(drawing)` to [measure a definition](authoring.md#measure-a-definition) or inspect the drawing.
+- Use `M` for [math](#math), including angles in degrees, rounding and grid steps.
 - Use `G` for geometry values and types such as `G.hatch` and `G.Line`.
 - Use `place`, `inset`, and `geometric` for geometry and the [input builders](authoring.md#editable-inputs) for Params.
 - Use `matrix`, `axis`, and `rule` for [Matrix expansion](matrix.md#matrix-expansion-models).
@@ -430,12 +432,61 @@ For a 100 × 60 mm sheet, use margins `[5, 8, 7, 10]`, bleed `[1, 2, 3, 4]`, and
 48 mm. The viewBox is `-14 -6 106 64`. Local zero maps to document (10, 5) mm and PDF (14, 58) × 72 / 25.4 points.
 Exclude screen zoom from both mappings.
 
+## Math
+
+Use `M` and `G` directly in the Prelude. An editor or a standalone TypeScript program can load the same functions
+without loading the SVG renderer, a DOM or a JSX runtime.
+
+```ts
+import * as M from "@roktas/sumi/math"
+import * as G from "@roktas/sumi/geometry"
+
+const heading = M.wrap(350 + M.turn(350, 10) / 2)
+const tip = G.snap({ x: 8.3, y: 1.8 }, 0.5)
+const length = G.distance({ x: 0, y: 0 }, tip)
+```
+
+`M` accepts finite numbers. Invalid domains and undefined directions raise `RangeError`. Angles use degrees. Use
+JavaScript `Math` for radian calculations and standard functions such as `Math.hypot`.
+
+| Call                                               | Result                                                                                                                                         |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `M.sin(a)`, `M.cos(a)`                             | Exact values at multiples of 90°, including negative angles.                                                                                   |
+| `M.tan(a)`, `M.cot(a)`                             | Tangent and cotangent. Tangent is undefined at odd multiples of 90°. Cotangent is undefined at multiples of 180°.                              |
+| `M.asin(x)`, `M.acos(x)`                           | Inverse sine or cosine for inputs from −1 through 1.                                                                                           |
+| `M.atan(x)`, `M.acot(x)`                           | Inverse tangent or cotangent. The cotangent branch runs from 0° to 180°.                                                                       |
+| `M.atan2(y, x)`                                    | Signed direction of a nonzero vector, from −180° through 180°.                                                                                 |
+| `M.radians(degrees)`, `M.degrees(radians)`         | Convert units. The Prelude functions `deg` and `rad` declare Params.                                                                           |
+| `M.wrap(x, period = 360)`                          | Reduce a value to the interval from zero up to the positive period, excluding the period.                                                      |
+| `M.turn(from, to)`                                 | Shortest signed turn in degrees. A half-turn returns −180°.                                                                                    |
+| `M.round(x, digits)`                               | Round to 0 through 100 decimal places with the SVG decimal rule. Ties round away from zero.                                                    |
+| `M.equal(a, b, tolerance)`, `M.zero(x, tolerance)` | Compare the absolute difference to a nonnegative tolerance in the same units. The boundary counts as equal.                                    |
+| `M.clamp(x, min, max)`                             | Limit a value to an inclusive interval.                                                                                                        |
+| `M.lerp(a, b, t)`                                  | Interpolate from `a` at zero to `b` at one. Values outside this range extrapolate.                                                             |
+| `M.remap(x, from, to, start, end)`                 | Map between two linear scales, including reversed scales. The input endpoints must differ.                                                     |
+| `M.count(span, step)`                              | Count whole positive steps in a nonnegative span. Include a quotient one floating-point step below an integer, so `M.count(0.3, 0.1)` gives 3. |
+| `M.snap(x, step, origin = 0)`                      | Select the nearest grid value. The step must be positive. Half steps go toward positive infinity.                                              |
+
+Grid indices must be safe integers. Use `M.count` for complete intervals. A cropped repeat can also start inside the
+last partial interval. Keep that placement rule separate.
+
 ## Two-dimensional geometry
 
-The `geometry` module remains pure TypeScript on top of `onyx-geometry` algebraic values (`Point`, `Vec`, `Segment`,
-`Line`, `Rect`, `Parallelogram`, `Circle`, `Ellipse`, `Arc`, `Polygon`, `Polyline`, `Bezier`, `Equation`, `Sweep`) plus
-`inset`, anchors, and `place` helpers. Angles use clockwise degrees in SVG y-down coordinates. `Line` is finite and
-directed, `Segment` carries length and angle, and `Equation` represents an infinite carrier.
+The `geometry` module provides `Point`, `Vec`, `Segment`, `Line`, `Rect`, `Parallelogram`, `Circle`, `Ellipse`, `Arc`,
+`Polygon`, `Polyline`, `Bezier`, `Equation` and `Sweep`. Use `inset`, `anchors` and `place` for layout. Angles use
+clockwise degrees in SVG y-down coordinates. `Line` is finite and directed, `Segment` carries length and angle, and
+`Equation` represents an infinite carrier.
+
+Use `G.distance(a, b)`, `G.midpoint(a, b)` and `G.lerp(a, b, t)` for points. `G.round(p, digits)` rounds both
+coordinates. `G.snap(p, step, origin?)` accepts a uniform step or separate `{ x, y }` steps. The default origin is
+`{ x: 0, y: 0 }`. `G.dot` returns the dot product. `G.cross` returns the signed determinant of two vectors.
+`G.angle(a, b)` returns the signed turn from one nonzero vector to another. Positive turns are clockwise.
+
+`G.project(line, p)` gives the projection parameter on the infinite carrier. Zero denotes the start of the line and one
+denotes its end. `G.closest(line, p)` returns the closest point on the finite line. Both operations require distinct
+endpoints. `G.arc(from, to, spec, map?)` returns the ellipse frame with `start` and signed `span` in degrees. The
+`G.Arc` input describes the radii, axis rotation and SVG flags. The result gives the center, axis vectors `u` and `v`,
+and endpoints `p` and `q` after the optional transform. The curve algorithms use radians internally.
 
 Use `vector({ length, angle })` for the Cartesian displacement and `line(from, { length, angle })` for a directed line.
 Recover the length and clockwise angle with `segment(line)`. A zero-length line has no direction. `equation(line)`

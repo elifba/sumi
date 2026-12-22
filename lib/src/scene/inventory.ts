@@ -1,10 +1,11 @@
 import type { Occurrence } from "../core/index.js"
-import { traceCurve } from "../geometry/curve.js"
+import { arcRadians, traceCurve } from "../geometry/curve.js"
 import { arcIntervals, clipArc, clipBezier } from "../geometry/clip.js"
 import {
   apply,
-  arcGeometry,
   curveLength,
+  distance,
+  lerp,
   type Affine,
   type Arc,
   type Bezier,
@@ -67,16 +68,6 @@ function metric(known: boolean, value: number): Metric {
 
 function length(edge: Edge): number {
   return edge.curve ? (edge.curve.length ?? NaN) : distance(edge.from, edge.to)
-}
-
-function distance(a: Point, b: Point): number {
-  // Math.hypot rounds some identical inputs differently in V8 and JavaScriptCore.
-  const x = Math.abs(a.x - b.x),
-    y = Math.abs(a.y - b.y)
-  const max = Math.max(x, y)
-  if (max === 0) return 0
-  const ratio = Math.min(x, y) / max
-  return max * Math.sqrt(1 + ratio * ratio)
 }
 
 function backward({ from, to }: Line): boolean {
@@ -146,7 +137,7 @@ function runs({ path, map, shape, ellipse, scale, clip }: Mark): Run[] | undefin
       if (curve) {
         const id = key(line, curve, map)
         if (curve.kind === "arc" && curve.rx === curve.ry && scale) {
-          const { span, u, center } = arcGeometry(from, to, curve, map)
+          const { span, u, center } = arcRadians(from, to, curve, map)
           const radius = Math.hypot(u.x, u.y)
           edges.push({
             ...line,
@@ -159,7 +150,7 @@ function runs({ path, map, shape, ellipse, scale, clip }: Mark): Run[] | undefin
         } else if (typeof clip === "object") {
           const sections =
             curve.kind === "arc"
-              ? clipArc(line, arcGeometry(from, to, curve, map), clip, error)
+              ? clipArc(line, arcRadians(from, to, curve, map), clip, error)
               : clipBezier(
                   line,
                   { kind: "bezier", first: apply(map, curve.first), last: apply(map, curve.last) },
@@ -247,7 +238,7 @@ function point(edge: Edge, t: number): Point {
       sin = Math.sin(angle)
     return { x: edge.from.x + x * change - y * sin, y: edge.from.y + x * sin + y * change }
   }
-  return { x: edge.from.x + t * (edge.to.x - edge.from.x), y: edge.from.y + t * (edge.to.y - edge.from.y) }
+  return lerp(edge.from, edge.to, t)
 }
 
 function portion(edge: Edge, start: number, end: number, travel?: number): Edge {

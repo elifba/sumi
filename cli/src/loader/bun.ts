@@ -62,6 +62,7 @@ const modules = {
   "@roktas/sumi/jsx-runtime": runtime,
   "@roktas/sumi/jsx-dev-runtime": dev,
   "@roktas/sumi/core": core,
+  "@roktas/sumi/math": sumi.M,
   "@roktas/sumi/geometry": sumi.G,
   "@roktas/sumi/matrix": matrix,
   "@roktas/sumi/audit": audit,

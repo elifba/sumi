@@ -1,7 +1,8 @@
+import { round, tan } from "../math/index.js"
 import { matches } from "./selector.js"
 import { documents, type ScopedDoc } from "./doc.js"
 import { convertUnit, type Canvas } from "../canvas/index.js"
-import { decimal, preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js"
+import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js"
 import { coordinates, type SceneCanvas } from "../canvas/placement.js"
 import { clipBox, local, descend, intersect, viewport, type Viewport } from "./transform.js"
 import {
@@ -642,7 +643,7 @@ export function Scene(input: Document | PreRender, canvas: Canvas): Scene {
     const cached = boxes.get(key)
     if (cached) return cached
     // Shear the curves before finding extrema. Shearing their enclosing box overestimates the width.
-    const map: Affine = [1, 0, Math.tan((slant * Math.PI) / 180), 1, 0, 0]
+    const map: Affine = [1, 0, tan(slant), 1, 0, 0]
     const { geometryBboxMm } = measureSubtree(tree, subject, { width: root.width, height: root.height, map }).document
     if (!geometryBboxMm) throw new RangeError(`No analytic geometry for ${selector}`)
     const { x, y, w: width, h: height } = geometryBboxMm
@@ -662,7 +663,7 @@ export function Scene(input: Document | PreRender, canvas: Canvas): Scene {
         throw new RangeError("Expected 0 to 100 decimal places.")
       const { width, height } = bbox(selector, { slant })
       if (decimals === undefined) return { width, height }
-      return { width: Number(decimal(width, decimals)), height: Number(decimal(height, decimals)) }
+      return { width: round(width, decimals), height: round(height, decimals) }
     },
     handles: descriptors(tree, root),
     isFor: (other) => tree.root.original === other.root.original && tree.precision === other.precision,

@@ -53,10 +53,11 @@ place. Each entry keeps its edits when you collapse it. Without JavaScript, the 
 ## Edit and check examples
 
 Add a standalone SVGX file to [doc/examples](../examples). The build generates the gallery, source pages and initial
-SVGs from these files. Each example can use the Prelude, the Sumi root and geometry modules, and direct sibling SVGX
-imports such as `import { Logo } from "logo"`. The Parameters tab in the source card shows numeric inputs and colors
-when the example defines them. Select Run to apply changes. Edited source runs with its own defaults. Reset restores the
-original source and values. The editor keeps changes in memory until the visitor resets the example or leaves the page.
+SVGs from these files. Each example can use the Prelude, the Sumi root, math and geometry modules, and direct sibling
+SVGX imports such as `import { Logo } from "logo"`. The Parameters tab in the source card shows numeric inputs and
+colors when the example defines them. Select Run to apply changes. Edited source runs with its own defaults. Reset
+restores the original source and values. The editor keeps changes in memory until the visitor resets the example or
+leaves the page.
 
 Keep sibling imports with the example when you run it outside the site. [Logos](../examples/logos.svgx) reads the height
 of the curve in [Logo](../examples/logo.svgx). [Arches](../examples/arches.svgx) uses the stroke and slant from

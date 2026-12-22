@@ -6,6 +6,7 @@ import { script } from "./script.js"
 const libraries = new Map<string, unknown>([
   ["@roktas/sumi", sumi],
   ["@roktas/sumi/jsx-runtime", jsx],
+  ["@roktas/sumi/math", sumi.M],
   ["@roktas/sumi/geometry", sumi.G],
 ])
 

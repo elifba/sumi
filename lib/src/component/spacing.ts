@@ -1,3 +1,4 @@
+import { count as intervals } from "../math/index.js"
 type Alignment = "start" | "center" | "end" | "between"
 type Sized = { span: number; size: number | "auto"; align?: Alignment }
 export type Spacing =
@@ -58,8 +59,7 @@ export function spacing({ n, d, size, gap, span, align }: Inputs<Spacing>) {
       d = size + gap
     }
     if (d === undefined || !positive(d)) throw new RangeError("Expected a positive step.")
-    const steps = (span - size) / d
-    n = size > span ? 0 : 1 + Math.floor(steps + Number.EPSILON * Math.max(1, steps))
+    n = size > span ? 0 : 1 + intervals(span - size, d)
   }
   limit(n)
   const rest = Math.max(0, span - size - (n - 1) * d)

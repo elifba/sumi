@@ -1,3 +1,4 @@
+import { atan2 } from "../math/angle.js"
 import type { Line } from "./index.js"
 
 type Stroke = Line & { width?: number }
@@ -23,7 +24,8 @@ export function pitch(lines: readonly Stroke[], basis: "centerline" | "ink" = "c
     .map(({ from, to, width }) => {
       const dx = to.x - from.x,
         dy = to.y - from.y
-      const angle = (Math.atan((nx * dx + ny * dy) / (ny * dx - nx * dy)) * 180) / Math.PI
+      const turn = atan2(nx * dx + ny * dy, ny * dx - nx * dy)
+      const angle = turn > 90 ? turn - 180 : turn < -90 ? turn + 180 : turn
       min = Math.min(min, angle)
       max = Math.max(max, angle)
       if (max - min > 0.001) throw new RangeError("Select parallel lines for pitch.")

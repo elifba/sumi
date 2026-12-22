@@ -1,3 +1,4 @@
+import { wrap } from "../math/angle.js"
 import { identity } from "./affine.js"
 import { arcLength, curveLength, curvePoint, extrema, traceCurve, type Bezier } from "./curve.js"
 import type { Line, Point, Rect } from "./linear.js"
@@ -86,8 +87,7 @@ export function arcIntervals({ center, u, v, start, span }: EllipticArc, box: Re
       if (Math.abs(offset) > 1) continue
       const angle = Math.acos(offset)
       for (const root of [peak - angle, peak + angle]) {
-        const delta = ((root - start) * Math.sign(span)) % turn
-        const t = (delta < 0 ? delta + turn : delta) / Math.abs(span)
+        const t = wrap((root - start) * Math.sign(span), turn) / Math.abs(span)
         if (t > 8 * Number.EPSILON && t < 1 - 8 * Number.EPSILON) cuts.push(t)
       }
     }

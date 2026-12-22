@@ -62,7 +62,8 @@ const groups: Record<keyof typeof summaries, Entry[]> = {
       "Measure a definition in source units. This circle is 8 units wide and 8 high.",
       "logos",
     ],
-    ["G.rotate(30)", "Use G for geometry calculations such as rotation, curve bounds and rectangle fitting.", "arc"],
+    ["M.cos(60)", "Use degrees for angles. M also rounds coordinates and snaps values to a grid.", "arc"],
+    ["G.rotate(30)", "Rotate by 30 degrees. G.arc resolves an SVG arc and G.curveBounds measures its bounds.", "arc"],
     ["Grid(box, 6, 5)", "Divide a box into grid lines. Make every fifth line a major line.", "squared"],
     ["Ruler(100, 1, 10)", "Mark a span at regular intervals with a major mark every ten steps.", "ruler"],
     [

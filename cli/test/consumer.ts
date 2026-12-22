@@ -277,7 +277,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     if ("Canvas" in globalThis) throw Error("Leaked binding.");
     const drawing = <SVG canvas={sheet}><Layer />{dot(Grid(sheet.inner, 2, 5).rows)}</SVG>;
     const scene: Scene = Scene(drawing);
-    const origin: G.Point = G.apply(scene.canvas.localToMm, { x: 0, y: 0 });
+    const origin: G.Point = G.apply(scene.canvas.localToMm, { x: M.cos(90), y: M.sin(180) });
     if (origin.x !== 0 || origin.y !== 0) throw Error("Invalid canvas transform.");
     export default drawing;
   `,
@@ -299,7 +299,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   )
   writeFileSync(
     join(isolated, "row.svgx"),
-    'import { Dot } from "dots"\nconst span = 14\n<SVG size={20} id="row" doc="Row"><Repeat.X span={span} size="auto" gap={2}><Dot /></Repeat.X></SVG>',
+    'import { Dot } from "dots"\nimport { cos } from "@roktas/sumi/math"\nconst span = M.round(28 * cos(60), 2)\n<SVG size={20} id="row" doc="Row"><Repeat.X span={span} size="auto" gap={2}><Dot /></Repeat.X></SVG>',
   )
   let face: Buffer | undefined
   for (const binary of [cli, standalone]) {
@@ -457,7 +457,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     import label from "./implicit.js";
     const sheet: Canvas = Canvas(Paper.a6);
     const grid: Grid = Grid(sheet.inner, 2, 5);
-    const origin: G.Point = { x: 0, y: 0 }
+    const origin: G.Point = G.snap({ x: M.sin(0), y: 0 }, 1)
     const corner = G.apply(G.fit(grid.box, sheet.inner), origin)
     const sheetWithGuides = <SVG canvas={sheet}>
       <polyline points={[origin, corner]} />

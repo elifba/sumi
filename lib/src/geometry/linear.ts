@@ -1,4 +1,4 @@
-import { rotate } from "./affine.js"
+import * as M from "../math/index.js"
 import { place, type Point } from "./point.js"
 export { place, type Point } from "./point.js"
 export type Vec = Readonly<{ x: number; y: number }>
@@ -9,6 +9,36 @@ export type Rect = Readonly<Point & { width: number; height: number }>
 export type Polygon = Readonly<{ points: readonly Point[]; closed: true }>
 export type Polyline = Readonly<{ points: readonly Point[]; closed: false }>
 export type Parallelogram = Readonly<{ points: readonly [Point, Point, Point, Point]; closed: true }>
+
+export function distance(a: Point, b: Point): number {
+  // Math.hypot rounds some identical inputs differently in V8 and JavaScriptCore.
+  const x = Math.abs(a.x - b.x),
+    y = Math.abs(a.y - b.y)
+  const max = Math.max(x, y)
+  if (!Number.isFinite(max)) throw new RangeError("Invalid distance.")
+  if (max === 0) return 0
+  const ratio = Math.min(x, y) / max
+  return max * Math.sqrt(1 + ratio * ratio)
+}
+
+export function lerp(a: Point, b: Point, t: number): Point {
+  return { x: M.lerp(a.x, b.x, t), y: M.lerp(a.y, b.y, t) }
+}
+
+export function midpoint(a: Point, b: Point): Point {
+  return lerp(a, b, 0.5)
+}
+
+export function round(p: Point, digits: number): Point {
+  return { x: M.round(p.x, digits), y: M.round(p.y, digits) }
+}
+
+export function snap(p: Point, step: number | Vec, origin?: Point): Point {
+  return {
+    x: M.snap(p.x, typeof step === "number" ? step : step.x, origin?.x),
+    y: M.snap(p.y, typeof step === "number" ? step : step.y, origin?.y),
+  }
+}
 
 export function inset(box: Rect, amount: number): Rect {
   const width = box.width - 2 * amount,
@@ -31,8 +61,7 @@ export function anchors(box: Rect) {
 
 export function vector({ length, angle }: Segment): Vec {
   if (!Number.isFinite(length) || length < 0 || !Number.isFinite(angle)) throw new RangeError("Invalid segment.")
-  const [x, y] = rotate(angle)
-  return { x: x * length, y: y * length }
+  return { x: M.cos(angle) * length, y: M.sin(angle) * length }
 }
 
 export function line(from: Point, span: Segment): Line {
@@ -53,11 +82,37 @@ export function equation({ from, to }: Line): Equation {
 
 export function segment({ from, to }: Line): Segment {
   const { x, y, length } = direction({ x: to.x - from.x, y: to.y - from.y })
-  return { length, angle: (Math.atan2(y, x) * 180) / Math.PI }
+  return { length, angle: M.atan2(y, x) }
 }
 
-function cross(a: Vec, b: Vec) {
+export function dot(a: Vec, b: Vec) {
+  return a.x * b.x + a.y * b.y
+}
+
+export function cross(a: Vec, b: Vec) {
   return a.x * b.y - a.y * b.x
+}
+
+export function angle(from: Vec, to: Vec): number {
+  const a = direction(from),
+    b = direction(to)
+  return M.atan2(cross(a, b), dot(a, b))
+}
+
+export function project({ from, to }: Line, p: Point): number {
+  const x = to.x - from.x,
+    y = to.y - from.y
+  const scale = Math.max(Math.abs(x), Math.abs(y))
+  if (!scale || !Number.isFinite(scale)) throw new RangeError("Undefined line direction.")
+  const u = { x: x / scale, y: y / scale }
+  const t = dot({ x: (p.x - from.x) / scale, y: (p.y - from.y) / scale }, u) / dot(u, u)
+  if (!Number.isFinite(t)) throw new RangeError("Invalid projection.")
+  return t
+}
+
+export function closest(line: Line, p: Point): Point {
+  const t = project(line, p)
+  return t <= 0 ? line.from : t >= 1 ? line.to : lerp(line.from, line.to, t)
 }
 
 export function intersect(a: Equation, b: Equation): Point | null {

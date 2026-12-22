@@ -1,3 +1,5 @@
+import { distance, midpoint } from "./linear.js"
+import * as M from "../math/angle.js"
 import { apply, identity, type Affine } from "./affine.js"
 import type { Point, Rect } from "./index.js"
 
@@ -30,7 +32,12 @@ function range(a: number, b: number, c: number, d: number): [number, number] {
   return [Math.min(...values), Math.max(...values)]
 }
 
-export function arcGeometry(
+export function arc(from: Point, to: Point, spec: Arc, map: Affine = identity) {
+  const { start, span, ...frame } = arcRadians(from, to, spec, map)
+  return { ...frame, start: M.degrees(start), span: M.degrees(span) } as const
+}
+
+export function arcRadians(
   from: Point,
   to: Point,
   { rx, ry, angle, large, sweep }: Arc,
@@ -38,9 +45,8 @@ export function arcGeometry(
 ): Readonly<{ start: number; span: number; center: Point; u: Point; v: Point; p: Point; q: Point }> {
   if (!(rx > 0 && ry > 0) || (from.x === to.x && from.y === to.y)) throw new RangeError("Invalid arc.")
   // Convert the endpoint form to a unit circle in the ellipse's rotated frame.
-  const phi = ((angle % 360) * Math.PI) / 180,
-    cos = Math.cos(phi),
-    sin = Math.sin(phi)
+  const cos = M.cos(angle),
+    sin = M.sin(angle)
   const dx = (from.x - to.x) / 2,
     dy = (from.y - to.y) / 2
   let x = (cos * dx + sin * dy) / rx,
@@ -68,13 +74,13 @@ export function arcGeometry(
 }
 
 function arcBounds(from: Point, to: Point, arc: Arc, map: Affine): Rect {
-  const { start, span, center, u, v, p, q } = arcGeometry(from, to, arc, map)
+  const { start, span, center, u, v, p, q } = arcRadians(from, to, arc, map)
   function axis(key: "x" | "y"): [number, number] {
     const peak = Math.atan2(v[key], u[key])
     const values = [p[key], q[key]]
     for (const t of [peak, peak + Math.PI]) {
       const turn = 2 * Math.PI
-      const offset = (((arc.sweep ? t - start : start - t) % turn) + turn) % turn
+      const offset = M.wrap(arc.sweep ? t - start : start - t, turn)
       if (offset <= Math.abs(span)) values.push(center[key] + u[key] * Math.cos(t) + v[key] * Math.sin(t))
     }
     return [Math.min(...values), Math.max(...values)]
@@ -107,7 +113,7 @@ export function curvePoint(from: Point, to: Point, curve: Bezier | Arc, t: numbe
     if (![from, first, last, to].every(finite)) throw new RangeError("Invalid curve coordinate.")
     return { x: cubic(from.x, first.x, last.x, to.x, t), y: cubic(from.y, first.y, last.y, to.y, t) }
   }
-  const { start, span, u, v } = arcGeometry(from, to, curve)
+  const { start, span, u, v } = arcRadians(from, to, curve)
   if (t === 0 || t === 1) return t === 0 ? from : to
   const half = (span * t) / 2
   const dx = -2 * Math.sin(start + half) * Math.sin(half)
@@ -116,14 +122,6 @@ export function curvePoint(from: Point, to: Point, curve: Bezier | Arc, t: numbe
     x: from.x + u.x * dx + v.x * dy,
     y: from.y + u.y * dx + v.y * dy,
   }
-}
-
-function distance(a: Point, b: Point): number {
-  return Math.hypot(a.x - b.x, a.y - b.y)
-}
-
-function midpoint(a: Point, b: Point): Point {
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
 }
 
 type Trace = { tolerance: number; append: (to: Point) => boolean }
@@ -215,7 +213,7 @@ function measure(
       trace,
     )
   }
-  const { start, span, u, v } = arcGeometry(from, to, curve, map)
+  const { start, span, u, v } = arcRadians(from, to, curve, map)
   return arcLength(start, span, u, v, tolerance, trace)
 }
 

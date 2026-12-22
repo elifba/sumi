@@ -1,3 +1,4 @@
+import { tan } from "../math/angle.js"
 import { convertUnit, type Canvas } from "../canvas/index.js"
 import { compose, fit, rotate, translate, type Affine, type Rect } from "../geometry/index.js"
 import type { Occurrence } from "../core/index.js"
@@ -13,9 +14,9 @@ function operation(name: string, [a = 0, b, c = 0, d = 0, e = 0, f = 0]: readonl
     case "rotate":
       return rotate(a, b, c)
     case "skewX":
-      return [1, 0, Math.tan((a * Math.PI) / 180), 1, 0, 0]
+      return [1, 0, tan(a), 1, 0, 0]
     case "skewY":
-      return [1, Math.tan((a * Math.PI) / 180), 0, 1, 0, 0]
+      return [1, tan(a), 0, 1, 0, 0]
     case "matrix":
       return [a, b ?? 0, c, d, e, f]
     default:

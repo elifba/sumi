@@ -8,16 +8,16 @@ packed engine.
 
 Read [the Sumi specification](doc/spec.md), [the dictionary](DICT.md), and the contract for the affected behavior.
 
-| Change                                                                                                                                                    | Owner                                          |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Canonical terms and avoided synonyms                                                                                                                      | [Dictionary](DICT.md)                          |
-| Module layout, package subpaths, naming conventions, and top-level boundaries                                                                             | [Sumi specification](doc/spec.md)              |
-| Authoring API, including callable Drawings, Prelude inputs, placement, and script entries                                                                 | [Authoring](doc/spec/authoring.md)             |
-| TSX runtime, `VNode`, IDs, W3C SVG vocabulary and `PreRender`, `Style`, `Canvas`, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` | [Drawing specification](doc/spec/drawing.md)   |
-| Parametric `Drawing`, `Params` versus `Style` hashes, `Variant`, `Matrix`, `Axis`, and `Rule`                                                             | [Matrix specification](doc/spec/matrix.md)     |
-| `Scene`, `Policy`, `Check`, `Finding`, `Lock`, `SemanticDiff`, `<Handle />`, and wire packets                                                             | [Protocol specification](doc/spec/protocol.md) |
-| CLI commands, `svgx` shebang mode, flags, JSON/JSONL output, exit codes, file writes, loaders, and MCP                                                    | [CLI specification](doc/spec/cli.md)           |
-| Phased milestones, validation benchmarks, and open tasks                                                                                                  | `.local/doc/plan.md` (when available)          |
+| Change                                                                                                                                                          | Owner                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Canonical terms and avoided synonyms                                                                                                                            | [Dictionary](DICT.md)                          |
+| Module layout, package subpaths, naming conventions, and top-level boundaries                                                                                   | [Sumi specification](doc/spec.md)              |
+| Authoring API, including callable Drawings, Prelude inputs, placement, and script entries                                                                       | [Authoring](doc/spec/authoring.md)             |
+| TSX runtime, `VNode`, IDs, W3C SVG vocabulary and `PreRender`, `Style`, `Canvas`, math, geometry, `Component`, `Extension`, `Dialect`, `Derender`, and `Export` | [Drawing specification](doc/spec/drawing.md)   |
+| Parametric `Drawing`, `Params` versus `Style` hashes, `Variant`, `Matrix`, `Axis`, and `Rule`                                                                   | [Matrix specification](doc/spec/matrix.md)     |
+| `Scene`, `Policy`, `Check`, `Finding`, `Lock`, `SemanticDiff`, `<Handle />`, and wire packets                                                                   | [Protocol specification](doc/spec/protocol.md) |
+| CLI commands, `svgx` shebang mode, flags, JSON/JSONL output, exit codes, file writes, loaders, and MCP                                                          | [CLI specification](doc/spec/cli.md)           |
+| Phased milestones, validation benchmarks, and open tasks                                                                                                        | `.local/doc/plan.md` (when available)          |
 
 Use canonical terms from `DICT.md` across code, CLI flags, schemas, and docs. Reject avoided synonyms (`template`,
 `recipe`, `skin`, `freeze`, `mixture`, `spec`, `catalog`). If code and a specification disagree, identify the difference
@@ -88,10 +88,12 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 ## Architecture invariants
 
 - Keep `lib/src/core` free of external and internal dependencies. Keep headless package subpaths (`@roktas/sumi`,
-  `@roktas/sumi/core`, `@roktas/sumi/geometry`, `@roktas/sumi/canvas`, `@roktas/sumi/derender`,
+  `@roktas/sumi/core`, `@roktas/sumi/math`, `@roktas/sumi/geometry`, `@roktas/sumi/canvas`, `@roktas/sumi/derender`,
   `@roktas/sumi/extension`, `@roktas/sumi/component`, `@roktas/sumi/scene`, `@roktas/sumi/matrix`,
   `@roktas/sumi/export`, `@roktas/sumi/audit`, `@roktas/sumi/wire`) free of DOM types in their `.d.ts` declarations, and
   isolate browser DOM types in `@roktas/sumi/dom`.
+- Keep `math` and `geometry` usable without a renderer. Share decimal rounding through the isolated `core/decimal`
+  module. Use degrees for public angles and keep radian calculations inside the curve algorithms.
 - Name all Sumi directories and source, test, and documentation files with lowercase single ASCII words (zero `-` or
   `_`). Split variants into nested directories such as `core/jsx/{runtime,dev}.ts`, `cli/src/loader/{node,bun}.ts`, and
   `export/png/{node,browser}.ts`, keeping hyphens only in external tool root files (`package-lock.json`,

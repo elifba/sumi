@@ -1,3 +1,4 @@
+import * as M from "../math/index.js"
 import { Paper, Margin, convertUnit, type Unit } from "../canvas/index.js"
 import { decode, finite, list, name, object, type Decoded, type Guard } from "../core/codec.js"
 import { place } from "../geometry/index.js"
@@ -117,8 +118,7 @@ function checked<T extends Param>(field: T): Readonly<T> {
 
 export function clamp(value: number, field: Numeric): number {
   if (!Number.isFinite(value)) throw new RangeError("Invalid Handle result.")
-  const [lo, hi] = field.range ?? [-Infinity, Infinity]
-  return Math.min(hi, Math.max(lo, value))
+  return field.range ? M.clamp(value, ...field.range) : value
 }
 
 export function snap(value: number, field: Numeric): number {
@@ -126,15 +126,12 @@ export function snap(value: number, field: Numeric): number {
   if (field.choices) return field.choices.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a))
   const step = field.step ?? (field.kind === "int" ? 1 : undefined)
   if (!step) return x
-  const [lo, hi] = field.range ?? [-Infinity, Infinity]
-  const base = field.range ? (field.kind === "int" ? Math.ceil(lo) : lo) : 0
-  const span = (hi - base) / step
-  const offset = (x - base) / step
-  // Decimal steps can put a half-step one or two floating-point units below the tie.
-  const tolerance = Math.min(1e-10, 2 * Number.EPSILON * Math.max(1, Math.abs(offset)))
-  const nearest = Math.round(offset + tolerance)
-  const index = Math.min(Math.floor(span + Number.EPSILON * span), nearest)
-  return clamp(base + index * step, field)
+  if (!field.range) return M.snap(x, step)
+  const [lo, hi] = field.range
+  const base = field.kind === "int" ? Math.ceil(lo) : lo
+  const nearest = M.snap(x, step, base)
+  if (nearest <= hi) return nearest
+  return clamp(base + M.count(hi - base, step) * step, field)
 }
 
 export function isNumeric(field: Param | undefined): field is Numeric {
@@ -274,7 +271,7 @@ export function isLength(field: Param): field is Numeric<Length> {
 }
 export function convert(field: Numeric, value: number, unit: Unit): number {
   if (isLength(field)) return convertUnit(value, field.kind === "inch" ? "in" : field.kind, unit)
-  if (field.kind === "rad") return (value * 180) / Math.PI
+  if (field.kind === "rad") return M.degrees(value)
   return field.kind === "percent" ? value / 100 : value
 }
 export function hydrate<S extends Schema>(schema: S, values: Values<S>, unit?: Unit): Inputs<S>

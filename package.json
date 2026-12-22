@@ -28,6 +28,7 @@
     "./jsx-runtime": "./.local/var/js/build/lib/core/jsx/runtime.js",
     "./jsx-dev-runtime": "./.local/var/js/build/lib/core/jsx/dev.js",
     "./core": "./.local/var/js/build/lib/core/index.js",
+    "./math": "./.local/var/js/build/lib/math/index.js",
     "./geometry": "./.local/var/js/build/lib/geometry/index.js",
     "./matrix": "./.local/var/js/build/lib/matrix/index.js",
     "./audit": "./.local/var/js/build/lib/audit/index.js",

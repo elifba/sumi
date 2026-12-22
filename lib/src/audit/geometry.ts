@@ -1,3 +1,4 @@
+import { equal } from "../math/index.js"
 import type { SnapshotNode } from "../scene/schema.js"
 
 type Point = { x: number; y: number }
@@ -9,7 +10,7 @@ export type Motion = {
 }
 
 export function near(a: number, b: number): boolean {
-  return Math.abs(a - b) <= 1e-12
+  return equal(a, b, 1e-12)
 }
 
 function shift(motion: Motion, x: number, y: number): void {

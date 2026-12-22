@@ -1,3 +1,4 @@
+import { cos, sin } from "../math/angle.js"
 import type { Point, Rect } from "./index.js"
 
 export type Affine = readonly [number, number, number, number, number, number]
@@ -45,8 +46,7 @@ export function inverse([a, b, c, d, e, f]: Affine): Affine {
 }
 
 export function rotate(angle: number, x = 0, y = 0): Affine {
-  const radians = ((angle % 360) * Math.PI) / 180
-  const cos = angle % 180 === 90 || angle % 180 === -90 ? 0 : Math.cos(radians)
-  const sin = angle % 180 === 0 ? 0 : Math.sin(radians)
-  return [cos, sin, -sin, cos, x - x * cos + y * sin, y - x * sin - y * cos]
+  const c = cos(angle),
+    s = sin(angle)
+  return [c, s, -s, c, x - x * c + y * s, y - x * s - y * c]
 }

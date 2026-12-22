@@ -1,3 +1,4 @@
+import { count as intervals } from "../math/index.js"
 import { place, type Rect, type Line } from "../geometry/index.js"
 
 type Scale = Readonly<{ margin: number; length: number; minor: readonly number[]; major: readonly number[] }>
@@ -15,8 +16,7 @@ function ruler(span: number, unit: number, multiple: number, local: boolean): Sc
     multiple < 1
   )
     throw new RangeError("Invalid ruler dimensions.")
-  const ratio = span / (unit * multiple)
-  const count = Math.floor(ratio + Number.EPSILON * ratio)
+  const count = intervals(span, unit * multiple)
   if (count < 1 || count * multiple > 100000) throw new RangeError("Ruler requires 1 to 100000 minor intervals.")
   const length = count * multiple * unit
   const margin = (span - length) / 2

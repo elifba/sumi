@@ -1,8 +1,8 @@
-import { rotate } from "./affine.js"
+import { cos, sin, remap } from "../math/index.js"
 import { anchors, place, type Line, type Point, type Polygon, type Rect } from "./linear.js"
 export * from "./linear.js"
 export { apply, compose, fit, inverse, rotate, translate, identity, type Affine } from "./affine.js"
-export { arcGeometry, curveBounds, curveLength, curvePoint, type Arc, type Bezier } from "./curve.js"
+export { arc, curveBounds, curveLength, curvePoint, type Arc, type Bezier } from "./curve.js"
 export { pitch } from "./pitch.js"
 export type Circle = Readonly<{ center: Point; radius: number }>
 export type Ellipse = Readonly<{ center: Point; rx: number; ry: number }>
@@ -22,7 +22,7 @@ function sections(points: readonly Point[], offset: number): Interval[] {
     // Keep an interval only if it is inside on both sides of the sweep line.
     if (offset === a.y) events.push({ x: a.x, toggle: 1 })
     else if (offset === b.y) events.push({ x: b.x, toggle: 2 })
-    else events.push({ x: a.x + ((offset - a.y) / (b.y - a.y)) * (b.x - a.x), toggle: 3 })
+    else events.push({ x: remap(offset, a.y, b.y, a.x, b.x), toggle: 3 })
   }
   let inside = 0,
     start = 0
@@ -38,7 +38,8 @@ function sections(points: readonly Point[], offset: number): Interval[] {
 export function sweep(region: Region, angle: number, step: number, origin?: Point, limit = 1000): Sweep {
   if (!Number.isFinite(angle) || !Number.isFinite(step) || step <= 0 || !Number.isSafeInteger(limit) || limit < 1)
     throw new RangeError("Invalid sweep angle, step or work limit.")
-  const [dx, dy] = rotate(angle)
+  const dx = cos(angle),
+    dy = sin(angle)
   const nx = dx < 0 ? -dy : dy,
     ny = -Math.abs(dx)
   const initial = origin ?? ("center" in region ? region.center : "points" in region ? region.points[0] : region)

@@ -1,6 +1,7 @@
+import { round } from "../math/index.js"
 import { canonical, type JSONValue } from "../core/codec.js"
 import type { Canvas } from "../canvas/index.js"
-import { decimal, presentation, type Occurrence, type PreRender } from "../core/index.js"
+import { presentation, type Occurrence, type PreRender } from "../core/index.js"
 
 declare const crypto: { subtle: { digest(name: string, data: Uint8Array): Promise<ArrayBuffer> } }
 declare const TextEncoder: new () => { encode(text: string): Uint8Array }
@@ -80,7 +81,7 @@ export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometr
     return [tag, geometry, children]
   }
   const boxes = [canvas.inner, canvas.trim, canvas.bleed].map(({ x, y, width, height }) =>
-    [x, y, width, height].map((n) => Number(decimal(n, precision))),
+    [x, y, width, height].map((n) => round(n, precision)),
   )
   const geometry = [canvas.unit, boxes, project(tree.root, {})]
   return {

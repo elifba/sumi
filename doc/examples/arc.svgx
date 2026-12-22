@@ -5,10 +5,9 @@ const route = { ...ellipse, large: true, sweep: true }
 const remainder = { ...ellipse, large: false, sweep: false }
 
 function at(degrees: number) {
-  const radians = (degrees * Math.PI) / 180
   const { x, y } = G.apply(G.rotate(ellipse.angle), {
-    x: ellipse.rx * Math.cos(radians),
-    y: ellipse.ry * Math.sin(radians),
+    x: ellipse.rx * M.cos(degrees),
+    y: ellipse.ry * M.sin(degrees),
   })
   return place(center, x, y)
 }
@@ -16,18 +15,18 @@ function at(degrees: number) {
 const from = at(180)
 const to = at(390)
 
-const arc = ({ rx, ry, angle, large, sweep }: G.Arc) =>
+const path = ({ rx, ry, angle, large, sweep }: G.Arc) =>
   `M${from.x} ${from.y} A${rx} ${ry} ${angle} ` +
   `${Number(large)} ${Number(sweep)} ${to.x} ${to.y}`
 
 <SVG size={[150, 100]} shape-rendering="crispEdges">
   <g fill="none" stroke="slategray" stroke-width={0.3} stroke-dasharray="2 2">
-    <path id="arc-remainder" d={arc(remainder)} />
+    <path id="arc-remainder" d={path(remainder)} />
     <rect {...G.curveBounds(from, to, route)} />
   </g>
   <path
     id="arc-route"
-    d={arc(route)}
+    d={path(route)}
     fill="none"
     stroke="purple"
     stroke-width={1}

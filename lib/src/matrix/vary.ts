@@ -1,11 +1,7 @@
-import type { Point } from "../geometry/index.js"
+import { distance, dot, type Point } from "../geometry/index.js"
 import { clamp, isNumeric, type Numeric, type Schema, type Values } from "./param.js"
 
 type Variable = { key: string; field: Numeric; value: number }
-
-function dot(a: Point, b: Point): number {
-  return a.x * b.x + a.y * b.y
-}
 
 // A finite difference on each free axis gives the columns of the local Jacobian.
 export function vary(
@@ -38,8 +34,8 @@ export function vary(
   let damping = 1e-6
   for (let i = 0; i < 32; i++) {
     const error = { x: goal.x - pos.x, y: goal.y - pos.y }
-    const distance = Math.hypot(error.x, error.y)
-    if (distance <= Number.EPSILON * Math.max(1, Math.abs(goal.x), Math.abs(goal.y))) return patch
+    const gap = distance(goal, pos)
+    if (gap <= Number.EPSILON * Math.max(1, Math.abs(goal.x), Math.abs(goal.y))) return patch
     const u = slope(a),
       v = b ? slope(b) : { x: 0, y: 0 }
     const aa = dot(u, u),
@@ -66,7 +62,7 @@ export function vary(
     const candidate = { ...patch, [a.key]: next }
     if (b && other !== undefined) candidate[b.key] = other
     const trial = evaluate(candidate)
-    if (Math.hypot(goal.x - trial.x, goal.y - trial.y) < distance) {
+    if (distance(goal, trial) < gap) {
       pos = trial
       a.value = next
       if (b && other !== undefined) b.value = other

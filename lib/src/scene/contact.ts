@@ -1,4 +1,14 @@
-import type { Affine, Circle, Line, Point, Rect } from "../geometry/index.js"
+import {
+  closest,
+  distance as length,
+  lerp,
+  project,
+  type Affine,
+  type Circle,
+  type Line,
+  type Point,
+  type Rect,
+} from "../geometry/index.js"
 import { bounds, union, type Box } from "./bounds.js"
 import { finiteGap, radialRange, type Piece } from "./nearest.js"
 
@@ -91,7 +101,7 @@ export function polygon(points: readonly Point[]): Outline {
 }
 
 function strip({ from, to }: Line, width: number, square: boolean): Outline {
-  const scale = width / (2 * Math.hypot(to.x - from.x, to.y - from.y))
+  const scale = width / (2 * length(from, to))
   const dx = (to.x - from.x) * scale,
     dy = (to.y - from.y) * scale
   const corner = (p: Point, sign: number, end: number) => ({
@@ -129,25 +139,14 @@ export function ink(shape: Shape, filled: boolean, width: number, rect: boolean)
   return result
 }
 
-function length(a: Point, b: Point): number {
-  return Math.hypot(a.x - b.x, a.y - b.y)
-}
-
 function at({ from, to }: Line, t: number): Point {
   if (t === 0) return from
   if (t === 1) return to
-  return { x: from.x + t * (to.x - from.x), y: from.y + t * (to.y - from.y) }
-}
-
-function project({ from, to }: Line, p: Point): number {
-  const x = to.x - from.x,
-    y = to.y - from.y
-  return ((p.x - from.x) * x + (p.y - from.y) * y) / (x * x + y * y)
+  return lerp(from, to, t)
 }
 
 function nearest(line: Line, p: Point): number {
-  const t = project(line, p)
-  return length(p, t <= 0 ? line.from : t >= 1 ? line.to : at(line, t))
+  return length(p, closest(line, p))
 }
 
 function side({ from, to }: Line, p: Point): number {

@@ -1,4 +1,5 @@
-import { apply, arcGeometry, type Affine, type Arc, type Bezier, type Ellipse, type Point } from "../geometry/index.js"
+import { arcRadians } from "../geometry/curve.js"
+import { apply, distance, type Affine, type Arc, type Bezier, type Ellipse, type Point } from "../geometry/index.js"
 
 // Coordinates are polynomials in ascending powers of t, divided by the same positive weight.
 export type Piece = { x: number[]; y: number[]; weight: number[] }
@@ -28,7 +29,7 @@ export function ellipsePieces({ center, rx, ry }: Ellipse, map: Affine): Piece[]
 
 export function curvePieces(from: Point, to: Point, curve: Bezier | Arc, map: Affine): Piece[] {
   if (curve.kind === "arc") {
-    const { center, u, v, start, span } = arcGeometry(from, to, curve, map)
+    const { center, u, v, start, span } = arcRadians(from, to, curve, map)
     return elliptic(center, u, v, start, span)
   }
   const a = apply(map, from),
@@ -116,7 +117,7 @@ export function alignedGap(first: Piece[], second: Piece[]) {
   if (!lower || !Number.isFinite(lower)) return
   for (const p of a)
     for (const q of b) {
-      if (Math.hypot(p.x - q.x, p.y - q.y) === lower) return lower
+      if (distance(p, q) === lower) return lower
     }
 }
 

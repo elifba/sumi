@@ -1,3 +1,4 @@
+import { clamp } from "../math/index.js"
 import { presentation, type Occurrence } from "../core/index.js"
 export type Appearance = Record<string, string>
 function alpha(color: string): number | undefined {
@@ -22,7 +23,7 @@ export function opacity(paint: Appearance, channel: "fill" | "stroke"): number |
   if (amount <= 0) return 0
   const lower = color.toLowerCase()
   const value = alpha(lower === "currentcolor" ? (paint.color ?? "black").toLowerCase() : lower)
-  if (value !== undefined) return Math.max(0, Math.min(1, value)) * Math.min(1, amount)
+  if (value !== undefined) return clamp(value, 0, 1) * Math.min(1, amount)
 }
 
 export function inheritance(root: Occurrence): Map<Occurrence, Appearance> {

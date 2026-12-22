@@ -7,6 +7,7 @@ import { compose, type Affine } from "./geometry/index.js"
 
 export * from "./core/index.js"
 export * from "./geometry/index.js"
+export * as M from "./math/index.js"
 export * as G from "./geometry/index.js"
 export * from "./matrix/index.js"
 export * from "./canvas/index.js"
@@ -53,6 +54,7 @@ export const prelude = Object.freeze([
   "Canvas",
   "Grid",
   "G",
+  "M",
   "Scene",
   "Margin",
   "Paper",

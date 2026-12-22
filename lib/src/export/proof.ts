@@ -1,7 +1,8 @@
+import { round } from "@roktas/sumi/math"
 import { nestSVG } from "#format"
 import { coordinates, type SceneCanvas } from "#placement"
 import { convertUnit, type Paper } from "@roktas/sumi/canvas"
-import { decimal, element, renderSVG, revise, type Document, type PreRender } from "@roktas/sumi/core"
+import { element, renderSVG, revise, type Document, type PreRender } from "@roktas/sumi/core"
 import { label } from "./tag.js"
 
 type Box = Readonly<{ x: number; y: number; w: number; h: number }>
@@ -110,7 +111,7 @@ export function exportProof(
     }
     if (!stock && ink.includes(null)) return null
 
-    function coordinate(value: number, printed = Number(decimal(value, precision))) {
+    function coordinate(value: number, printed = round(value, precision)) {
       if (Math.abs(mm(printed - value)) > 0.01) throw new RangeError("Increase precision to place the Proof marks.")
       return printed
     }
