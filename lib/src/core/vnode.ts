@@ -39,6 +39,8 @@ export type Document = VNode | readonly VNode[]
 export type Child = VNode | readonly Child[] | string | number | boolean | null | undefined
 export type Component<P> = (props: P) => Document
 // Only the import filter registers immutable, screened nodes.
+// Source hints survive edits without conferring the validation status of the old node.
+export const origins = new WeakMap<ElementNode, { resource?: string; doc?: string }>()
 export const imported = new WeakMap<ElementNode, { css: Record<string, string>; references: readonly string[] }>()
 type Iteration = Readonly<{
   id: string | undefined
@@ -97,10 +99,13 @@ export function revise(
   if (pending && children.some(deferred)) pending.add(copy)
   const scope = scopeOf(node)
   const source = sourceOf(node)
-  return locate(
+  const result = locate(
     { ...node, attrs: Object.freeze({ ...attrs }), children: copy },
     scope ? Object.freeze({ ...scope, source }) : source,
   )
+  const hint = origins.get(node)
+  if (hint) origins.set(result, hint)
+  return result
 }
 
 export function def(document: Document): VNode {
@@ -121,6 +126,8 @@ export function iteration(nodes: VNode[], children: Child, id: string | undefine
     if (node.kind === "element" && copy.kind === "element") {
       const evidence = imported.get(node)
       if (evidence) imported.set(copy, evidence)
+      const hint = origins.get(node)
+      if (hint) origins.set(copy, hint)
     }
     nodes[i] = copy
   }
@@ -189,6 +196,11 @@ function intrinsic(tag: string, props: Inputs, source?: Source): ElementNode {
 export function attributeValue(name: string, value: unknown) {
   const input = resolve(name, value)
   if (name === "transform" && input instanceof TransformList) return input.toString()
+  if (name === "transform" && Array.isArray(input)) {
+    if (input.length !== 6 || ![...input].every(Number.isFinite))
+      throw new TypeError("Expected six finite affine coefficients.")
+    return "matrix(" + input.join(" ") + ")"
+  }
   if (name === "points" && Array.isArray(input) && input[0] && typeof input[0] === "object")
     return input
       .map((point: unknown) => {

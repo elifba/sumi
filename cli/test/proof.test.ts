@@ -138,6 +138,7 @@ test("Unknown Proof clearance preserves an existing cell and allows subsequent f
   assert.equal(first.complete, false)
   assert.ok(first.provenance.geometryHash)
   assert.equal(first.diagnostics[0].code, "incomplete-proof")
+  assert.match(JSON.stringify(first.diagnostics), /text/)
   for (const name of ["proof", "svg", "output", "bytes"]) assert.ok(!(name in first))
   assert.equal(read("out/first.svg"), "keep")
   assert.equal(second.complete, true)
@@ -152,4 +153,12 @@ test("Unknown Proof clearance preserves an existing cell and allows subsequent f
   const single = run("render", "cards.tsx", "--variant=first", "--proof")
   assert.equal(single.status, 3)
   assert.equal(JSON.parse(single.stdout).diagnostics[0].code, "incomplete-proof")
+})
+
+test("Known Proof conflicts identify the painted element and reserved region", (t) => {
+  const { write, run } = setup(t)
+  write("mark.svgx", '<SVG paper="a4"><rect id="patch" width={10} height={10}/></SVG>')
+  const result = run("render", "mark.svgx", "--proof")
+  assert.equal(result.status, 2)
+  assert.match(result.stderr, /#patch.*top left/)
 })

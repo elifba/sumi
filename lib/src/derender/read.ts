@@ -1,7 +1,8 @@
 import { CDATA, Comment, XMLDecl, type Document, type VNode } from "../core/index.js"
 import { fragment } from "./extract.js"
 import { source, type Options } from "./source.js"
-import type { ElementNode } from "../core/index.js"
+import { origins } from "../core/vnode.js"
+import type { ElementNode, RenderedSVG } from "../core/index.js"
 import { sanitize } from "./sanitize.js"
 
 type Parent = { tag: string; attrs: Record<string, string>; children: VNode[] }
@@ -14,8 +15,30 @@ export type Reader = {
 }
 
 export function operations(evaluate: (input: string) => Document) {
-  function include(xml: string, options?: Parameters<typeof fragment>[1]): ElementNode {
-    return fragment(evaluate(xml), options)
+  function include(input: string | RenderedSVG, options?: Parameters<typeof fragment>[1]): ElementNode {
+    const resource = typeof options === "object" ? options.resource : undefined
+    const xml = typeof input === "string" ? input : input.svg
+    const document = evaluate(xml)
+    if (resource !== undefined || typeof input !== "string") {
+      if (resource !== undefined && (typeof resource !== "string" || !resource.trim()))
+        throw new TypeError("Expected a resource name.")
+      const note = (node: VNode) => {
+        if (node.kind !== "element") return
+        const original =
+          typeof input !== "string" && typeof node.attrs.id === "string"
+            ? input.ids.get(node.attrs.id)?.original
+            : undefined
+        const hint = original && origins.get(original)
+        const doc = original?.attrs["_:doc"] ?? original?.attrs.doc ?? hint?.doc
+        const path = hint?.resource ?? resource
+        if (path || typeof doc === "string")
+          origins.set(node, { ...(path && { resource: path }), ...(typeof doc === "string" && { doc }) })
+        for (const child of node.children) note(child)
+      }
+      if ("kind" in document) note(document)
+      else document.forEach(note)
+    }
+    return fragment(document, options)
   }
   function decompile(input: string | Document, options?: Options): string {
     return source(typeof input === "string" ? evaluate(input) : sanitize(input), options)

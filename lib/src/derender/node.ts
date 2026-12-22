@@ -2,7 +2,7 @@ import { SaxesParser } from "saxes"
 import type { Document } from "../core/index.js"
 import { read, operations } from "./read.js"
 
-export { extract } from "./extract.js"
+export { extract, insert } from "./extract.js"
 export { sanitize } from "./sanitize.js"
 export { Derender, SVG, XML } from "./source.js"
 export const { include, decompile } = operations(evaluate)

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { withStyles, canvasOf, exportSVG, preRender, element, SVG, Canvas, inspectScene } from "@roktas/sumi"
+import { renderSVG, withStyles, canvasOf, exportSVG, preRender, element, SVG, Canvas, inspectScene } from "@roktas/sumi"
 import {
   Derender,
   SVG as Markup,
@@ -8,6 +8,7 @@ import {
   evaluate,
   extract,
   include,
+  insert,
   preserve,
   sanitize,
 } from "@roktas/sumi/derender"
@@ -270,5 +271,34 @@ test("Local extraction keeps group styles, references and guidance without sheet
   assert.equal(tree.ids.get("left-a")?.attrs["_:doc"], "parent")
   assert.throws(() =>
     include(xml.replace("stroke: red", "stroke: url(https://example.org)"), { target: "#a", styles: "local" }),
+  )
+})
+
+test("Selected motifs retain ancestors, shared dependencies and source evidence", () => {
+  const xml = `<svg xmlns:_="urn:test" width="40" height="40">
+ <defs><rect id="unit" width="4" height="2"/></defs>
+ <g id="Draw" _:doc="Sheet"><g transform="translate(2 3)"><use id="left" href="#unit"/><use id="right" x="5" href="#unit"/></g>
+ <path id="unused" d="M0 0 L1 1"/></g></svg>`
+  const group = include(xml, { target: "#Draw", keep: ["#left", "#right"], resource: "sheet.svg" })
+  const svg = exportSVG(group)
+  assert.doesNotMatch(svg, /unused|sheet\.svg/)
+  assert.equal(svg.match(/id="unit"/g)?.length, 1)
+  assert.equal(inspectScene(group).doc("#left")[0]?.resource, "sheet.svg")
+  assert.match(svg, /translate/)
+  const authored = renderSVG(SVG({ size: 40, children: group.children }))
+  assert.doesNotMatch(authored.svg, /Sheet/)
+  const embedded = include(authored, { prefix: "Fig" })
+  const doc = inspectScene(embedded)
+    .doc("#Fig-left")
+    .find((d) => d.text === "Sheet")
+  assert.equal(doc?.resource, "sheet.svg")
+  assert.equal(doc?.origin, "derendered")
+  assert.throws(() => include(xml, { target: "#Draw", keep: ["#unit"] }), /outside/)
+  assert.throws(() => include(xml, { target: "#Draw", keep: ["#missing"] }), /Unknown/)
+  const host = include('<svg width="40" height="40"><g id="slot"/></svg>')
+  assert.throws(() => insert(host, "#oops", group.children), /destination/)
+  assert.match(
+    exportSVG(insert(host, "#slot", include('<svg width="4" height="4"><circle r="4"/></svg>').children)),
+    /<circle/,
   )
 })

@@ -39,6 +39,16 @@ export type SceneCheck<P = Values<Schema>> = Declaration &
     readonly scope: "scene"
     run(input: Inspection<P>): Result
   }
+export function inputCheck<P>(id: string, title: string, evaluate: (params: P) => Result) {
+  return Object.freeze({
+    id,
+    title,
+    scope: "scene" as const,
+    run: ({ params }: Pick<Inspection<P>, "params">) => evaluate(params),
+    evaluate,
+  })
+}
+
 export type Check =
   | SceneCheck
   | (Declaration &

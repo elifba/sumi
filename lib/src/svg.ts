@@ -15,6 +15,7 @@ type Options<S extends Schema, A extends Appearance> = (SVGProps | Dynamic<NoInf
   params: S
   style?: A
   profiles?: Readonly<Record<string, Edits<NoInfer<A>>>>
+  exclude?: (values: Values<NoInfer<S>>) => boolean
   checks?: readonly SceneCheck<Values<NoInfer<S>>>[]
   prolog?: Document
   children?: never
@@ -58,7 +59,7 @@ export function SVG(
     return document(prolog, root({ ...props, children: (body as () => Child)() }))
   }
   if (!body || "children" in options) throw new TypeError("Expected one Drawing body.")
-  const { params, style = {}, profiles = {}, checks = [], prolog, ...props } = options
+  const { params, style = {}, profiles = {}, checks = [], exclude, prolog, ...props } = options
   for (const field of Object.values(params))
     if ((field.kind as string) === "color") throw new TypeError("Declare colors in Style.")
   const unit =
@@ -68,10 +69,18 @@ export function SVG(
     "mm"
   edits(style, Object.fromEntries(Object.entries(style).map(([k, f]) => [k, f.default])))
   const presets = Object.fromEntries(Object.entries(profiles).map(([key, v]) => [key, edits(style, v)]))
-  return define(params, style, checks, presets, unit, (p, s, tools) => {
-    const resolved = typeof props.size === "function" ? { ...props, size: props.size(p) } : props
-    const canvas = sheet(resolved as SVGProps)
-    const children = body(p, s, { ...tools, canvas, stroke: strokes(params, p) })
-    return document(prolog, root({ ...resolved, children } as SVGProps))
-  })
+  return define(
+    params,
+    style,
+    checks,
+    presets,
+    unit,
+    (p, s, tools) => {
+      const resolved = typeof props.size === "function" ? { ...props, size: props.size(p) } : props
+      const canvas = sheet(resolved as SVGProps)
+      const children = body(p, s, { ...tools, canvas, stroke: strokes(params, p) })
+      return document(prolog, root({ ...resolved, children } as SVGProps))
+    },
+    exclude,
+  )
 }

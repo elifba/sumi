@@ -1,16 +1,16 @@
-import type { Appearance, Edits } from "./appearance.js"
+import { edits as styleEdits, type Appearance, type Edits } from "./appearance.js"
 import { canonical, decode, dictionary, list, name, type Decoded } from "../core/codec.js"
 import type { Document, Profile } from "../core/index.js"
 import { drawing, isParametric, withOverrides, type Drawing, type Render } from "./drawing.js"
-import { parameters, type Schema, type Values } from "./param.js"
-import { parameter, patch, validateStyle, variantId } from "./schema.js"
+import { isNumeric, parameters, type Schema, type Values } from "./param.js"
+import { localPatch, parameter, patch, validateStyle, variantId } from "./schema.js"
 import type { Policy, SceneCheck } from "./check.js"
 
 type Value = Decoded<typeof parameter>
 type Row = Readonly<Record<string, Value | null>> & { readonly profile: string | null }
 type Params = Readonly<Record<string, Value>>
 type Patch = Decoded<typeof patch>
-type Selection = Readonly<{ params: Params; profile: string | null; style: Profile; named?: Edits }>
+export type Selection = Readonly<{ params: Params; profile: string | null; style: Profile; named?: Edits }>
 type Choices<T> = readonly T[] | Readonly<{ values: readonly T[]; candidates: readonly T[] }>
 export type Axis = Readonly<{ origin: "values" | "computed"; values: readonly Value[]; candidates?: readonly Value[] }>
 export function axis<const T extends Value>(values: readonly T[], { candidates }: { candidates: readonly T[] }) {
@@ -58,7 +58,8 @@ export type Cell = Readonly<{
   appearance: Appearance
   checks: readonly SceneCheck[]
   policy?: Policy
-  resolve: (edits?: Patch, saved?: Selection) => Selection
+  resolve: (edits?: Patch & { named?: Edits }, saved?: Selection) => Selection
+  effectiveRow: (selection: Selection) => Row
   render: (selection: Selection) => Document
 }>
 type Expansion = Readonly<{
@@ -68,6 +69,7 @@ type Expansion = Readonly<{
   sharedSummary?: string
   rules: readonly { id: string; title?: string; intent: string; targets: string[] }[]
   cells: readonly Cell[]
+  matching: (fields: Readonly<Record<string, Value | null>>) => readonly Cell[]
 }>
 export type Matrix = Readonly<{ kind: Kind; policy?: Policy; expand: (limit?: number) => Expansion }>
 const matrices = new WeakSet<object>()
@@ -148,8 +150,15 @@ function expand<K extends Record<string, string>>(
   for (const { key, values, candidates } of entries) {
     if (!name(key, "axis") || key === "drawing" || key === "part") throw new TypeError("Invalid Matrix axis.")
     const choices = decode(list(parameter), values)
-    const field = sources[0]?.[1].params[key]
-    const hints = candidates ?? (field?.kind === "enum" || field?.kind === "paper" ? field.choices : undefined) ?? []
+    function sharedChoices() {
+      const domains = sources.map(([, item]) => {
+        const field = item.params[key]
+        return field?.kind === "enum" || field?.kind === "paper" || isNumeric(field) ? field.choices : undefined
+      })
+      const rest = domains.slice(1).map((domain) => new Set(domain?.map(canonical)))
+      return (domains[0] ?? []).filter((value) => rest.every((domain) => domain.has(canonical(value))))
+    }
+    const hints = candidates ?? sharedChoices()
     const selected = new Set(choices.map(canonical))
     const extra = unique(decode(list(parameter), hints)).filter((v) => !selected.has(canonical(v)))
     for (const [, item] of sources) {
@@ -200,7 +209,7 @@ function expand<K extends Record<string, string>>(
       if (profile !== null && typeof profile !== "string") throw new TypeError("Invalid Profile.")
       const params = parameters(item.params, selected)
       const row = derive(params, profile)
-      if (excluded(row)) continue
+      if (item.exclude?.(params) || excluded(row)) continue
       const id = config.variantId
         ? config.variantId(row)
         : key !== null && !entries.length
@@ -237,6 +246,12 @@ function expand<K extends Record<string, string>>(
         appearance: item.style,
         checks: item.checks,
         ...(config.policy && { policy: config.policy }),
+        effectiveRow(selection) {
+          const values = parameters(item.params, selection.params)
+          const current = derive(values, selection.profile)
+          if (item.exclude?.(values) || excluded(current)) throw new TypeError("Excluded Matrix cell.")
+          return current
+        },
         resolve(edits, saved) {
           let current = row
           let effective: Selection = { params, profile, style: {} }
@@ -258,9 +273,15 @@ function expand<K extends Record<string, string>>(
               throw new TypeError("Expected all saved Params.")
             apply({ params: saved.params, style: saved.style, profile: saved.profile })
           } else for (const entry of matches) apply(entry.apply(current))
-          if (edits) apply(edits)
-          if (excluded(current)) throw new TypeError("Excluded Matrix cell.")
-          return saved?.named ? { ...effective, named: saved.named } : effective
+          if (edits) {
+            const { named: _, ...change } = decode(localPatch, edits)
+            apply(change)
+          }
+          if (item.exclude?.(effective.params) || excluded(current)) throw new TypeError("Excluded Matrix cell.")
+          if (saved?.named === undefined && edits?.named === undefined) return effective
+          const previous = saved?.named === undefined ? {} : styleEdits(item.style, saved.named)
+          const changes = edits?.named === undefined ? {} : styleEdits(item.style, edits.named)
+          return { ...effective, named: { ...previous, ...changes } }
         },
         render({ params: values, profile: selectedProfile, style, named }) {
           return withOverrides(
@@ -282,6 +303,12 @@ function expand<K extends Record<string, string>>(
     axes,
     rules: reports,
     cells,
+    matching(fields) {
+      const pairs = Object.entries(fields)
+      return cells.filter(({ row }) =>
+        pairs.every(([k, v]) => Object.hasOwn(row, k) && row[k] !== undefined && canonical(row[k]) === canonical(v)),
+      )
+    },
     ...(config.sharedSummary && { sharedSummary: config.sharedSummary }),
   }
 }

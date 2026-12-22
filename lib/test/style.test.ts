@@ -1,6 +1,20 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, Style, drawing, hashes, renderSVG, type Rules } from "@roktas/sumi"
+import {
+  Canvas,
+  SVG,
+  Style,
+  decodeRules,
+  mergeRules,
+  scopedCSS,
+  validateProfile,
+  Geo,
+  element,
+  drawing,
+  hashes,
+  renderSVG,
+  type Rules,
+} from "@roktas/sumi"
 import { jsx } from "@roktas/sumi/jsx-runtime"
 
 const canvas = Canvas({ width: 60, height: 60 })
@@ -65,4 +79,31 @@ test("Typed CSS validates layout separately from Profile paint", () => {
   }
   const profiles = { bad: { text: { fill: "red", fontSize: 4 } } }
   assert.throws(() => drawing({ params: {}, profiles, render: () => SVG({ canvas }) }), /Profile/)
+})
+
+test("Imported rules validate values and retain inherited properties", () => {
+  const base = decodeRules({ ".frame": { stroke: "#5B67AF", strokeWidth: 0.32 } })
+  const merged = mergeRules(base, { ".frame": { strokeWidth: 0.16 } })
+  assert.deepEqual(merged[".frame"], { stroke: "#5B67AF", strokeWidth: 0.16 })
+  assert.equal(scopedCSS("#Draw", merged), "#Draw .frame { stroke: #5B67AF; stroke-width: 0.16; }")
+  assert.throws(() => scopedCSS("#Draw, rect", merged))
+  assert.equal(
+    scopedCSS("#Layer", { ".a": { fill: "red" }, ".b": { fill: "red" } }),
+    "#Layer .a, #Layer .b { fill: red; }",
+  )
+  assert.equal(base[".frame"]?.strokeWidth, 0.32)
+  assert.throws(() => decodeRules({ ".bad": { strokeLinejoin: "bad" } }), /strokeLinejoin.*\.bad/)
+  assert.throws(() => validateProfile({ ".bad": { strokeWidth: -4 } }), /strokeWidth.*\.bad/)
+  assert.throws(() => validateProfile({ ".bad": { fontSize: 12 } }), /fontSize/)
+  assert.throws(() => decodeRules({ "#Draw .plane": { fill: "red" } }), /selector/)
+})
+
+test("An affine fit is a finite SVG matrix", () => {
+  const transform = Geo.fit({ x: 1, y: 2, width: 20, height: 30 }, { x: 0, y: 0, width: 40, height: 60 })
+  const tree = renderSVG(
+    SVG({ canvas, children: element("rect", { id: "fitted", x: 1, y: 2, width: 20, height: 30, transform }) }),
+  )
+  assert.equal(tree.ids.get("fitted")?.attrs.transform, "matrix(2 0 0 2 -2 -4)")
+  assert.throws(() => element("rect", { transform: [1, 0, 0, NaN, 0, 0] }), /finite/)
+  assert.throws(() => element("rect", { transform: [1, 0] }), /six/)
 })

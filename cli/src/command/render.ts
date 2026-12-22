@@ -14,7 +14,7 @@ import {
   decimal,
   withOverrides,
   hash,
-  hashes,
+  evidence,
   type PreRender,
   type Cell,
   type Param,
@@ -78,12 +78,15 @@ function namedEdits(fields: Cell["appearance"], options?: Options, previous?: Se
 
 export function select(cell: Cell, edits?: Options, saved?: Selection): Selection {
   const params = changes(cell.schema, edits?.params ?? {})
-  const named = namedEdits(cell.appearance, edits, saved?.named)
-  const selection = cell.resolve(
-    { params, ...(edits?.profile !== undefined && !edits.proof && { profile: edits.profile }) },
+  const named = namedEdits(cell.appearance, edits)
+  return cell.resolve(
+    {
+      params,
+      ...(named && { named }),
+      ...(edits?.profile !== undefined && !edits.proof && { profile: edits.profile }),
+    },
     saved,
   )
-  return named ? { ...selection, named } : selection
 }
 
 export type Prepared = {
@@ -149,13 +152,18 @@ export async function prepare(
     let params: Readonly<Record<string, Param["default"]>> = {}
     try {
       if (cell) {
-        const previous = saved && { params: saved.params, profile: saved.profile, style: saved.style }
+        const previous = saved && {
+          params: saved.params,
+          profile: saved.profile,
+          style: saved.style,
+          ...(named && { named }),
+        }
         const selection = repair
           ? cell.resolve(repair.patch, repair.before)
           : (selected?.selection ?? select(cell, edits, previous))
         ;({ params, profile, style } = selection)
-        named = selection.named ?? named
-        drawing = cell.render({ ...selection, ...(named && { named }) })
+        named = selection.named
+        drawing = cell.render(selection)
       } else {
         if (repair) {
           const { before, patch } = repair
@@ -193,25 +201,15 @@ export async function prepare(
     if (!isDrawing(drawing)) throw new Failure("invalid-input", "Expected an SVG Drawing.")
     try {
       const tree = renderSVG(drawing, { precision })
-      const paths = Array.from(files, ([file, digest]) => [local(dirname(entry), file), digest] as const)
-      paths.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      const sources = new Map(Array.from(files, ([file, digest]) => [local(dirname(entry), file), digest]))
+      const selection = { params, profile, style, ...(named && { named }) }
       const provenance = {
         ...(cell
           ? { matrix: local(base, entry), variantId: cell.variantId, renderOrderIndex: cell.renderOrderIndex }
           : { drawing: local(base, entry) }),
-        sourceSha256: await hash(paths),
-        inputsSha256: await hash([
-          cell?.variantId ?? null,
-          params,
-          profile,
-          style,
-          precision,
-          ...(named && Object.keys(named).length ? [named] : []),
-        ]),
-        ...(await hashes(tree, canvasOf(tree.original))),
+        ...(await evidence(tree, selection, { sources, ...(cell && { variantId: cell.variantId }) })),
         sumiVersion,
       }
-      const selection = { params, profile, style, ...(named && { named }) }
       const repaired =
         repair &&
         decodeVariant({
@@ -277,11 +275,17 @@ async function registration(clean: Prepared, override: string | undefined) {
   const { exportProof } = await import("@roktas/sumi/export")
   try {
     const scene = inspectScene(review.tree)
-    const ink = scene
-      .select(scene.ink().map((mark) => mark.stableKey))
-      .flatMap((node) => (node.bboxKind.ink === "unknown" ? [null] : (node.inkBboxMm ?? [])))
+    const visible = scene.select(scene.ink().map((mark) => mark.stableKey))
+    const unknown = visible.find((node) => node.bboxKind.ink === "unknown")
+    const ink = visible.flatMap((node) =>
+      node.bboxKind.ink === "unknown"
+        ? [null]
+        : node.inkBboxMm
+          ? [{ ...node.inkBboxMm, stableKey: node.stableKey }]
+          : [],
+    )
     const result = exportProof(review.tree, scene.canvas, ink, tag)
-    if (!result) return null
+    if (!result) return { unknown: unknown?.stableKey }
     const { document, svg, ...placement } = result
     return { document, svg, proof: { profile, printedStyleHash, tag, ...placement } }
   } catch (error) {
@@ -339,11 +343,15 @@ export async function render(
   const clean = await prepare(options.proof ? { ...options, profile: undefined } : options, sumiVersion, selected)
   const { provenance, files } = clean
   const result = options.proof ? await registration(clean, options.profile) : undefined
-  if (result === null)
+  if (result && "unknown" in result)
     return {
       svg: "",
       payload: { complete: false, provenance },
-      failure: new Failure("incomplete-proof", "Cannot measure the clearance for Proof marks.", 3),
+      failure: new Failure(
+        "incomplete-proof",
+        "Cannot measure the clearance for Proof marks at " + result.unknown + ".",
+        3,
+      ),
     }
   let frame
   try {

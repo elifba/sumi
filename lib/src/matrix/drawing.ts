@@ -13,6 +13,7 @@ type Definition<S extends Schema> = {
   checks?: readonly SceneCheck<Values<NoInfer<S>>>[]
   style?: Rules
   profiles?: Readonly<Record<string, Profile>>
+  exclude?: (values: Values<NoInfer<S>>) => boolean
   render: Render<S>
 }
 
@@ -24,6 +25,7 @@ export type Drawing<S extends Schema = Schema, A extends Appearance = Appearance
   Readonly<{
     style: A
     params: S
+    exclude?(values: Values<S>): boolean
     checks: readonly SceneCheck<Values<S>>[]
     profiles: Readonly<Record<string, Profile | Edits<A>>>
   }>
@@ -42,11 +44,19 @@ export function drawing<S extends Schema>({
   checks = [],
   style,
   profiles = {},
+  exclude,
   render,
 }: Definition<S>): Drawing<S> {
   for (const block of Object.values(profiles)) validateProfile(block)
-  return define<S, Appearance>(params, {}, checks, profiles, "mm", (values, _, tools, profile) =>
-    withStyles(render(values, tools), style, profile === undefined ? undefined : profiles[profile]),
+  return define<S, Appearance>(
+    params,
+    {},
+    checks,
+    profiles,
+    "mm",
+    (values, _, tools, profile) =>
+      withStyles(render(values, tools), style, profile === undefined ? undefined : profiles[profile]),
+    exclude,
   )
 }
 export function define<S extends Schema, A extends Appearance>(
@@ -56,6 +66,7 @@ export function define<S extends Schema, A extends Appearance>(
   profiles: Readonly<Record<string, Profile | Edits<A>>>,
   unit: Unit,
   body: (p: Inputs<S>, s: References<A>, tools: RenderContext<S>, profile?: string) => Document,
+  exclude?: (values: Values<S>) => boolean,
 ): Drawing<S, A> {
   const ids = new Set<string>()
   const local = checks.map((check) => {
@@ -77,6 +88,7 @@ export function define<S extends Schema, A extends Appearance>(
     const { profile } = options
     if (profile !== undefined && !Object.hasOwn(presets, profile)) throw new TypeError(`Unknown Profile ${profile}.`)
     const values = parameters(fields, overrides)
+    if (exclude?.(values)) throw new TypeError("Excluded Drawing inputs.")
     const selected = profile !== undefined && Object.keys(style).length ? presets[profile] : {}
     const refs = references(style, edits(style, { ...selected, ...options.style }), unit)
     const tools = context<S>(fields, values, (patch) => build(Object.freeze({ ...values, ...patch })))
@@ -86,7 +98,13 @@ export function define<S extends Schema, A extends Appearance>(
     return build(values)
   }
   const result = Object.freeze(
-    Object.assign(draw, { params: fields, style, profiles: presets, checks: Object.freeze(local) }),
+    Object.assign(draw, {
+      ...(exclude && { exclude }),
+      params: fields,
+      style,
+      profiles: presets,
+      checks: Object.freeze(local),
+    }),
   )
   definitions.add(result)
   return result

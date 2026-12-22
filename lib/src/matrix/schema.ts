@@ -71,7 +71,8 @@ export function decodeProvenance(value: unknown): Provenance {
   return fromMatrix(value) ? decode(cellProvenance, value) : decode(drawingProvenance, value)
 }
 
-export const patch = object({}, { params: dictionary(parameter), profile: nullable(name), style: dictionary(paint) })
+const editable = { params: dictionary(parameter), profile: nullable(name), style: dictionary(paint) }
+export const patch = object({}, editable)
 const fields = {
   schemaVersion: oneOf("sumi.variant/1"),
   precision,
@@ -81,6 +82,7 @@ const fields = {
 }
 const scalar: Guard<number | string | boolean> = (v, k): v is number | string | boolean =>
   finite(v, k) || text(v, k) || flag(v, k)
+export const localPatch = object({}, { ...editable, named: dictionary(scalar) })
 const extended = { ...fields, schemaVersion: oneOf("sumi.variant/2"), named: dictionary(scalar) }
 const current = object({ ...extended, ...drawing, provenance: drawingProvenance })
 const currentMember = object({ ...extended, ...cell, provenance: cellProvenance })

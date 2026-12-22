@@ -1,3 +1,5 @@
+import { hash, hashes } from "./scene/index.js"
+import type { Selection } from "./matrix/index.js"
 import { preRender, type Document, type PreRender } from "./core/index.js"
 import { canvasOf, type HostViewport } from "./component/index.js"
 import { inspectScene as measure, type Scene } from "./scene/index.js"
@@ -117,4 +119,31 @@ export function fitCanvas(
   )
   const transform = compose([scale, 0, 0, scale, translation.x, translation.y], scene.canvas.localToMm)
   return { status: "ok", canvas, transform }
+}
+
+/** Hash the same resolved inputs and entry-relative source digests as the CLI. */
+export async function evidence(
+  tree: PreRender,
+  selection: Selection,
+  options: {
+    variantId?: string
+    sources?: ReadonlyMap<string, string>
+  } = {},
+) {
+  const { params, profile, style, named } = selection
+  const paths = options.sources && [...options.sources].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  if (paths && (!paths.length || paths.some(([path, digest]) => !path || !/^[0-9a-f]{64}$/.test(digest))))
+    throw new TypeError("Expected source paths and SHA-256 digests.")
+  return {
+    ...(paths && { sourceSha256: await hash(paths) }),
+    inputsSha256: await hash([
+      options.variantId ?? null,
+      params,
+      profile,
+      style,
+      tree.precision,
+      ...(named && Object.keys(named).length ? [named] : []),
+    ]),
+    ...(await hashes(tree, canvasOf(tree.original))),
+  }
 }

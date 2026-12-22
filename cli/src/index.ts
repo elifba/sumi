@@ -47,13 +47,13 @@ try {
       )
     if (command === "--help" || command === "verify")
       console.log(
-        `sumi verify ${input} ${flags} [--policy NAME_OR_FILE] [--checks FILE.json]... [--baseline REF --lock TARGET...] [--fix] [--output FILE] [--overwrite] [--jsonl]`,
+        `sumi verify ${input} ${flags} [--precision N] [--policy NAME_OR_FILE] [--checks FILE.json]... [--baseline REF --lock TARGET...] [--fix] [--output FILE] [--overwrite] [--jsonl]`,
       )
     if (command === "--help" || command === "derender")
       console.log("sumi derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite]")
     if (command === "--help" || command === "inspect")
       console.log(
-        `sumi inspect (INPUT [QUERY] [--variant ID | --matrix] | --variant FILE.json) ${flags} [--output FILE] [--overwrite] [--jsonl]`,
+        `sumi inspect (INPUT [QUERY] [--variant ID | --matrix] | --variant FILE.json) ${flags} [--precision N] [--output FILE] [--overwrite] [--jsonl]`,
       )
     if (command === "--help" || command === "render")
       console.log(

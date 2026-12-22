@@ -162,10 +162,7 @@ export function parse(command: string, args: string[]): Options {
         throw new Failure("invalid-input", "Expected an SVG file or standard input.")
     } else if (values.target !== undefined || values.keep !== undefined)
       invalid("Use --target and --keep with derender.")
-    if (
-      (command === "inspect" || command === "verify") &&
-      (values.format !== undefined || values.precision !== undefined)
-    )
+    if ((command === "inspect" || command === "verify") && values.format !== undefined)
       invalid("Unsupported " + command + " flag.")
     function assignments(flag: "set" | "style") {
       const params = new Map<string, string>()

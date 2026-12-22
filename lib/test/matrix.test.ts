@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, axis, drawing, element, exportSVG, matrix, param } from "@roktas/sumi"
+import { Canvas, SVG, choice, color, percent, axis, drawing, element, exportSVG, matrix, param } from "@roktas/sumi"
 
 const box = drawing({
   params: { width: param.mm(2, [1, 10]), height: param.mm(2), side: param.enum("left", ["left", "right"]) },
@@ -112,4 +112,60 @@ test("Expansion rejects invalid products before render and enforces final exclus
   }).expand().cells
   assert.ok(cell)
   assert.throws(() => cell.resolve())
+})
+
+test("Shared candidates respect every Drawing in either order", () => {
+  const paper = "a4"
+  const render = () => SVG({ paper })
+  const u = drawing({ params: { key: choice("a") }, render })
+  const v = drawing({ params: { key: choice("a", "b") }, render })
+  for (const drawings of [
+    { u, v },
+    { v, u },
+  ]) {
+    const result = matrix({ drawings, axes: { key: ["a"] } }).expand()
+    assert.deepEqual(
+      result.cells.map((c) => c.variantId),
+      Object.keys(drawings).map((k) => encodeURIComponent(JSON.stringify([k, ["key", "a"]]))),
+    )
+    assert.equal(result.axes.key?.candidates, undefined)
+    assert.throws(
+      () => matrix({ drawings, axes: { key: axis(["a"], { candidates: ["b"] }) } }).expand(),
+      /Invalid value/,
+    )
+  }
+})
+
+test("Discrete lengths, linked inputs and named edits survive resolution", () => {
+  const measure = param.discrete(param.mm(6), [3.8, 6])
+  const sample = SVG(
+    {
+      paper: "a4",
+      params: { measure, sheet: choice("a4", "a5") },
+      exclude: (p) => p.measure === 3.8 && p.sheet === "a5",
+      style: { ink: color("red"), opacity: percent(75) },
+    },
+    (_, s) => element("rect", { fill: s.ink, opacity: s.opacity }),
+  )
+  const expanded = matrix({
+    drawing: sample,
+    axes: { measure: measure.choices, sheet: ["a4", "a5"] },
+    derive: (p) => ({ height: p.measure * 5 }),
+  }).expand()
+  assert.equal(expanded.cells.length, 3)
+  assert.equal(expanded.matching({ measure: 6 }).length, 2)
+  assert.equal(expanded.matching({ measure: 3.8, sheet: "a5" }).length, 0)
+  const [c] = expanded.matching({ sheet: "a5" })
+  assert.ok(c)
+  assert.throws(() => sample({ measure: 5 }))
+  assert.throws(() => sample({ sheet: "a5", measure: 3.8 }))
+  assert.throws(() => c.resolve({ params: { measure: 3.8 } }))
+  assert.throws(() => c.resolve({ named: { ink: "invalid" } }))
+  assert.throws(() => param.discrete(param.mm(2), [1, 3]))
+  assert.throws(() => param.discrete(param.mm(2), [2, 2]))
+  const saved = c.resolve({ named: { ink: "navy", opacity: 40 } })
+  const change = c.resolve({ params: { sheet: "a4", measure: 3.8 }, named: { ink: "green" } }, saved)
+  assert.deepEqual(change.named, { ink: "#008000", opacity: 40 })
+  assert.equal(c.effectiveRow(change).height, 19)
+  assert.equal(c.row.height, 30)
 })

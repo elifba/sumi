@@ -585,6 +585,10 @@ Use the following forms for optional entries. The exported `FeedbackPacket` type
 
 ## Agent visual overlay (`OverlayPacket`)
 
+Version 1 patches support Params, Profile and selector properties. Named Style edits are available through local
+resolution and Variant 2. A host must preserve named fields on replay and reject a `named` field in a version 1 overlay
+patch. Never translate named fields to selector overrides by guesswork.
+
 Use `decodeOverlay(value, active?)` from `@roktas/sumi/wire`. Supply the host's current
 `{ surface, revision, target?, side? }` to reject stale or misdirected messages. Each primitive has a unique `id` within
 the packet. Use `[x, y]` for points and `{ x, y, w, h }` for `bboxMm`.

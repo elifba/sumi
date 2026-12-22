@@ -25,18 +25,18 @@ verification, `Lock`, `SemanticDiff`, and wire payloads live in the [Protocol sp
 Every command name and every flag name is a single lowercase ASCII word matching `^[a-z0-9]+$`. The CLI uses no hyphens,
 no underscores, and no short single-letter aliases such as `-h`, `-v`, or `-o`.
 
-| Command                       | Accepted flags                                                                                                                                          | Success on stdout                                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `sumi render INPUT`           | `--format`, `--output`, `--overwrite`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--proof`, `--crop`, `--precision`, `--jsonl`          | JSON with inline `svg` (when `--output` is absent) or `output`, `provenance`, and optional `proof` |
-| `sumi inspect INPUT [QUERY]`  | `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--output`, `--overwrite`, `--jsonl`                                                          | JSON for `brief` (default), section, selector, or predicate call                                   |
-| `sumi verify INPUT`           | `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--output`, `--overwrite`, `--jsonl` | JSON report with effective checks, `findings`, optional `relaxedFrom`, and optional `variant`      |
-| `sumi diff INPUT_A [INPUT_B]` | `--baseline`, `--sequence`, `--lock`, `--output`, `--overwrite`, `--jsonl`                                                                              | JSON wrapping `SemanticDiff` (`sumi.diff/1`)                                                       |
-| `sumi derender INPUT`         | `--target`, `--keep`, `--output`, `--overwrite`                                                                                                         | JSON with inline `tsx` (when `--output` is absent) or `output`                                     |
-| `svgx INPUT`                  | `--save`, `--output`, `--overwrite`, `--format`, `--variant`, `--set`, `--style`, `--profile`, `--precision`                                            | Raw formatted SVG bytes, or empty stdout with `--save` or `--output`                               |
-| `sumi mcp`                    | None                                                                                                                                                    | Stateless JSON-RPC 2.0 MCP frames over stdio                                                       |
-| `sumi --help`                 | None                                                                                                                                                    | Plain-text usage summary                                                                           |
-| `sumi COMMAND --help`         | None                                                                                                                                                    | Plain-text usage summary for one command                                                           |
-| `sumi --version`              | None                                                                                                                                                    | JSON with `version`, `runtime`, `contracts`, and `dependencies`                                    |
+| Command                       | Accepted flags                                                                                                                                                         | Success on stdout                                                                                  |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `sumi render INPUT`           | `--format`, `--output`, `--overwrite`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--proof`, `--crop`, `--precision`, `--jsonl`                         | JSON with inline `svg` (when `--output` is absent) or `output`, `provenance`, and optional `proof` |
+| `sumi inspect INPUT [QUERY]`  | `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--precision`, `--output`, `--overwrite`, `--jsonl`                                                          | JSON for `brief` (default), section, selector, or predicate call                                   |
+| `sumi verify INPUT`           | `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--precision`, `--output`, `--overwrite`, `--jsonl` | JSON report with effective checks, `findings`, optional `relaxedFrom`, and optional `variant`      |
+| `sumi diff INPUT_A [INPUT_B]` | `--baseline`, `--sequence`, `--lock`, `--output`, `--overwrite`, `--jsonl`                                                                                             | JSON wrapping `SemanticDiff` (`sumi.diff/1`)                                                       |
+| `sumi derender INPUT`         | `--target`, `--keep`, `--output`, `--overwrite`                                                                                                                        | JSON with inline `tsx` (when `--output` is absent) or `output`                                     |
+| `svgx INPUT`                  | `--save`, `--output`, `--overwrite`, `--format`, `--variant`, `--set`, `--style`, `--profile`, `--precision`                                                           | Raw formatted SVG bytes, or empty stdout with `--save` or `--output`                               |
+| `sumi mcp`                    | None                                                                                                                                                                   | Stateless JSON-RPC 2.0 MCP frames over stdio                                                       |
+| `sumi --help`                 | None                                                                                                                                                                   | Plain-text usage summary                                                                           |
+| `sumi COMMAND --help`         | None                                                                                                                                                                   | Plain-text usage summary for one command                                                           |
+| `sumi --version`              | None                                                                                                                                                                   | JSON with `version`, `runtime`, `contracts`, and `dependencies`                                    |
 
 The first five commands (`render`, `inspect`, `verify`, `diff`, `derender`) form the machine and MCP surface. `svgx` is
 the raw-output and shebang command and does not appear in MCP. `mcp` is the stdio transport adapter.
@@ -127,6 +127,11 @@ edits or output. Keep schema, input and module errors distinct. Apply `--set`, `
 only after replay. Without `--precision`, retain the saved value.
 
 ### `render`
+
+Use the same `--precision` for render, inspect and verify on source input when comparing evidence. The default is 4.
+Replay checks the saved precision before applying any requested changes. Precision does not change source discovery or a
+metadata-only query. A failed Proof identifies an element with unknown ink bounds or a known collision and the reserved
+region, when available.
 
 `render` builds a `Drawing`, one `Matrix` cell (`--variant ID`), all `Matrix` cells (`--matrix`), or a saved `Variant`.
 

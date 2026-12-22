@@ -876,3 +876,41 @@ style:{ink:color("red"),opacity:percent(75)},profiles:{print:{ink:"black"}}},
   write("dot", "#!/usr/bin/env svgx\n<SVG size={10}><circle r={4}/></SVG>")
   assert.match(run("svgx", "dot").stdout, /<circle r="4"/)
 })
+
+test("A partial named edit preserves the rest of a saved Matrix selection", (t) => {
+  const { write, run } = setup(t)
+  write(
+    "ink.svgx",
+    `const mark=SVG({size:20,params:{},style:{ink:color("red"),opacity:percent(75)}},(_,s)=><rect width={10} height={10} fill={s.ink} opacity={s.opacity}/>)
+export default matrix({drawings:{mark}})`,
+  )
+  const render = (...args: string[]) => {
+    const out = run("render", ...args)
+    assert.equal(out.status, 0, out.stderr)
+    return JSON.parse(out.stdout)
+  }
+  const first = render("ink.svgx", "--variant=mark", "--style=ink=navy", "--style=opacity=40")
+  write(
+    "saved.json",
+    JSON.stringify({
+      schemaVersion: "sumi.variant/2",
+      matrix: "ink.svgx",
+      variantId: "mark",
+      precision: 4,
+      params: {},
+      profile: null,
+      style: {},
+      named: { ink: "#000080", opacity: 40 },
+      provenance: first.provenance,
+    }),
+  )
+  for (const [edit, kept] of [
+    ["ink=green", "opacity=40"],
+    ["opacity=10", "ink=navy"],
+  ] as const) {
+    const replay = render("saved.json", "--style=" + edit)
+    const direct = render("ink.svgx", "--variant=mark", "--style=" + edit, "--style=" + kept)
+    assert.equal(replay.svg, direct.svg)
+    assert.deepEqual(replay.provenance, direct.provenance)
+  }
+})

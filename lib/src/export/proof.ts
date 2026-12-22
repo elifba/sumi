@@ -14,7 +14,12 @@ function centered(x: number, y: number, w: number, h = w): Box {
   return { x: x - w / 2, y: y - h / 2, w, h }
 }
 
-export function exportProof(review: PreRender, canvas: Canvas & Placement, ink: readonly (Box | null)[], tag: string) {
+export function exportProof(
+  review: PreRender,
+  canvas: Canvas & Placement,
+  ink: readonly ((Box & { stableKey?: string }) | null)[],
+  tag: string,
+) {
   const { root, original, precision } = review
   const { trim, bleed, unit, localToMm, mmToLocal, mmToPDF, pdfToMm } = canvas
   const text = label(canvas, tag)
@@ -32,6 +37,7 @@ export function exportProof(review: PreRender, canvas: Canvas & Placement, ink: 
     paint["clip-path"]
   )
     throw new TypeError("Proof marks require an opaque, untransformed SVG root without clipping.")
+  let conflict = ""
   for (const sheet of [paper, outer]) {
     const { x, y, w, h } = sheet
     if (w < text.width + 12 || h <= 12) continue
@@ -54,7 +60,12 @@ export function exportProof(review: PreRender, canvas: Canvas & Placement, ink: 
       { x: x + w - 6, y, w: 6, h: 6 },
       { x, y: y + h - 6, w, h: 6 },
     ]
-    if (ink.some((box) => box && reserved.some((area) => overlaps(box, area)))) continue
+    const hit = ink.find((box) => box && reserved.some((area) => overlaps(box, area)))
+    if (hit) {
+      const region = ["top left", "top right", "bottom strip"][reserved.findIndex((area) => overlaps(hit, area))]
+      conflict = ` ${hit.stableKey ?? "Ink"} overlaps the ${region} of the ${sheet === outer ? "bleed" : "trim"}.`
+      continue
+    }
     if (ink.includes(null)) return null
 
     function coordinate(value: number, printed = Number(decimal(value, precision))) {
@@ -105,5 +116,5 @@ export function exportProof(review: PreRender, canvas: Canvas & Placement, ink: 
       throw new TypeError("Drawing styles override the Proof marks.")
     return { document, svg: result.svg, markers, localToMm, mmToLocal, mmToPDF, pdfToMm }
   }
-  throw new RangeError("Insufficient clear space for Proof marks.")
+  throw new RangeError("Insufficient clear space for Proof marks." + conflict)
 }

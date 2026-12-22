@@ -1,4 +1,5 @@
 import {
+  revise,
   element,
   preRender,
   presentation,
@@ -7,7 +8,7 @@ import {
   type Occurrence,
   type VNode,
 } from "../core/index.js"
-import { imported } from "../core/vnode.js"
+import { imported, origins } from "../core/vnode.js"
 import { maxSize, sanitize } from "./sanitize.js"
 
 export function references(node: ElementNode): string[] {
@@ -44,10 +45,13 @@ function copy(node: Occurrence, inherited: Record<string, unknown>, prefix = "")
     if (child.kind !== "element") children.push(child)
     else if (child.tag !== "style") children.push(copy(child, {}, prefix))
   }
-  return element(node.tag, { ...attrs, children })
+  const result = element(node.tag, { ...attrs, children })
+  const origin = origins.get(node.original)
+  if (origin) origins.set(result, origin)
+  return result
 }
 
-type Selection = { target: string; styles?: "local" | "computed" }
+type Selection = { target: string; styles?: "local" | "computed"; keep?: readonly string[] }
 
 export function extract(document: Document, selection: string | Selection): Document {
   const { target, styles = "computed" } = typeof selection === "string" ? { target: selection } : selection
@@ -57,17 +61,17 @@ export function extract(document: Document, selection: string | Selection): Docu
     // Validate the entire input before excluding editor styles. Resolve the remaining CSS and references again.
     function local(node: VNode): VNode {
       if (node.kind !== "element" || (node.attrs.id && "#" + node.attrs.id === target)) return node
-      return {
-        ...node,
+      return revise(node, {
         children: node.children.filter((child) => child.kind !== "element" || child.tag !== "style").map(local),
-      }
+      })
     }
     verified = sanitize("kind" in verified ? local(verified) : verified.map(local))
   }
   const { root, ids, prolog } = preRender(verified)
   const selected = target.startsWith("#") && ids.get(target.slice(1))
   if (!selected) throw new TypeError(`Unknown SVG target ${target}.`)
-  if (selected === root) return verified
+  const keep = typeof selection === "string" ? undefined : selection.keep
+  if (selected === root && keep === undefined) return verified
   const parents = new Map<Occurrence, Occurrence>()
   function index(node: Occurrence): void {
     for (const child of node.children)
@@ -77,6 +81,52 @@ export function extract(document: Document, selection: string | Selection): Docu
       }
   }
   index(root)
+  if (keep !== undefined) {
+    if (!Array.isArray(keep) || !keep.length) throw new TypeError("Expected at least one SVG target.")
+    const retain = new Set<Occurrence>(),
+      full = new Set<Occurrence>()
+    const queue: Occurrence[] = []
+    function mark(node: Occurrence) {
+      for (
+        let current: Occurrence | undefined = node;
+        current && !retain.has(current);
+        current = parents.get(current)
+      ) {
+        retain.add(current)
+        for (const id of references(current.original)) {
+          const dep = ids.get(id)
+          if (!dep) throw new TypeError("Unknown SVG dependency #" + id + ".")
+          queue.push(dep)
+        }
+      }
+    }
+    for (const key of keep) {
+      const node = typeof key === "string" && key.startsWith("#") && ids.get(key.slice(1))
+      if (!node) throw new TypeError("Unknown SVG target " + key + ".")
+      let parent: Occurrence | undefined = node
+      while (parent && parent !== selected) parent = parents.get(parent)
+      if (!parent) throw new TypeError("Target outside selected group " + key + ".")
+      queue.push(node)
+    }
+    for (const node of queue) {
+      if (full.has(node)) continue
+      full.add(node)
+      mark(node)
+      for (const child of node.children) if (child.kind === "element") queue.push(child)
+    }
+    // Materialize the matched CSS before removing unrelated branches.
+    function prune(node: Occurrence): Occurrence {
+      if (full.has(node)) return node
+      return {
+        ...node,
+        children: node.children.flatMap((child): typeof node.children =>
+          child.kind !== "element" ? [child] : retain.has(child) ? [prune(child)] : [],
+        ),
+      }
+    }
+    const reduced = sanitize([...prolog, copy(prune(root), {})])
+    return selected === root ? reduced : extract(reduced, { target, styles })
+  }
   let docSize = 0
   function inherited(node: Occurrence, detached = false): Record<string, unknown> {
     const attrs: Record<string, unknown> = {}
@@ -137,10 +187,15 @@ export function extract(document: Document, selection: string | Selection): Docu
   return sanitize([...prolog, element("svg", { ...attrs, children })])
 }
 
-type Fragment = string | (Selection & { prefix?: string }) | { prefix: string; target?: never }
+type Fragment = string | ((Selection | { target?: never }) & { prefix?: string; resource?: string })
 
 export function fragment(document: Document, options?: Fragment): ElementNode {
-  if (typeof options === "object" && options.target === undefined && options.prefix === undefined)
+  if (
+    typeof options === "object" &&
+    options.target === undefined &&
+    options.prefix === undefined &&
+    options.resource === undefined
+  )
     throw new TypeError("Expected a target or prefix.")
   let result =
     options === undefined || (typeof options === "object" && options.target === undefined)
@@ -158,4 +213,15 @@ export function fragment(document: Document, options?: Fragment): ElementNode {
   const root = "kind" in result ? result : result.at(-1)
   if (root?.kind !== "element") throw new TypeError("Expected an SVG document.")
   return root
+}
+
+/** Replace the children of one required element and validate the composed SVG. */
+export function insert(root: ElementNode, target: string, children: readonly VNode[]): ElementNode {
+  const original = preRender(root).ids.get(target.slice(1))?.original
+  if (!target.startsWith("#") || !original) throw new TypeError("Unknown SVG destination " + target + ".")
+  function replace(node: VNode): VNode {
+    if (node.kind !== "element") return node
+    return revise(node, { children: node === original ? children : node.children.map(replace) })
+  }
+  return fragment(sanitize(replace(root)))
 }

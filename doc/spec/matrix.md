@@ -185,6 +185,26 @@ and IDs containing whitespace, `#`, or `/`. Iris display order has no effect.
 
 ## Axes
 
+Use `param.discrete(mm(6), [3.8, 6])` for enumerated measurements. Each choice must satisfy the original field, all
+choices must be distinct and the default must be present. Supply no step. A Handle snaps to the nearest choice and
+retains the first choice on a tie. Use the field's `choices` as axis values to expand them. A collection infers only
+candidates shared by every Drawing. Explicit candidates and selected values must be valid in each Drawing.
+
+`drawing` and parametric `SVG` take an optional `exclude(values)` predicate on the serialized Params. Use it for
+combinations that the Drawing cannot render. Sumi checks the standalone call, initial Matrix membership and final
+selection after edits. Apply related edits together. Keep renderable layout errors in Checks. The Matrix exclusion still
+applies to the complete derived row.
+
+Use `expansion.matching({ paper: "a4" })` to filter original rows by serialized values. It returns all matches in render
+order. The caller must handle zero and multiple matches. Use `cell.effectiveRow(cell.resolve(edits))` for the final
+derived values of a draft. Keep the original `cell.row` and ID for replay. Pass a resolved selection to `cell.render`.
+
+A local `cell.resolve({ named: { ink: "navy" } }, saved)` merges validated named fields with saved ones. The `style` map
+contains selector overrides. The wire patch has its own closed schema.
+`evidence(tree, selection, { variantId, sources })` computes the CLI input and rendering digests. Supply a complete map
+of entry-relative slash paths to original byte SHA-256 digests. Omit `sources` when the graph is incomplete. A host owns
+access and the identity of the selected export.
+
 Each `Axis` represents one grouping or slice dimension of a `Matrix` (`nib`, `paper`, `profile`, `part`, `drawing`).
 Through `inspect INPUT matrix`, `sumi` exposes axis origin metadata so interactive clients and agents know how to handle
 each axis:

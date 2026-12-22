@@ -106,6 +106,13 @@ Only length fields appear on `stroke`. Use `geometric(expression)` for a compute
 
 ## Editable inputs
 
+Use `inputCheck(id, title, evaluate)` for a Check that needs only the resolved Params. Call
+`check.evaluate(selection.params)` before drawing to report an issue early. Register the same Check in the Drawing for
+normal verification. An early result cannot certify Scene or Matrix Checks.
+
+Use an affine tuple from `Geo.fit` directly as `transform`. The six finite coefficients produce a `matrix(...)`
+transform. Equivalent transform lists can produce different SVG bytes.
+
 Declare each field once. Use its key for property access, diagnostics, CLI edits, and inspection. Preserve the builder's
 kind and literal choices in the inferred types. Validate loaded inputs even when the host skips type checking.
 

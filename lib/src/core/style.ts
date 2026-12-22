@@ -1,3 +1,5 @@
+import { decode, dictionary } from "./codec.js"
+import { tagName } from "./vocabulary.js"
 import { resolve, type Slot } from "./reference.js"
 import { decimal, list } from "./number.js"
 import { revise, type Document, type ElementNode, type VNode } from "./vnode.js"
@@ -83,12 +85,60 @@ const properties = {
   overflow: "overflow",
 } satisfies Record<keyof (Paint & Layout), string>
 
-export function validateProfile(profile: Profile): void {
-  for (const [selector, block] of Object.entries(profile)) {
-    if (selector === "*") throw new TypeError("A Profile cannot use a universal selector.")
-    for (const name of Object.keys(block))
-      if (!Object.hasOwn(appearance, name)) throw new TypeError(`Invalid Profile property ${name}.`)
+function readRules(value: unknown, profile: boolean): asserts value is Rules {
+  const blocks = decode(dictionary(dictionary((v): v is unknown => v !== undefined)), value)
+  for (const [selector, block] of Object.entries(blocks)) {
+    if (profile && selector === "*") throw new TypeError("A Profile cannot use a universal selector.")
+    if (
+      selector !== "*" &&
+      !tagName(selector) &&
+      !/^(?:\.[A-Za-z_][\w-]*|#(?:\.\/|(?:\.\.\/)*)[a-zA-Z][a-zA-Z0-9-]*)$/.test(selector)
+    )
+      throw new TypeError("Unsupported selector " + selector + ".")
+    for (const [name, v] of Object.entries(block)) {
+      if (profile && !Object.hasOwn(appearance, name))
+        throw new TypeError(`Invalid Profile property ${name} at ${selector}.`)
+      if (!Object.hasOwn(properties, name)) throw new TypeError(`Unknown style property ${name} at ${selector}.`)
+      try {
+        css(name, v, 100)
+      } catch (error) {
+        throw new TypeError(`Invalid ${name} value at ${selector}.`, { cause: error })
+      }
+    }
   }
+}
+
+export function validateProfile(profile: unknown): asserts profile is Profile {
+  readRules(profile, true)
+}
+
+export function decodeRules(input: unknown): Rules {
+  readRules(input, false)
+  return input
+}
+
+/** Emit screened CSS for an imported editor group. */
+export function scopedCSS(scope: string, rules: Rules): string {
+  if (!/^#[a-zA-Z][a-zA-Z0-9-]*$/.test(scope)) throw new TypeError("Expected a group ID.")
+  const groups: { selectors: string[]; body: string }[] = []
+  for (const [selector, block] of Object.entries(decodeRules(rules))) {
+    if (selector.includes("/")) throw new TypeError("Expected an absolute selector.")
+    const body = Object.entries(declarations(block, 100))
+      .map(([key, v]) => key + ": " + v + ";")
+      .join(" ")
+    const qualified = scope + " " + selector
+    const previous = groups.at(-1)
+    if (previous?.body === body) previous.selectors.push(qualified)
+    else groups.push({ selectors: [qualified], body })
+  }
+  return groups.map(({ selectors, body }) => selectors.join(", ") + " { " + body + " }").join("\n")
+}
+
+export function mergeRules(...layers: readonly Rules[]): Rules {
+  const result: Record<string, Rules[string]> = Object.create(null)
+  for (const layer of layers)
+    for (const [selector, block] of Object.entries(layer)) result[selector] = { ...result[selector], ...block }
+  return result
 }
 
 type Block = Paint & Layout

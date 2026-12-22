@@ -7,7 +7,13 @@ type PaperValue = keyof typeof Paper | Readonly<Decoded<typeof customPaper>>
 type Range = readonly [number, number]
 export type Length = "mm" | "cm" | "inch" | "pt" | "px"
 type Kind = Length | "deg" | "rad" | "percent" | "int" | "num"
-export type Numeric<K extends Kind = Kind> = Readonly<{ kind: K; default: number; range?: Range; step?: number }>
+export type Numeric<K extends Kind = Kind> = Readonly<{
+  kind: K
+  default: number
+  range?: Range
+  step?: number
+  choices?: readonly number[]
+}>
 type Choice<T extends string> = Readonly<{ kind: "enum"; default: T; choices: readonly T[] }>
 type PaperParam = Readonly<{ kind: "paper"; default: PaperValue; choices?: readonly PaperValue[] }>
 type Text = Readonly<{ kind: "text" | "font"; default: string; bounds?: Range }>
@@ -98,6 +104,7 @@ function accepts(field: Param, value: unknown, path: string): boolean {
       return (
         finite(value, path) &&
         (field.kind !== "int" || Number.isSafeInteger(value)) &&
+        (!field.choices || field.choices.includes(value)) &&
         (!field.range || (value >= field.range[0] && value <= field.range[1]))
       )
   }
@@ -116,6 +123,7 @@ export function clamp(value: number, field: Numeric): number {
 
 export function snap(value: number, field: Numeric): number {
   const x = clamp(value, field)
+  if (field.choices) return field.choices.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a))
   const step = field.step ?? (field.kind === "int" ? 1 : undefined)
   if (!step) return x
   const [lo, hi] = field.range ?? [-Infinity, Infinity]
@@ -149,6 +157,18 @@ function numeric<K extends Kind>(kind: K): (value: number, range?: Range, step?:
 }
 
 export const param = Object.freeze({
+  discrete<K extends Kind>(field: Numeric<K>, values: readonly number[]) {
+    if (
+      !isNumeric(field) ||
+      field.step !== undefined ||
+      field.choices ||
+      !list(finite)(values, "choices") ||
+      new Set(values).size !== values.length ||
+      values.some((n) => !accepts(field, n, field.kind))
+    )
+      throw new TypeError("Expected distinct values for a numeric Param without a step.")
+    return checked({ ...field, choices: Object.freeze([...values]) })
+  },
   mm: numeric("mm"),
   cm: numeric("cm"),
   inch: numeric("inch"),

@@ -1,3 +1,4 @@
+import { origins } from "../core/vnode.js"
 import type { NodeMeta, Occurrence, PreRender } from "../core/index.js"
 import type { Placement } from "./snapshot.js"
 
@@ -10,6 +11,7 @@ export type ScopedDoc = Doc &
   Pick<NodeMeta, "origin" | "stableKey" | "source"> & {
     readonly tag: string
     readonly via?: string
+    readonly resource?: string
   }
 
 export function parseDoc(text: string): Doc {
@@ -43,10 +45,13 @@ export function documents(tree: PreRender, placements: readonly Placement[]) {
       if (seen.has(node)) return
       seen.add(node)
       const { stableKey, origin, source } = node.meta
-      const text = node.original.attrs[origin === "derendered" ? "_:doc" : "doc"]
+      const hint = origin === "derendered" ? origins.get(node.original) : undefined
+      const text = node.original.attrs[origin === "derendered" ? "_:doc" : "doc"] ?? hint?.doc
       if (typeof text !== "string" || !text.trim()) return
+      const resource = hint?.resource
       result.push({
         ...parseDoc(text),
+        ...(resource && { resource }),
         stableKey,
         origin,
         tag: node.tag,

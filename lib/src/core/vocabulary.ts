@@ -1,4 +1,5 @@
 import type { Slot } from "./reference.js"
+import type { Affine } from "../geometry/index.js"
 import type { TransformList } from "./transform.js"
 import type { Child } from "./vnode.js"
 import type { Geometric } from "./style.js"
@@ -83,7 +84,7 @@ export type Props<T extends Tag> = DialectAttributes & {
     | Value<Attributes<T>[K]>
     | (K extends "points" ? readonly Readonly<{ x: number; y: number }>[] : never)
     | Slot<K>
-    | (K extends "stroke-width" ? Geometric : K extends "transform" ? TransformList : never)
+    | (K extends "stroke-width" ? Geometric : K extends "transform" ? TransformList | Affine : never)
 } & {
   readonly key?: string | number
   readonly doc?: string

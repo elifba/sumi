@@ -62,7 +62,7 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 | ---------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `../onyx`  | Predecessor Ruby SVG toolkit                                | `../onyx/geometry/`, `../onyx/standard/`, `../onyx/derender/`, `../onyx/showcase/srv/`       |
 | `../iris`  | Companion Svelte 5 workbench, bridge, and hardware host     | [Iris spec](../iris/doc/spec.md), `../iris/.local/doc/dict.md`, `../iris/.local/doc/plan.md` |
-| `../kata`  | Primary production consumer and corpus fixture source       | [Kata README](../kata/README.md), `../kata/.local/doc/todo.md`, `../kata/src/`               |
+| `../kata`  | Primary production consumer and corpus fixture source       | [Kata README](../kata/README.md), [Kata tests](../kata/test/page.test.ts), `../kata/src/`    |
 | `../toji`  | Downstream PDF processor, SVG Imprinter, and Node reference | [SVG declarations](../toji/doc/spec/lib.md#svg-declarations), `../toji/web/package.json`     |
 
 - In `../onyx`, read `../onyx/geometry/lib/onyx/geometry/`, `../onyx/standard/lib/onyx/standard/`, and
@@ -76,11 +76,10 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
   stay isolated from Svelte compilation. Keep application UI, HTTP or WebSocket hosting, workspace state, and hardware
   adapters outside the engine. Treat `../iris/mockup/` as exploratory Phase 0 history only, and never infer production
   schemas or field names from mockup code.
-- `../kata` supplies real Inkscape SVG fixtures under `../kata/src/` (including `../kata/src/copp/src/page/classic.svg`
-  `#ZIGZ` and `UPST`), prepared Page parity cases, and the zero-memory reproduction trial. Keep publication concepts
-  (`Page`, `Zine`, `Book`, `Opus`, `Form`, `Cell`, `Prom`, product codes, cache, locks) and `toji imprint` preparation
-  outside `sumi` core. Never write to the external Kata corpus directory, and run parity comparisons in an isolated
-  output root.
+- `../kata` supplies real Inkscape SVG fixtures under `../kata/src/` (including `../kata/src/copp/classic.svg` `#ZIGZ`
+  and `UPST`), prepared Page parity cases, and the zero-memory reproduction trial. Keep publication concepts (`Page`,
+  `Zine`, `Book`, `Opus`, `Form`, `Cell`, `Prom`, product codes, cache, locks) and `toji imprint` preparation outside
+  `sumi` core. Never write to the external Kata corpus directory, and run parity comparisons in an isolated output root.
 - `../toji` defines downstream SVG Imprinter rules and serves as the sibling Node 26 and TypeScript tooling reference
   (`../toji/.node-version`, `../toji/.oxfmtrc.json`, `../toji/.oxlintrc.json`, `../toji/web/package.json`). Make sure
   that Sumi SVG output and `Tile` placement IDs satisfy Toji's selector (`#id` and `#id > use.class`), disjoint vector

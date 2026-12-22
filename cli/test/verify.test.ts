@@ -160,7 +160,15 @@ test("Verification combines local Checks, file Policies and strictly decoded sav
   write("edge.json", "export default {};")
   assert.equal(run(...args).status, 2)
   assert.equal(run("render", "local.tsx", "--policy=laser").status, 2)
-  assert.equal(run("verify", "local.tsx", "--precision=3").status, 2)
+  const at = (verb: string, ...query: string[]) => {
+    const result = run(verb, "local.tsx", ...query, "--precision=3")
+    assert.equal(result.status, 0, result.stderr)
+    const { provenance } = JSON.parse(result.stdout)
+    assert.ok(provenance.inputsSha256)
+    return provenance
+  }
+  assert.deepEqual(at("verify"), at("render"))
+  assert.deepEqual(at("inspect", "snapshot"), at("render"))
 })
 
 test("External SVG verification preserves unavailable evidence and the untrusted input path", (t) => {

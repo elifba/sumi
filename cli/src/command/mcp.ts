@@ -16,6 +16,7 @@ const selection = {
   input: string,
   variant: string,
   matrix: toggle,
+  precision: { type: "integer" },
   profile: string,
   style: { type: "object", additionalProperties: { type: ["string", "number", "boolean"] } },
   set: { type: "object", additionalProperties: { type: ["string", "number", "boolean", "object", "array"] } },
@@ -55,7 +56,7 @@ const tools = [
   schema(
     "render",
     "Render a Drawing, saved Variant or Matrix.",
-    { ...selection, format: string, precision: { type: "integer" }, proof: toggle, crop: string },
+    { ...selection, format: string, proof: toggle, crop: string },
     select,
   ),
   schema(

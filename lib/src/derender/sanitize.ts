@@ -1,6 +1,6 @@
 import { cssText } from "../core/format.js"
 import { element, preRender, type Document, type ElementNode, type VNode } from "../core/index.js"
-import { imported } from "../core/vnode.js"
+import { imported, origins } from "../core/vnode.js"
 import { attribute, tagName } from "../core/vocabulary.js"
 import { cascade, declarations, property, stylesheet, type Sheet } from "./css.js"
 
@@ -226,6 +226,8 @@ export function sanitize(document: Document): Document {
       attrs: Object.freeze(attrs),
       children: Object.freeze(children),
     })
+    const origin = origins.get(node)
+    if (origin) origins.set(result, origin)
     imported.set(result, { css, references: Array.from(refs) })
     return result
   }
