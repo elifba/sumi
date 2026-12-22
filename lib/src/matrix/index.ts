@@ -1,4 +1,4 @@
-export { edits as styleEdits } from "./appearance.js"
+export { edits as styleEdits, type References } from "./appearance.js"
 export { color } from "./color.js"
 export { drawing, isParametric, withOverrides, type Drawing } from "./drawing.js"
 export {

@@ -216,17 +216,19 @@ test("Compound defaults stay serializable and constraints apply to overrides", (
   assert.throws(() => ratio(1, 0))
 })
 
-function sample(ink: string) {
-  const paint = element("radialGradient", { id: "glow", children: element("stop", { offset: 0, "stop-color": ink }) })
-  const doc = SVG({
-    size: 10,
-    children: [element("defs", { children: paint }), element("circle", { r: 4, fill: "url(#glow)" })],
-  })
-  return hashes(preRender(doc), canvasOf(doc))
-}
 test("Paint servers contribute to appearance and local references are checked", async () => {
-  const a = await sample("navy"),
-    b = await sample("purple")
+  const sample = SVG(
+    { size: 10, params: {}, style: { ink: color("navy") }, profiles: { dark: { ink: "purple" } } },
+    (_, s) => {
+      const stop = element("stop", { offset: 0, "stop-color": s.ink })
+      const paint = element("radialGradient", { id: "glow", children: stop })
+      return [element("defs", { children: paint }), element("circle", { r: 4, fill: "url(#glow)" })]
+    },
+  )
+  const light = preRender(sample())
+  const dark = preRender(sample({}, { profile: "dark" }))
+  const a = await hashes(light, canvasOf(light.original)),
+    b = await hashes(dark, canvasOf(dark.original))
   assert.equal(a.geometryHash, b.geometryHash)
   assert.notEqual(a.styleHash, b.styleHash)
   for (const fill of ["url(#missing)", "url(https://example.org/a.svg)"])

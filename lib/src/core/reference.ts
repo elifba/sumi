@@ -1,7 +1,7 @@
 type Role = "color" | "opacity" | "width" | "visible"
 const role = Symbol("style")
 export type Reference<R extends Role> = Readonly<{ [role]: R }>
-export type Slot<K> = K extends "stroke" | "fill" | "color"
+export type Slot<K> = K extends "stroke" | "fill" | "color" | "stop-color"
   ? Reference<"color">
   : K extends "opacity" | "fill-opacity" | "stroke-opacity" | "fillOpacity" | "strokeOpacity"
     ? Reference<"opacity">
@@ -23,7 +23,7 @@ export function reference<R extends Role>(kind: R, value: string | number | bool
   return ref
 }
 const keys = {
-  color: ["stroke", "fill", "color"],
+  color: ["stroke", "fill", "color", "stop-color"],
   opacity: ["opacity", "fill-opacity", "stroke-opacity", "fillOpacity", "strokeOpacity"],
   width: ["stroke-width", "strokeWidth"],
   visible: ["visible", "display"],
