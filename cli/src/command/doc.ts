@@ -45,7 +45,7 @@ export function preambles(files: Sources): FileDoc[] {
   const entries = []
   const current: Sources = new Map()
   for (const [file, digest] of files) {
-    if (/\.json$/i.test(file)) continue
+    if (/\.(json|svg)$/i.test(file)) continue
     const entry = preamble(file, current)
     if (current.get(file) !== digest) throw new Failure("invalid-input", "Source changed during inspection.")
     if (entry) entries.push(entry)
