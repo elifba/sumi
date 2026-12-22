@@ -64,6 +64,25 @@ test("Definition bounds use local geometry, including curve extrema and transfor
   assert.deepEqual(scene.snapshot(), before)
 })
 
+test("A definition size rounds projected extents in source units before placement", () => {
+  const scene = inspectScene(
+    evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 20 10">
+    <defs>
+      <rect id="unit" x="0.0004" width="1.2345" height="3.0002"/>
+      <line id="diagonal" x1="10" y1="0" x2="0" y2="10"/>
+    </defs>
+    <use href="#unit" transform="scale(2)"/>
+  </svg>`),
+  )
+  const box = scene.bbox("#unit")
+  assert.deepEqual(scene.size("#unit", { decimals: 3 }), { width: 1.235, height: 3 })
+  assert.deepEqual(scene.size("#unit"), { width: box.width, height: box.height })
+  assert.equal(scene.bbox("#unit"), box)
+  assert.deepEqual(scene.size("#diagonal", { slant: 45, decimals: 0 }), { width: 0, height: 10 })
+  assert.throws(() => scene.size("#missing"), RangeError)
+  for (const decimals of [-1, 0.1, 101, NaN]) assert.throws(() => scene.size("#unit", { decimals }), RangeError)
+})
+
 test("Descriptive RDF is inert and namespace-bound", () => {
   const data =
     '<svg xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><rdf:RDF><rdf:Description rdf:about="https://example.test/"><dc:title>Ink</dc:title></rdf:Description></rdf:RDF></metadata></svg>'

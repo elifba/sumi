@@ -1,7 +1,7 @@
 import { matches } from "./selector.js"
 import { documents, type ScopedDoc } from "./doc.js"
 import { convertUnit, type Canvas } from "../canvas/index.js"
-import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js"
+import { decimal, preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js"
 import {
   clipBox,
   coordinates,
@@ -81,6 +81,10 @@ export type Scene = Readonly<{
   nodes: readonly SceneNode[]
   doc: (stableKey?: string) => ScopedDoc[]
   bbox: (selector: string, options?: { slant?: number }) => Readonly<Rect>
+  size: (
+    selector: string,
+    options?: { slant?: number; decimals?: number },
+  ) => Readonly<{ width: number; height: number }>
   inventory: () => Inventory
   ink: () => readonly Readonly<{
     stableKey: string
@@ -637,28 +641,36 @@ export function inspectScene(input: Document | PreRender, canvas: Canvas): Scene
     if (a && b) compare(a, b)
     if (Number.isFinite(min) && (!unknown || min < 0 || (min === 0 && key !== "overlap"))) return min
   }
+  const bbox: Scene["bbox"] = (selector, { slant = 0 } = {}) => {
+    if (!Number.isFinite(slant) || Math.abs(slant) >= 90)
+      throw new RangeError("Slant must be between -90 and 90 degrees.")
+    const subject = selector.startsWith("#") && tree.ids.get(selector.slice(1))
+    if (!subject) throw new RangeError(`Unknown definition: ${selector}`)
+    const key = `${slant}:${selector}`
+    const cached = boxes.get(key)
+    if (cached) return cached
+    // Shear the curves before finding extrema. Shearing their enclosing box overestimates the width.
+    const map: Affine = [1, 0, Math.tan((slant * Math.PI) / 180), 1, 0, 0]
+    const { geometryBboxMm } = measureSubtree(tree, subject, { width: root.width, height: root.height, map }).document
+    if (!geometryBboxMm) throw new RangeError(`No analytic geometry for ${selector}`)
+    const { x, y, w: width, h: height } = geometryBboxMm
+    const box = Object.freeze({ x, y, width, height })
+    boxes.set(key, box)
+    return box
+  }
   return {
     canvas: sheet,
     doc(key) {
       docs ??= documents(tree, placements)
       return docs(key)
     },
-    bbox(selector, { slant = 0 } = {}) {
-      if (!Number.isFinite(slant) || Math.abs(slant) >= 90)
-        throw new RangeError("Slant must be between -90 and 90 degrees.")
-      const subject = selector.startsWith("#") && tree.ids.get(selector.slice(1))
-      if (!subject) throw new RangeError(`Unknown definition: ${selector}`)
-      const key = `${slant}:${selector}`
-      const cached = boxes.get(key)
-      if (cached) return cached
-      // Shear the curves before finding extrema. Shearing their enclosing box overestimates the width.
-      const map: Affine = [1, 0, Math.tan((slant * Math.PI) / 180), 1, 0, 0]
-      const { geometryBboxMm } = measureSubtree(tree, subject, { width: root.width, height: root.height, map }).document
-      if (!geometryBboxMm) throw new RangeError(`No analytic geometry for ${selector}`)
-      const { x, y, w: width, h: height } = geometryBboxMm
-      const box = Object.freeze({ x, y, width, height })
-      boxes.set(key, box)
-      return box
+    bbox,
+    size(selector, { slant = 0, decimals } = {}) {
+      if (decimals !== undefined && (!Number.isInteger(decimals) || decimals < 0 || decimals > 100))
+        throw new RangeError("Expected 0 to 100 decimal places.")
+      const { width, height } = bbox(selector, { slant })
+      if (decimals === undefined) return { width, height }
+      return { width: Number(decimal(width, decimals)), height: Number(decimal(height, decimals)) }
     },
     handles: descriptors(tree, root),
     isFor: (other) => tree.root.original === other.root.original && tree.precision === other.precision,

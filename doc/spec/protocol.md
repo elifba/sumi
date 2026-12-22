@@ -204,6 +204,11 @@ measures the transformed curves in coordinates `(x + y * tan(slant), y)`. The wi
 parallel lines at the given slant from vertical. A missing ID, empty subtree or unknown geometry raises `RangeError`.
 The Scene caches the result by ID and slant on demand. The query does not add occurrences to snapshots.
 
+Use `scene.size("#id", { slant: 35, decimals: 3 })` for the width and height in source units. It uses the same geometry,
+slant and cache as `bbox`. By default, it returns both extents at full precision. Set `decimals` to an integer from 0
+through 100 to round each extent once with the [numeric precision rule](drawing.md#tsx-runtime-and-vnode-tree). This
+leaves the cached bounds and the output precision unchanged. Apply spacing factors and placement scales to the result.
+
 `Scene.inventory()` converts all five `Canvas` units to physical millimeters and reports three profiles: plotter
 centerlines (`penDownMm`, `penUpMm`, `penLifts`, `passes`), laser cuts (`closedCount`, `openCount`, `cutLengthMm`,
 `duplicateSegments`, `nearClosedCount`), and print appearance (`minStrokeMm`, `minMarginMm`, `swatches`, `inkBoundsMm`).
