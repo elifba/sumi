@@ -148,6 +148,8 @@ test("Run edited source in isolation and keep the last valid SVG on failure", as
   const page = await open()
   await page.goto("/examples/dots/")
   const source = page.getByLabel("SVGX source")
+  // Let navigation finish moving focus before fill selects the original source.
+  await source.click()
   const edited = (await source.inputValue()).replace("int(8,", "int(14,")
   assert.match(edited, /gap: int\(14,/)
   await source.fill(edited)
