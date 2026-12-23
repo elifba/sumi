@@ -1,3 +1,4 @@
+import { hypot } from "../math/finite.js"
 import {
   closest,
   distance as length,
@@ -10,7 +11,8 @@ import {
   type Rect,
 } from "../geometry/index.js"
 import { bounds, union, type Box } from "./bounds.js"
-import { finiteGap, radialRange, type Piece } from "./nearest.js"
+import { finiteGap, radialRange } from "./nearest.js"
+import type { Piece } from "../geometry/projection.js"
 
 type Outline = { edges: readonly Line[]; closed: boolean; evenodd?: boolean; compound?: boolean }
 type Disk = Circle & { inner?: number }
@@ -239,14 +241,14 @@ function clipDisk({ center, radius, inner = 0 }: Disk, crop: Rect, filled: boole
     nearY = Math.max(0, y, -bottom)
   const farX = Math.max(-x, right),
     farY = Math.max(-y, bottom)
-  const near = Math.hypot(nearX, nearY),
-    far = Math.hypot(farX, farY)
+  const near = hypot(nearX, nearY),
+    far = hypot(farX, farY)
   if (near >= radius || far <= inner) return { visible: [], box: null, fill: false, stroke: false }
 
   // At each extreme the other coordinate must reach the outer disk and escape the hole.
-  function extent(start: number, end: number, closest: number, farthest: number) {
-    const limit = Math.sqrt(Math.max(0, radius ** 2 - closest ** 2))
-    const hole = Math.sqrt(Math.max(0, inner ** 2 - farthest ** 2))
+  function extent(start: number, end: number, minOffset: number, maxOffset: number) {
+    const limit = Math.sqrt(Math.max(0, radius ** 2 - minOffset ** 2))
+    const hole = Math.sqrt(Math.max(0, inner ** 2 - maxOffset ** 2))
     const low = Math.max(start, -limit),
       high = Math.min(end, limit)
     return [Math.abs(low) < hole ? hole : low, Math.abs(high) < hole ? -hole : high] as const

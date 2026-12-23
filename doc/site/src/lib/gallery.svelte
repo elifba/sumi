@@ -37,6 +37,9 @@
     hatch: "Parallel lines stop at the edge of an ellipse",
     arc: "Length, endpoints and bounds of an elliptical arc",
 
+    bearings: "Turn a needle through zero degrees along the shorter arc",
+    bezier: "Raise the crown of a Bézier curve and space marks along it",
+
     arch: "Fit a pen stroke inside a slanted box",
     arches: "Measure the arch and fill the space below the first row",
 
@@ -55,6 +58,7 @@
       </details>
       <details>
         <summary>Reference</summary>
+        <a href="/geometry/">Math and Geometry</a>
         <a href="/dsl/">DSL Catalog</a>
       </details>
     </div>

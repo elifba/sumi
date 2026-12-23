@@ -23,6 +23,7 @@
 
 <svelte:head><title>DSL Catalog · Sumi</title></svelte:head>
 <h1>DSL Catalog</h1>
+<p>Explore angles, paths and Bézier controls in <a href="/geometry/">Math and Geometry</a>.</p>
 <div class="topics" role="navigation" aria-label="DSL by Task">
   {#each topics as { task, summary, entries } (task)}
     <section>

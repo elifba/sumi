@@ -1,7 +1,11 @@
+import { hypot } from "../math/finite.js"
 import { cos, sin, remap } from "../math/index.js"
 import { anchors, place, type Line, type Point, type Polygon, type Rect } from "./linear.js"
 export * from "./linear.js"
-export { apply, compose, fit, inverse, rotate, translate, identity, type Affine } from "./affine.js"
+export { path, type Path, type PathNode } from "./path.js"
+export { type PathCurve, type PathEdge, type Quadratic } from "./edge.js"
+export { contact, type PathLocation, type PathPosition } from "./location.js"
+export { apply, compose, fit, inverse, rotate, scale, translate, identity, type Affine } from "./affine.js"
 export { arc, curveBounds, curveLength, curvePoint, type Arc, type Bezier } from "./curve.js"
 export { pitch } from "./pitch.js"
 export type Circle = Readonly<{ center: Point; radius: number }>
@@ -58,7 +62,7 @@ export function sweep(region: Region, angle: number, step: number, origin?: Poin
     if (!(rx > 0 && ry > 0) || !Number.isFinite(rx) || !Number.isFinite(ry))
       throw new RangeError("Expected positive radii.")
     const center = project(region.center)
-    const radius = rx === ry ? rx : Math.hypot(nx * rx, ny * ry)
+    const radius = rx === ry ? rx : hypot(nx * rx, ny * ry)
     low = center.y - radius
     high = center.y + radius
     intervals = (offset) => {

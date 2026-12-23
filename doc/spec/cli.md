@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-17
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # CLI specification
@@ -28,7 +28,7 @@ no underscores, and no short single-letter aliases such as `-h`, `-v`, or `-o`.
 | Command                       | Accepted flags                                                                                                                                                         | Success on stdout                                                                                  |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `sumi render INPUT`           | `--format`, `--output`, `--overwrite`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--proof`, `--paper`, `--crop`, `--precision`, `--jsonl`              | JSON with inline `svg` (when `--output` is absent) or `output`, `provenance`, and optional `proof` |
-| `sumi inspect INPUT [QUERY]`  | `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--precision`, `--output`, `--overwrite`, `--jsonl`                                                          | JSON for `brief` (default), section, selector, or predicate call                                   |
+| `sumi inspect INPUT [QUERY]`  | `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--precision`, `--output`, `--overwrite`, `--jsonl`                                                          | JSON for `brief` (default), a section, selector, predicate call or structured path query           |
 | `sumi verify INPUT`           | `--policy`, `--checks`, `--lock`, `--baseline`, `--fix`, `--variant`, `--matrix`, `--set`, `--style`, `--profile`, `--precision`, `--output`, `--overwrite`, `--jsonl` | JSON report with effective checks, `findings`, optional `relaxedFrom`, and optional `variant`      |
 | `sumi diff INPUT_A [INPUT_B]` | `--baseline`, `--sequence`, `--lock`, `--output`, `--overwrite`, `--jsonl`                                                                                             | JSON wrapping `SemanticDiff` (`sumi.diff/1`)                                                       |
 | `sumi derender INPUT`         | `--target`, `--keep`, `--output`, `--overwrite`                                                                                                                        | JSON with inline `tsx` (when `--output` is absent) or `output`                                     |
@@ -284,6 +284,43 @@ to MCP `inspect` with `{"input":"sheet.tsx","query":"clearance(#frame,trim)"}`. 
 `sumi inspect sheet.tsx '#Squares/path[0]'` maps to `{"input":"sheet.tsx","query":"#Squares/path[0]"}`.
 
 An inspection that contains unknown bounds still exits with code `0`.
+
+#### Path queries
+
+Pass one JSON object as the CLI `QUERY` argument. In MCP, pass the object directly as `query`. Both forms call
+[`scene.inspectPath`](protocol.md#placed-paths). For example, this request previews a 2 mm lift of the crown in
+[Bézier](../examples/bezier.svgx).
+
+```json
+{
+  "input": "doc/examples/bezier.svgx",
+  "query": { "op": "move", "stableKey": "#arch", "where": "top", "byMm": { "x": 0, "y": -2 } }
+}
+```
+
+Use the exact `stableKey` of a path from `nodes`. Include the zero-based `subpath` for a compound path. Coordinates and
+displacements use `{ "x": 0, "y": 0 }` in document millimeters. Supply one `where` selector. Use `"top"`, `"bottom"`,
+`"left"` or `"right"` for a unique extreme, `{ "edge": 2, "t": 0.5 }` for a parameter, `{ "fraction": 0.5 }` for half
+the length or `{ "distanceMm": 5 }` for a fixed distance. Omit `edge` only for a single edge. Use `t` and `fraction` in
+the range 0 to 1.
+
+| `op`      | Additional fields                                        | Result                                                                                                                                                                                 |
+| --------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `at`      | `where`, optional `other`                                | A `location`. For another placement key, also return its `corresponding` location on the same subpath.                                                                                 |
+| `nearest` | `pointMm`                                                | All equally near `locations` in traversal order.                                                                                                                                       |
+| `ticks`   | Positive `stepMm` and `lengthMm`                         | Up to 1000 normal `linesMm` at fixed distances along the path.                                                                                                                         |
+| `contact` | `where`, `other`, optional `otherSubpath` and `offsetMm` | The selected `location` and nearest `contacts` on the other path after the optional translation. Each includes `distanceMm`, `angle` and `turn` in degrees for the two angular values. |
+| `move`    | `where`, `byMm`                                          | Insert a node if necessary and move it with its cubic controls.                                                                                                                        |
+| `pull`    | `where`, `byMm`                                          | Move an interior point of a Bézier while keeping the endpoints and edge count.                                                                                                         |
+| `control` | `node`, `side`, `byMm`, optional `mode`                  | Move the `in` or `out` control of a zero-based node. Use `cusp` (default), `smooth` or `symmetric`.                                                                                    |
+
+The result includes `op`, `stableKey` and `subpath`. A location gives `edge`, `t`, `pointMm`, and the 1 mm lines
+`tangentMm` and `normalMm`. An undefined direction gives two null lines. A contact requires both directions. When an
+entire interval ties, `locations` or `contacts` is `null`.
+
+The last three operations return a preview with `affected` occurrence keys, `beforeMm` and `afterMm` bounds, `closed`
+and the resulting `edgesMm`. No operation changes the input or grants permission to edit it. Reject unknown fields,
+ambiguous selectors, invalid geometry and work above the limit with `invalid-query`.
 
 ### `verify`
 

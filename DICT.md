@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-21
+updated: 2026-12-24
 ---
 
 # Dictionary
@@ -61,6 +61,12 @@ plus `stableKey`, such as `front#cut_outline`) that fails on unintended drift. _
 
 **Param** A typed structural or geometric input (`Params` in prose, `params` in code) declared by a parametric `Drawing`
 or `Matrix`. It can alter coordinates and `geometryHash`. _Avoid_: Prop, option, knob
+
+**Path location** A position on one edge of a particular path value. Its edge and parameter identify the branch at a
+crossing.
+
+**Path node** An on-curve endpoint in an editable path. A node can have incoming and outgoing Bézier controls. A
+[Handle](doc/spec/protocol.md#handle-interaction) binds a gesture to Params.
 
 **Policy** A composable set of `Check` definitions, such as `builtin.print`, `builtin.plotter`, or `builtin.laser`,
 composable with `.extend(...)` and evaluated on one `Scene` or a `Matrix`.

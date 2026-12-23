@@ -2,6 +2,50 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { setup } from "./setup.ts"
 
+test("A path query previews a shared edit in paper units, without writing the SVG", (t) => {
+  const { run, write, read } = setup(t)
+  const source =
+    '<svg width="100mm" height="100mm" viewBox="0 0 100 100"><defs><path id="c" d="M0 20C0 0 20 0 20 20"/></defs><use id="a" href="#c"/><use id="b" href="#c" transform="translate(80 60) scale(-2)"/></svg>'
+  write("curves.svg", source)
+  const send = (query: object) => run("inspect", "curves.svg", JSON.stringify({ stableKey: "#a/#c", ...query }))
+  const inspect = (query: object) => {
+    const result = send(query)
+    assert.equal(result.status, 0, result.stderr)
+    return JSON.parse(result.stdout).result
+  }
+  const row = inspect({ op: "ticks", stepMm: 5, lengthMm: 3 })
+  assert.equal(row.linesMm.length, 9)
+  const pair = inspect({ op: "at", where: "top", other: "#b/#c" })
+  assert.deepEqual(pair.location.pointMm, { x: 10, y: 5 })
+  assert.deepEqual(pair.corresponding.pointMm, { x: 60, y: 50 })
+  const shift = { where: "bottom", stableKey: "#b/#c", byMm: { x: 0, y: 2 } }
+  const edit = inspect({ op: "move", ...shift })
+  assert.deepEqual(edit.affected, ["#a/#c", "#b/#c"])
+  assert.equal(edit.edgesMm.length, 2)
+  assert.equal(edit.afterMm.height - edit.beforeMm.height, 2)
+  assert.equal(inspect({ op: "pull", ...shift }).edgesMm.length, 1)
+  assert.deepEqual(inspect({ op: "control", node: 0, side: "out", byMm: { x: 1, y: 0 } }).edgesMm[0].curve.first, {
+    x: 1,
+    y: 0,
+  })
+  assert.equal(inspect({ op: "nearest", pointMm: { x: 10, y: 2 } }).locations[0].t, 0.5)
+  const contact = inspect({ op: "contact", where: "top", other: "#a/#c", offsetMm: { x: 0, y: 1 } })
+  assert.equal(contact.contacts[0].distanceMm, 1)
+  assert.equal(contact.contacts[0].angle, 0)
+  for (const query of [
+    { op: "at", where: { t: 1, fraction: 1 } },
+    { op: "move", ...shift, apply: true },
+    { op: "ticks", stepMm: 0.0001, lengthMm: 1 },
+    { op: "at", where: "toString" },
+    { op: "at", where: "top", stableKey: "#c" },
+  ]) {
+    const output = send(query)
+    assert.equal(output.status, 2, JSON.stringify(query))
+    assert.match(output.stderr, /invalid-query/)
+  }
+  assert.equal(read("curves.svg"), source)
+})
+
 test("Sensitivity probes effective numeric Params independently, including upper bounds", (t) => {
   const { run, write } = setup(t)
   write(

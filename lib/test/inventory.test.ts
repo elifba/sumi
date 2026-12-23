@@ -409,6 +409,24 @@ test("A crop inside a ring keeps only the underlying fill", () => {
   assert.equal(paint("none").inkBoundsMm, null)
 })
 
+test("A narrow crop keeps six millimeters of a nearly straight arc", () => {
+  const crop = element("defs", {
+    children: element("clipPath", { id: "crop", children: element("rect", { x: 2, width: 6, height: 10 }) }),
+  })
+  for (const r of [1e10, 1e15, 1e18])
+    for (const ry of [r, r / 2]) {
+      const path = element("path", {
+        d: `M0 5 A${r} ${ry} 0 0 1 10 5`,
+        fill: "none",
+        stroke: "black",
+        "clip-path": "url(#crop)",
+      })
+      const inventory = Scene(SVG({ canvas, children: [crop, path] })).inventory()
+      for (const length of [inventory.laser.cutLengthMm, inventory.plotter.penDownMm])
+        assert.ok(typeof length === "number" && Math.abs(length - 6) < 1e-10)
+    }
+})
+
 test("A crop splits circular runs at the boundary after placing dashes in traversal order", () => {
   const crop = element("defs", {
     children: element("clipPath", { id: "crop", children: element("rect", { width: 10, height: 20 }) }),

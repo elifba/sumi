@@ -1,5 +1,6 @@
+import { hypot } from "../math/finite.js"
 import type { Occurrence } from "../core/index.js"
-import { arcRadians, traceCurve } from "../geometry/curve.js"
+import { arcAxes, arcRadians, traceCurve } from "../geometry/curve.js"
 import { arcIntervals, clipArc, clipBezier } from "../geometry/clip.js"
 import {
   apply,
@@ -137,8 +138,8 @@ function runs({ path, map, shape, ellipse, scale, clip }: Mark): Run[] | undefin
       if (curve) {
         const id = key(line, curve, map)
         if (curve.kind === "arc" && curve.rx === curve.ry && scale) {
-          const { span, u, center } = arcRadians(from, to, curve, map)
-          const radius = Math.hypot(u.x, u.y)
+          const { span, u, center } = arcAxes(from, to, curve, map)
+          const radius = hypot(u.x, u.y)
           edges.push({
             ...line,
             curve: {
@@ -194,7 +195,6 @@ function runs({ path, map, shape, ellipse, scale, clip }: Mark): Run[] | undefin
       const sections = clipArc(
         line,
         {
-          center: apply(map, center),
           u: { x: a * rx, y: b * rx },
           v: { x: c * ry, y: d * ry },
           start: 0,
@@ -369,7 +369,7 @@ function intervals(edge: Edge, box: Rect): [number, number][] | undefined {
   }
   const { center, radius, span } = circle
   const start = Math.atan2(edge.from.y - center.y, edge.from.x - center.x)
-  return arcIntervals({ center, u: { x: radius, y: 0 }, v: { x: 0, y: radius }, start, span }, box)
+  return arcIntervals(edge, { u: { x: radius, y: 0 }, v: { x: 0, y: radius }, start, span }, box)
     .filter((piece) => piece.visible)
     .map((piece) => [piece.start, piece.end])
 }

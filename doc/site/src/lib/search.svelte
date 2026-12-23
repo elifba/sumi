@@ -3,8 +3,9 @@
   import { title } from "./title"
   import { reference } from "./reference"
   const items = [
-    ...reference.map(({ name }) => ({ name, href: "/dsl/#" + name })),
-    ...names.map((name) => ({ name: title(name), href: "/examples/" + name + "/" })),
+    { name: "Math and Geometry", href: "/geometry/", kind: "Guide" },
+    ...reference.map(({ name }) => ({ name, href: "/dsl/#" + name, kind: "DSL" })),
+    ...names.map((name) => ({ name: title(name), href: "/examples/" + name + "/", kind: "Example" })),
   ]
   let query = $state("")
   let term = $derived(query.trim().toLowerCase())
@@ -49,7 +50,7 @@
     <div class="results">
       {#each results as item (item.href)}
         <a onkeydown={navigate} href={item.href} onclick={() => (active = false)}>
-          {item.name}<small>{item.href.startsWith("/dsl") ? "DSL" : "Example"}</small>
+          {item.name}<small>{item.kind}</small>
         </a>
       {:else}<p role="status">No matching names.</p>
       {/each}

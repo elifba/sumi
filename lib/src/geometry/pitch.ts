@@ -1,3 +1,4 @@
+import { hypot } from "../math/finite.js"
 import { atan2 } from "../math/angle.js"
 import type { Line } from "./index.js"
 
@@ -10,7 +11,7 @@ export function pitch(lines: readonly Stroke[], basis: "centerline" | "ink" = "c
   for (const { from, to } of lines) {
     const x = to.x - from.x,
       y = to.y - from.y
-    const size = Math.hypot(x, y)
+    const size = hypot(x, y)
     if (!size || !Number.isFinite(size)) throw new RangeError("Undefined line direction.")
     if (size > length) {
       length = size

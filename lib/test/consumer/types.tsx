@@ -18,6 +18,17 @@ void marks
 ;<rect width="wide" />
 
 import { SVG, mm, color, int, Style, percent, Tile, Path, Repeat, choice } from "@roktas/sumi"
+import * as G from "@roktas/sumi/geometry"
+import { steps } from "@roktas/sumi/math"
+const arch: G.Path = G.path({ x: 0, y: 8 }).quadratic({ x: 5, y: 0 }, { x: 10, y: 8 })
+const { path, node } = arch.insert(arch.top(), { select: true })
+const contours: Document = <Path d={[arch, path.move(node, { x: 5, y: 2 })]} stroke="black" />
+void contours
+void steps(0, 20, 5)
+// @ts-expect-error A path has exactly one source of geometry.
+;<Path d={arch} lines={[]} />
+// @ts-expect-error The intrinsic SVG element accepts path text.
+;<path d={arch} />
 const dial = SVG(
   {
     params: { unit: mm(3), count: int(4), side: choice("left", "right") },

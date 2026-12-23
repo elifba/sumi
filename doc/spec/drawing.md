@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Drawing specification
@@ -22,6 +22,9 @@ the [Matrix specification](matrix.md). See [Drawing authoring](authoring.md), in
 - [Canvas, Paper, and Margin](#canvas-paper-and-margin)
 - [Math](#math)
 - [Two-dimensional geometry](#two-dimensional-geometry)
+  - [Editable paths](#editable-paths)
+  - [Locations and nodes](#locations-and-nodes)
+  - [Path edits](#path-edits)
 - [Components and Extensions](#components-and-extensions)
 - [Derender](#derender)
 - [Export](#export)
@@ -446,8 +449,9 @@ const tip = G.snap({ x: 8.3, y: 1.8 }, 0.5)
 const length = G.distance({ x: 0, y: 0 }, tip)
 ```
 
-`M` accepts finite numbers. Invalid domains and undefined directions raise `RangeError`. Angles use degrees. Use
-JavaScript `Math` for radian calculations and standard functions such as `Math.hypot`.
+`M` accepts finite numbers. Invalid domains and undefined directions raise `RangeError`. Angles use degrees. For integer
+degrees, sine and cosine preserve half-turn and complementary-angle identities. For example,
+`M.sin(180 + a) === -M.sin(a)` and `M.cos(a) === M.sin(90 - a)`.
 
 | Call                                               | Result                                                                                                                                         |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -467,8 +471,21 @@ JavaScript `Math` for radian calculations and standard functions such as `Math.h
 | `M.count(span, step)`                              | Count whole positive steps in a nonnegative span. Include a quotient one floating-point step below an integer, so `M.count(0.3, 0.1)` gives 3. |
 | `M.snap(x, step, origin = 0)`                      | Select the nearest grid value. The step must be positive. Half steps go toward positive infinity.                                              |
 
-Grid indices must be safe integers. Use `M.count` for complete intervals. A cropped repeat can also start inside the
-last partial interval. Keep that placement rule separate.
+Grid indices must be safe integers. Account for rounding at the grid origin when resolving half steps.
+`M.snap(1.15, 0.1, 1)` gives 1.2 and `M.snap(-10.05, 0.1, -10)` gives −10. Use `M.count` for complete intervals. A
+cropped repeat can also start inside the last partial interval. Keep that placement rule separate.
+
+Use these operations for [path construction](#editable-paths) and repeated marks.
+
+- `M.lerpAngle(from, to, t, options?)` interpolates along the shortest signed turn and wraps the result. Use the default
+  360° period for travel and `{ period: 180 }` for an undirected guide. Require a positive period. At half a period take
+  the negative turn. As with `M.lerp`, allow extrapolation. `M.lerpAngle(350, 10, 0.5)` gives 0°.
+- `M.steps(start, end, step, options?)` returns the values from `start` through the last complete step. Require
+  `end ≥ start` and a positive step. Use integer indices and `M.count`. Use the exact `end` for an aligned last value.
+  Account for rounding when subtracting a nonzero start. `M.steps(1, 1.2, 0.1)` gives `[1, 1.1, 1.2]`.
+  `M.steps(0, 22, 5)` gives `[0, 5, 10, 15, 20]`. Apply the same default limit of 1000 results to `M.steps`,
+  `path.along` and `path.ticks`. Accept a positive safe integer `limit` in the options for each call. Reject excess
+  results before allocation.
 
 ## Two-dimensional geometry
 
@@ -480,18 +497,22 @@ clockwise degrees in SVG y-down coordinates. `Line` is finite and directed, `Seg
 Use `G.distance(a, b)`, `G.midpoint(a, b)` and `G.lerp(a, b, t)` for points. `G.round(p, digits)` rounds both
 coordinates. `G.snap(p, step, origin?)` accepts a uniform step or separate `{ x, y }` steps. The default origin is
 `{ x: 0, y: 0 }`. `G.dot` returns the dot product. `G.cross` returns the signed determinant of two vectors.
-`G.angle(a, b)` returns the signed turn from one nonzero vector to another. Positive turns are clockwise.
+`G.angle(a, b)` returns the signed turn from one nonzero vector to another. Positive turns are clockwise. Use the same
+scaled Euclidean norm for distances, segment lengths and curve measurements across hosts.
 
 `G.project(line, p)` gives the projection parameter on the infinite carrier. Zero denotes the start of the line and one
 denotes its end. `G.closest(line, p)` returns the closest point on the finite line. Both operations require distinct
 endpoints. `G.arc(from, to, spec, map?)` returns the ellipse frame with `start` and signed `span` in degrees. The
 `G.Arc` input describes the radii, axis rotation and SVG flags. The result gives the center, axis vectors `u` and `v`,
-and endpoints `p` and `q` after the optional transform. The curve algorithms use radians internally.
+and endpoints `p` and `q` after the optional transform. The curve algorithms use radians internally. For short sweeps,
+measure displacements from the first endpoint. Preserve the height of a nearly straight arc in its bounds, projections
+and clipped intervals even when the center is far from the chord.
 
 Use `vector({ length, angle })` for the Cartesian displacement and `line(from, { length, angle })` for a directed line.
 Recover the length and clockwise angle with `segment(line)`. A zero-length line has no direction. `equation(line)`
 returns the origin and a unit direction. `intersect(a, b)` returns the intersection of two infinite carriers or `null`
-if there is no unique point.
+if there is no unique point. Treat directions as parallel when the absolute determinant of their unit vectors is at most
+`32 * Number.EPSILON`. Reject parallel sides in `parallelogram` with `RangeError`.
 
 `anchors(rect)` returns `topLeft`, `topRight`, `bottomRight`, `bottomLeft`, and `center`. For
 `parallelogram(origin, base, side)`, the origin is A. The base Segment runs from A to B and the side Segment runs from D
@@ -519,6 +540,13 @@ Use `Grid.local(area, unit, multiple)` to get a fitted `grid` at the origin and 
 grid exposes `halves` between major lines and `border` at the outer edges. Pass a set of lines to
 `Grid.ticks(lines, true)` to omit the center pair of endpoints when a line coincides with the midpoint.
 
+Use `G.translate(dx, dy)`, `G.rotate(angle, x = 0, y = 0)` and `G.scale(sx, sy = sx, x = 0, y = 0)` to build affine
+transforms. Rotation and scaling keep the pivot `(x, y)` fixed. A negative factor reflects the corresponding axis. For
+example, `G.scale(-1, 1, 28, 0)` reflects points across the vertical line at x = 28. A zero factor produces a singular
+transform. Use `G.compose(a, b)` to apply `b` first and then `a`. Use `G.apply(map, point)` for a point and
+`G.inverse(map)` for the inverse of an invertible transform. Affine operations, `G.dot` and `G.cross` reject nonfinite
+inputs and results with `RangeError`.
+
 `G.fit(source, target)` returns the affine transform for a centered uniform fit of two rectangles (`xMidYMid meet`).
 Both rectangles must have positive dimensions. The `points` attribute of `polygon` and `polyline` accepts the points of
 a geometry shape, a flat list or a string. Sumi keeps coordinate pairs in their original order.
@@ -534,6 +562,146 @@ subdivision limit prevented a measurement within that allowance.
 Heavy boolean and offset libraries (`kurbo` plus `i_overlay` Wasm, `cavalier-contours-js`, or `clipper2-js`) stay in
 Phase 2 until a concrete consumer case needs them.
 
+### Editable paths
+
+`G.path(start)` creates a `G.Path` in drawing coordinates. A path is one continuous subpath. Build, measure and edit the
+same immutable value. An edit returns a new path when the geometry changes. The original remains usable, including after
+a failed edit. Keep the path independent of SVG syntax, selection, history and the DOM. See the
+[authoring example](authoring.md#edit-a-path) and [placed paths](protocol.md#placed-paths).
+
+| Call                          | Effect                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| `path.line(to)`               | Append a straight edge.                                                         |
+| `path.quadratic(control, to)` | Append a quadratic Bézier with one shared control.                              |
+| `path.cubic(first, last, to)` | Append a cubic Bézier. The controls belong to the start and end respectively.   |
+| `path.arc(to, options)`       | Append an SVG elliptical arc. Supply the radii, angle and flags of `G.Arc`.     |
+| `path.close()`                | Connect the last node to the first. Merge the two endpoints if they coincide.   |
+| `path.open(node = 0)`         | Cut a closed path at a node. Keep all edges and end at a new copy of that node. |
+
+Use `G.Point` for positions, including controls. All coordinates are absolute in the path's space. Copy the input
+values. Accept the existing `G.Arc` descriptor or its fields without the redundant `kind`. Keep `G.arc` for measuring
+the ellipse frame. Keep `G.Segment` for length and angle.
+
+A new path has one node and no edges. An open path with `n` nodes has `n − 1` edges. A closed path has `n` edges. Read
+`path.closed` to distinguish a loop from an open path whose ends meet. If a path has edges and its endpoints match
+exactly, `close()` retains the first node and attaches the final edge to it. Otherwise add a straight closing edge.
+Never merge other coincident nodes. Repeating `close()` or `open()` in the requested state has no effect. Open a closed
+path before appending. On opening a loop, keep the outgoing control on the start node and put the incoming control on
+its end copy. Reject a nonfinite coordinate, a nonpositive arc radius or an arc with coincident endpoints in the
+builder. Keep the SVG parser's rules for degenerate input.
+
+Use `path.length(tolerance = 0.001)` for total length and `path.bounds()` for the tight `G.Rect`. Follow the
+`curveLength` error and `null` contract for the whole path. A single node without edges has length zero and a zero-size
+rectangle at that point.
+
+### Locations and nodes
+
+A path location identifies a place on an edge. A path node connects edges. Select a location with `path.at(where)` using
+exactly one of these forms.
+
+- `{ t }` selects a parameter from 0 to 1 on a single edge. For a path with multiple edges, use `{ edge, t }`.
+- `{ distance }` measures from the start in path units. `{ fraction }` selects a fraction from 0 to 1 of the total
+  length. A fraction of 0.5 selects half the length even when `t = 0.5` lies elsewhere.
+- `{ corresponding: location }` selects the same edge and parameter on another
+  [placement of the same definition](protocol.md#placed-paths).
+
+A `G.PathLocation` exposes `point`, the edge index `edge` and its parameter `t`. Keep the association with its path
+value. Two locations can have the same coordinates and different tangents. `path.nearest(point)` returns the equally
+near locations in traversal order. Keep both sides of a shared node. Return an empty list for a path without edges. If
+an entire interval minimizes the distance, return `null` to signal ambiguity. This can occur at the center of a circular
+arc.
+
+Use `path.top()`, `bottom()`, `left()` and `right()` for a unique extreme. Count a shared node once and use its outgoing
+edge when available. Reject a tied or flat extreme with `RangeError`. A zero-length edge at the extreme also ties. Allow
+for rounding relative to the distance between candidates when comparing their coordinates. A rotation and its inverse
+must preserve a flat side. Use `bounds()` when only the coordinate matters.
+
+Use `G.contact(a, b)` with two locations in the same coordinate system. The result gives their `distance`, the smaller
+`angle` between the two tangent lines (0° to 90°) and the signed `turn` between their directions of travel. Opposite
+directions have zero angular mismatch. Both locations must have a tangent.
+
+For a distance or fraction at a join, use the outgoing edge. At the total length use the last incoming edge. Treat a
+target within the accumulated length uncertainty of a boundary as that boundary. Straight edges and circular arcs
+contribute no subdivision error. Skip zero-length edges for distance. Reject an absent edge, an out-of-range position or
+a distance or fraction on a path of zero length.
+
+`location.tangent(length)` and `location.normal(length)` return directed `G.Line` values from the point. Use the
+direction of travel on the selected edge and turn 90° clockwise for the normal. At a stationary endpoint, take the
+one-sided limit of the forward tangent. At a stationary inflection, use the common direction of the two limits. At a
+cusp the limits disagree. A request for either direction raises `RangeError`.
+
+`path.along({ step })` returns locations at fixed intervals from zero. Include an aligned end on an open path. Visit a
+closed seam once. `path.ticks({ step, length })` returns the corresponding normal lines. Require positive finite steps
+and line lengths. Share the path length error budget across measurement and inversion. For a row of marks, use an
+absolute tolerance of `min(0.001, step / 4)` in path units. Reuse the cumulative lengths on each edge as the marks
+advance. Operations that require a location raise `RangeError` if the work limit prevents the requested accuracy. Never
+return a partial row of marks.
+
+Read `path.nodeCount`, `path.edgeCount` and `path.node(index)` in traversal order. Edge `i` starts at node `i`. Indices
+start at zero. `path.edge(index)` exposes `from`, `to` and `curve`. The curve is `null` for a line,
+`{ kind: "quadratic", control }` for a quadratic, `G.Bezier` for a cubic or `G.Arc` for an arc.
+
+A `G.PathNode` exposes its `point` and the available `in` and `out` controls as read-only positions. Any operation that
+takes a node accepts its current index or a node reference. Use `next.node(ref)` to read the new position of a surviving
+node after an edit. The original reference still describes its original value. Never substitute a node at the old index
+for a removed or unrelated node. Locations are specific to one path value. Resolve them again after an edit.
+
+### Path edits
+
+Use `path.move(node, to)` to put a node at an absolute position. Translate the attached cubic controls by the same
+displacement. Keep a quadratic's shared control fixed. Retain the radii, angle and flags of adjacent arcs and resolve
+the new endpoints. Reject an edit that makes an arc invalid.
+
+Use `path.control(node, side, to)` to move a control independently. The side is `"in"` or `"out"`. On a quadratic, both
+ends refer to the same control. Lines and arcs have no Bézier controls. An optional fourth argument selects how to move
+the opposite control at the same node for this edit.
+
+| Option                       | Effect on the opposite control                  |
+| ---------------------------- | ----------------------------------------------- |
+| `{ mode: "cusp" }` (default) | Leave it in place.                              |
+| `{ mode: "smooth" }`         | Keep its length and put it on the opposite ray. |
+| `{ mode: "symmetric" }`      | Reflect the moved control through the node.     |
+
+The two coupled modes require two incident cubic controls and a nonzero new direction. For `smooth` the opposite control
+must also have positive length. Reject an unavailable side or an unsatisfied constraint. An editor can remember the mode
+for the next gesture. The path stores only the resulting geometry.
+
+Use `path.smooth(node, side = "out")` or `path.symmetric(node, side = "out")` to hold one control fixed and align the
+other. Use `path.transform(map)` for the whole path or `path.transform(map, { nodes })` for a selection. Transform a
+selected node and its cubic controls together. Transform a shared quadratic control or an ellipse only when both end
+nodes receive the transform. A reflection reverses the arc sweep. Reject a singular transform of an ellipse.
+
+Use `path.pull(where, to)` to move an interior location on a quadratic or cubic to an absolute position. Keep the
+endpoints and the edge count. For a cubic, minimize the sum of the squared displacements of the two controls. The
+constraint applies at the original parameter. An extreme can move to another parameter. Measure the result again.
+
+| Operation                    | Result                                                                              |
+| ---------------------------- | ----------------------------------------------------------------------------------- |
+| `path.insert(where)`         | Subdivide one edge. Return a single path with the new node.                         |
+| `path.replace(index, curve)` | Change one edge, keeping both nodes. Use the curve values of `path.edge`.           |
+| `path.split(where)`          | Cut an open path at an interior location. Return two open paths in traversal order. |
+| `path.join(other)`           | Join two open paths with matching end and start points. Keep one node at the join.  |
+| `path.reverse()`             | Reverse traversal, swap incoming and outgoing controls and reverse each arc sweep.  |
+| `path.remove(node)`          | Remove a node and its incident edges. Retain the other nodes in order.              |
+
+`insert`, `pull` and `split` accept the selectors of `at` or a location from this value. Inserting at `t = 0` or `t = 1`
+returns the same path. Use `path.insert(where, { select: true })` to get `{ path, node }` with the new or existing node
+at the selected location. Splitting at an interior node needs no subdivision. Preserve the curve and its degree on each
+side of a cut. Subdivide Béziers with de Casteljau's algorithm. For an arc, keep its resolved ellipse and derive the
+flags from each new directed span. Keep a closed path closed on insertion. Reversing a closed path keeps its start node.
+Joining requires exactly equal endpoints. To bridge a gap, append the intended edge first.
+
+Removing an open endpoint drops one edge. To remove an interior node between two cubics, connect its neighbors with a
+cubic that retains their two outer controls. Between two lines, connect them with a line. Reject other pairs of incident
+edges. Use `replace` to choose the connection explicitly before removal. Keep a closed path closed. If the first node
+goes, start at its successor. Reject removal of the last node. Removal can change the curve. Restore the previous value
+for exact Undo.
+
+Preserve references to surviving nodes on edits to a single path. Give inserted and copied nodes a new identity. After a
+split or join, take fresh references from the result paths. Reject a foreign reference, a stale location or an invalid
+index with `RangeError`. Keep node identity local to the path values. Never generate SVG IDs or include editor state in
+hashes, snapshots or wire packets.
+
 ## Components and Extensions
 
 Sumi separates document primitives, pure sheet builders, TSX drawing components, and stateless document extensions:
@@ -543,6 +711,12 @@ Sumi separates document primitives, pure sheet builders, TSX drawing components,
   shared nodes), occurrence keys, and duplicate ID detection with zero `geometry` or `canvas` dependency.
 - **`canvas` value builders (`canvas`):** Pure, JSX-free immutable sheet and grid helpers (`Paper`, `Margin`, `Canvas`,
   `Ruler`, `Grid`).
+- **Path input.** `<Path d={path} />` accepts a `G.Path` or a nonempty read-only list of paths. Emit one SVG `path` with
+  one move per subpath, in order. Apply the fill rule to the entire compound path. Require exactly one of `d`, `line`
+  and `lines`. The [line forms](authoring.md#reuse-and-repetition) keep their existing output. Convert the geometry to
+  absolute `M L Q C A Z` commands at full precision in `component`. Write `Z` for a straight closing edge. For a curved
+  closing edge, write the curve back to the start followed by `Z`. Keep the lowercase `<path d="…" />` string input and
+  `core` validation, formatting and rounding unchanged.
 - **Built-in `Component` tags (`component`):** Pure TSX drawing helpers built on `core`, `geometry`, and `canvas`
   (`<SVG>`, `<Layer>`, `<Repeat>`, `<Tile>`, `<Hatch>`, `<Path>`). `component` owns the public `<Repeat>` tag and
   expands child subtrees in place using `core`'s iteration boundary hooks. Only

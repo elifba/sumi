@@ -57,6 +57,19 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     { cwd },
   )
   const local = join(cwd, "node_modules")
+  const geometry = (runtime: string) =>
+    execFileSync(
+      runtime,
+      [
+        "--input-type=module",
+        "-e",
+        'import { measurements } from "./geometry.ts"; console.log(JSON.stringify(measurements))',
+      ],
+      { cwd, encoding: "utf8" },
+    )
+  const measurements = geometry(process.execPath)
+  assert.ok(measurements.trim())
+  assert.equal(measurements, geometry("bun"))
   const cli = join(local, "@roktas/sumi/cli/index.js")
   const packed = readFileSync(join(cwd, "node_modules/@roktas/sumi/package.json"), "utf8")
   assert.doesNotMatch(packed, /\.local\//)

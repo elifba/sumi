@@ -36,6 +36,18 @@ test("The math entry and Prelude share degree functions with exact quarter turns
 })
 
 test("Periodic controls take the shortest turn across zero", () => {
+  for (let d = 0; d < 360; d++) {
+    assert.ok(M.sin(d + 180) === -M.sin(d))
+    assert.ok(M.cos(d + 180) === -M.cos(d))
+    assert.equal(M.sin(90 - d), M.cos(d))
+  }
+  assert.equal(M.turn(-1e-14, 0), 1e-14)
+  assert.equal(M.lerpAngle(-1e308, 1e308, 0.5, { period: 1.5e308 }), 7.5e307)
+  assert.equal(M.lerpAngle(350, 10, 0.5), 0)
+  assert.equal(M.lerpAngle(175, 5, 0.5, { period: 180 }), 0)
+  assert.equal(M.lerpAngle(0, 180, 0.5), 270)
+  assert.equal(M.lerpAngle(10, 350, 2), 330)
+  assert.throws(() => M.lerpAngle(0, 1, 1, { period: 0 }), RangeError)
   assert.equal(M.wrap(-360), 0)
   assert.equal(M.wrap(-15), 345)
   assert.equal(M.wrap(5.5, 2), 1.5)
@@ -43,6 +55,26 @@ test("Periodic controls take the shortest turn across zero", () => {
   assert.equal(M.turn(10, 350), -20)
   assert.equal(M.turn(0, 180), -180)
   assert.throws(() => M.wrap(20, 0), RangeError)
+})
+
+test("Steps preserve a physical interval and bound the output before allocation", () => {
+  for (const start of [0, 0.1, 1, 5, 10, 50, 100])
+    for (const step of [0.1, 0.2, 0.25, 0.5]) {
+      for (let i = 1; i <= 10; i++) {
+        const end = (Math.round(start * 100) + i * Math.round(step * 100)) / 100
+        const marks = M.steps(start, end, step)
+        assert.equal(marks.length, i + 1)
+        assert.equal(marks.at(-1), end)
+      }
+    }
+  assert.deepEqual(M.steps(10, 10.19, 0.1), [10, 10.1])
+  assert.throws(() => M.steps(1, 1.2, 0.1, { limit: 2 }), RangeError)
+  assert.deepEqual(M.steps(0, 0.3, 0.1), [0, 0.1, 0.2, 0.3])
+  assert.deepEqual(M.steps(0, 22, 5), [0, 5, 10, 15, 20])
+  assert.deepEqual(M.steps(3, 3, 1), [3])
+  assert.throws(() => M.steps(0, 10, 1, { limit: 10 }), RangeError)
+  assert.throws(() => M.steps(1, 0, 1), RangeError)
+  assert.throws(() => M.steps(0, 1, 0), RangeError)
 })
 
 test("Decimal rounding, absolute tolerance and whole intervals have separate boundaries", () => {
@@ -63,6 +95,10 @@ test("Decimal rounding, absolute tolerance and whole intervals have separate bou
   assert.equal(M.snap(0.15, 0.1), 0.2)
   assert.equal(M.snap(-0.15, 0.1), -0.1)
   assert.equal(M.snap(-4, 2, 1), -3)
+  assert.equal(M.snap(1.15, 0.1, 1), 1.2)
+  assert.equal(M.snap(-10.05, 0.1, -10), -10)
+  assert.equal(M.snap(1000.15, 0.1, 1000), 1000.2)
+  assert.equal(M.snap(1.149999, 0.1, 1), 1.1)
   assert.throws(() => M.snap(1, -2), RangeError)
 })
 

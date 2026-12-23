@@ -3,6 +3,8 @@ import { test } from "node:test"
 import {
   Align,
   Canvas,
+  G,
+  Hatch,
   Path,
   Repeat,
   SVG,
@@ -41,6 +43,14 @@ test("Axis tiling preserves direct placements and scoped repeated lines", () => 
   assert.deepEqual(Path({ lines: [] }), [])
   // @ts-expect-error A shared path ID is invalid even for untyped callers.
   assert.throws(() => Path({ lines: [line], id: "shared" }), /shared ID/)
+  const box = { x: 0, y: 0, width: 10, height: 10 }
+  const d = G.path(line.from).line(line.to)
+  // @ts-expect-error Path accepts one geometry input.
+  assert.throws(() => Path({ line, d }), /only one path input/)
+  // @ts-expect-error Hatch generates independent lines.
+  assert.throws(() => Hatch({ box, angle: 0, step: 2, d }), /only one path input/)
+  // @ts-expect-error Each hatch span needs its own identity.
+  assert.throws(() => Hatch({ box, angle: 0, step: 2, id: "shared" }), /shared ID/)
   assert.deepEqual(Path({ lines: [line, line] }), [Path({ line }), Path({ line })])
   const children = Repeat({
     nx: 2,

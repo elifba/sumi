@@ -68,6 +68,9 @@ export async function session(binary: string, cwd: string) {
       assert.equal(failure.diagnostics[0].code, "invalid-flag")
     }
     assert.deepEqual(await request("ping"), {})
+    const ticks = { op: "ticks", stableKey: "#ENTR", stepMm: 1, lengthMm: 2 }
+    const marks = await call("inspect", { input: "sample.svg", query: ticks }, ["sample.svg", JSON.stringify(ticks)])
+    assert.ok(marks.result.linesMm.length > 2)
     await call("derender", { input: "sample.svg", target: "#ZIGZ" }, ["sample.svg", "--target=#ZIGZ"])
     await call("derender", { input: "sample.svg" }, ["sample.svg"])
     const trace = await call("inspect", { input: "copperplate.tsx", query: "trace(#frame)" }, [

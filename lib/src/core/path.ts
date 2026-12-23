@@ -5,11 +5,16 @@ type Curve =
   | { kind: "bezier"; first: Point; last: Point }
   | { kind: "arc"; rx: number; ry: number; angle: number; large: boolean; sweep: boolean }
 type Command = "L" | "H" | "V" | "C" | "S" | "Q" | "T" | "A" | "Z"
-type Segment = { command: Command; from: Point; to: Point; curve?: Curve; start?: true }
+type Segment = { command: Command; from: Point; to: Point; curve?: Curve; quadratic?: Point; start?: true }
 function drawingCommand(value: string): value is Command {
   return /^[LHVCSQTAZ]$/.test(value)
 }
-export type PathData = Readonly<{ text: string; segments: readonly Segment[]; closed: boolean }>
+export type PathData = Readonly<{
+  text: string
+  segments: readonly Segment[]
+  closed: boolean
+  moves: readonly { point: Point; index: number }[]
+}>
 
 export function parsePath(value: unknown, precision: number): PathData {
   if (typeof value !== "string") throw new TypeError("Expected SVG path data.")
@@ -26,6 +31,7 @@ export function parsePath(value: unknown, precision: number): PathData {
     closed = true
   const output: string[] = []
   const segments: Segment[] = []
+  const moves: { point: Point; index: number }[] = []
   let cubic: Point | undefined, quadratic: Point | undefined
   function operand(flag = false): number {
     let token = tokens[index++]
@@ -53,6 +59,8 @@ export function parsePath(value: unknown, precision: number): PathData {
     const kind = command.toUpperCase()
     const relative = kind !== command
     const from = { x, y }
+    if (kind !== "M" && start && moves.at(-1)?.index !== segments.length)
+      moves.push({ point: from, index: segments.length })
     const previousCubic: Point | undefined = cubic
     const previousQuadratic: Point | undefined = quadratic
     cubic = quadratic = undefined
@@ -87,6 +95,7 @@ export function parsePath(value: unknown, precision: number): PathData {
     const nextY = kind === "H" ? y : operand() + (relative ? y : 0)
     if (!Number.isFinite(nextX) || !Number.isFinite(nextY)) throw new RangeError("Invalid path coordinate.")
     if (kind === "M") {
+      moves.push({ point: { x: nextX, y: nextY }, index: segments.length })
       if (open) closed = false
       startX = nextX
       startY = nextY
@@ -106,7 +115,14 @@ export function parsePath(value: unknown, precision: number): PathData {
         throw new RangeError("Invalid curve coordinate.")
       if (curve?.kind !== "arc" || x !== nextX || y !== nextY) {
         if (!drawingCommand(kind)) throw new TypeError("Invalid path command.")
-        segments.push({ command: kind, from, to, ...(start && { start }), ...(curve && { curve }) })
+        segments.push({
+          command: kind,
+          from,
+          to,
+          ...(start && { start }),
+          ...(curve && { curve }),
+          ...(quadratic && { quadratic }),
+        })
         start = false
       }
     }
@@ -114,5 +130,5 @@ export function parsePath(value: unknown, precision: number): PathData {
     y = nextY
     open = true
   }
-  return { text: output.join(" "), segments, closed: closed && !open }
+  return { text: output.join(" "), segments, moves, closed: closed && !open }
 }

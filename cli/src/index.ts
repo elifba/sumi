@@ -51,10 +51,14 @@ try {
       )
     if (command === "--help" || command === "derender")
       console.log("sumi derender INPUT [--target #ID] [--keep ids] [--output FILE] [--overwrite]")
-    if (command === "--help" || command === "inspect")
+    if (command === "--help" || command === "inspect") {
       console.log(
         `sumi inspect (INPUT [QUERY] [--variant ID | --matrix] | --variant FILE.json) ${flags} [--precision N] [--output FILE] [--overwrite] [--jsonl]`,
       )
+      console.log(
+        '  Path QUERY accepts JSON for at, nearest, ticks, contact, move, pull or control. Example {"op":"ticks","stableKey":"#arch","stepMm":5,"lengthMm":3}',
+      )
+    }
     if (command === "--help" || command === "render")
       console.log(
         `sumi render ${input} ${flags} [--proof [--paper NAME] | --crop X,Y,W,H[,ZOOM]] [--precision N] [--format svg|png|pdf] [--output FILE_OR_DIR] [--overwrite] [--jsonl]`,

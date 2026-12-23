@@ -72,8 +72,9 @@
     <section>
       <h2>Geometry and Layout</h2>
       <p>
-        Measure a slanted <a href="/examples/arch/">arch</a> and <a href="/examples/arches/">repeat it in rows</a>.
-        Change the available height to see how many complete rows fit.
+        Try <a href="/geometry/">Math and Geometry</a> to build a dial and edit a Bézier curve. Measure a slanted
+        <a href="/examples/arch/">arch</a> and <a href="/examples/arches/">repeat it in rows</a>. Change the available
+        height to see how many complete rows fit.
       </p>
     </section>
   </div>

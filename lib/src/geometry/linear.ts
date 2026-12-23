@@ -1,4 +1,5 @@
 import * as M from "../math/index.js"
+import { finite, hypot } from "../math/finite.js"
 import { place, type Point } from "./point.js"
 export { place, type Point } from "./point.js"
 export type Vec = Readonly<{ x: number; y: number }>
@@ -11,14 +12,7 @@ export type Polyline = Readonly<{ points: readonly Point[]; closed: false }>
 export type Parallelogram = Readonly<{ points: readonly [Point, Point, Point, Point]; closed: true }>
 
 export function distance(a: Point, b: Point): number {
-  // Math.hypot rounds some identical inputs differently in V8 and JavaScriptCore.
-  const x = Math.abs(a.x - b.x),
-    y = Math.abs(a.y - b.y)
-  const max = Math.max(x, y)
-  if (!Number.isFinite(max)) throw new RangeError("Invalid distance.")
-  if (max === 0) return 0
-  const ratio = Math.min(x, y) / max
-  return max * Math.sqrt(1 + ratio * ratio)
+  return hypot(a.x - b.x, a.y - b.y)
 }
 
 export function lerp(a: Point, b: Point, t: number): Point {
@@ -59,9 +53,9 @@ export function anchors(box: Rect) {
   }
 }
 
-export function vector({ length, angle }: Segment): Vec {
-  if (!Number.isFinite(length) || length < 0 || !Number.isFinite(angle)) throw new RangeError("Invalid segment.")
-  return { x: M.cos(angle) * length, y: M.sin(angle) * length }
+export function vector({ length, angle: bearing }: Segment): Vec {
+  if (!Number.isFinite(length) || length < 0 || !Number.isFinite(bearing)) throw new RangeError("Invalid segment.")
+  return { x: M.cos(bearing) * length, y: M.sin(bearing) * length }
 }
 
 export function line(from: Point, span: Segment): Line {
@@ -70,8 +64,8 @@ export function line(from: Point, span: Segment): Line {
 }
 
 function direction({ x, y }: Vec) {
-  const length = Math.hypot(x, y)
-  if (!length || !Number.isFinite(length)) throw new RangeError("Undefined line direction.")
+  const length = hypot(x, y)
+  if (!length) throw new RangeError("Undefined line direction.")
   return { x: x / length, y: y / length, length }
 }
 
@@ -86,11 +80,11 @@ export function segment({ from, to }: Line): Segment {
 }
 
 export function dot(a: Vec, b: Vec) {
-  return a.x * b.x + a.y * b.y
+  return finite(a.x * b.x + a.y * b.y)
 }
 
 export function cross(a: Vec, b: Vec) {
-  return a.x * b.y - a.y * b.x
+  return finite(a.x * b.y - a.y * b.x)
 }
 
 export function angle(from: Vec, to: Vec): number {
@@ -110,10 +104,13 @@ export function project({ from, to }: Line, p: Point): number {
   return t
 }
 
-export function closest(line: Line, p: Point): Point {
-  const t = project(line, p)
-  return t <= 0 ? line.from : t >= 1 ? line.to : lerp(line.from, line.to, t)
+export function closest(edge: Line, p: Point): Point {
+  const t = project(edge, p)
+  return t <= 0 ? edge.from : t >= 1 ? edge.to : lerp(edge.from, edge.to, t)
 }
+
+// On unit directions this determinant is the sine of the angle between the carriers.
+const parallel = 32 * Number.EPSILON
 
 export function intersect(a: Equation, b: Equation): Point | null {
   const u = direction(a.direction),
@@ -121,7 +118,7 @@ export function intersect(a: Equation, b: Equation): Point | null {
   const delta = { x: b.origin.x - a.origin.x, y: b.origin.y - a.origin.y }
   if (!Number.isFinite(delta.x) || !Number.isFinite(delta.y)) throw new RangeError("Invalid carrier origin.")
   const det = cross(u, v)
-  if (!det) return null
+  if (Math.abs(det) <= parallel) return null
   const t = cross(delta, v) / det
   return place(a.origin, t * u.x, t * u.y)
 }
@@ -129,8 +126,7 @@ export function intersect(a: Equation, b: Equation): Point | null {
 export function parallelogram(origin: Point, base: Segment, side: Segment): Parallelogram {
   const ab = vector(base),
     da = vector(side)
-  if (!cross(direction(ab), direction(da)) || ((base.angle % 180) - (side.angle % 180)) % 180 === 0)
-    throw new RangeError("Expected two independent sides.")
+  if (Math.abs(cross(direction(ab), direction(da))) <= parallel) throw new RangeError("Expected two independent sides.")
   const b = place(origin, ab.x, ab.y)
   return { closed: true, points: [origin, b, place(b, -da.x, -da.y), place(origin, -da.x, -da.y)] }
 }

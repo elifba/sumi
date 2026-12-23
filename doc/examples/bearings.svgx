@@ -1,0 +1,59 @@
+const pivot = { x: 70, y: 70 }
+const heading = (t: number) => M.lerpAngle(300, 60, t)
+const tip = (t: number, length: number) =>
+  G.line(pivot, { length, angle: heading(t) - 90 }).to
+
+SVG(
+  {
+    size: [140, 88],
+    params: { fraction: num(0.65, [0, 1], 0.05) },
+    style: {
+      ink: color("#452965"),
+      guide: color("#657187"),
+      needle: color("#bd431b"),
+    },
+    profiles: {
+      dark: { ink: "#ebd6ff", guide: "#aabdd4", needle: "#ffa477" },
+    },
+  },
+  ({ fraction }, s) => {
+    const rim = G.path(tip(0, 54)).arc(tip(1, 54), {
+      rx: 54,
+      ry: 54,
+      angle: 0,
+      large: false,
+      sweep: true,
+    })
+    const ticks = M.steps(0, 60, 1).map((i) => ({
+      from: tip(i / 60, i % 10 === 0 ? 46 : i % 5 === 0 ? 49 : 51),
+      to: tip(i / 60, 54),
+    }))
+    return (
+      <g text-anchor="middle" font-family="monospace">
+        <g fill="none" stroke={s.guide} stroke-width={0.45}>
+          <Path d={rim} />
+          <Path lines={ticks} />
+          <Path
+            line={{ from: pivot, to: tip(0.5, 46) }}
+            stroke-dasharray="1 2"
+          />
+        </g>
+        {M.steps(0, 6, 1).map((i) => {
+          const { x, y } = tip(i / 6, 61)
+          return (
+            <text x={x} y={y + 1.6} font-size={5} fill={s.ink}>
+              {M.round(heading(i / 6), 0)}°
+            </text>
+          )
+        })}
+        <g transform={Rotate(heading(fraction), pivot)}>
+          <path d="M70 18 L73 70 L70 75 L67 70 Z" fill={s.needle} />
+          <circle cx={70} cy={70} r={1.4} fill={s.ink} />
+        </g>
+        <text x={70} y={84} fill={s.ink} font-size={7}>
+          {M.round(heading(fraction), 2)}°
+        </text>
+      </g>
+    )
+  },
+)

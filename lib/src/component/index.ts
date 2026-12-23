@@ -7,6 +7,7 @@ import { element, imported, attributeValue, makeElement } from "../core/vnode.js
 import { authoredRoot } from "../core/style.js"
 import { presentation, type Props } from "../core/vocabulary.js"
 import { hatch, type Line, type Point, type Rect, type Region } from "../geometry/index.js"
+import { Path as GeometryPath } from "../geometry/path.js"
 import { auto, layout as resolveLayout } from "./auto.js"
 import { grid, spacing, type Spacing, type GridSpacing } from "./spacing.js"
 export { Repeat } from "./repeat.js"
@@ -135,11 +136,48 @@ export function Layer({
   return Object.freeze({ ...element("g", props), layer })
 }
 
-type PathProps = Omit<Props<"path">, "d"> & { line: Line; lines?: never }
-type Lines = Omit<Props<"path">, "d" | "id"> & { lines: readonly Line[]; line?: never; id?: never }
+type PathAttrs = Omit<Props<"path">, "d">
+type PathProps = PathAttrs & { line: Line; lines?: never; d?: never }
+type Lines = Omit<PathAttrs, "id"> & { lines: readonly Line[]; line?: never; id?: never; d?: never }
+type Contour = PathAttrs & { d: GeometryPath | readonly GeometryPath[]; line?: never; lines?: never }
+
+function pair({ x, y }: Point) {
+  return x + " " + y
+}
+
+function commands(path: GeometryPath): string {
+  if (!(path instanceof GeometryPath)) throw new TypeError("Expected a geometry path.")
+  const result = ["M", pair(path.node(0).point)]
+  for (let i = 0; i < path.edgeCount; i++) {
+    const { to, curve } = path.edge(i)
+    if (!curve) {
+      if (!path.closed || i + 1 !== path.edgeCount) result.push("L", pair(to))
+    } else if (curve.kind === "quadratic") result.push("Q", pair(curve.control), pair(to))
+    else if (curve.kind === "bezier") result.push("C", pair(curve.first), pair(curve.last), pair(to))
+    else
+      result.push(
+        "A",
+        String(curve.rx),
+        String(curve.ry),
+        String(curve.angle),
+        curve.large ? "1" : "0",
+        curve.sweep ? "1" : "0",
+        pair(to),
+      )
+  }
+  if (path.closed) result.push("Z")
+  return result.join(" ")
+}
 export function Path(options: Lines): readonly ElementNode[]
-export function Path(options: PathProps): ElementNode
-export function Path(options: PathProps | Lines): ElementNode | readonly ElementNode[] {
+export function Path(options: PathProps | Contour): ElementNode
+export function Path(options: PathProps | Lines | Contour): ElementNode | readonly ElementNode[] {
+  if ("d" in options) {
+    const { d, ...attrs } = options
+    if ("line" in options || "lines" in options || !d) throw new TypeError("Supply only one path input.")
+    const paths = d instanceof GeometryPath ? [d] : d
+    if (!Array.isArray(paths) || !paths.length) throw new TypeError("Expected one or more geometry paths.")
+    return element("path", { ...attrs, d: Array.from(paths, commands).join(" ") })
+  }
   if ("lines" in options) {
     const { lines, ...attrs } = options
     if (!Array.isArray(lines) || "line" in options || "id" in options)
@@ -153,14 +191,16 @@ export function Path(options: PathProps | Lines): ElementNode | readonly Element
   return element("path", { ...props, d: `M ${from.x} ${from.y} L ${to.x} ${to.y}` })
 }
 
-type HatchProps = Omit<PathProps, "line" | "lines" | "id"> & {
+type HatchProps = Omit<Lines, "lines"> & {
+  lines?: never
   angle: number
   step: number
   origin?: Point
   limit?: number
 } & ({ box: Rect; region?: never } | { region: Region; box?: never })
 export function Hatch({ box, region, angle, step, origin, limit, ...props }: HatchProps): readonly ElementNode[] {
-  return Object.freeze(hatch(region ?? box, angle, step, origin, limit).map((line) => Path({ ...props, line })))
+  if ("lines" in props) throw new TypeError("Hatch supplies its own lines.")
+  return Path({ ...props, lines: hatch(region ?? box, angle, step, origin, limit) })
 }
 
 type Placement = { row: number; col: number }

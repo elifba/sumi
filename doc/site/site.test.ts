@@ -65,6 +65,44 @@ test("Browser examples match svgx", async () => {
   await page.close()
 })
 
+test("The geometry guide edits the arch independently of the dial", async () => {
+  const page = await open()
+  await page.goto("/")
+  await page.getByRole("link", { name: "Math and Geometry" }).click()
+  const arch = page.getByRole("region", { name: "Raise the Crown of a Bézier Curve" })
+  await arch.getByRole("tab", { name: "Parameters" }).click()
+  await arch.getByRole("spinbutton", { name: /Rise/ }).fill("12")
+  await arch.getByRole("button", { name: "Run" }).click()
+  await arch.getByRole("status").filter({ hasText: "rise 12" }).waitFor()
+  assert.equal(
+    await page.getByRole("region", { name: "Turn a Needle Through Zero" }).getByRole("status").innerText(),
+    "Original preview",
+  )
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.close()
+})
+
+test("The guide snippets run together as one SVGX drawing", async () => {
+  const page = await open()
+  await page.goto("/geometry/")
+  const snippets = await page.locator("main > section > pre code").allTextContents()
+  assert.equal(snippets.length, 7)
+  const editor = page.getByRole("region", { name: "Raise the Crown of a Bézier Curve" })
+  const source = editor.getByLabel("SVGX source")
+  await source.click()
+  await source.fill(
+    [
+      ...snippets,
+      `if (!aligned || distance !== 144 || mismatch !== 0 || Math.abs(turn) !== 180 ||
+    preview.afterMm.y !== 10 || preview.affected.length !== 2) throw Error("Unexpected geometry")`,
+      "sheet",
+    ].join("\n"),
+  )
+  await editor.getByRole("button", { name: "Run" }).click()
+  await editor.getByRole("status").filter({ hasText: "Preview updated" }).waitFor()
+  await page.close()
+})
+
 test("A saved theme selects the drawing and preserves explicit edits", async () => {
   const page = await open()
   await page.setViewportSize({ width: 1280, height: 900 })

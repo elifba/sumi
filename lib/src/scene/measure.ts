@@ -1,5 +1,8 @@
+import { hypot } from "../math/finite.js"
 import { round, tan } from "../math/index.js"
 import { matches } from "./selector.js"
+import { paths } from "./path.js"
+import { inspectPath, type PathQuery, type PathResult } from "./query.js"
 import { documents, type ScopedDoc } from "./doc.js"
 import { convertUnit, type Canvas } from "../canvas/index.js"
 import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js"
@@ -39,7 +42,8 @@ import {
   type Projection,
 } from "./contact.js"
 import { bounds, union, type Box } from "./bounds.js"
-import { alignedGap, curvePieces, ellipsePieces } from "./nearest.js"
+import { alignedGap } from "./nearest.js"
+import { curvePieces, ellipsePieces } from "../geometry/projection.js"
 
 type Stroke = Line & { width?: number }
 type Parts = {
@@ -72,6 +76,8 @@ export type Scene = Readonly<{
   canvas: SceneCanvas
   handles: readonly HandleDescriptor[]
   nodes: readonly SceneNode[]
+  path: ReturnType<typeof paths>
+  inspectPath: (query: PathQuery) => PathResult
   doc: (stableKey?: string) => ScopedDoc[]
   bbox: (selector: string, options?: { slant?: number }) => Readonly<Rect>
   size: (
@@ -104,13 +110,13 @@ export type Scene = Readonly<{
 
 function ellipseBounds({ center, rx, ry }: Ellipse, map: Affine, p = apply(map, center)): Rect {
   const [a, b, c, d] = map
-  const dx = c === 0 ? Math.abs(a * rx) : Math.hypot(a * rx, c * ry),
-    dy = b === 0 ? Math.abs(d * ry) : Math.hypot(b * rx, d * ry)
+  const dx = c === 0 ? Math.abs(a * rx) : hypot(a * rx, c * ry),
+    dy = b === 0 ? Math.abs(d * ry) : hypot(b * rx, d * ry)
   return { x: p.x - dx, y: p.y - dy, width: 2 * dx, height: 2 * dy }
 }
 
 function radial(value: unknown, view: Viewport): number {
-  return typeof value === "number" ? value : local(value, Math.hypot(view.width, view.height) / Math.SQRT2)
+  return typeof value === "number" ? value : local(value, hypot(view.width, view.height) / Math.SQRT2)
 }
 
 function effectiveClip(clip: Rect | boolean, box: Box | null): Rect | boolean {
@@ -125,7 +131,7 @@ function effectiveClip(clip: Rect | boolean, box: Box | null): Rect | boolean {
 
 function strokeBounds({ from, to }: Line, width: number): Box {
   const box = bounds(from.x, from.y, to.x, to.y)
-  const scale = width / (2 * Math.hypot(box.w, box.h))
+  const scale = width / (2 * hypot(box.w, box.h))
   const dx = box.h * scale,
     dy = box.w * scale
   return { x: box.x - dx, y: box.y - dy, w: box.w + 2 * dx, h: box.h + 2 * dy }
@@ -218,8 +224,8 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
     const view = descend(node, parentView, frame, use)
     const { map } = view
     const [a, b, c, d] = map
-    const scale = b === 0 ? Math.abs(a) : Math.hypot(a, b)
-    const uniform = scale === (c === 0 ? Math.abs(d) : Math.hypot(c, d)) && a * c + b * d === 0
+    const scale = b === 0 ? Math.abs(a) : hypot(a, b)
+    const uniform = scale === (c === 0 ? Math.abs(d) : hypot(c, d)) && a * c + b * d === 0
     const paint = resolvePaint(node, parent, !!prefix)
     if (Number(paint.opacity ?? 1) < 1) layer = nodes.length + 1
     hidden ||= paint.display === "none" || Number(paint.opacity) <= 0
@@ -418,7 +424,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
               inside: (point) => {
                 const dx = point.x - center.x,
                   dy = point.y - center.y
-                return Math.hypot((d * dx - c * dy) / rx, (a * dy - b * dx) / ry) < Math.abs(a * d - b * c)
+                return hypot((d * dx - c * dy) / rx, (a * dy - b * dx) / ry) < Math.abs(a * d - b * c)
               },
             }
         }
@@ -555,6 +561,7 @@ export function Scene(input: Document | PreRender, canvas: Canvas): Scene {
   const root = viewport(tree.root, canvas)
   const sheet = coordinates(canvas, root.map)
   const { document, nodes, placements, parts, marks } = measureSubtree(tree, tree.root, root)
+  const path = paths(placements)
   const boxes = new Map<string, Readonly<Rect>>()
   let docs: Scene["doc"] | undefined
   const mm = convertUnit(1, canvas.unit, "mm") / canvas.scale
@@ -668,6 +675,8 @@ export function Scene(input: Document | PreRender, canvas: Canvas): Scene {
     handles: descriptors(tree, root),
     isFor: (other) => tree.root.original === other.root.original && tree.precision === other.precision,
     snapshot: (fingerprints = {}) => snapshot(sheet, placements, fingerprints),
+    path,
+    inspectPath: (query) => inspectPath(placements, path, query),
     nodes,
     select,
     subtree(selector) {

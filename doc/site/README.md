@@ -50,6 +50,11 @@ The [DSL Catalog](src/lib/reference.ts) groups links by task and lists entries i
 with an index that highlights the current letter and links to the other sections. Expand an entry to edit its example in
 place. Each entry keeps its edits when you collapse it. Without JavaScript, the link opens the standalone example.
 
+The [Math and Geometry guide](src/routes/geometry/+page.svelte) uses the same editors for
+[Bearings](../examples/bearings.svgx) and [Bézier](../examples/bezier.svgx). Keep the instructions and the example
+parameters in sync. The [site test](site.test.ts) runs the guide's code samples together in reading order. Keep each
+sample usable with the declarations from the preceding samples.
+
 ## Edit and check examples
 
 Add a standalone SVGX file to [doc/examples](../examples). Use Style defaults for the light theme and a `dark` Profile

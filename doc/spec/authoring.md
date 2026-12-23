@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-20
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Drawing authoring
@@ -127,14 +127,50 @@ endpoints and `G.Arc` descriptor from the example. `start` and `span` use degree
 Keep the full precision until the design calls for a grid step or a fixed number of decimals. Use `M.round(x, 2)` for a
 numeric result and `x.toFixed(2)` for a label that must show two decimal places.
 
+## Edit a path
+
+The two arches share one [editable path](drawing.md#editable-paths). Only the second arch changes. Insert a node at the
+highest point of the curve and raise it by two units. The controls move with the node, so the tangent stays horizontal.
+
+```tsx
+const left = { x: 5, y: 25 }
+const right = { x: 25, y: 25 }
+const arch = G.path(left).cubic({ x: 5, y: 5 }, { x: 25, y: 5 }, right)
+const { path, node: crown } = arch.insert(arch.top(), { select: true })
+const raised = path.move(crown, place.Y(crown.point, -2))
+
+export default (
+  <SVG size={[60, 30]}>
+    <g fill="none" stroke="black">
+      <Path d={arch} />
+      <Path d={raised} transform={Translate.X(30)} />
+    </g>
+  </SVG>
+)
+```
+
+Try [Bézier](../examples/bezier.svgx) to change the height and tick spacing. Compare it with
+[Bearings](../examples/bearings.svgx), which uses `M.steps` and `M.lerpAngle` for equal angular steps.
+
+To turn the tangent without moving the node, move a control. For example,
+`raised.control(crown, "out", tip, { mode: "smooth" })` points the outgoing control at `tip` and keeps the incoming
+control on the same tangent. Use `symmetric` for equal lengths or omit the option to leave the incoming control in
+place.
+
+Use `insert` when the result must remain a single path. Use `const [rise, fall] = arch.split({ fraction: 0.5 })` to draw
+the two parts with different styles. Use `<Path d={[outer, hole]} fill-rule="evenodd" />` to keep two closed contours in
+one painted shape. The [independent line form](#reuse-and-repetition) draws each line separately.
+
 ## Editable inputs
 
 Use `inputCheck(id, title, evaluate)` for a Check that needs only the resolved Params. Call
 `check.evaluate(selection.params)` before drawing to report an issue early. Register the same Check in the Drawing for
 normal verification. An early result cannot certify Scene or Matrix Checks.
 
-Use an affine tuple from `G.fit` directly as `transform`. The six finite coefficients produce a `matrix(...)` transform.
-Equivalent transform lists can produce different SVG bytes.
+Pass an affine tuple from `G.fit`, `G.translate`, `G.rotate` or `G.scale` directly as `transform`. The six finite
+coefficients produce a `matrix(...)` transform. Equivalent transform lists can produce different SVG bytes. To edit the
+reflected geometry itself, use `raised.transform(G.scale(-1, 1, 15, 0))`. The new path has its start on the right and
+its end on the left.
 
 Declare each field once. Use its key for property access, diagnostics, CLI edits, and inspection. Preserve the builder's
 kind and literal choices in the inferred types. Validate loaded inputs even when the host skips type checking.

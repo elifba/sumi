@@ -1,9 +1,17 @@
-import { wrap } from "../math/angle.js"
 import { identity } from "./affine.js"
-import { arcLength, curveLength, curvePoint, extrema, traceCurve, type Bezier } from "./curve.js"
+import {
+  arcExtrema,
+  arcLength,
+  arcPoint,
+  curveLength,
+  curvePoint,
+  extrema,
+  traceCurve,
+  type ArcFrame,
+  type Bezier,
+} from "./curve.js"
 import type { Line, Point, Rect } from "./linear.js"
 
-type EllipticArc = { center: Point; u: Point; v: Point; start: number; span: number }
 type Span = { start: number; end: number; visible: boolean }
 type Append = (point: Point) => boolean
 
@@ -22,14 +30,12 @@ function intervals(cuts: number[], at: (t: number) => Point, box: Rect): Span[] 
   return result
 }
 
-export function clipBezier({ from, to }: Line, curve: Bezier, box: Rect, error: number) {
-  const { first, last } = curve
-  const at = (t: number) => curvePoint(from, to, curve, t)
+function clip(at: (t: number) => Point, turning: (axis: "x" | "y") => number[], box: Rect) {
   const cuts = [1]
   for (const axis of ["x", "y"] as const) {
     const low = box[axis],
       high = low + (axis === "x" ? box.width : box.height)
-    const turns = extrema(from[axis], first[axis], last[axis], to[axis]).toSorted((a, b) => a - b)
+    const turns = turning(axis).toSorted((a, b) => a - b)
     let start = 0
     // Each monotone interval crosses a given side at most once.
     for (const end of [...turns, 1]) {
@@ -52,13 +58,19 @@ export function clipBezier({ from, to }: Line, curve: Bezier, box: Rect, error: 
       start = end
     }
   }
+  return intervals(cuts, at, box)
+}
+
+export function clipBezier({ from, to }: Line, curve: Bezier, box: Rect, error: number) {
+  const { first, last } = curve
+  const at = (t: number) => curvePoint(from, to, curve, t)
   function control(p: Point, t: number, step: number): Point {
     const u = 1 - t
     const value = (k: "x" | "y") =>
       p[k] + step * (u * u * (first[k] - from[k]) + 2 * u * t * (last[k] - first[k]) + t * t * (to[k] - last[k]))
     return { x: value("x"), y: value("y") }
   }
-  const spans = intervals(cuts, at, box)
+  const spans = clip(at, (axis) => extrema(from[axis], first[axis], last[axis], to[axis]), box)
   return spans.map(({ start, end, visible }) => {
     const a = at(start),
       b = at(end)
@@ -73,40 +85,17 @@ export function clipBezier({ from, to }: Line, curve: Bezier, box: Rect, error: 
   })
 }
 
-export function arcIntervals({ center, u, v, start, span }: EllipticArc, box: Rect): Span[] {
-  const cuts = [1]
-  const turn = 2 * Math.PI
-  for (const axis of ["x", "y"] as const) {
-    const peak = Math.atan2(v[axis], u[axis])
-    const radius = Math.hypot(u[axis], v[axis])
-    if (!radius) continue
-    const low = box[axis],
-      high = low + (axis === "x" ? box.width : box.height)
-    for (const boundary of [low, high]) {
-      const offset = (boundary - center[axis]) / radius
-      if (Math.abs(offset) > 1) continue
-      const angle = Math.acos(offset)
-      for (const root of [peak - angle, peak + angle]) {
-        const t = wrap((root - start) * Math.sign(span), turn) / Math.abs(span)
-        if (t > 8 * Number.EPSILON && t < 1 - 8 * Number.EPSILON) cuts.push(t)
-      }
-    }
-  }
-  return intervals(cuts, (t) => position(center, u, v, start + span * t), box)
+export function arcIntervals(line: Line, frame: ArcFrame, box: Rect): Span[] {
+  const at = (t: number) => (t === 0 ? line.from : t === 1 ? line.to : arcPoint(line.from, frame, t))
+  return clip(at, (axis) => arcExtrema(frame, axis), box)
 }
 
-function position(center: Point, u: Point, v: Point, angle: number): Point {
-  const cos = Math.cos(angle),
-    sin = Math.sin(angle)
-  return { x: center.x + u.x * cos + v.x * sin, y: center.y + u.y * cos + v.y * sin }
-}
-
-export function clipArc(line: Line, arc: EllipticArc, box: Rect, error: number) {
-  const { center, u, v, start, span } = arc
-  const spans = arcIntervals(arc, box)
+export function clipArc(line: Line, arc: ArcFrame, box: Rect, error: number) {
+  const { u, v, start, span } = arc
+  const spans = arcIntervals(line, arc, box)
   return spans.map(({ start: a, end: b, visible }) => {
-    const from = a === 0 ? line.from : position(center, u, v, start + span * a),
-      to = b === 1 ? line.to : position(center, u, v, start + span * b)
+    const from = a === 0 ? line.from : arcPoint(line.from, arc, a),
+      to = b === 1 ? line.to : arcPoint(line.from, arc, b)
     const angle = start + span * a,
       delta = span * (b - a)
     return {

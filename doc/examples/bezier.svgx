@@ -1,0 +1,48 @@
+const left = { x: 12, y: 75 }
+const right = { x: 128, y: 75 }
+const arch = G.path(left).cubic({ x: 12, y: 7 }, { x: 128, y: 7 }, right)
+const { path, node } = arch.insert(arch.top(), { select: true })
+
+SVG(
+  {
+    size: [140, 88],
+    params: { rise: mm(8, [0, 18]), step: mm(6, [2, 20]) },
+    style: {
+      ink: color("#452965"),
+      guide: color("#68758a"),
+      accent: color("#bd431b"),
+    },
+    profiles: {
+      dark: { ink: "#ebd6ff", guide: "#aabdd4", accent: "#ffa477" },
+    },
+  },
+  ({ rise, step }, s) => {
+    const raised = path.move(node, place.Y(node.point, -rise))
+    const crown = raised.node(node)
+    const ticks = raised.ticks({ step, length: 4 })
+    return (
+      <g fill="none" stroke-width={0.55}>
+        <Path d={arch} stroke={s.guide} stroke-dasharray="2 2" />
+        <Path lines={ticks} stroke={s.guide} />
+        <Path id="arch" d={raised} stroke={s.ink} stroke-width={1.2} />
+        {crown.in && crown.out && (
+          <g stroke={s.accent}>
+            <Path line={{ from: crown.in, to: crown.out }} />
+            {[crown.in, crown.out].map(({ x, y }) => (
+              <circle cx={x} cy={y} r={1.7} />
+            ))}
+          </g>
+        )}
+        {[left, crown.point, right].map(({ x, y }) => (
+          <rect
+            x={x - 1.6}
+            y={y - 1.6}
+            width={3.2}
+            height={3.2}
+            fill={s.accent}
+          />
+        ))}
+      </g>
+    )
+  },
+)

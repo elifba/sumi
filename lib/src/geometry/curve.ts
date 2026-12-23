@@ -1,3 +1,4 @@
+import { hypot } from "../math/finite.js"
 import { distance, midpoint } from "./linear.js"
 import * as M from "../math/angle.js"
 import { apply, identity, type Affine } from "./affine.js"
@@ -33,16 +34,11 @@ function range(a: number, b: number, c: number, d: number): [number, number] {
 }
 
 export function arc(from: Point, to: Point, spec: Arc, map: Affine = identity) {
-  const { start, span, ...frame } = arcRadians(from, to, spec, map)
-  return { ...frame, start: M.degrees(start), span: M.degrees(span) } as const
+  const { start, span, ...frame } = arcAxes(from, to, spec, map)
+  return { ...frame, start: M.atan2(start.y, start.x), span: M.degrees(span) } as const
 }
 
-export function arcRadians(
-  from: Point,
-  to: Point,
-  { rx, ry, angle, large, sweep }: Arc,
-  map: Affine = identity,
-): Readonly<{ start: number; span: number; center: Point; u: Point; v: Point; p: Point; q: Point }> {
+export function arcAxes(from: Point, to: Point, { rx, ry, angle, large, sweep }: Arc, map: Affine = identity) {
   if (!(rx > 0 && ry > 0) || (from.x === to.x && from.y === to.y)) throw new RangeError("Invalid arc.")
   // Convert the endpoint form to a unit circle in the ellipse's rotated frame.
   const cos = M.cos(angle),
@@ -51,16 +47,16 @@ export function arcRadians(
     dy = (from.y - to.y) / 2
   let x = (cos * dx + sin * dy) / rx,
     y = (cos * dy - sin * dx) / ry
-  const radius = Math.hypot(x, y)
+  const radius = hypot(x, y)
   const scale = Math.max(1, radius)
   x /= scale
   y /= scale
   rx *= scale
   ry *= scale
-  const k = radius >= 1 ? 0 : ((large === sweep ? -1 : 1) * Math.sqrt(1 - radius * radius)) / radius
-  const cx = k * y,
-    cy = -k * x
-  const start = Math.atan2(y - cy, x - cx)
+  const k = radius >= 1 ? 0 : (large === sweep ? -1 : 1) * Math.sqrt(1 - radius * radius)
+  const cx = k * (y / radius),
+    cy = -k * (x / radius)
+  const start = { x: x - cx, y: y - cy }
   const minor = 2 * Math.asin(Math.min(1, radius))
   const span = (sweep ? 1 : -1) * (large ? 2 * Math.PI - minor : minor)
   const [a, b, c, d] = map
@@ -73,15 +69,45 @@ export function arcRadians(
   return { start, span, center, u, v, p, q }
 }
 
-function arcBounds(from: Point, to: Point, arc: Arc, map: Affine): Rect {
-  const { start, span, center, u, v, p, q } = arcRadians(from, to, arc, map)
+export type ArcFrame = Readonly<{ start: number; span: number; u: Point; v: Point }>
+
+export function arcRadians(from: Point, to: Point, curve: Arc, map: Affine = identity) {
+  const {
+    start: { x, y },
+    ...frame
+  } = arcAxes(from, to, curve, map)
+  if (Math.abs(frame.span) > Math.PI / 2) return { ...frame, start: Math.atan2(y, x) }
+  // Measure short sweeps from zero. Adding their angle to the initial bearing can lose the entire sweep.
+  const { u, v } = frame
+  return {
+    ...frame,
+    start: 0,
+    u: { x: u.x * x + v.x * y, y: u.y * x + v.y * y },
+    v: { x: v.x * x - u.x * y, y: v.y * x - u.y * y },
+  }
+}
+
+export function arcExtrema({ start, span, u, v }: ArcFrame, axis: "x" | "y"): number[] {
+  const roots = [1, -1].map((sign) => {
+    const peak = Math.atan2(sign * v[axis], sign * u[axis])
+    return M.wrap(Math.sign(span) * (peak - start), 2 * Math.PI) / Math.abs(span)
+  })
+  const error = 32 * Number.EPSILON
+  return roots.filter((t) => t > error && t < 1 - error)
+}
+
+function arcBounds(from: Point, to: Point, curve: Arc, map: Affine): Rect {
+  const frame = arcRadians(from, to, curve, map)
+  const { p, q } = frame
   function axis(key: "x" | "y"): [number, number] {
-    const peak = Math.atan2(v[key], u[key])
     const values = [p[key], q[key]]
-    for (const t of [peak, peak + Math.PI]) {
-      const turn = 2 * Math.PI
-      const offset = M.wrap(arc.sweep ? t - start : start - t, turn)
-      if (offset <= Math.abs(span)) values.push(center[key] + u[key] * Math.cos(t) + v[key] * Math.sin(t))
+    for (const t of arcExtrema(frame, key)) {
+      // On a diameter the center is the midpoint. Use the exact projected radius at a peak.
+      if (Math.abs(frame.span) === Math.PI) {
+        const angle = frame.start + t * frame.span
+        const sign = Math.sign(frame.u[key] * Math.cos(angle) + frame.v[key] * Math.sin(angle))
+        values.push(frame.center[key] + sign * hypot(frame.u[key], frame.v[key]))
+      } else values.push(arcPoint(p, frame, t)[key])
     }
     return [Math.min(...values), Math.max(...values)]
   }
@@ -113,8 +139,13 @@ export function curvePoint(from: Point, to: Point, curve: Bezier | Arc, t: numbe
     if (![from, first, last, to].every(finite)) throw new RangeError("Invalid curve coordinate.")
     return { x: cubic(from.x, first.x, last.x, to.x, t), y: cubic(from.y, first.y, last.y, to.y, t) }
   }
-  const { start, span, u, v } = arcRadians(from, to, curve)
+  const frame = arcRadians(from, to, curve)
   if (t === 0 || t === 1) return t === 0 ? from : to
+  return arcPoint(from, frame, t)
+}
+
+// Keep small displacements relative to the endpoint even when the center is far away.
+export function arcPoint(from: Point, { start, span, u, v }: ArcFrame, t: number): Point {
   const half = (span * t) / 2
   const dx = -2 * Math.sin(start + half) * Math.sin(half)
   const dy = 2 * Math.cos(start + half) * Math.sin(half)
@@ -125,6 +156,8 @@ export function curvePoint(from: Point, to: Point, curve: Bezier | Arc, t: numbe
 }
 
 type Trace = { tolerance: number; append: (to: Point) => boolean }
+export type Leaf = (width: number, length: number) => void
+const depthLimit = 16
 
 // The curve lies in the ellipse with the chord endpoints as foci and the upper length as major axis.
 function fits(lower: number, upper: number, error: number, trace?: Trace): boolean {
@@ -141,13 +174,16 @@ function cubicLength(
   error: number,
   depth: number,
   trace?: Trace,
+  leaf?: Leaf,
 ): number | null {
   const lower = distance(a, d)
   const upper = distance(a, b) + distance(b, c) + distance(c, d)
   if (!Number.isFinite(upper)) return null
   if (fits(lower, upper, error, trace)) {
     if (trace && !trace.append(d)) return null
-    return lower + (upper - lower) / 2
+    const length = lower + (upper - lower) / 2
+    leaf?.(2 ** (depth - depthLimit), length)
+    return length
   }
   if (!depth) return null
   const ab = midpoint(a, b),
@@ -156,9 +192,9 @@ function cubicLength(
   const first = midpoint(ab, bc),
     last = midpoint(bc, cd),
     half = midpoint(first, last)
-  const left = cubicLength(a, ab, first, half, error / 2, depth - 1, trace)
+  const left = cubicLength(a, ab, first, half, error / 2, depth - 1, trace, leaf)
   if (left === null) return null
-  const right = cubicLength(half, last, cd, d, error / 2, depth - 1, trace)
+  const right = cubicLength(half, last, cd, d, error / 2, depth - 1, trace, leaf)
   return right === null ? null : left + right
 }
 
@@ -188,17 +224,17 @@ export function traceCurve(
   )
 }
 
-function measure(
+export function measure(
   from: Point,
   to: Point,
   curve: Bezier | Arc,
   tolerance: number,
   map: Affine,
   trace?: Trace,
+  leaf?: Leaf,
 ): number | null {
   if (!Number.isFinite(tolerance) || tolerance <= 0) throw new RangeError("Expected a positive length tolerance.")
   if (!map.every(Number.isFinite)) throw new RangeError("Invalid transformation.")
-  const depth = 16
   if (curve.kind === "bezier") {
     const linear: Affine = [map[0], map[1], map[2], map[3], 0, 0]
     const relative = (point: Point) => apply(linear, { x: point.x - from.x, y: point.y - from.y })
@@ -209,12 +245,13 @@ function measure(
       relative(curve.last),
       relative(to),
       tolerance,
-      depth,
+      depthLimit,
       trace,
+      leaf,
     )
   }
   const { start, span, u, v } = arcRadians(from, to, curve, map)
-  return arcLength(start, span, u, v, tolerance, trace)
+  return arcLength(start, span, u, v, tolerance, trace, leaf)
 }
 
 export function arcLength(
@@ -224,11 +261,12 @@ export function arcLength(
   v: Point,
   tolerance: number,
   trace?: Trace,
+  leaf?: Leaf,
 ): number | null {
   function speed(angle: number): number {
     const c = Math.cos(angle),
       s = Math.sin(angle)
-    return Math.hypot(v.x * c - u.x * s, v.y * c - u.y * s)
+    return hypot(v.x * c - u.x * s, v.y * c - u.y * s)
   }
   // For a short elliptical arc the endpoint tangents enclose the curve.
   function lengthAt(a: number, delta: number, error: number, remaining: number): number | null {
@@ -243,7 +281,9 @@ export function arcLength(
             y = 2 * Math.cos(start + angle) * Math.sin(angle)
           if (!trace.append({ x: u.x * x + v.x * y, y: u.y * x + v.y * y })) return null
         }
-        return lower + (upper - lower) / 2
+        const length = lower + (upper - lower) / 2
+        leaf?.(2 ** (remaining - depthLimit), length)
+        return length
       }
     }
     if (!remaining) return null
@@ -252,5 +292,5 @@ export function arcLength(
     const right = lengthAt(a + half, half, error / 2, remaining - 1)
     return right === null ? null : left + right
   }
-  return lengthAt(start, span, tolerance, 16)
+  return lengthAt(start, span, tolerance, depthLimit)
 }

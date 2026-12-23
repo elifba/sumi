@@ -57,6 +57,42 @@ test("Directed lines preserve clockwise angles while carriers extend beyond both
   assert.throws(() => line(origin, { length: -1, angle: 0 }), RangeError)
 })
 
+function carrier(origin: G.Point, angle: number) {
+  return equation(line(origin, { angle, length: 10 }))
+}
+
+test("Parallel carriers stay parallel through normalization and opposite turns", () => {
+  const a = { x: 0, y: 0 },
+    b = { x: 0, y: 5 }
+  for (const angle of [0.1, 12.3, 45.7, ...Array.from({ length: 360 }, (_, i) => i)]) {
+    assert.equal(intersect(carrier(a, angle), carrier(b, angle + 180)), null)
+    assert.throws(() => parallelogram(a, { angle, length: 10 }, { angle: angle + 180, length: 5 }), RangeError)
+  }
+  assert.equal(
+    intersect(equation({ from: a, to: { x: 1, y: 3 } }), equation({ from: { x: 10, y: 0 }, to: { x: 15, y: 15 } })),
+    null,
+  )
+  assert.ok(intersect(carrier(a, 0), carrier(b, 1e-10)))
+})
+
+test("Affine scaling holds a pivot, supports reflection and rejects nonfinite geometry", () => {
+  const p = { x: 4, y: 3 },
+    mirror = G.scale(-1, 2, 4, 3)
+  assert.deepEqual(G.apply(mirror, p), p)
+  assert.deepEqual(G.apply(mirror, { x: 6, y: 4 }), { x: 2, y: 5 })
+  assert.deepEqual(G.apply(G.scale(2), p), { x: 8, y: 6 })
+  for (const n of [NaN, Infinity, -Infinity]) {
+    assert.throws(() => G.scale(1, n), RangeError)
+    assert.throws(() => G.translate(n, 0), RangeError)
+    assert.throws(() => G.rotate(0, n, 0), RangeError)
+    assert.throws(() => G.apply(G.identity, { x: n, y: 0 }), RangeError)
+    assert.throws(() => G.dot({ x: n, y: 0 }, p), RangeError)
+    assert.throws(() => G.cross({ x: 0, y: n }, p), RangeError)
+  }
+  assert.throws(() => G.scale(3, 1, 1e308), RangeError)
+  assert.throws(() => G.apply(G.scale(1e308), p), RangeError)
+})
+
 test("A slanted parallelogram uses the closing side and a polyline stays open", () => {
   const { topLeft, topRight, bottomRight, bottomLeft, center } = anchors({ x: 1, y: 1, width: 6, height: 3 })
   assert.deepEqual(center, { x: 4, y: 2.5 })

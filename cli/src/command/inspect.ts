@@ -57,6 +57,7 @@ function trace(scene: Scene, selector: string, source?: Prepared) {
 }
 
 function queryScene(scene: Scene, query: string, source?: Prepared): unknown {
+  if (query.trimStart().startsWith("{")) return scene.inspectPath(JSON.parse(query))
   const call = /^([a-z]+)\(([^()]*)\)$/.exec(query)
   if (!call) return scene.select(query)
   const args = call[2]?.split(",").map((token) => token.trim()) ?? []

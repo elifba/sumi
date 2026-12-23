@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Protocol specification
@@ -13,6 +13,7 @@ live in the [Matrix specification](matrix.md).
 
 - [Ownership and boundaries](#ownership-and-boundaries)
 - [Scene and SceneSnapshot](#scene-and-scenesnapshot)
+  - [Placed paths](#placed-paths)
 - [Policy, Check, and Finding](#policy-check-and-finding)
 - [Lock](#lock)
 - [Semantic Diff](#semantic-diff)
@@ -118,6 +119,42 @@ definition. Apply opaque white and black rectangles in order while the visible r
 empty. For a clipped circle or ring, compute the visible ink bounds from both radii and the crop edges. Keep affected
 measurements unknown if the renderers disagree. This includes `maskContentUnits="objectBoundingBox"` with percentage
 coordinates or with `maskUnits="userSpaceOnUse"`. Keep the target geometry available for spatial queries and Locks.
+
+### Placed paths
+
+The Scene exposes one [editable path](drawing.md#editable-paths) per subpath of a resolved path occurrence.
+`scene.path(stableKey, { subpath: 0 })` returns its `G.Path` in trim-relative millimeters. The subpath index starts at
+zero in traversal order. Omit the options for a path with one subpath. Reject an unknown key, a non-path target or an
+ambiguous or missing subpath. Resolve the actual path inside a `use` placement, including the placement chain.
+
+Use `space: "local"` to read the geometry before the occurrence transform. For a singular transform, allow only the
+local form. Work from full-precision commands in the live Scene. Retain the original quadratic control and resolve
+shorthand controls before changing either neighbor. For `Z`, use the rules of `path.close()`. Preserve the command and
+subpath boundaries for comparison even if the closing line has zero length. Keep untouched geometry fixed if a relative
+or reflected command depends on an edited predecessor. A source rewrite can make that command explicit. Check any change
+in command topology against [Locks](#lock). Leave the source and the Scene unchanged when deriving a path value.
+
+For `other.at({ corresponding: pin })`, require two unedited paths from the same Scene. Match the definition, subpath
+and source edge. Carry the local parameter to the other placement. Measure distance and direction again after the full
+transform. Under a nonuniform scale, the same parameter can have a different length fraction. A common ID, matching
+coordinates or an equal index in a different Drawing cannot establish correspondence.
+
+For pointer edits, convert the pointer to document millimeters and then apply the inverse of the occurrence's
+`localToMm`. Use the transform from the start of the gesture. Reject a singular transform. Compute a displacement from
+two transformed positions. Apply the edit to the local path. Keep the candidate separate until the host renders and
+verifies the intended change.
+
+`scene.inspectPath(query)` takes the same [structured query](cli.md#path-queries) as CLI and MCP `inspect`.
+`@roktas/sumi/scene` exports the `PathQuery` and `PathResult` types. Use the result's `op` to distinguish a measurement
+from an edit preview. A preview applies the displacement in the selected occurrence, solves the edit in local units and
+returns the new contour in millimeters. The `affected` list names all occurrences of the same definition in this Scene.
+The bounds describe the selected contour before and after the edit. They exclude paint and clipping.
+
+A `stableKey` identifies an occurrence. A [path node](../../DICT.md#terms) belongs to its geometry. Neither one
+establishes a writable source binding. Keep node references and locations in memory. A `sumi.scene/1` snapshot can
+supply measurement evidence but cannot restore node identity, source expressions or a Param binding. Keep existing
+packet schemas strict. An Overlay can show a construction or a supported Param change. A structural source proposal
+requires separate review and authorization.
 
 ### Scene documentation
 

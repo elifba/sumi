@@ -1,35 +1,50 @@
 import { finite } from "./finite.js"
 
-export function radians(degrees: number): number {
-  finite(degrees)
-  return Math.abs(degrees) > Number.MAX_VALUE / Math.PI ? (degrees / 180) * Math.PI : (degrees * Math.PI) / 180
+export function radians(value: number): number {
+  finite(value)
+  return Math.abs(value) > Number.MAX_VALUE / Math.PI ? (value / 180) * Math.PI : (value * Math.PI) / 180
 }
 
-export function degrees(radians: number): number {
-  finite(radians)
-  return finite(Math.abs(radians) > Number.MAX_VALUE / 180 ? (radians / Math.PI) * 180 : (radians * 180) / Math.PI)
+export function degrees(value: number): number {
+  finite(value)
+  return finite(Math.abs(value) > Number.MAX_VALUE / 180 ? (value / Math.PI) * 180 : (value * 180) / Math.PI)
+}
+
+// Evaluate complementary and opposite angles with the same argument in [-45°, 45°].
+function sine(angle: number, shift: number) {
+  const reduced = finite(angle) % 360
+  const quarter = Math.round(reduced / 90)
+  const residual = reduced - 90 * quarter
+  const quadrant = (quarter + shift) & 3
+  const cosine = quadrant % 2 === 1
+  if (!cosine && residual === 0) return 0
+  const diagonal = Math.abs(residual) === 45
+  const value = diagonal
+    ? (cosine ? 1 : Math.sign(residual)) * Math.SQRT1_2
+    : cosine
+      ? Math.cos(radians(residual))
+      : Math.sin(radians(residual))
+  return quadrant < 2 ? value : -value
 }
 
 export function sin(angle: number): number {
-  const turn = finite(angle) % 360
-  return turn % 180 === 0 ? 0 : Math.sin(radians(turn))
+  return sine(angle, 0)
 }
 
 export function cos(angle: number): number {
-  const turn = finite(angle) % 360
-  return Math.abs(turn % 180) === 90 ? 0 : Math.cos(radians(turn))
+  return sine(angle, 1)
 }
 
 export function tan(angle: number): number {
-  const turn = finite(angle) % 180
-  if (Math.abs(turn) === 90) throw new RangeError("Undefined tangent.")
-  return turn === 0 ? 0 : Math.tan(radians(turn))
+  const reduced = finite(angle) % 180
+  if (Math.abs(reduced) === 90) throw new RangeError("Undefined tangent.")
+  return reduced === 0 ? 0 : Math.tan(radians(reduced))
 }
 
 export function cot(angle: number): number {
-  const turn = finite(angle) % 180
-  if (turn === 0) throw new RangeError("Undefined cotangent.")
-  return Math.abs(turn) === 90 ? 0 : finite(1 / Math.tan(radians(turn)))
+  const reduced = finite(angle) % 180
+  if (reduced === 0) throw new RangeError("Undefined cotangent.")
+  return Math.abs(reduced) === 90 ? 0 : finite(1 / Math.tan(radians(reduced)))
 }
 
 export function asin(value: number): number {
@@ -61,8 +76,25 @@ export function wrap(value: number, period = 360): number {
 }
 
 export function turn(from: number, to: number): number {
-  const diff = ((finite(to) % 360) - (finite(from) % 360)) % 360
-  if (diff >= 180) return diff - 360
-  if (diff < -180) return diff + 360
-  return diff === 0 ? 0 : diff
+  return shortest(from, to, 360)
+}
+
+function shortest(from: number, to: number, period: number): number {
+  if (finite(period) <= 0) throw new RangeError("Expected a positive period.")
+  const a = finite(from) % period,
+    b = finite(to) % period
+  // Keep tiny negative turns near zero. Only rebase if the signed remainders overflow.
+  const diff = Number.isFinite(b - a) ? (b - a) % period : wrap(b, period) - wrap(a, period)
+  if (diff === 0) return 0
+  if (diff >= period / 2) return diff - period
+  if (diff < -period / 2) return diff + period
+  return diff
+}
+
+export function lerpAngle(from: number, to: number, t: number, { period = 360 } = {}): number {
+  const delta = shortest(from, to, period)
+  if (t === 1) return wrap(to, period)
+  const start = wrap(from, period)
+  const step = (finite(t) * delta) % period
+  return wrap(step > 0 && start >= period - step ? start - (period - step) : start + step, period)
 }

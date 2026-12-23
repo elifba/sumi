@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, Scene, renderSVG, type Child } from "@roktas/sumi"
+import { Canvas, SVG, element, Scene, renderSVG, G, Path, type Child } from "@roktas/sumi"
 import { diff, MissingBaseline, type Side } from "@roktas/sumi/audit"
 import { decodeDiff, type Provenance } from "@roktas/sumi/wire"
 
@@ -61,6 +61,12 @@ function path(d: string) {
 }
 
 test("Path evidence compares topology, arc flags and control points before rounding", () => {
+  const arch = G.path({ x: 0, y: 20 }).cubic({ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 20 })
+  const original = side(Path({ id: "p", d: arch }))
+  const divided = side(Path({ id: "p", d: arch.insert(arch.top()) }))
+  assert.deepEqual(diff(original, divided, { locks: ["#p"] }).lockViolations, [
+    { target: "#p", reason: "geometry-changed" },
+  ])
   const a = path("M0 0 C0.01 0 0.02 0 0.03 0")
   const b = path("M0 0 C0.01004 0 0.02 0 0.03 0")
   assert.equal(a.svg, b.svg)

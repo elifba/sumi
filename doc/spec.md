@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Sumi specification
@@ -44,6 +44,38 @@ Read this overview for module boundaries and canonical vocabulary. Then read the
    [SVG and typed CSS](spec/drawing.md#svg-formatting) in `core` and [decompiled TSX](spec/drawing.md#derender) in
    `derender`. Hosts pass these artifacts through unchanged. Use `oxfmt` for development and verification only.
 
+## Geometry manifesto
+
+Give Sumi the geometry a vector editor needs. Keep the editor in Iris. A pen gesture in Iris, a line in a Drawing and a
+request to an agent can all express the same change. Use the same deterministic operations for all three. Each operation
+must also work without a browser.
+
+> Raise the crown of this arch by 2 mm. Keep both ends of the curve fixed.
+
+Find the crown on the [selected path](spec/protocol.md#placed-paths). In the rotated Dengo arch in Kata, the point
+halfway along the outline lies on a straight edge. The crown lies inside a cubic Bézier. In one trial, moving the
+selected point up by 2 mm raised the arch by 3.849 mm. Another point became the highest point. Measure the new crown and
+both ends of the cubic before accepting the edit.
+
+Give each operation one job. [Inserting a node](spec/drawing.md#path-edits) preserves the shape of the curve. Moving the
+node changes that shape. Splitting an open path gives the author two pieces to draw separately. Let the next operation
+use the location, node or path directly. At a crossing, preserve the selected branch. If several branches fit the
+request, show the alternatives.
+
+Measure each relation in its own units. In two joins in Kata’s Getty master, the smaller gap came with the larger angle.
+Report the gap in millimeters and the angle between the tangent lines in degrees. If constraints conflict, show which
+ones fail and leave the original Drawing intact.
+
+Keep scalar calculations in [`M`](spec/drawing.md#math), constructions in
+[`G`](spec/drawing.md#two-dimensional-geometry) and measurements of placed geometry in `Scene`. Iris owns selection,
+previews and Undo. Before an edit to a shared definition, show every affected placement. If the author wants to change
+only one copy, use an input local to that copy or explain why the edit is unavailable.
+
+For routine work, aim for zero intermediate code. An agent can write code for a new construction. If an agent keeps
+calculating control points, converting units or copying coordinates between calls, use that task to improve the API.
+Start with a construction that a real Drawing needs. The test is whether the agent can request the change and show that
+the result satisfies it.
+
 ## Library layout (`lib/`)
 
 `lib/` mirrors `cli/` (`lib/src/` with `lib/test/`, alongside `cli/src/` with `cli/test/`). The `lib/src/` root holds
@@ -55,7 +87,7 @@ Read this overview for module boundaries and canonical vocabulary. Then read the
 | ----- | ----------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | 0     | `core`      | SVG document engine and strict codec          | Separate internal units for `VNode`, `NodeMeta`, `core/jsx/{runtime,dev}.ts`, W3C SVG tables and `JSX.IntrinsicElements`, `<Comment>`, `<CDATA>`, `<XMLDecl>`, scope and repeat boundaries, path `d` syntax parsing and rounding, typed `<Style />`, `geometric`, `def`, `normalize`, `PreRender` (`Validate` and `Lint`), `exportSVG`, stateless `Extension` and `Dialect` contract and hook runner, and isolated internal JSON `codec` (`core/codec.ts`) | Zero external dependencies and zero internal dependencies                            |
 | 0     | `math`      | Scalar math                                   | Degrees, rounding, comparison, interpolation and grid steps                                                                                                                                                                                                                                                                                                                                                                                                | `core/decimal` only                                                                  |
-| 0     | `geometry`  | 2D geometry                                   | Points, lines, vectors, transforms, Bézier curves, `Sweep`, numeric segment evaluation (curves, extrema, lengths, bounds without duplicating path parsing), anchors, `inset`, `place`                                                                                                                                                                                                                                                                      | `math` only                                                                          |
+| 0     | `geometry`  | 2D geometry                                   | Points, lines, vectors, transforms, [editable paths](spec/drawing.md#editable-paths), Bézier curves, `Sweep`, numeric segment evaluation (curves, extrema, lengths, bounds without duplicating path parsing), anchors, `inset`, `place`                                                                                                                                                                                                                    | `math` only                                                                          |
 | 1     | `canvas`    | Physical sheet and coordinate space           | Pure, JSX-free `Paper`, `Margin`, `Canvas` (`inner`, `trim`, `bleed`, `origin`, `unit`, `scale`, `Canvas.fit` over a measured `Rect`), `Ruler`, `Grid`                                                                                                                                                                                                                                                                                                     | `math` and `geometry`                                                                |
 | 1     | `derender`  | Untrusted external SVG ingestion              | Exported functions `sanitize`, `evaluate` (`Evaluate`), `include` (`Include`), `extract`, `decompile` (`Decompile`), and Node-only `preserve` over `saxes` in Node and `DOMParser` in browser                                                                                                                                                                                                                                                              | `core` (plus `saxes` in Node)                                                        |
 | 1     | `extension` | Built-in SVG dialects and document passes     | Built-in `Dialect` implementations (`inkscape`, `rdf`) and optional pure SVG `Extension` passes built strictly on `core`'s public contract                                                                                                                                                                                                                                                                                                                 | `core` only (proves zero private backdoors into `core`)                              |
@@ -129,7 +161,7 @@ CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) s
 
 ## Design decisions
 
-These decisions guide Phase 1.
+The Phase 1 decisions remain in effect.
 
 | Topic                                                                 | Owner document                                        | Status                        |
 | --------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------- |
@@ -137,5 +169,8 @@ These decisions guide Phase 1.
 | `Canvas`, `Paper`, and `Margin` contract                              | [Drawing](spec/drawing.md#canvas-paper-and-margin)    | Settled                       |
 | Numeric rounding policy and SVG precision scope                       | [Drawing](spec/drawing.md#tsx-runtime-and-vnode-tree) | Settled                       |
 | Initial 2D geometry MVP types and Wasm boolean deferral               | [Drawing](spec/drawing.md#two-dimensional-geometry)   | Settled (`Phase 2: booleans`) |
+| Editable paths, node identity and Bézier controls                     | [Drawing](spec/drawing.md#editable-paths)             | Settled                       |
+| Angle interpolation and evenly spaced values                          | [Math](spec/drawing.md#math)                          | Settled                       |
+| Placed paths and read-only previews                                   | [Protocol](spec/protocol.md#placed-paths)             | Settled                       |
 | TypeScript authoring API for `SVG(...)` and `matrix(...)`             | [Matrix](spec/matrix.md#authoring-api)                | Settled                       |
 | Hybrid CLI runtime (`Node 26+` dev/npm plus `bun --compile` releases) | [CLI](spec/cli.md#runtime-layout-and-distribution)    | Settled                       |
