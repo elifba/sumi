@@ -139,6 +139,8 @@ export function decodeFeedback(value: unknown): FeedbackPacket {
   if (selection) {
     if (!source || !("matrix" in source)) throw new TypeError("Missing Matrix target.")
     distinct(selection.scopeVariants, "selected cell ID")
+    if (source.variantId && !selection.scopeVariants.includes(source.variantId))
+      throw new TypeError("Target cell outside selected scope.")
   }
   if (live) {
     const active: Scope = { surface, revision, ...(source && { target: source }) }

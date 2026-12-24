@@ -14,12 +14,12 @@ export * from "./canvas/index.js"
 export { Layer, Path, Repeat, Tile, Hatch, canvasOf, isSVGDocument, type HostViewport } from "./component/index.js"
 export { SVG } from "./svg.js"
 import { vector as cartesian, type Vec, type Polar } from "./geometry/index.js"
-import { displacement } from "./matrix/param.js"
+import { vector as displacement } from "./matrix/index.js"
 type Measure = Parameters<typeof displacement>[0]
 export function vector(polar: Polar): Vec
 export function vector(dx: Measure, dy: Measure): ReturnType<typeof displacement>
 export function vector(x: Polar | Measure, y?: Measure) {
-  if (typeof x === "object" && "angle" in x) return cartesian(x)
+  if (x != null && typeof x === "object" && "angle" in x) return cartesian(x)
   if (y === undefined) throw new TypeError("Expected two vector components.")
   return displacement(x, y)
 }

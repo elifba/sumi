@@ -94,6 +94,15 @@ test("Explicit limits use millimeters, pen-up distance, swatch contrast and stro
   assert.throws(() => maxTravel(-1))
 })
 
+test("Hierarchy measures nested strokes and overlap requires both selections", () => {
+  const drawing = input([element("g", { id: "group", children: line("heavy", 5, 2) }), line("light", 10, 0.5)])
+  const { findings } = verify(drawing, { checks: [hierarchy("#group", "#light", 4), noOverlap("#group", "#absent")] })
+  assert.deepEqual(
+    findings.map((item) => item.status),
+    ["pass", "fail"],
+  )
+})
+
 test("Occlusion requires full coverage by opaque ink later in paint order", () => {
   const spot = element("circle", { id: "spot", cx: 10, cy: 10, r: 2 })
   const cover = element("rect", { id: "cover", x: 7, y: 7, width: 6, height: 6, fill: "#fff" })

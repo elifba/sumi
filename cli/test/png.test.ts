@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { test } from "node:test"
 import { element, renderSVG } from "@roktas/sumi/core"
-import { exportPNG } from "@roktas/sumi/export"
+import { exportPNG, BackendUnavailable } from "@roktas/sumi/export"
 import pkg from "#manifest" with { type: "json" }
 import { setup } from "./setup.ts"
 
@@ -15,6 +15,14 @@ function dimensions(png: Buffer) {
 
 test("A host rasterizer receives validated SVG and must match the requested size", async () => {
   const sheet = element("svg", { width: "210mm", height: "297mm" })
+  await assert.rejects(
+    exportPNG(sheet, {
+      rasterize: async () => {
+        throw new BackendUnavailable("Missing encoder.")
+      },
+    }),
+    { code: "backend-unavailable" },
+  )
   let calls = 0
   const rasterize = async (svg: string, width: number, height: number) => {
     calls++
@@ -123,7 +131,7 @@ test("The host encoder writes reproducible PNGs for drawings, svgx and Matrix Pr
 
 test("PNG reuses only the original rendered image and dimensions", async () => {
   const image = renderSVG(element("svg", { width: 10, height: 5 }))
-  image.root.attrs.height = "1000"
+  assert.equal(Reflect.set(image.root.attrs, "height", "1000"), false)
   const rasterize = async (svg: string, width: number, height: number) => {
     assert.equal(svg, image.svg)
     assert.deepEqual([width, height], [20, 10])

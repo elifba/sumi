@@ -6,3 +6,4 @@ export { decodeScene, type SceneSnapshot, type SnapshotNode, type Fingerprints }
 export type { SceneCanvas } from "../canvas/placement.js"
 export type { HandleDescriptor } from "./handle.js"
 export { hash, hashes } from "./hash.js"
+export { UnknownWidth } from "../geometry/pitch.js"

@@ -1,5 +1,6 @@
 import {
   decode,
+  dictionary,
   digest,
   finite,
   flag,
@@ -13,7 +14,7 @@ import {
   type Decoded,
   type Guard,
 } from "../core/codec.js"
-import { presentation } from "../core/vocabulary.js"
+import { styleProperties } from "../core/vocabulary.js"
 import type { Affine } from "../geometry/index.js"
 
 const point = object({ x: finite, y: finite })
@@ -60,12 +61,7 @@ const segment = object(
     arc: object({ centerMm: point, uMm: point, vMm: point, large: flag, sweep: flag }),
   },
 )
-const style = object(
-  {},
-  Object.fromEntries(
-    [...Object.keys(presentation), "clip-path", "mask", "stop-color", "stop-opacity"].map((key) => [key, text]),
-  ),
-)
+const style = object({}, Object.fromEntries(Array.from(styleProperties, (key) => [key, text])))
 const fill = oneOf(true, false, "mixed")
 const node = object(
   {
@@ -106,6 +102,7 @@ const snapshot = object(
     sourceSha256: digest,
     inputsSha256: digest,
     previewPNG: png,
+    paintServers: dictionary(name),
   },
 )
 export type SceneSnapshot = Decoded<typeof snapshot>
@@ -114,6 +111,11 @@ export type Fingerprints = Pick<SceneSnapshot, "sourceSha256" | "inputsSha256">
 
 export function decodeScene(value: unknown): SceneSnapshot {
   const result = decode(snapshot, value)
+  if (result.paintServers) {
+    for (const key of Object.keys(result.paintServers)) {
+      if (!/^url\(#.+\)$/.test(key)) throw new TypeError("Invalid paint server key " + key + ".")
+    }
+  }
   if (!result.nodes.length) throw new TypeError("Expected an SVG root.")
   const parents = new Set<string>()
   for (const [i, item] of result.nodes.entries()) {

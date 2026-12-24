@@ -8,7 +8,10 @@ in millimeters. The engine runs without React or a browser.
 
 ## Install from source
 
-Use Node.js 26 or later and npm. These commands install `sumi` and `svgx` on your PATH.
+Use Node.js 26 or later and npm. Keep optional dependencies enabled for the CLI, the TypeScript mapper and the Node
+register hook. Library-only consumers can omit the CLI parser and transformer with `--omit=optional`.
+
+These commands install `sumi` and `svgx` on your PATH.
 
 ```sh
 git clone https://github.com/roktas/sumi.git

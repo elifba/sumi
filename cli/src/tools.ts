@@ -1,22 +1,28 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
+import { tmpdir } from "node:os"
+import { dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { separate } from "./loader/script.js"
 import { detail } from "./error.js"
 
-function tool(name: string) {
-  const bin = join(name, "bin", name)
-  for (const root of [".local/var/js/node_modules", "node_modules"]) {
-    const path = resolve(root, bin)
-    if (existsSync(path)) return path
+function tool(name: string): { command: string; prefix: string[] } {
+  const staged = resolve(".local/var/js/node_modules", name, "bin", name)
+  if (existsSync(staged)) return { command: process.execPath, prefix: [staged] }
+  const local = createRequire(resolve("package.json"))
+  try {
+    return { command: process.execPath, prefix: [join(dirname(local.resolve(name + "/package.json")), "bin", name)] }
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "MODULE_NOT_FOUND")) throw error
+    return { command: name, prefix: [] }
   }
-  return name
 }
 
 function format(file: string, code: string): string {
   const { input } = separate(code)
-  const result = spawnSync(tool("oxfmt"), ["--no-ignore", "--stdin-filepath=" + file + ".tsx"], {
+  const bin = tool("oxfmt")
+  const result = spawnSync(bin.command, [...bin.prefix, "--no-ignore", "--stdin-filepath=" + file + ".tsx"], {
     input,
     encoding: "utf8",
     maxBuffer: 32 * 1024 * 1024,
@@ -40,8 +46,7 @@ function format(file: string, code: string): string {
 }
 
 function lint(files: Map<string, string>) {
-  mkdirSync(".local/tmp", { recursive: true })
-  const temp = mkdtempSync(".local/tmp/oxlint.")
+  const temp = mkdtempSync(join(tmpdir(), "oxlint."))
   try {
     const names = new Map<string, string>()
     for (const [file, code] of files) {
@@ -49,16 +54,18 @@ function lint(files: Map<string, string>) {
       names.set(path, file)
       writeFileSync(path, separate(code).input)
     }
-    const result = spawnSync(tool("oxlint"), ["--no-ignore", "--format=unix", ...names.keys()], {
+    const config = existsSync(".oxlintrc.json") ? ["--config", ".oxlintrc.json"] : []
+    const bin = tool("oxlint")
+    const result = spawnSync(bin.command, [...bin.prefix, "--no-ignore", "--format=unix", ...config, ...names.keys()], {
       encoding: "utf8",
       maxBuffer: 32 * 1024 * 1024,
     })
     if (result.error) throw result.error
     if (result.stderr) process.stderr.write(result.stderr)
-    for (const line of result.stdout.split("\n")) {
-      const split = line.indexOf(":")
-      const file = names.get(line.slice(0, split))
-      if (file) console.log(file + line.slice(split))
+    for (const line of result.stdout.split(/\r?\n/)) {
+      const path = /^(.*?):\d+:\d+: /.exec(line)?.[1]
+      const file = path && names.get(path)
+      if (path && file) console.log(file + line.slice(path.length))
       else if (line) console.log(line)
     }
     process.exitCode = result.status ?? 1

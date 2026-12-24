@@ -1,9 +1,6 @@
 import { Canvas, convertUnit, type Unit } from "../canvas/index.js"
-import { authoredRoot } from "../core/style.js"
-import { imported, type ElementNode } from "../core/vnode.js"
-
-// SVG components and interactive renders share the original sheet, including its trim origin.
-export const sheets = new WeakMap<object, Canvas>()
+import { authoredRoot, imported, type ElementNode } from "../core/vnode.js"
+import { sheets } from "../canvas/placement.js"
 
 export type HostViewport = Readonly<{ width: number; height: number; unit: Unit }>
 

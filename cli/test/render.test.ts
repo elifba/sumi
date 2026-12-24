@@ -134,6 +134,8 @@ test("Bad modules, arguments, and validation have deterministic diagnostics", (t
   ]) {
     assert.equal(run("render", "pacman.tsx", ...args).status, 2)
   }
+  const ambiguous = run("render", "pacman.tsx", "--output", "--jsonl")
+  assert.equal(JSON.parse(ambiguous.stdout).diagnostics[0].code, "invalid-flag")
   const preflight = run("render", "--jsonl", "--precision=101", "pacman.tsx")
   assert.equal(preflight.status, 2)
   assert.equal(preflight.stderr, "")

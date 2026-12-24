@@ -4,6 +4,7 @@ export { parser as xml } from "@lezer/xml"
 
 export type Token = { text: string; style: string }
 
+export const json = javascript.configure({ top: "SingleExpression" })
 const tsx = javascript.configure({ dialect: "ts jsx" })
 
 export function highlight(source: string, parser = tsx): Token[] {

@@ -8,6 +8,19 @@ import { detail, Failure } from "../error.js"
 import { install, response } from "../output.js"
 import { numeric, type Options } from "../parse.js"
 
+async function loadDoc(): Promise<typeof import("./doc.js")> {
+  try {
+    return await import("./doc.js")
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ERR_MODULE_NOT_FOUND")
+      throw new Failure(
+        "backend-unavailable",
+        "Optional dependency '@babel/parser' is required to inspect module preambles. Run npm run setup or install @babel/parser.",
+      )
+    throw error
+  }
+}
+
 function unresolved(nodes: Scene["nodes"]) {
   return nodes.filter((node) => Object.values(node.bboxKind).includes("unknown")).map((node) => node.stableKey)
 }
@@ -130,7 +143,7 @@ export async function inspect(options: Options, sumiVersion: string, selected?: 
   }
   if (query === "preamble") {
     const files: Sources = new Map()
-    const { preamble } = await import("./doc.js")
+    const { preamble } = await loadDoc()
     return report(preamble(options.input, files), files)
   }
   if (query === "matrix") {
@@ -170,7 +183,7 @@ export async function inspect(options: Options, sumiVersion: string, selected?: 
       const key = query === "doc" ? undefined : /^doc\((.+)\)$/.exec(query)?.[1]
       if (query !== "doc" && !key) throw new TypeError("Expected a documentation target.")
       const entries = scene.doc(key)
-      const modules = source ? (await import("./doc.js")).preambles(files) : []
+      const modules = source ? (await loadDoc()).preambles(files) : []
       return report({ modules, entries }, files)
     } catch (error) {
       if (error instanceof Failure) throw error

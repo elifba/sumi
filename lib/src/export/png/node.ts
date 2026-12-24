@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process"
 import { BackendUnavailable, encoder } from "./index.js"
 
-export { exportProof } from "../proof.js"
+export { exportProof, type Proof } from "../proof.js"
 export { BackendUnavailable }
 
 export const exportPNG: ReturnType<typeof encoder> = encoder(

@@ -1,12 +1,11 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "lib": ["ES2024", "DOM"],
     "types": ["node"],
     "typeRoots": ["./.local/var/js/node_modules/@types"],
     "rootDir": "lib/src/export",
     "outDir": ".local/var/js/build/lib/export"
   },
   "include": ["lib/src/export"],
-  "exclude": []
+  "exclude": ["lib/src/export/png/browser.ts"]
 }

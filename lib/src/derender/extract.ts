@@ -149,14 +149,49 @@ export function extract(document: Document, selection: string | Selection): Docu
     if (docs.length) attrs["_:doc"] = docs.toReversed().join("\n")
     return attrs
   }
-  const needed = new Set<Occurrence>()
+  // An accessible name can refer back to a container. Keep its description without copying the selection again.
+  const enclosing = new Set<Occurrence>()
+  for (let parent = parents.get(selected); parent; parent = parents.get(parent)) enclosing.add(parent)
+  const needed = new Map<Occurrence, Occurrence>()
+  function description(node: Occurrence) {
+    return node !== selected && (node.tag === "title" || node.tag === "desc")
+  }
+  function included(node: Occurrence) {
+    const parent = parents.get(node)
+    return parent && needed.has(parent) && (!enclosing.has(parent) || description(node))
+  }
   const pending = [selected]
+  const rootDescriptions: Occurrence[] = []
+  let rootReferenced = false
   for (const node of pending) {
+    if (node === root) {
+      if (rootReferenced) continue
+      rootReferenced = true
+      for (const child of root.children) {
+        if (child.kind === "element" && description(child)) {
+          rootDescriptions.push(child)
+          pending.push(child)
+        }
+      }
+      for (const key of ["aria-labelledby", "aria-describedby"]) {
+        const value = root.original.attrs[key]
+        if (typeof value !== "string") continue
+        for (const id of value.split(/\s+/).filter(Boolean)) {
+          const dep = ids.get(id)
+          if (!dep) throw new TypeError(`Unknown SVG dependency #${id}.`)
+          pending.push(dep)
+        }
+      }
+      continue
+    }
     if (needed.has(node)) continue
-    needed.add(node)
-    for (const child of node.children) if (child.kind === "element") pending.push(child)
+    const children = enclosing.has(node)
+      ? node.children.filter((child) => child.kind === "element" && description(child))
+      : node.children
+    needed.set(node, children === node.children ? node : { ...node, children })
+    for (const child of children) if (child.kind === "element") pending.push(child)
     const refs = references(node.original)
-    if (!needed.has(parents.get(node) ?? root)) {
+    if (!included(node)) {
       const paint = inherited(node)
       for (const key of ["fill", "stroke"]) {
         const value = node.css[key] ?? node.original.attrs[key] ?? paint[key]
@@ -169,13 +204,15 @@ export function extract(document: Document, selection: string | Selection): Docu
       pending.push(dep)
     }
   }
+  const rootSet = new Set(rootDescriptions)
   const dependencies: ElementNode[] = []
   for (const node of ids.values()) {
-    const parent = parents.get(node)
-    if (node !== selected && needed.has(node) && !(parent && needed.has(parent)))
-      dependencies.push(copy(node, inherited(node, true)))
+    const dependency = needed.get(node)
+    if (dependency && node !== selected && !included(node) && !rootSet.has(node))
+      dependencies.push(copy(dependency, inherited(node, true)))
   }
   const children = [
+    ...rootDescriptions.map((node) => copy(node, {})),
     ...(dependencies.length ? [element("defs", { children: dependencies })] : []),
     copy(selected, inherited(selected, true)),
   ]
@@ -184,6 +221,23 @@ export function extract(document: Document, selection: string | Selection): Docu
   delete attrs.style
   delete attrs.display
   delete attrs.visibility
+  delete attrs["clip-path"]
+  delete attrs.mask
+  if (!rootReferenced) {
+    for (const key of ["aria-labelledby", "aria-describedby"]) {
+      const value = attrs[key]
+      if (typeof value !== "string") continue
+      const kept = value
+        .split(/\s+/)
+        .filter((id) => {
+          const item = ids.get(id)
+          return item && needed.has(item)
+        })
+        .join(" ")
+      if (kept) attrs[key] = kept
+      else delete attrs[key]
+    }
+  }
   return sanitize([...prolog, element("svg", { ...attrs, children })])
 }
 

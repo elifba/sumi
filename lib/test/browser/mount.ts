@@ -9,7 +9,9 @@ function host() {
 }
 
 export async function measurements() {
-  const input = evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 100 50" font-size="4">
+  const input = evaluate(`<?xml version="1.0"?>
+  <!-- <svg xmlns="ignored"> -->
+  <svg width="200mm" height="100mm" viewBox="0 0 100 50" font-size="4" aria-label="Test xmlns=value">
     <defs>
       <text id="unit">mm</text>
       <clipPath id="window"><rect width="5" height="5"/></clipPath>
@@ -22,6 +24,10 @@ export async function measurements() {
     <g clip-path="url(#window)"><text id="clipped" y="4">Clipped</text></g>
     <text id="outlined" stroke="red">Outline</text>
     <text id="line" y="15">A<tspan id="word">B</tspan></text>
+    <text id="empty"/>
+    <text id="invisible" fill="transparent">Invisible</text>
+    <text id="alpha" fill="rgba(0,0,0,0)">Invisible</text>
+    <text id="mixed" fill="none">A<tspan id="only" fill="blue">B</tspan><tspan display="none">C</tspan></text>
     <text id="filtered" y="24">Effect</text>
     <use id="copy" href="#unit" x="20" y="35"/>
   </svg>`)
@@ -37,6 +43,16 @@ export async function measurements() {
   target.style.display = "none"
   const hidden = await enrichWithDOM(scene, mount)
   target.style.display = "block"
+  const rawPNG = await exportPNG(
+    element("svg", {
+      width: 10,
+      height: 10,
+      viewBox: "0 0 10 10",
+      children: element("rect", { width: 10, height: 10, fill: "red" }),
+    }),
+  )
+  if (rawPNG[0] !== 137 || rawPNG[1] !== 80 || rawPNG[2] !== 78 || rawPNG[3] !== 71)
+    throw new Error("Expected PNG from namespace-free SVG document.")
   const local = mount.root.querySelector<SVGTextElement>("#label")?.getBBox()
   if (!local) throw new Error("Missing label.")
   const foreign = mountVNode(evaluate("<svg/>"), host())
@@ -85,6 +101,8 @@ export function mounts() {
     ])()
   }
   const first = host()
+  first.attachShadow({ mode: "open" })
+  mountVNode(draw("black", 2), first).root.remove()
   const a = mountVNode(draw("red", 5), first)
   const b = mountVNode(draw("blue", 9), host())
   if (

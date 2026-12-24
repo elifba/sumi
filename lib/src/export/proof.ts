@@ -1,12 +1,13 @@
 import { round } from "@roktas/sumi/math"
 import { nestSVG } from "#format"
-import { coordinates, type SceneCanvas } from "#placement"
+import { coordinates, sheets } from "#placement"
+import type { SceneCanvas } from "@roktas/sumi/scene"
 import { convertUnit, type Paper } from "@roktas/sumi/canvas"
 import { element, renderSVG, revise, type Document, type PreRender } from "@roktas/sumi/core"
 import { label } from "./tag.js"
 
 type Box = Readonly<{ x: number; y: number; w: number; h: number }>
-type Proof = Pick<SceneCanvas, "localToMm" | "mmToLocal" | "mmToPDF" | "pdfToMm"> & {
+export type Proof = Pick<SceneCanvas, "localToMm" | "mmToLocal" | "mmToPDF" | "pdfToMm"> & {
   document: Document
   svg: string
   markers: { x: number; y: number }[]
@@ -137,7 +138,26 @@ export function exportProof(
       }
     }
     coordinate(canvas.toUnit(0.8, "pt"))
+    // Marks use sheet units. A custom viewBox can scale the axes independently.
+    const sx = mmToLocal[0] / local(1),
+      sy = mmToLocal[3] / local(1)
+    const dx = mmToLocal[4] - trim.x * sx,
+      dy = mmToLocal[5] - trim.y * sy
+    const transformed =
+      !stock && (Math.abs(sx - 1) > 1e-12 || Math.abs(sy - 1) > 1e-12 || Math.abs(dx) > 1e-12 || Math.abs(dy) > 1e-12)
+    if (transformed) {
+      for (const [scale, offset, start, span] of [
+        [sx, dx, trim.x + local(x), local(w)],
+        [sy, dy, trim.y + local(y), local(h)],
+      ] as const) {
+        for (const edge of [start, start + span]) {
+          const error = (round(scale, precision) - scale) * edge + round(offset, precision) - offset
+          if (Math.abs(mm(error / scale)) > 0.01) throw new RangeError("Increase precision to place the Proof marks.")
+        }
+      }
+    }
     const group = element("g", {
+      ...(transformed && { transform: `matrix(${sx} 0 0 ${sy} ${dx} ${dy})` }),
       visibility: "visible",
       "fill-opacity": 1,
       "stroke-opacity": 1,
@@ -148,7 +168,11 @@ export function exportProof(
         text.draw(trim.x + local(cx), trim.y + local(cy)),
       ],
     })
-    const marked = revise(original, { children: [...original.children, group] })
+    const marked = revise(original, {
+      children: [...original.children, group],
+      ...(review.extensions && { extensions: review.extensions }),
+    })
+    sheets.set(marked, canvas)
     const document = [...review.prolog, marked]
     const result = renderSVG(document, { precision })
     if (stock) {
@@ -163,7 +187,10 @@ export function exportProof(
         (node) =>
           node.kind === "element" &&
           Object.keys(node.css).some(
-            (key) => /^(?:stroke|fill|display|opacity)/.test(key) && node.css[key] !== node.attrs[key],
+            (key) =>
+              /^(?:stroke|fill|display|opacity)/.test(key) &&
+              node.css[key] !== node.attrs[key] &&
+              !(node.attrs.stroke === "none" && key.startsWith("stroke-")),
           ),
       )
     )

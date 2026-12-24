@@ -45,7 +45,21 @@ test("Variant and Provenance agree on exactly one source", () => {
     assert.throws(() => decodeVariant({ ...single, drawing: path, provenance: { ...evidence, drawing: path } }))
 })
 
+test("Variant 2 preserves named Style, lists and blank text across the wire", () => {
+  const named = { ink: "blue", opacity: 0.5, visible: true }
+  for (const record of [single, cell]) {
+    const current = { ...record, schemaVersion: "sumi.variant/2", params: { values: [1, 2], label: "" }, named }
+    assert.deepEqual(decodeVariant(JSON.parse(JSON.stringify(current))), current)
+    assert.throws(() => decodeVariant({ ...record, named }), TypeError)
+    assert.throws(() => decodeVariant({ ...current, named: { opacity: Infinity } }), TypeError)
+  }
+})
+
 test("The Variant decoder checks every input before replay", () => {
+  const scoped = { ...single, style: { "#left_rib": { fill: "red" } } }
+  assert.deepEqual(decodeVariant(scoped), scoped)
+  for (const selector of ["#_bad", "#a__b"])
+    assert.throws(() => decodeVariant({ ...single, style: { [selector]: { fill: "red" } } }), TypeError)
   for (const update of [
     { schemaVersion: "sumi.variant/2" },
     { hidden: true },

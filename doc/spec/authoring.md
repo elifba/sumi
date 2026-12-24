@@ -508,7 +508,8 @@ node node_modules/@roktas/sumi/cli/tools.js lint src
 The tools accept SVGX files or directories. With `--stdin`, supply one file name and send its text to stdin. The
 formatter writes the result to stdout. The formatter uses Oxfmt with a TSX file name and removes the leading semicolon
 on a final JSX expression when the boundary is safe. It preserves explicit imports and exports. Oxlint reads temporary
-TSX files under `.local/tmp`. Diagnostics refer to the original SVGX files.
+TSX files in the system temporary directory. The adapter passes the project’s `.oxlintrc.json` when it is present.
+Diagnostics refer to the original SVGX files.
 
 ### Neovim
 

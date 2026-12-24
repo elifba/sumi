@@ -131,7 +131,7 @@ export function rendered(result: RenderedSVG): Image {
 
 export function renderSVG(document: Document, options?: RenderOptions): RenderedSVG {
   const tree = preRender(document, options)
-  const result = { ...tree, svg: serialize(tree) }
+  const result = Object.freeze({ ...tree, svg: serialize(tree) })
   const { width, height } = tree.root.attrs
   images.set(result, { svg: result.svg, width, height })
   return result

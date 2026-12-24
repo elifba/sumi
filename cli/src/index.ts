@@ -5,14 +5,8 @@ import { Failure, detail } from "./error.js"
 import { aggregate, diagnostic, report, reportBatch } from "./output.js"
 
 const [command = "", ...args] = process.argv.slice(2)
-const end = args.indexOf("--")
 const machine = ["render", "inspect", "verify", "diff", "derender"].includes(command)
-const switches = args.slice(0, end < 0 ? args.length : end)
-const jsonl = machine && command !== "derender" && switches.includes("--jsonl")
-const batch =
-  command === "diff"
-    ? switches.includes("--sequence")
-    : (command === "inspect" || command === "render" || command === "verify") && switches.includes("--matrix")
+const mode = { jsonl: false, batch: false }
 try {
   if (command === "--version" && !args.length) {
     console.log(
@@ -30,7 +24,7 @@ try {
           "sumi.overlay/1",
           "sumi.attention/1",
         ],
-        dependencies: pkg.dependencies,
+        dependencies: { ...pkg.dependencies, ...pkg.optionalDependencies },
       }),
     )
   } else if (
@@ -69,11 +63,9 @@ try {
     await serve(pkg.version)
   } else {
     if (!machine) throw new Failure("invalid-flag", "Use sumi --help for the list of commands.")
-    const options = parse(command, args)
-    if (
-      (options.matrix && (command === "render" || command === "inspect" || command === "verify")) ||
-      (command === "diff" && options.sequence)
-    ) {
+    const options = parse(command, args, mode)
+    const { jsonl } = mode
+    if (mode.batch && (command === "inspect" || command === "render" || command === "verify" || command === "diff")) {
       const { execute } = await import("./batch.js")
       reportBatch(await execute(command, options, pkg.version), jsonl)
     } else if (command === "verify" || command === "diff") {
@@ -105,6 +97,7 @@ try {
   }
 } catch (error) {
   const failure = error instanceof Failure ? error : new Failure("module-load-error", detail(error))
+  const { jsonl, batch } = mode
   if (batch) reportBatch(aggregate(command, [], failure), jsonl)
   else {
     if (machine) report(command, jsonl, {}, failure)

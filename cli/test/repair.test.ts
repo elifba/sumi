@@ -42,6 +42,22 @@ test("A static Drawing can combine different Style properties on one selector an
   assert.equal(replay.status, 0, replay.stderr)
 })
 
+test("A repair selects the first safe alternative for each Finding", (t) => {
+  const { write, read, run } = setup(t)
+  write(
+    "page.tsx",
+    sheet
+      .replace('limit("y"),', "")
+      .replace(
+        'suggest:[{label:"Raise"',
+        'suggest:[{label:"Lower",patch:{params:{x:1}}},{label:"Larger",patch:{params:{x:8}}},{label:"Raise"',
+      ),
+  )
+  const result = run("verify", "page.tsx", "--fix", "--output=page.json")
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(decodeVariant(JSON.parse(read("page.json"))).params.x, 8)
+})
+
 test("Two individually safe repairs must also pass in combination", (t) => {
   const { write, read, run } = setup(t)
   write("page.tsx", sheet)

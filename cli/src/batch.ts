@@ -127,8 +127,10 @@ export async function execute(command: "render" | "inspect" | "verify" | "diff",
       try {
         install(output, JSON.stringify(batch) + "\n", overwrite, sources)
       } catch (error) {
-        if (error instanceof Failure) return aggregate(command, items, error, batch.setFindings, undefined, matrix)
-        throw error
+        if (!(error instanceof Failure)) throw error
+        batch.ok = false
+        batch.exitCode = batch.summary.exitCode = error.exitCode
+        batch.diagnostics.push({ code: error.code, detail: error.message })
       }
     }
     return batch

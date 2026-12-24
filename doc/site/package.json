@@ -6,6 +6,7 @@
     "#lib/*": "./src/lib/*"
   },
   "devDependencies": {
+    "@babel/parser": "7.29.21",
     "@lezer/highlight": "1.2.5",
     "@lezer/javascript": "1.5.8",
     "@lezer/xml": "1.0.7",

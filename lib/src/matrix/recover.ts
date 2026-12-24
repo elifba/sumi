@@ -12,11 +12,12 @@ const limit = 10000
 function measure(scene: Scene, selector: string, axis: Direction) {
   const size = trimSize(scene.canvas)
   const spanMm = axis === "x" ? size.width : size.height
-  const members = scene.select(selector).map(({ stableKey, geometryBboxMm: box }) => ({
+  const nodes = scene.select(selector)
+  const members = nodes.map(({ stableKey, geometryBboxMm: box }) => ({
     stableKey,
     centerMm: box && (axis === "x" ? box.x + box.w / 2 : box.y + box.h / 2),
   }))
-  return { spanMm, members }
+  return { spanMm, members, empty: nodes.some((node) => !node.geometryBboxMm && node.bboxKind.geometry !== "unknown") }
 }
 
 function raster({ spanMm, spanPx, centersPx }: Exclude<Source, { scene: Scene }>) {
@@ -78,10 +79,17 @@ export function recoverSpacing(source: Source, axis: Direction) {
       run({ scene, params: values }) {
         const actual = measure(scene, selector, axis)
         const targets = actual.members.map((item) => item.stableKey)
-        const expected = layout(values)
         const measured = { value: null, unit: "mm" }
+        let expected: number[]
+        try {
+          expected = layout(values)
+        } catch (error) {
+          if (!(error instanceof RangeError)) throw error
+          return { status: "fail", targets, measured, detail: error.message }
+        }
         if (targets.length !== expected.length)
           return { status: "fail", targets, measured, detail: "Unexpected mark count." }
+        if (actual.empty) return { status: "fail", targets, measured, detail: "Empty mark." }
         const positions: number[] = []
         for (const { centerMm } of actual.members) {
           if (centerMm === null) return { status: "needs-dom", targets, measured, detail: "Unknown center position." }

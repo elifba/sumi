@@ -27,15 +27,19 @@ export function dialects(root: ElementNode, extensions: readonly (Extension | Di
   for (const dialect of extensions) {
     if (!("namespaces" in dialect)) continue
     for (const [prefix, uri] of Object.entries(dialect.namespaces)) {
+      if (!/^[A-Za-z_][\w.-]*$/.test(prefix)) throw new TypeError("Invalid namespace prefix.")
       const key = "xmlns:" + prefix
       if ((root.attrs[key] ?? uri) !== uri || (namespaces[key] ?? uri) !== uri)
         throw new TypeError(`Conflicting namespace ${prefix}.`)
       namespaces[key] = uri
     }
+  }
+  for (const dialect of extensions) {
+    if (!("namespaces" in dialect)) continue
     function admit(names: readonly string[], target: Set<string>): void {
       for (const name of names) {
         const colon = name.indexOf(":")
-        if (!/^[\w.-]+:[A-Za-z_][\w.-]*$/.test(name) || !namespaces["xmlns:" + name.slice(0, colon)])
+        if (!/^[A-Za-z_][\w.-]*:[A-Za-z_][\w.-]*$/.test(name) || !namespaces["xmlns:" + name.slice(0, colon)])
           throw new TypeError(`Invalid dialect name ${name}.`)
         target.add(name)
       }

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Paper, parameters, param } from "@roktas/sumi"
+import { Paper, parameters, param, range, cm, mm } from "@roktas/sumi"
+
+test("A range compares physical endpoints in the same unit", () => {
+  assert.deepEqual(range(mm(20), cm(5)).default, [20, 5])
+  assert.throws(() => range(cm(5), mm(20)), RangeError)
+})
 
 test("Paper choices preserve preset identity and compare all four custom fields", () => {
   const size = { width: 210, height: 297, unit: "mm", name: "a4" } as const

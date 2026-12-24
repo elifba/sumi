@@ -1,13 +1,13 @@
 <script lang="ts">
   import topics from "./topics.json"
-  import names from "./names.json"
+  import { gallery } from "./gallery"
   import { title } from "./title"
   import { reference } from "./reference"
   const items = [
     ...topics.map(({ title: name, href }) => ({ name, href, kind: "Guide" })),
     ...reference.map(({ name }) => ({ name, href: "/api/#" + name, kind: "API" })),
     ...topics.flatMap((topic) => topic.sections.map(({ title: name, href }) => ({ name, href, kind: topic.title }))),
-    ...names.map((name) => ({ name: title(name), href: "/examples/" + name + "/", kind: "Example" })),
+    ...Object.keys(gallery).map((name) => ({ name: title(name), href: "/examples/" + name + "/", kind: "Example" })),
   ]
   let query = $state("")
   function normalize(value: string) {
@@ -57,7 +57,8 @@
         <a onkeydown={navigate} href={item.href} onclick={() => (active = false)}>
           {item.name}<small>{item.kind}</small>
         </a>
-      {:else}<p role="status">No matching names.</p>
+      {:else}
+        <p role="status">No matching names.</p>
       {/each}
     </div>
   {/if}
@@ -97,7 +98,7 @@
   p {
     padding-inline: 0.75rem;
   }
-  @media (width<38rem), (scripting: none) {
+  @media (width < 38rem), (scripting: none) {
     form {
       display: none;
     }

@@ -14,8 +14,7 @@ import {
   type Decoded,
   type Guard,
 } from "../core/codec.js"
-import { declarations } from "../core/style.js"
-import { tagName } from "../core/vocabulary.js"
+import { absoluteSelector, declarations } from "../core/style.js"
 
 const path: Guard<string> = (value, key): value is string =>
   name(value, key) && !/^(?:\/|[a-zA-Z]:\/)/.test(value) && !value.includes("\0") && !value.includes("\\")
@@ -120,7 +119,7 @@ export function decodeVariant(value: unknown): Variant {
 
 export function validateStyle(style: Variant["style"], digits: number): void {
   for (const [selector, block] of Object.entries(style)) {
-    if (!tagName(selector) && !/^[.#][a-zA-Z_][\w-]*$/.test(selector)) throw new TypeError("Invalid Variant selector.")
+    if (!absoluteSelector(selector)) throw new TypeError("Invalid Variant selector.")
     declarations(block, digits)
   }
 }

@@ -50,10 +50,38 @@ test("SVGX shares implicit, named and explicit exports across the loader, mapper
     })
   write("asset.svg", "<svg/>")
   write("asset.svgx", 'import xml from "./asset.svg"\n<SVG size={xml.length} />')
+  write("direct.svgx", "#!/usr/bin/env svgx\n<SVG size={10} />")
+  write("alias.svgx", "const _Sheet = SVG\n<_Sheet size={10} />")
+  write("directive.svgx", '"use strict"\n<SVG size={10} />')
+  for (const file of ["direct.svgx", "alias.svgx", "directive.svgx"]) {
+    const drawing = run("svgx", file)
+    assert.equal(drawing.status, 0, drawing.stderr)
+  }
   const valid = check()
   assert.equal(valid.status, 0, valid.stdout + valid.stderr)
   write("sheet.svgx", read("sheet.svgx").replace("r={radius}", 'r="four"'))
   assert.match(check().stdout, /sheet\.svgx\(4,21\): error TS2322/)
+})
+
+test("The mapper keeps frame boundaries after a bad request", () => {
+  const input = [
+    { id: 1, method: "transform", params: {} },
+    { id: 2, method: "initialize" },
+  ]
+    .map((request) => JSON.stringify({ jsonrpc: "2.0", ...request }))
+    .map((body) => "Content-Length: " + Buffer.byteLength(body) + "\r\n\r\n" + body)
+    .join("")
+  const result = spawnSync(process.execPath, [resolve(".local/var/js/build/cli/mapper.js")], {
+    input,
+    encoding: "utf8",
+  })
+  assert.equal(result.status, 0, result.stderr)
+  const frames = result.stdout
+    .split(/Content-Length: \d+\r\n\r\n/)
+    .slice(1)
+    .map((body) => JSON.parse(body))
+  assert.equal(frames[0].error.code, -32602)
+  assert.equal(frames[1].result.positionEncoding, "utf-16")
 })
 
 test("Only SVGX prefers a sibling over a package of the same name", (t) => {
@@ -93,4 +121,13 @@ test("One pitch edit changes only the two displaced dots", (t) => {
   const edited = run("svgx", "pacman.tsx")
   assert.equal(edited.status, 0, edited.stderr)
   assert.equal(edited.stdout, read("pacman.svg").replace('x="18"', 'x="20"').replace('x="36"', 'x="40"'))
+})
+
+test("SVGX script separation finds a column-zero root before many indented children", (t) => {
+  const { write, run } = setup(t)
+  const children = Array.from({ length: 12 }, (_, i) => `  <circle cx={${i + 1}} cy={2} r={0.5}/>`).join("\n")
+  write("many.svgx", `const canvas = Canvas({ width: 20, height: 10 })\n<SVG canvas={canvas}>\n${children}\n</SVG>\n`)
+  const result = run("svgx", "many.svgx")
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.stdout.match(/<circle /g)?.length, 12)
 })

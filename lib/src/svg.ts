@@ -1,7 +1,6 @@
-import { SVG as root, sheet, type SVGProps, type Dimensions } from "./component/index.js"
+import { SVG as root, root as draw, sheet, type SVGProps, type Dimensions } from "./component/svg.js"
 import { Fragment, geometric, type Child, type Document, type ElementNode } from "./core/index.js"
 import { isPrologNode } from "./core/vnode.js"
-import { Paper } from "./canvas/index.js"
 import { define, type Drawing } from "./matrix/drawing.js"
 import { type RenderContext } from "./matrix/handle.js"
 import { edits, type Appearance, type References, type Edits } from "./matrix/appearance.js"
@@ -62,11 +61,7 @@ export function SVG(
   const { params, style = {}, profiles = {}, checks = [], exclude, prolog, ...props } = options
   for (const field of Object.values(params))
     if ((field.kind as string) === "color") throw new TypeError("Declare colors in Style.")
-  const unit =
-    props.canvas?.unit ??
-    props.unit ??
-    (typeof props.paper === "string" ? Paper[props.paper]?.unit : props.paper?.unit) ??
-    "mm"
+  const fixed = typeof props.size === "function" ? undefined : sheet(props as SVGProps)
   edits(style, Object.fromEntries(Object.entries(style).map(([k, f]) => [k, f.default])))
   const presets = Object.fromEntries(Object.entries(profiles).map(([key, v]) => [key, edits(style, v)]))
   return define(
@@ -74,12 +69,12 @@ export function SVG(
     style,
     checks,
     presets,
-    unit,
+    fixed?.unit ?? props.unit ?? "mm",
     (p, s, tools) => {
       const resolved = typeof props.size === "function" ? { ...props, size: props.size(p) } : props
-      const canvas = sheet(resolved as SVGProps)
+      const canvas = fixed ?? sheet(resolved as SVGProps)
       const children = body(p, s, { ...tools, canvas, stroke: strokes(params, p) })
-      return document(prolog, root({ ...resolved, children } as SVGProps))
+      return document(prolog, draw({ ...resolved, children } as SVGProps, canvas))
     },
     exclude,
   )

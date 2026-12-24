@@ -138,8 +138,8 @@ TypeScript configuration in `doc/site/`. The format scripts use the staged site 
 
 Run headless unit and integration suites with `node --test`. Run `@roktas/sumi/dom`, `needs-dom`, and multi-mount
 isolation tests (Shadow DOM or `<iframe>`) in Playwright. Build standalone CLI releases with
-`bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig`, then run a smoke test of the compiled
-binary outside `node_modules`.
+`bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --external oxc-transform`, then run a
+smoke test of the compiled binary outside `node_modules`.
 
 Keep host PNG rasterization (`rsvg-convert` or browser `<canvas>`) and the static Rust/Wasm PDF prototype (`usvg`,
 `svg2pdf`, `lopdf`) as optional capabilities outside core dependencies. Return `backend-unavailable` when a requested

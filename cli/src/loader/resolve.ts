@@ -9,6 +9,10 @@ const imports = new Map<string, Set<string>>()
 const digests: Sources = new Map()
 const roots = new Map<string, string>()
 
+export function historical(parent: string) {
+  return roots.has(parent)
+}
+
 // Only an existing SVGX file takes precedence over a bare package name.
 export function specifier(parent: string, name: string): string {
   const ext = extname(parent)

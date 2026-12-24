@@ -4,6 +4,7 @@ import { Paper } from "@roktas/sumi/canvas"
 import { Failure, detail } from "./error.js"
 
 export type Options = {
+  jsonEdits: boolean
   input: string
   output: string | undefined
   precision: number | undefined
@@ -33,8 +34,11 @@ function invalid(message: string): never {
   throw new Failure("invalid-flag", message)
 }
 
-export function parse(command: string, args: string[]): Options {
+export function parse(command: string, args: string[], mode?: { jsonl: boolean; batch: boolean }): Options {
   try {
+    const jsonEdits = process.env.SUMI_MCP_CHILD === "1"
+    delete process.env.SUMI_MCP_CHILD
+    if (args.some((arg) => arg.includes("\0"))) invalid("Arguments cannot contain NUL.")
     const { values, positionals, tokens } = parseArgs({
       args,
       allowPositionals: true,
@@ -64,6 +68,10 @@ export function parse(command: string, args: string[]): Options {
         keep: { type: "string" },
       },
     })
+    if (mode) {
+      mode.jsonl = command !== "derender" && !!values.jsonl
+      mode.batch = command === "diff" ? !!values.sequence : command !== "derender" && !!values.matrix
+    }
     const seen = new Set<string>()
     for (const token of tokens)
       if (token.kind === "option") {
@@ -177,7 +185,7 @@ export function parse(command: string, args: string[]): Options {
       const params = new Map<string, string>()
       for (const entry of values[flag] ?? []) {
         const split = entry.indexOf("=")
-        if (split < 1 || split === entry.length - 1) invalid(`Expected --${flag} name=value.`)
+        if (split < 1) invalid(`Expected --${flag} name=value.`)
         const key = entry.slice(0, split)
         if (params.has(key)) invalid(`Duplicate ${flag === "set" ? "Param" : "Style"} ${key}.`)
         params.set(key, entry.slice(split + 1))
@@ -219,6 +227,7 @@ export function parse(command: string, args: string[]): Options {
       ...(values.baseline !== undefined && { baseline: values.baseline }),
       locks: values.lock ?? [],
       ...(operand && values.variant !== undefined && { variantId: values.variant }),
+      jsonEdits,
       params: assignments("set"),
       ...(values.style && { style: assignments("style") }),
       profile: values.profile,

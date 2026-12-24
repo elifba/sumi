@@ -82,13 +82,14 @@ function tile(
   if (
     !Number.isSafeInteger(rows) ||
     !Number.isSafeInteger(cols) ||
-    rows <= 0 ||
-    cols <= 0 ||
+    rows < 0 ||
+    cols < 0 ||
     rows * cols + (def === undefined ? 0 : 1) >= 2 ** 32 ||
     !Number.isFinite(x + (cols - 1) * dx) ||
     !Number.isFinite(y + (rows - 1) * dy)
   )
     throw new RangeError("Invalid tile dimensions.")
+  if (!cols || !rows) return Object.freeze([])
   const columns: string[][] = []
   const uses: ElementNode[] = []
   for (let row = 1; row <= rows; row++) {
@@ -117,19 +118,17 @@ function tile(
 function axisTile(options: AxisTile, horizontal: boolean) {
   const { n, d, span, size, gap, align, ...props } = options
   if (size === "auto") {
-    const { def, href, children, ...rest } = props
+    const { def, href, children } = props
     const target = tileTarget(href, def, children)
-    const sample = element("use", { href: target })
-    const pending = auto((measure) => {
-      const extent = measure(sample, horizontal, target)
-      return placeTile(
-        { ...rest, href: target },
-        horizontal,
-        spacing({ n, d, span, size: extent.size, gap, align }),
-        extent.origin,
-      )
-    })
-    return Object.freeze(def === undefined ? [pending] : [definition(def, children), pending])
+    const sample = def === undefined ? element("use", { href: target }) : element("g", { id: def, children })
+    const pending = auto(
+      (measure) => {
+        const extent = measure(sample, horizontal, href)
+        return placeTile(props, horizontal, spacing({ n, d, span, size: extent.size, gap, align }), extent.origin)
+      },
+      def === undefined ? undefined : sample,
+    )
+    return Object.freeze([pending])
   }
   return placeTile(props, horizontal, spacing({ n, d, span, size, gap, align }), 0, size !== undefined)
 }
@@ -146,16 +145,18 @@ function placeTile(
   return tile({ ...props, y: (props.y ?? 0) + layout.offset - origin }, 1, layout.n, 0, layout.d)
 }
 
-export const Tile = Object.assign(
-  (options: GridTile) => {
-    const { nx, ny, width, height, d, ...props } = options
-    const { cols, rows, dx, dy } = grid({ nx, ny, width, height, d })
-    return tile(props, cols, rows, dx, dy)
-  },
-  {
-    indices,
-    rows: placeRows,
-    X: (options: AxisTile) => axisTile(options, true),
-    Y: (options: AxisTile) => axisTile(options, false),
-  },
+export const Tile = Object.freeze(
+  Object.assign(
+    (options: GridTile) => {
+      const { nx, ny, width, height, d, ...props } = options
+      const { cols, rows, dx, dy } = grid({ nx, ny, width, height, d })
+      return tile(props, cols, rows, dx, dy)
+    },
+    {
+      indices,
+      rows: placeRows,
+      X: (options: AxisTile) => axisTile(options, true),
+      Y: (options: AxisTile) => axisTile(options, false),
+    },
+  ),
 )

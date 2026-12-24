@@ -28,6 +28,20 @@ test("Root dimensions and independent viewBox preserve physical coordinates", ()
   assert.throws(() => SVG({ viewBox: [0, 0, 10, 0] }))
 })
 
+test("A Drawing registers the same Canvas that its body uses", () => {
+  for (const size of [20, () => 20]) {
+    let seen: Canvas | undefined
+    const sheet = SVG({ size, params: {} }, (_, __, { canvas }) => {
+      seen = canvas
+      return []
+    })
+    assert.equal(canvasOf(preRender(sheet()).original), seen)
+  }
+  assert.throws(() => SVG({ paper: "a4", unit: "px", params: {} }, () => []), /Invalid Paper/)
+  // @ts-expect-error Untyped callers can supply a null component.
+  assert.throws(() => vector(null, 2), /Invalid compound Param/)
+})
+
 test("Axis tiling preserves direct placements and scoped repeated lines", () => {
   const tiles = Tile.X({
     def: "led",

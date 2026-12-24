@@ -125,11 +125,13 @@ export function noOverlap(a: string, b = a): SceneCheck {
     scope: "scene",
     thresholds: { a, b },
     run({ scene }) {
+      if (!scene.select(a).length || !scene.select(b).length)
+        return report("fail", [], "Missing target.", null, "pairs")
       const pairs = scene.overlaps(a, b)
       const hits = pairs.filter((item) => item.overlaps === true)
-      const keys = [...new Set(pairs.flatMap((item) => [item.a, item.b]))]
-      if (!hits.length && pairs.some((item) => item.overlaps === "needs-dom"))
-        return report("needs-dom", keys, "Unknown intersections.", null, "pairs")
+      const unknown = pairs.filter((item) => item.overlaps === "needs-dom")
+      const keys = [...new Set((hits.length ? hits : unknown).flatMap((item) => [item.a, item.b]))]
+      if (!hits.length && unknown.length) return report("needs-dom", keys, "Unknown intersections.", null, "pairs")
       return report(hits.length ? "fail" : "pass", keys, "Overlapping pairs.", hits.length, "pairs")
     },
   })
@@ -167,11 +169,12 @@ export function hierarchy(primary: string, secondary: string, ratio: number): Sc
     thresholds: { primary, secondary, ratio },
     run({ scene }) {
       const ink = new Map(scene.ink().map((item) => [item.stableKey, item.strokeWidthMm]))
-      const heavy = scene.select(primary),
-        light = scene.select(secondary)
+      const strokes = (selector: string) =>
+        scene.subtree(selector).filter((node) => ink.get(node.stableKey) !== undefined)
+      const heavy = strokes(primary),
+        light = strokes(secondary)
       const keys = [...heavy, ...light].map((node) => node.stableKey)
-      if (!heavy.length || !light.length || keys.some((key) => ink.get(key) === undefined))
-        return report("fail", keys, "Missing stroke.", null, "ratio")
+      if (!heavy.length || !light.length) return report("fail", keys, "Missing stroke.", null, "ratio")
       if (keys.some((key) => ink.get(key) === null))
         return report("needs-dom", keys, "Unknown stroke width.", null, "ratio")
       const min = heavy.reduce((m, node) => Math.min(m, ink.get(node.stableKey) ?? 0), Infinity)

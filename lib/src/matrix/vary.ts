@@ -9,7 +9,7 @@ export function vary(
   keys: readonly string[],
   warm: Values<Schema>,
   goal: Point,
-  evaluate: (patch: Record<string, number>) => Point,
+  render: (patch: Record<string, number>) => Point,
 ): Record<string, number> | undefined {
   function variable(key: string): Variable {
     const field = schema[key],
@@ -19,8 +19,24 @@ export function vary(
   }
   const [a, b] = keys.map(variable)
   if (!a) return
+  // Repeat and Tile require integral counts even during a continuous Handle trial.
+  function evaluate(values: Record<string, number>): Point {
+    try {
+      return render(values)
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      const key = keys.find((k) => schema[k]?.kind === "int" && !Number.isInteger(values[k]))
+      if (!key) throw error
+      const value = values[key]!
+      const low = Math.floor(value)
+      const p = evaluate({ ...values, [key]: low })
+      const q = evaluate({ ...values, [key]: low + 1 })
+      return { x: p.x + (q.x - p.x) * (value - low), y: p.y + (q.y - p.y) * (value - low) }
+    }
+  }
   let patch = { [a.key]: a.value, ...(b && { [b.key]: b.value }) }
   let pos = evaluate(patch)
+  const initialGap = distance(goal, pos)
   function slope(axis: Variable): Point {
     const { field, key, value } = axis
     const h = Math.max(1, Math.abs(value)) * 1e-5
@@ -32,12 +48,12 @@ export function vary(
     return { x: (q.x - p.x) / (right - left), y: (q.y - p.y) / (right - left) }
   }
   let damping = 1e-6
+  let slopes: readonly [Point, Point] | undefined
   for (let i = 0; i < 32; i++) {
     const error = { x: goal.x - pos.x, y: goal.y - pos.y }
     const gap = distance(goal, pos)
     if (gap <= Number.EPSILON * Math.max(1, Math.abs(goal.x), Math.abs(goal.y))) return patch
-    const u = slope(a),
-      v = b ? slope(b) : { x: 0, y: 0 }
+    const [u, v] = (slopes ??= [slope(a), b ? slope(b) : { x: 0, y: 0 }])
     const aa = dot(u, u),
       bb = dot(v, v),
       ab = dot(u, v)
@@ -58,7 +74,7 @@ export function vary(
     }
     const next = clamp(a.value + dx, a.field)
     const other = b ? clamp(b.value + dy, b.field) : undefined
-    if (next === a.value && other === b?.value) return damping < 1 ? patch : undefined
+    if (next === a.value && other === b?.value) return damping < 1 || gap < initialGap ? patch : undefined
     const candidate = { ...patch, [a.key]: next }
     if (b && other !== undefined) candidate[b.key] = other
     const trial = evaluate(candidate)
@@ -67,6 +83,7 @@ export function vary(
       a.value = next
       if (b && other !== undefined) b.value = other
       patch = candidate
+      slopes = undefined
       damping = Math.max(1e-12, damping / 4)
     } else if (Math.hypot(next - a.value, (other ?? 0) - (b?.value ?? 0)) < 1e-10 && damping < 1) return patch
     else damping *= 10

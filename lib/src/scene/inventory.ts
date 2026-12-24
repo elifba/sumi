@@ -169,9 +169,9 @@ function runs({ path, map, shape, ellipse, scale, clip }: Mark): Run[] | undefin
               trace: (limit, append) => traceCurve({ from, to }, curve, map, limit, append),
             },
           })
-      } else edges.push(line)
+      } else if (line.from.x !== line.to.x || line.from.y !== line.to.y) edges.push(line)
       if (command === "Z") {
-        result.push({ edges, closed: true, tolerance })
+        if (edges.length) result.push({ edges, closed: true, tolerance })
         edges = []
         tolerance = 0
       }
@@ -432,7 +432,7 @@ export function inventory(marks: readonly Mark[], root: SceneNode, margin: numbe
   for (const mark of marks) {
     const { paint, scale, width, clip, pattern } = mark
     if (!mark.paintKnown) knownColors = false
-    const color = (value: string) => (value === "currentColor" ? (paint.color ?? "black") : value)
+    const color = (value: string) => (value.toLowerCase() === "currentcolor" ? (paint.color ?? "black") : value)
     if (mark.filled) colors.add(color(paint.fill ?? "black"))
     if (!width) continue
     if (mark.painted) {
@@ -473,7 +473,18 @@ export function inventory(marks: readonly Mark[], root: SceneNode, margin: numbe
         const strokes = scale ? dashed(run, pattern, scale, budget) : undefined
         if (strokes?.uncertain) knownPasses = false
         plotted = strokes?.runs
-        if (clip && plotted) plotted = plotted.flatMap((path) => clipped(path, clip) ?? [])
+        if (clip && plotted) {
+          const visible: Run[] = []
+          for (const stroke of plotted) {
+            const fragments = clipped(stroke, clip)
+            if (!fragments) {
+              plot = false
+              break
+            }
+            for (const fragment of fragments) visible.push(fragment)
+          }
+          plotted = visible
+        }
       }
       if (!plotted) {
         plot = false

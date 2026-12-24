@@ -91,14 +91,12 @@ export function decodeOverlay(value: unknown, active?: Scope): OverlayPacket {
   return result
 }
 
-type Preview = Scope & {
-  preview: string
-  matrix?: {
-    kind: "cartesian" | "collection" | "assembly"
-    variantIds: readonly string[]
-    scopeVariants: readonly string[]
-  }
-}
+const matrix = object({
+  kind: oneOf("cartesian", "collection", "assembly"),
+  variantIds: list(variantId),
+  scopeVariants: list(variantId),
+})
+type Preview = Scope & { preview: string; matrix?: Decoded<typeof matrix> }
 
 export function approvalKey(packet: OverlayPacket, candidateId: string, active: Preview): string {
   const { id, primitives, target } = decodeOverlay(packet, active)
@@ -109,8 +107,7 @@ export function approvalKey(packet: OverlayPacket, candidateId: string, active: 
   if (target && "matrix" in target) {
     const state = active.matrix
     if (!state) throw new TypeError("Supply the current Matrix and approved scope.")
-    const { variantIds, scopeVariants, kind } = state
-    decode(oneOf("cartesian", "collection", "assembly"), kind)
+    const { variantIds, scopeVariants, kind } = decode(matrix, state)
     distinct(variantIds, "Matrix cell ID")
     distinct(scopeVariants, "scope cell ID")
     const known = new Set(variantIds)
@@ -121,6 +118,8 @@ export function approvalKey(packet: OverlayPacket, candidateId: string, active: 
     if (scopeVariants.some((key) => !known.has(key)) || edits.some((e) => !known.has(e.variantId)))
       throw new TypeError("Unknown Matrix cell.")
     if (target.variantId && !allowed.has(target.variantId)) throw new TypeError("Cell outside approved scope.")
+    if (candidate.check && !target.variantId && (!known.size || allowed.size !== known.size))
+      throw new TypeError("A Matrix Check requires every cell in the approved scope.")
     const changes = combine(variantIds, edits, kind === "assembly")
     for (const key of changes.keys()) if (!allowed.has(key)) throw new TypeError("Cell outside approved scope.")
   }

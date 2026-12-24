@@ -180,10 +180,14 @@ test("An invalid drag keeps the last preview or cancels a missing Handle", () =>
 })
 
 test("Matrix gestures keep the selected cell and enforce exclusions", () => {
+  let visits = 0
   const cards = matrix({
     params: { x: param.mm(1, [1, 8]) },
     axes: { x: [1, 3] },
-    variantId: ({ x }) => "card" + x,
+    variantId: ({ x }) => {
+      visits++
+      return "card" + x
+    },
     exclude: ({ x }) => x > 5,
     render({ x }, { Handle }) {
       return SVG({ canvas: sheet, children: Handle({ id: "edge", at: { x, y: 0 }, vary: ["x"] }) })
@@ -197,7 +201,38 @@ test("Matrix gestures keep the selected cell and enforce exclusions", () => {
   const invalid = solveHandle({ ...target, params: preview.params }, "edge", { x: 70, y: 0 }, start)
   assert.equal(invalid.status, "unchanged")
   assert.deepEqual(invalid.params, preview.params)
+  assert.equal(visits, 2)
+  assert.equal(solveHandle({ ...target, revision: "r5" }, "edge", { x: 40, y: 0 }, start).status, "ok")
+  assert.equal(visits, 4)
   assert.equal(solveHandle({ ...target, variantId: "missing" }, "edge", origin, start).status, "cancelled")
+})
+
+test("A varying integer can also count Repeat children during a drag", () => {
+  const row = drawing({
+    params: { count: param.int(2, [0.5, 6.5]) },
+    render({ count }, { Handle }) {
+      return SVG({
+        size: 20,
+        children: [
+          Repeat({ n: count, children: element("circle", { r: 1 }) }),
+          Handle({ id: "count", at: { x: count, y: 0 }, vary: ["count"] }),
+        ],
+      })
+    },
+  })
+  for (const [x, expected] of [
+    [4.7, 5],
+    [0, 1],
+    [10, 6],
+  ] as const) {
+    const result = solveHandle(
+      { drawing: row, revision: "r1" },
+      "count",
+      { x, y: 0 },
+      { ptrMm: { x: 2, y: 0 }, params: { count: 2 } },
+    )
+    assert.equal(result.params.count, expected)
+  }
 })
 
 test("Integer and decimal half-steps round up after convergence", () => {
@@ -217,4 +252,20 @@ test("Integer and decimal half-steps round up after convergence", () => {
   assert.deepEqual(drag(25, 1.5), { x: 3, y: 0.2 })
   assert.deepEqual(drag(65, 2.5), { x: 7, y: 0.3 })
   assert.deepEqual(drag(24.99999, 1.49999), { x: 2, y: 0.1 })
+})
+
+test("Nonlinear integer Handle drags use a fine derivative step", () => {
+  const curve = drawing({
+    params: { n: param.int(2, [1, 10]) },
+    render({ n }, { Handle }) {
+      return SVG({ canvas: sheet, children: Handle({ id: "curve", at: { x: n * n, y: 0 }, vary: ["n"] }) })
+    },
+  })
+  const result = solveHandle(
+    { drawing: curve, revision: "sq" },
+    "curve",
+    { x: 360, y: 0 },
+    { ptrMm: { x: 40, y: 0 }, params: { n: 2 } },
+  )
+  assert.equal(result.params.n, 6)
 })

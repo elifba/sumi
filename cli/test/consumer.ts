@@ -90,14 +90,16 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     return execFileSync(binary, args, { cwd: isolated, encoding: "utf8" })
   }
   cpSync(join(local, "@roktas/sumi/skills/sumi"), isolated, { recursive: true })
-  checkSkill(isolated, (...args) => check(cli, ...args))
+  await t.test("Skill examples run against the packaged CLI", () =>
+    checkSkill(isolated, (...args) => check(cli, ...args)),
+  )
   mkdirSync(join(cwd, "host"))
   writeFileSync(join(cwd, "host/marks.tsx"), "export const Mark = () => <circle r={2} />")
   writeFileSync(
     join(cwd, "host/sheet.tsx"),
     'import { Mark } from "./marks.js"\nexport const sheet = () => <SVG size={10}><Mark /></SVG>',
   )
-  const host = execFileSync(
+  const registered = execFileSync(
     process.execPath,
     [
       "--import",
@@ -108,7 +110,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     ],
     { cwd, encoding: "utf8" },
   )
-  assert.match(host, /<circle r="2"/)
+  assert.match(registered, /<circle r="2"/)
   const guide = check(cli, "render", "copperplate.tsx")
   const report = check(cli, "inspect", "copperplate.tsx", "inventory")
   const inventory = JSON.parse(report).result
@@ -149,55 +151,56 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const preview = { revision: "r1", status: "ok", params: { paper: "a6", landscape: false, position: "right" } }
   writeFileSync(
     join(cwd, "scope.ts"),
-    'import "@roktas/sumi";\nimport "./standalone/core/index.js";\n// @ts-expect-error The Prelude requires opt-in.\nvoid Canvas;',
+    'import "@roktas/sumi";\nimport type {} from "@roktas/sumi/register";\nimport "./standalone/core/index.js";\n// @ts-expect-error The Prelude requires opt-in.\nvoid Canvas;',
   )
-  for (const jsx of ["react-jsx", "react-jsxdev"]) {
-    writeFileSync(
-      join(cwd, "tsconfig.json"),
-      JSON.stringify({
-        compilerOptions: {
-          strict: true,
-          exactOptionalPropertyTypes: true,
-          noUncheckedIndexedAccess: true,
-          module: "NodeNext",
-          target: "ES2024",
-          lib: ["ES2024"],
-          types: [],
-          jsx,
-          jsxImportSource: "@roktas/sumi",
-          outDir: jsx,
-        },
-        include: ["*.tsx", "*.ts"],
-      }),
-    )
-    for (const tsc of compilers) {
-      execFileSync(tsc, ["-p", "tsconfig.json"], { cwd, stdio: "inherit" })
-    }
-    const consumer = await import(pathToFileURL(join(cwd, jsx, "index.js")).href)
-    for (const packet of packets.slice(0, 3)) assert.deepEqual(consumer.decodeFeedback(packet), packet)
-    for (const packet of packets.slice(3, 5)) assert.deepEqual(consumer.decodeOverlay(packet), packet)
-    assert.deepEqual(consumer.decodeAttention(packets[5]), packets[5])
-    assert.equal(consumer.svg, expected)
-    assert.deepEqual(consumer.preview, preview)
-    assert.deepEqual(consumer.gaps, measured)
-    assert.equal(consumer.copperplate, copperplate)
-    if (spawnSync("rsvg-convert", ["--version"]).status === 0) {
-      const png = Buffer.from(await consumer.thumbnail())
-      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [72, 48])
-    }
-    assert.deepEqual(consumer.inventory, inventory)
-    assert.equal(consumer.snapshot.schemaVersion, "sumi.scene/1")
-    assert.equal(consumer.snapshot.nodes.length, 74)
-    assert.equal(consumer.changes.verdict, "style-only")
-    assert.equal(consumer.changes.styleOnlyChanged[0].stableKey, "#frame")
-    assert.deepEqual(await consumer.guideHashes, guideHashes)
-    const { geometryHash, styleHash } = result.provenance
-    assert.deepEqual(await consumer.digests, { geometryHash, styleHash })
-    if (jsx === "react-jsxdev") {
-      assert.equal(consumer.location.lineNumber, lineNumber)
-      assert.equal(consumer.location.fileName, join(cwd, "dots.tsx"))
-    } else assert.equal(consumer.location, undefined)
-  }
+  for (const jsx of ["react-jsx", "react-jsxdev"])
+    await t.test("Packed types and rendering with " + jsx, async () => {
+      writeFileSync(
+        join(cwd, "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: {
+            strict: true,
+            exactOptionalPropertyTypes: true,
+            noUncheckedIndexedAccess: true,
+            module: "NodeNext",
+            target: "ES2024",
+            lib: ["ES2024"],
+            types: [],
+            jsx,
+            jsxImportSource: "@roktas/sumi",
+            outDir: jsx,
+          },
+          include: ["*.tsx", "*.ts"],
+        }),
+      )
+      for (const tsc of compilers) {
+        execFileSync(tsc, ["-p", "tsconfig.json"], { cwd, stdio: "inherit" })
+      }
+      const consumer = await import(pathToFileURL(join(cwd, jsx, "index.js")).href)
+      for (const packet of packets.slice(0, 3)) assert.deepEqual(consumer.decodeFeedback(packet), packet)
+      for (const packet of packets.slice(3, 5)) assert.deepEqual(consumer.decodeOverlay(packet), packet)
+      assert.deepEqual(consumer.decodeAttention(packets[5]), packets[5])
+      assert.equal(consumer.svg, expected)
+      assert.deepEqual(consumer.preview, preview)
+      assert.deepEqual(consumer.gaps, measured)
+      assert.equal(consumer.copperplate, copperplate)
+      if (spawnSync("rsvg-convert", ["--version"]).status === 0) {
+        const png = Buffer.from(await consumer.thumbnail())
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [72, 48])
+      }
+      assert.deepEqual(consumer.inventory, inventory)
+      assert.equal(consumer.snapshot.schemaVersion, "sumi.scene/1")
+      assert.equal(consumer.snapshot.nodes.length, 74)
+      assert.equal(consumer.changes.verdict, "style-only")
+      assert.equal(consumer.changes.styleOnlyChanged[0].stableKey, "#frame")
+      assert.deepEqual(await consumer.guideHashes, guideHashes)
+      const { geometryHash, styleHash } = result.provenance
+      assert.deepEqual(await consumer.digests, { geometryHash, styleHash })
+      if (jsx === "react-jsxdev") {
+        assert.equal(consumer.location.lineNumber, lineNumber)
+        assert.equal(consumer.location.fileName, join(cwd, "dots.tsx"))
+      } else assert.equal(consumer.location, undefined)
+    })
 
   for (const [entry, output] of [
     [cli, standalone],
@@ -321,8 +324,15 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     join(isolated, "row.svgx"),
     'import { Dot } from "dots"\nimport { cos } from "@roktas/sumi/math"\nconst span = M.round(28 * cos(60), 2)\n<SVG size={20} id="row" doc="Row"><Repeat.X span={span} size="auto" gap={2}><Dot /></Repeat.X></SVG>',
   )
+  writeFileSync(join(isolated, "dynamic.svgx"), 'const { Dot } = await import("dots"); <SVG size={20}><Dot /></SVG>')
   let face: Buffer | undefined
   for (const binary of [cli, standalone]) {
+    const host = binary === cli ? "Node" : "Bun"
+    await t.test(host + " dynamic imports retain original source columns", () => {
+      const row = JSON.parse(check(binary, "inspect", "dynamic.svgx", "nodes")).result
+      assert.equal(row[0].source.columnNumber, readFileSync(join(isolated, "dynamic.svgx"), "utf8").indexOf("<SVG") + 1)
+      assert.equal(row[1].source.lineNumber, 2)
+    })
     const rowSVG = check(binary, "svgx", "row.svgx")
     assert.doesNotMatch(rowSVG, /doc=|Fixed radius/)
     assert.equal(JSON.parse(check(binary, "inspect", "dots.svgx", "preamble")).result.text, "Dots")
@@ -343,7 +353,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     }).toSorted((a, b) => a - b)
     const median = ((samples[4] ?? 0) + (samples[5] ?? 0)) / 2
     t.diagnostic((binary === cli ? "Node" : "Bun") + " cold svgx median over 10 processes " + median.toFixed(2) + " ms")
-    await session(binary, isolated)
+    await t.test(host + " MCP sessions", () => session(binary, isolated))
     const png = spawnSync(binary, ["render", "pacman.tsx", "--output=face.png", "--overwrite"], {
       cwd: isolated,
       encoding: "utf8",
@@ -404,6 +414,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
       "sumi.scene/1",
       "sumi.baseline/1",
       "sumi.variant/1",
+      "sumi.variant/2",
       "sumi.checks/1",
       "sumi.diff/1",
       "sumi.feedback/1",
@@ -416,11 +427,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(check(binary, "inspect", "pacman.tsx", "snapshot"), inline)
     const current = JSON.parse(inline)
     const snapshot = decodeScene(current.snapshot)
-    // The JSX transformer can omit source locations. Compare every location that it supplies.
-    const expectedNodes = nodes.map(({ source: location, ...node }, i) =>
-      snapshot.nodes[i]?.source ? { ...node, source: location } : node,
-    )
-    assert.deepEqual(current, { ...reference, snapshot: { ...reference.snapshot, nodes: expectedNodes } })
+    assert.deepEqual(current, reference)
     const installed = check(binary, "inspect", "pacman.tsx", "snapshot", "--output", "saved.json", "--overwrite")
     const saved = readFileSync(join(isolated, "saved.json"), "utf8")
     assert.equal(JSON.parse(installed).bytes, Buffer.byteLength(saved))
@@ -468,6 +475,18 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   for (const tsc of compilers) {
     execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--lib", "ES2024,DOM"], { cwd, stdio: "inherit" })
   }
+  await t.test("Browser consumers see only the static Derender exports", () => {
+    writeFileSync(
+      join(cwd, "browser.ts"),
+      'import * as d from "@roktas/sumi/derender";\n// @ts-expect-error Only the Node entry provides preserve.\nvoid d.preserve;',
+    )
+    for (const tsc of compilers)
+      execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--customConditions", "browser", "--lib", "ES2024,DOM"], {
+        cwd,
+        stdio: "inherit",
+      })
+  })
+  writeFileSync(join(cwd, "browser.ts"), 'export * from "./index.js"; export * from "./mount.js";')
   execFileSync("bun", ["build", "browser.ts", "--target=browser", "--format=esm", "--outfile=browser.js"], { cwd })
   rmSync(join(cwd, "scope.ts"))
   writeFileSync(join(cwd, "implicit.tsx"), implicit)
@@ -475,12 +494,20 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     join(cwd, "checks.tsx"),
     `
     import label from "./implicit.js";
+    declare module "@roktas/sumi/core" {
+      interface DialectAttributes { "sample:note"?: string }
+      interface DialectElements { "sample:part": { label: string } }
+    }
+    <g sample:note="tag"><sample:part label="test" /></g>;
+    // @ts-expect-error Dialect attributes keep the declared type.
+    <g sample:note={1} />;
     const sheet: Canvas = Canvas(Paper.a6);
     const grid: Grid = Grid(sheet.inner, 2, 5);
     const origin: G.Point = G.snap({ x: M.sin(0), y: 0 }, 1)
     const corner = G.apply(G.fit(grid.box, sheet.inner), origin)
+    const diagonal: Path = G.path(origin).line(corner)
     const sheetWithGuides = <SVG canvas={sheet}>
-      <polyline points={[origin, corner]} />
+      <Path d={diagonal} />
       <Hatch box={grid.box} angle={55} step={6} />
     </SVG>
     const scene: Scene = Scene(sheetWithGuides)
@@ -520,137 +547,145 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     assert.equal(invalid.status, 2)
     assert.equal(JSON.parse(invalid.stdout).diagnostics[0].code, "ambiguous-import")
   }
-  const { chromium }: typeof import("playwright") = createRequire(resolve(pkg.bin.sumi))("playwright")
-  const browser = await chromium.launch()
-  try {
-    const page = await browser.newPage()
-    await page.route("https://sumi.test/**", (route) =>
-      route.request().url().endsWith("browser.js")
-        ? route.fulfill({ path: join(cwd, "browser.js"), contentType: "text/javascript" })
-        : route.fulfill({ body: "<!doctype html>", contentType: "text/html" }),
-    )
-    await page.goto("https://sumi.test/")
-    const rendered = await page.evaluate(
-      async ({ url, input, variant, messages, raster }) => {
-        const module = await import(url)
-        const canvas = document.createElement("canvas")
-        async function pixels(bytes: Uint8Array<ArrayBuffer>) {
-          const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }))
-          canvas.width = bitmap.width
-          canvas.height = bitmap.height
-          const context = canvas.getContext("2d")
-          if (!context) throw Error("No 2D context.")
-          context.drawImage(bitmap, 0, 0)
-          bitmap.close()
-          return [
-            canvas.width,
-            canvas.height,
-            ...context.getImageData(50, 45, 1, 1).data,
-            context.getImageData(80, 23, 1, 1).data[3],
-          ]
-        }
-        return {
-          browserPNG: await pixels(await module.face()),
-          thumbnail: (await pixels(await module.thumbnail())).slice(0, 2),
-          hostPNG: raster && (await pixels(new Uint8Array(raster))),
-          svg: module.svg,
-          preview: module.preview,
-          mounts: module.mounts(),
-          variant: module.decodeVariant(variant),
-          packets: [
-            ...messages.slice(0, 3).map((value: unknown) => module.decodeFeedback(value)),
-            ...messages.slice(3, 5).map((value: unknown) => module.decodeOverlay(value)),
-            module.decodeAttention(messages[5]),
-          ],
-          measurements: await module.measurements(),
-          gaps: module.gaps,
-          imported: module.roundtrip(input),
-          source: module.decompile(input),
-          target: module.decompile(input, { target: "#ZIGZ" }),
-          rejected: module.rejected(),
-          hashes: await module.digests,
-          copperplate: module.copperplate,
-          inventory: module.inventory,
-          snapshot: module.snapshot,
-          changes: module.changes,
-          guideHashes: await module.guideHashes,
-        }
-      },
-      {
-        url: "https://sumi.test/browser.js",
-        input: sample,
-        variant: savedVariant,
-        messages: packets,
-        raster: face && Array.from(face),
-      },
-    )
-    assert.deepEqual(rendered.thumbnail, [72, 48])
-    assert.deepEqual(rendered.browserPNG, [180, 90, 128, 0, 128, 255, 0])
-    if (face) assert.deepEqual(rendered.hostPNG, rendered.browserPNG)
-    assert.deepEqual(rendered.packets, packets)
-    const keys = ["#left_rib", "#right_rib", "#copy"]
-    assert.deepEqual(rendered.preview, preview)
-    assert.deepEqual(rendered.mounts, {
-      samples: [
-        { keys, fill: "rgb(255, 0, 0)", width: 5, isolated: true },
-        { keys, fill: "rgb(0, 0, 255)", width: 9, isolated: true },
-      ],
-      rejected: true,
-      replaced: true,
-      origin: "derendered",
-    })
-    assert.equal(rendered.imported, roundtrip(sample))
-    assert.deepEqual(rendered.variant, savedVariant)
-    const { before, after, snapshot, expected: label, mismatch, stale } = rendered.measurements
-    assert.deepEqual(before, ["needs-dom"])
-    assert.equal(rendered.measurements.hidden, "unknown")
-    assert.deepEqual(after, before)
-    assert.ok(stale && mismatch)
-    assert.ok(rendered.measurements.disconnected)
-    const enriched = decodeScene(snapshot)
-    assert.equal(enriched.sourceSha256, "f".repeat(64))
-    assert.ok(enriched.previewPNG)
-    const previewBytes = Buffer.from(enriched.previewPNG, "base64")
-    assert.equal(previewBytes.readUInt32BE(16), 756)
-    assert.equal(previewBytes.readUInt32BE(20), 378)
-    const byId = (id: string) => enriched.nodes.find((node) => node.id === id)
-    assert.ok(label.w > 0 && label.h > 0)
-    for (const id of ["label", "group"]) {
-      assert.deepEqual(byId(id)?.geometryBboxMm, label)
-      assert.deepEqual(byId(id)?.inkBboxMm, label)
-      assert.deepEqual(byId(id)?.bboxKind, { geometry: "dom", stroke: "analytic", ink: "dom" })
+  await t.test("Browser PNG, wire data and isolated DOM mounts", async () => {
+    const { chromium }: typeof import("playwright") = createRequire(resolve(pkg.bin.sumi))("playwright")
+    const browser = await chromium.launch()
+    try {
+      const page = await browser.newPage()
+      await page.route("https://sumi.test/**", (route) =>
+        route.request().url().endsWith("browser.js")
+          ? route.fulfill({ path: join(cwd, "browser.js"), contentType: "text/javascript" })
+          : route.fulfill({ body: "<!doctype html>", contentType: "text/html" }),
+      )
+      await page.goto("https://sumi.test/")
+      const rendered = await page.evaluate(
+        async ({ url, input, variant, messages, raster }) => {
+          const module = await import(url)
+          const canvas = document.createElement("canvas")
+          async function pixels(bytes: Uint8Array<ArrayBuffer>) {
+            const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }))
+            canvas.width = bitmap.width
+            canvas.height = bitmap.height
+            const context = canvas.getContext("2d")
+            if (!context) throw Error("No 2D context.")
+            context.drawImage(bitmap, 0, 0)
+            bitmap.close()
+            return [
+              canvas.width,
+              canvas.height,
+              ...context.getImageData(50, 45, 1, 1).data,
+              context.getImageData(80, 23, 1, 1).data[3],
+            ]
+          }
+          return {
+            browserPNG: await pixels(await module.face()),
+            thumbnail: (await pixels(await module.thumbnail())).slice(0, 2),
+            hostPNG: raster && (await pixels(new Uint8Array(raster))),
+            svg: module.svg,
+            preview: module.preview,
+            mounts: module.mounts(),
+            variant: module.decodeVariant(variant),
+            packets: [
+              ...messages.slice(0, 3).map((value: unknown) => module.decodeFeedback(value)),
+              ...messages.slice(3, 5).map((value: unknown) => module.decodeOverlay(value)),
+              module.decodeAttention(messages[5]),
+            ],
+            measurements: await module.measurements(),
+            gaps: module.gaps,
+            imported: module.roundtrip(input),
+            source: module.decompile(input),
+            target: module.decompile(input, { target: "#ZIGZ" }),
+            rejected: module.rejected(),
+            hashes: await module.digests,
+            copperplate: module.copperplate,
+            inventory: module.inventory,
+            snapshot: module.snapshot,
+            changes: module.changes,
+            guideHashes: await module.guideHashes,
+          }
+        },
+        {
+          url: "https://sumi.test/browser.js",
+          input: sample,
+          variant: savedVariant,
+          messages: packets,
+          raster: face && Array.from(face),
+        },
+      )
+      assert.deepEqual(rendered.thumbnail, [72, 48])
+      assert.deepEqual(rendered.browserPNG, [180, 90, 128, 0, 128, 255, 0])
+      if (face) assert.deepEqual(rendered.hostPNG, rendered.browserPNG)
+      assert.deepEqual(rendered.packets, packets)
+      const keys = ["#left_rib", "#right_rib", "#copy"]
+      assert.deepEqual(rendered.preview, preview)
+      assert.deepEqual(rendered.mounts, {
+        samples: [
+          { keys, fill: "rgb(255, 0, 0)", width: 5, isolated: true },
+          { keys, fill: "rgb(0, 0, 255)", width: 9, isolated: true },
+        ],
+        rejected: true,
+        replaced: true,
+        origin: "derendered",
+      })
+      assert.equal(rendered.imported, roundtrip(sample))
+      assert.deepEqual(rendered.variant, savedVariant)
+      const { before, after, snapshot, expected: label, mismatch, stale } = rendered.measurements
+      assert.deepEqual(before, ["needs-dom"])
+      assert.equal(rendered.measurements.hidden, "unknown")
+      assert.deepEqual(after, before)
+      assert.ok(stale && mismatch)
+      assert.ok(rendered.measurements.disconnected)
+      const enriched = decodeScene(snapshot)
+      assert.equal(enriched.sourceSha256, "f".repeat(64))
+      assert.ok(enriched.previewPNG)
+      const previewBytes = Buffer.from(enriched.previewPNG, "base64")
+      assert.equal(previewBytes.readUInt32BE(16), 756)
+      assert.equal(previewBytes.readUInt32BE(20), 378)
+      const byId = (id: string) => enriched.nodes.find((node) => node.id === id)
+      assert.ok(label.w > 0 && label.h > 0)
+      for (const id of ["label", "group"]) {
+        assert.deepEqual(byId(id)?.geometryBboxMm, label)
+        assert.deepEqual(byId(id)?.inkBboxMm, label)
+        assert.deepEqual(byId(id)?.bboxKind, { geometry: "dom", stroke: "analytic", ink: "dom" })
+      }
+      assert.equal(byId("dot")?.bboxKind.geometry, "analytic")
+      assert.equal(byId("tilted")?.conservative, true)
+      assert.equal(enriched.nodes[0]?.conservative, true)
+      assert.equal(enriched.nodes[0]?.bboxKind.geometry, "dom")
+      assert.equal(enriched.nodes[0]?.bboxKind.ink, "unknown")
+      for (const id of ["clipped", "outlined", "word", "copy"]) assert.equal(byId(id)?.bboxKind.geometry, "dom")
+      assert.equal(byId("clipped")?.bboxKind.ink, "unknown")
+      assert.equal(byId("filtered")?.bboxKind.ink, "unknown")
+      assert.equal(byId("line")?.bboxKind.ink, "dom")
+      for (const id of ["empty", "invisible", "alpha"]) {
+        assert.equal(byId(id)?.bboxKind.ink, "analytic", id)
+        assert.equal(byId(id)?.inkBboxMm, null)
+      }
+      assert.equal(byId("mixed")?.bboxKind.ink, "dom")
+      assert.deepEqual(byId("mixed")?.inkBboxMm, byId("only")?.inkBboxMm)
+      assert.equal(byId("outlined")?.bboxKind.stroke, "unknown")
+      assert.equal(byId("unit")?.bboxKind.geometry, "unknown")
+      assert.equal(rendered.source, source)
+      assert.equal(rendered.target, target)
+      assert.deepEqual(
+        rendered.rejected,
+        unsafe.map(() => true),
+      )
+      assert.equal(rendered.svg, expected)
+      assert.deepEqual(rendered.gaps, measured)
+      assert.equal(rendered.copperplate, copperplate)
+      assert.deepEqual(rendered.inventory, inventory)
+      assert.equal(rendered.snapshot.nodes.length, 74)
+      assert.equal(rendered.changes.verdict, "style-only")
+      assert.equal(rendered.changes.styleOnlyChanged[0].after.fill, "#dbeafe")
+      assert.equal(rendered.snapshot.nodes.at(-1).strokeWidthParam, "frameWidth")
+      assert.deepEqual(rendered.guideHashes, guideHashes)
+      const { geometryHash, styleHash } = result.provenance
+      assert.deepEqual(rendered.hashes, { geometryHash, styleHash })
+    } finally {
+      await browser.close()
     }
-    assert.equal(byId("dot")?.bboxKind.geometry, "analytic")
-    assert.equal(byId("tilted")?.conservative, true)
-    assert.equal(enriched.nodes[0]?.conservative, true)
-    assert.equal(enriched.nodes[0]?.bboxKind.geometry, "dom")
-    assert.equal(enriched.nodes[0]?.bboxKind.ink, "unknown")
-    for (const id of ["clipped", "outlined", "word", "copy"]) assert.equal(byId(id)?.bboxKind.geometry, "dom")
-    assert.equal(byId("clipped")?.bboxKind.ink, "unknown")
-    assert.equal(byId("filtered")?.bboxKind.ink, "unknown")
-    assert.equal(byId("line")?.bboxKind.ink, "dom")
-    assert.equal(byId("outlined")?.bboxKind.stroke, "unknown")
-    assert.equal(byId("unit")?.bboxKind.geometry, "unknown")
-    assert.equal(rendered.source, source)
-    assert.equal(rendered.target, target)
-    assert.deepEqual(
-      rendered.rejected,
-      unsafe.map(() => true),
-    )
-    assert.equal(rendered.svg, expected)
-    assert.deepEqual(rendered.gaps, measured)
-    assert.equal(rendered.copperplate, copperplate)
-    assert.deepEqual(rendered.inventory, inventory)
-    assert.equal(rendered.snapshot.nodes.length, 74)
-    assert.equal(rendered.changes.verdict, "style-only")
-    assert.equal(rendered.changes.styleOnlyChanged[0].after.fill, "#dbeafe")
-    assert.equal(rendered.snapshot.nodes.at(-1).strokeWidthParam, "frameWidth")
-    assert.deepEqual(rendered.guideHashes, guideHashes)
-    const { geometryHash, styleHash } = result.provenance
-    assert.deepEqual(rendered.hashes, { geometryHash, styleHash })
-  } finally {
-    await browser.close()
-  }
+  })
 })
 
 function checkSkill(cwd: string, run: (...args: string[]) => string) {

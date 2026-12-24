@@ -1,6 +1,7 @@
 -- Load this file once and pass each trusted workspace to the returned function.
 vim.filetype.add({ extension = { svgx = "svgx" } })
 vim.treesitter.language.register("tsx", "svgx")
+local bundled = vim.fs.joinpath(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)), "..", "tools.js")
 local namespace = vim.api.nvim_create_namespace("svgx")
 
 return function(root)
@@ -13,12 +14,16 @@ return function(root)
 	if not vim.uv.fs_stat(tools) then
 		tools = root .. "/.local/var/js/build/cli/tools.js"
 	end
+	if not vim.uv.fs_stat(tools) and vim.uv.fs_stat(bundled) then
+		tools = bundled
+	end
 	vim.api.nvim_create_autocmd("FileType", {
+		group = vim.api.nvim_create_augroup("svgx:" .. root, { clear = true }),
 		pattern = "svgx",
 		callback = function(event)
 			local buf = event.buf
 			local path = vim.api.nvim_buf_get_name(buf)
-			if not vim.startswith(path, root .. "/") then
+			if not vim.startswith(path, root .. "/") or vim.api.nvim_buf_get_commands(buf, {}).SvgxFormat then
 				return
 			end
 			vim.bo[buf].expandtab = true
@@ -38,22 +43,30 @@ return function(root)
 						return
 					end
 					local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+					local candidates = {}
 					for i = #lines, 2, -1 do
-						if lines[i]:match("^<[%a>]") then
-							parser:set_included_regions({ { { 0, 0, i - 1, 0 } }, { { i - 1, 0, #lines, 0 } } })
-							local trees = parser:parse(true)
-							if
-								trees[1]
-								and trees[2]
-								and not trees[1]:root():has_error()
-								and not trees[2]:root():has_error()
-							then
-								return
-							end
-							parser:set_included_regions({ {} })
+						if lines[i]:match("^<[%a_$>]") then
+							table.insert(candidates, i)
+						end
+					end
+					for i = #lines, 2, -1 do
+						if lines[i]:match("^%s+<[%a_$>]") then
+							table.insert(candidates, i)
+						end
+					end
+					for _, i in ipairs(candidates) do
+						parser:set_included_regions({ { { 0, 0, i - 1, 0 } }, { { i - 1, 0, #lines, 0 } } })
+						local trees = parser:parse(true)
+						if
+							trees[1]
+							and trees[2]
+							and not trees[1]:root():has_error()
+							and not trees[2]:root():has_error()
+						then
 							return
 						end
 					end
+					parser:set_included_regions({ {} })
 				end
 				highlight()
 				vim.api.nvim_create_autocmd("BufWritePost", { buffer = buf, callback = highlight })
@@ -79,13 +92,13 @@ return function(root)
 			local function invoke(action, callback)
 				local text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n") .. "\n"
 				return vim.system(
-					{ "node", tools, action, "--stdin", path },
-					{ text = true, cwd = root, stdin = text },
+					{ "node", tools, action, "--stdin", vim.api.nvim_buf_get_name(buf) },
+					{ text = true, cwd = root, stdin = text, timeout = 5000 },
 					callback
 				)
 			end
 			local function format()
-				local result = invoke("format"):wait(5000)
+				local result = invoke("format"):wait()
 				if result.code ~= 0 then
 					return vim.notify(result.stderr, vim.log.levels.ERROR)
 				end
@@ -98,24 +111,32 @@ return function(root)
 			end
 			local function lint()
 				local tick = vim.api.nvim_buf_get_changedtick(buf)
+				local file = vim.api.nvim_buf_get_name(buf)
 				invoke(
 					"lint",
 					vim.schedule_wrap(function(output)
-						if not vim.api.nvim_buf_is_valid(buf) or tick ~= vim.api.nvim_buf_get_changedtick(buf) then
+						if
+							not vim.api.nvim_buf_is_loaded(buf)
+							or tick ~= vim.api.nvim_buf_get_changedtick(buf)
+							or file ~= vim.api.nvim_buf_get_name(buf)
+						then
 							return
 						end
 						local items = {}
 						for line in output.stdout:gmatch("[^\n]+") do
-							local row, col, message, level = line:match("^.-:(%d+):(%d+): (.*) %[(%w+)/")
-							if row then
-								table.insert(items, {
-									lnum = tonumber(row) - 1,
-									col = tonumber(col) - 1,
-									severity = level == "Error" and vim.diagnostic.severity.ERROR
-										or vim.diagnostic.severity.WARN,
-									source = "oxlint",
-									message = message,
-								})
+							if vim.startswith(line, file .. ":") then
+								local row, col, message, level =
+									line:sub(#file + 1):match("^:(%d+):(%d+): (.*) %[(%w+)/")
+								if row then
+									table.insert(items, {
+										lnum = tonumber(row) - 1,
+										col = tonumber(col) - 1,
+										severity = level == "Error" and vim.diagnostic.severity.ERROR
+											or vim.diagnostic.severity.WARN,
+										source = "oxlint",
+										message = message,
+									})
+								end
 							end
 						end
 						vim.diagnostic.set(namespace, buf, items)
@@ -139,7 +160,11 @@ return function(root)
 				end,
 			})
 			vim.api.nvim_create_autocmd("BufWritePost", { buffer = buf, callback = lint })
-			lint()
+			vim.schedule(function()
+				if vim.api.nvim_buf_is_loaded(buf) then
+					lint()
+				end
+			end)
 		end,
 	})
 end

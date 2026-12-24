@@ -167,12 +167,12 @@ export function along(path: Path, step: number, limit: number): readonly PathLoc
   const aligned = Math.round(total / step) * step
   const end = aligned > 0 && Math.abs(total - aligned) <= uncertainty + Number.EPSILON * total ? aligned : total
   const targets = steps(0, end, step, { limit: path.closed && limit < Number.MAX_SAFE_INTEGER ? limit + 1 : limit })
+  if (targets.length > limit && targets.at(-1) !== end) throw new RangeError("Too many path locations.")
   const result: PathLocation[] = []
   for (const s of targets) {
     if (path.closed && s === end) continue
     result.push(at(s === end ? total : s))
   }
-  if (result.length > limit) throw new RangeError("Too many path locations.")
   return Object.freeze(result)
 }
 
@@ -252,7 +252,16 @@ export function extreme(path: Path, side: "top" | "bottom" | "left" | "right"): 
       if (ts && t === 1 && (path.closed || i + 1 < path.edgeCount)) continue
       const candidate = pointAt(edge, t)
       const value = candidate[key] * sign
-      const error = chosen ? 32 * Number.EPSILON * distance(candidate, chosen.point) : 0
+      const error = chosen
+        ? Number.EPSILON *
+          Math.max(
+            32 * distance(candidate, chosen.point),
+            2 * Math.abs(candidate.x),
+            2 * Math.abs(candidate.y),
+            2 * Math.abs(chosen.point.x),
+            2 * Math.abs(chosen.point.y),
+          )
+        : 0
       if (value < best - error) {
         best = value
         chosen = location(path, i, t)

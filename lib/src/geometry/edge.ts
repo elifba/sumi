@@ -143,11 +143,27 @@ export function extremes(edge: PathEdge, key: "x" | "y"): number[] | null {
     c = measuredCurve(edge)
   const a = from[key],
     b = to[key]
-  if (!c) return Math.abs(a - b) <= 32 * Number.EPSILON * distance(from, to) ? null : [0, 1]
+  const scale = Math.max(
+    32 * distance(from, to),
+    2 * Math.abs(from.x),
+    2 * Math.abs(from.y),
+    2 * Math.abs(to.x),
+    2 * Math.abs(to.y),
+  )
+  if (!c) return Math.abs(a - b) <= Number.EPSILON * scale ? null : [0, 1]
   if (c.kind === "cubic") {
-    const scale = Math.max(distance(from, c.first), distance(from, c.last), distance(from, to))
-    if (Math.max(Math.abs(a - b), Math.abs(a - c.first[key]), Math.abs(a - c.last[key])) <= 32 * Number.EPSILON * scale)
-      return null
+    const tolerance =
+      Number.EPSILON *
+      Math.max(
+        scale,
+        32 * distance(from, c.first),
+        32 * distance(from, c.last),
+        2 * Math.abs(c.first.x),
+        2 * Math.abs(c.first.y),
+        2 * Math.abs(c.last.x),
+        2 * Math.abs(c.last.y),
+      )
+    if (Math.max(Math.abs(a - b), Math.abs(a - c.first[key]), Math.abs(a - c.last[key])) <= tolerance) return null
     return [0, ...extrema(a, c.first[key], c.last[key], b).filter((t) => boundary(t) === t), 1]
   }
   return [0, ...arcExtrema(arcRadians(from, to, c), key), 1]

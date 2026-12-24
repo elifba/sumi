@@ -4,7 +4,6 @@ import { finite } from "./finite.js"
 export * from "./angle.js"
 
 export function round(value: number, digits: number): number {
-  if (!Number.isInteger(digits) || digits < 0 || digits > 100) throw new RangeError("Expected 0 to 100 decimal places.")
   return Number(decimal(value, digits))
 }
 

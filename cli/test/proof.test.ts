@@ -113,6 +113,19 @@ test("Proof maps asymmetric trim and bleed in all Canvas units without moving ar
   }
 })
 
+test("Proof marks stay in physical coordinates under an independent viewBox", (t) => {
+  const { run, write } = setup(t)
+  write(
+    "scaled.svgx",
+    '<SVG size={[100,60]} viewBox={[10,20,1000,600]}><Style rules={{rect:{strokeWidth:2},path:{dash:"solid"}}}/></SVG>',
+  )
+  const out = run("render", "scaled.svgx", "--proof")
+  assert.equal(out.status, 0, out.stderr)
+  const { svg, proof } = JSON.parse(out.stdout)
+  assert.match(svg, /transform="matrix\(10 0 0 10 10 20\)"/)
+  assert.deepEqual(apply(proof.localToMm, { x: 50, y: 60 }), { x: 4, y: 4 })
+})
+
 test("Separate Proof paper confines unmeasured ink to the original bleed at full scale", (t) => {
   const { run, write, read } = setup(t)
   write(
@@ -229,4 +242,16 @@ test("Known Proof conflicts identify the painted element and reserved region", (
   const result = run("render", "mark.svgx", "--proof")
   assert.equal(result.status, 2)
   assert.match(result.stderr, /#patch.*top left/)
+})
+
+test("Proof omits identity transform on pixel sheets and preserves root source metadata", (t) => {
+  const { write, run } = setup(t)
+  write(
+    "px.tsx",
+    'export default <SVG canvas={Canvas({ width: 300, height: 200, unit: "px" })}><circle cx={150} cy={100} r={1}/></SVG>;',
+  )
+  const result = run("render", "px.tsx", "--proof")
+  assert.equal(result.status, 0, result.stderr)
+  const svg = JSON.parse(result.stdout).svg as string
+  assert.doesNotMatch(svg, /matrix\(1 0 0 1 0 0\)/)
 })

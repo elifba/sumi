@@ -47,6 +47,10 @@ export class TransformList {
   readonly #text: string
   constructor(text: string) {
     this.#text = text
+    Object.freeze(this.Translate)
+    Object.freeze(this.Scale)
+    Object.freeze(this.Rotate)
+    Object.freeze(this.Align)
     Object.freeze(this)
   }
   toString(): string {

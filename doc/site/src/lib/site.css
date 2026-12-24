@@ -1,4 +1,4 @@
-@import "./landing.css";
+@import "@roktas/alef-ui/landing.css" layer(landing);
 
 @font-face {
   font-family: "EB Garamond";

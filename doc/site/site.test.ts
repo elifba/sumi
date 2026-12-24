@@ -3,7 +3,12 @@ import { execFileSync } from "node:child_process"
 import { globSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { after, before, test } from "node:test"
-import { chromium, type Browser, type Page } from "../../.local/var/js/node_modules/playwright/index.mjs"
+import { createRequire } from "node:module"
+import type { Browser, Page } from "playwright"
+
+const { chromium }: typeof import("playwright") = createRequire(import.meta.url)(
+  "../../.local/var/js/node_modules/playwright",
+)
 
 let browser: Browser
 before(async () => {
@@ -65,8 +70,8 @@ test("Agent documents publish the skill, guides and runnable example sources tog
     else assert.ok(full.includes("#" + source.split("\n")[0]), file)
   }
   for (const [, target] of full.matchAll(/\]\(https:\/\/sumi\.alef\.tr\/([^)]+)\)/g))
-    assert.ok(read(target).length, target)
-  const links = new Set([...index.matchAll(/\]\(https:\/\/sumi\.alef\.tr\/([^)]+)\)/g)].map((match) => match[1]))
+    assert.ok(read(target!).length, target)
+  const links = new Set([...index.matchAll(/\]\(https:\/\/sumi\.alef\.tr\/([^)]+)\)/g)].map((match) => match[1]!))
   for (const link of links) assert.ok(read(link).length, link)
   for (const file of globSync("*.svgx", { cwd: "doc/examples" })) {
     assert.ok(links.has("examples/" + file), file)
@@ -233,7 +238,8 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
     names,
     names.toSorted((a, b) => a.localeCompare(b, "en")),
   )
-  const letters = [...new Set(names.map((name) => name[0].toUpperCase()))]
+  assert(names.includes("param.enum") && names.includes("param.discrete"))
+  const letters = [...new Set(names.map((name) => name.charAt(0).toUpperCase()))]
   assert.deepEqual(await indexes.locator('[aria-current="location"]').allTextContents(), letters)
   assert.equal(await indexes.count(), letters.length)
   assert.deepEqual(await indexes.first().getByRole("link").allTextContents(), letters)
@@ -250,10 +256,11 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   const tile = page.getByRole("article", { name: "Tile.X" })
   const [line, icon] = await tile.locator("code, .icon").evaluateAll((items) =>
     items.map((item) => {
-      const box = item.getClientRects()[0]
+      const box = item.getBoundingClientRect()
       return box.y + box.height / 2
     }),
   )
+  assert(line !== undefined && icon !== undefined)
   assert(Math.abs(line - icon) < 2)
   const toggle = tile.getByRole("button", { name: "Dots example" })
   await toggle.click()
@@ -327,7 +334,10 @@ test("Run edited source in isolation and keep the last valid SVG on failure", as
   assert.equal(await download(page), expected)
   for (const code of [
     "<SVG",
+    `postMessage({light:'<svg xmlns="http://www.w3.org/2000/svg"><set attributeName="fill" to="red"/></svg>',dark:'<svg xmlns="http://www.w3.org/2000/svg"/>'})`,
     'postMessage({light:\'<svg xmlns="http://www.w3.org/2000/svg"/>\', dark:\'<svg xmlns="http://www.w3.org/2000/svg" onload="alert()"/>\'})',
+    `postMessage({light:'<svg xmlns="http://www.w3.org/2000/svg"><defs>${Array.from({ length: 20 }, (_, i) => `<g id="u${i}"><use href="#u${i + 1}"/><use href="#u${i + 1}"/></g>`).join("")}<g id="u20"><circle r="1"/></g></defs><use href="#u0"/></svg>',dark:'<svg xmlns="http://www.w3.org/2000/svg"/>'})`,
+    'postMessage({light:\'<svg xmlns="http://www.w3.org/2000/svg"><defs><g id="x"><use href="#y"/></g><g id="y"><use href="#x"/></g></defs><use href="#x"/></svg>\',dark:\'<svg xmlns="http://www.w3.org/2000/svg"/>\'})',
     "while (true) {}",
   ]) {
     await source.fill(code)
@@ -335,6 +345,12 @@ test("Run edited source in isolation and keep the last valid SVG on failure", as
     assert.match(await page.getByRole("alert").innerText(), /last valid/)
     assert.equal(await download(page), expected)
   }
+  await source.fill(
+    'postMessage({light:\'<!--note--><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="2"/></svg>\',dark:\'<!--note--><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="2"/></svg>\'})',
+  )
+  await run(page)
+  assert.deepEqual(await page.getByRole("alert").allTextContents(), [])
+  assert.match(await download(page), /^<!--note--><svg/)
   await page.getByRole("button", { name: "Reset" }).click()
   await run(page)
   assert.equal(await download(page), svg("dots"))
@@ -480,4 +496,10 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
   await page.close()
+})
+
+test("Doc resource links emit valid HTML download attributes", () => {
+  const html = read("docs/agents/index.html")
+  assert.doesNotMatch(html, /download="(?:true|false)"/)
+  assert.match(html, /href="\/skills\/sumi\.tar\.gz"\s+download=""/)
 })

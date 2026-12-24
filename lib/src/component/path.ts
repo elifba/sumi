@@ -3,6 +3,7 @@ import type { Props } from "../core/vocabulary.js"
 import { hatch, type Line, type Point, type Rect, type Region } from "../geometry/index.js"
 import { Path as GeometryPath } from "../geometry/path.js"
 
+export type Path = GeometryPath
 type PathAttrs = Omit<Props<"path">, "d">
 type PathProps = PathAttrs & { line: Line; lines?: never; d?: never }
 type Lines = Omit<PathAttrs, "id"> & { lines: readonly Line[]; line?: never; id?: never; d?: never }

@@ -1,15 +1,19 @@
 import { decodeVariant, type Provenance, type Variant } from "@roktas/sumi/matrix"
 import { realpathSync } from "node:fs"
-import { dirname, relative, resolve, sep } from "node:path"
+import { dirname, isAbsolute, relative, sep } from "node:path"
 import { Failure, detail } from "./error.js"
 import { source, type Sources } from "./loader/resolve.js"
 
+export function local(base: string, path: string): string {
+  const name = relative(base, path)
+  if (isAbsolute(name)) throw new Failure("output-error", "Use the same volume for the Drawing and its Variant.", 6)
+  return name.split(sep).join("/")
+}
+
 export function rebase(saved: Variant, output: string): Variant {
   try {
-    const path = resolve("matrix" in saved ? saved.matrix : saved.drawing)
-    const target = relative(realpathSync(dirname(output)), path)
-      .split(sep)
-      .join("/")
+    const path = realpathSync("matrix" in saved ? saved.matrix : saved.drawing)
+    const target = local(realpathSync(dirname(output)), path)
     const entry = "matrix" in saved ? { matrix: target } : { drawing: target }
     return decodeVariant({ ...saved, ...entry, provenance: { ...saved.provenance, ...entry } })
   } catch (error) {

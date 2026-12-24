@@ -28,6 +28,8 @@ export {
 export { preRender, type Occurrence, type PreRender } from "./normalize.js"
 export { exportSVG, renderSVG, type RenderedSVG } from "./format.js"
 export type { Extension, Dialect, RenderOptions } from "./extension.js"
-export { presentation, type DialectAttributes, type DialectElements } from "./vocabulary.js"
+export { presentation } from "./vocabulary.js"
+export interface DialectAttributes {}
+export interface DialectElements {}
 export { decimal } from "./number.js"
 export { Translate, Scale, Rotate, Flip, Skew, Align } from "./transform.js"

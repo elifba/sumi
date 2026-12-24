@@ -171,9 +171,9 @@ function args(tool: (typeof tools)[number], values: RecordValue): string[] {
         if (!object(value)) invalid()
         for (const [param, item] of Object.entries(value)) {
           if (!param || /[=\0]/.test(param) || item === null || (key === "style" && typeof item === "object")) invalid()
-          const text = typeof item === "string" ? item : JSON.stringify(item)
-          if (text.includes("\0")) invalid()
-          flags.push("--" + key + "=" + param + "=" + text)
+          const serialized = JSON.stringify(item)
+          if (serialized === undefined || serialized.includes("\\u0000")) invalid()
+          flags.push("--" + key + "=" + param + "=" + JSON.stringify(item))
         }
     }
   }
@@ -200,13 +200,35 @@ function args(tool: (typeof tools)[number], values: RecordValue): string[] {
 }
 
 // One process per call isolates the ESM graph and keeps document output off the RPC stream.
-async function execute(name: string, argv: string[]) {
-  const script = process.versions.bun ? [] : process.argv.slice(1, 2)
-  const child = spawn(process.execPath, [...script, name, ...argv], { stdio: ["ignore", "pipe", "inherit"] })
+async function execute(name: string, argv: string[], signal: AbortSignal) {
+  const script =
+    process.versions.bun && /(?:\/\$bunfs\/|\/~BUN\/)/i.test(import.meta.url) ? [] : process.argv.slice(1, 2)
+  const child = spawn(process.execPath, [...script, name, ...argv], {
+    stdio: ["ignore", "pipe", "inherit"],
+    env: { ...process.env, SUMI_MCP_CHILD: "1" },
+  })
   const done = once(child, "close")
   const chunks: Buffer[] = []
-  child.stdout.on("data", (chunk: Buffer) => chunks.push(chunk))
-  const [code] = await done
+  let bytes = 0
+  let force: ReturnType<typeof setTimeout> | undefined
+  function cancel() {
+    if (force) return
+    child.kill()
+    force = setTimeout(() => child.kill("SIGKILL"), 1000)
+  }
+  signal.addEventListener("abort", cancel, { once: true })
+  const timeout = setTimeout(cancel, 120_000)
+  child.stdout.on("data", (chunk: Buffer) => {
+    bytes += chunk.length
+    if (bytes > 256 * 1024 * 1024) cancel()
+    else chunks.push(chunk)
+  })
+  const [code] = await done.finally(() => {
+    signal.removeEventListener("abort", cancel)
+    clearTimeout(timeout)
+    clearTimeout(force)
+  })
+  if (code === null) throw new Error("CLI process stopped before a complete response.")
   const result: unknown = JSON.parse(Buffer.concat(chunks).toString())
   if (!object(result) || result.command !== name || result.exitCode !== code) throw new Error("Invalid CLI response.")
   return result
@@ -215,15 +237,7 @@ async function execute(name: string, argv: string[]) {
 function error(code: number, message: string) {
   return { error: { code, message } }
 }
-async function dispatch(method: string, params: unknown, version: string) {
-  if (method === "initialize") {
-    const requested = object(params) ? params.protocolVersion : undefined
-    const protocolVersion = requested === "2025-06-18" ? requested : "2025-11-25"
-    return { result: { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "sumi", version } } }
-  }
-  if (method === "ping") return { result: {} }
-  if (method === "tools/list") return { result: { tools } }
-  if (method !== "tools/call") return error(-32601, "Method not found.")
+async function call(params: unknown, signal: AbortSignal) {
   if (!object(params)) return error(-32602, "Expected tool parameters.")
   const tool = tools.find((t) => t.name === params.name)
   if (!tool) return error(-32602, "Unknown tool.")
@@ -231,7 +245,7 @@ async function dispatch(method: string, params: unknown, version: string) {
   try {
     const values = params.arguments ?? {}
     if (!object(values)) throw new Failure("invalid-flag", "Expected an argument object.")
-    data = await execute(tool.name, args(tool, values))
+    data = await execute(tool.name, args(tool, values), signal)
   } catch (e) {
     if (!(e instanceof Failure)) return error(-32603, detail(e))
     data = response(tool.name, {}, e)
@@ -243,7 +257,11 @@ async function dispatch(method: string, params: unknown, version: string) {
 
 export async function serve(version: string) {
   const lines = createInterface({ input: process.stdin, crlfDelay: Infinity })
+  const calls = new Map<unknown, AbortController>()
+  let pending = Promise.resolve()
+  let phase: "new" | "starting" | "ready" = "new"
   for await (const line of lines) {
+    if (!line.trim()) continue
     let frame: unknown
     try {
       frame = JSON.parse(line)
@@ -260,8 +278,50 @@ export async function serve(version: string) {
       console.log(JSON.stringify({ jsonrpc: "2.0", id: null, ...error(-32600, "Invalid request.") }))
       continue
     }
-    if (!("id" in frame)) continue
-    const result = await dispatch(frame.method, frame.params, version)
-    console.log(JSON.stringify({ jsonrpc: "2.0", id: frame.id, ...result }))
+    const { id, method, params } = frame
+    if (!("id" in frame)) {
+      if (method === "notifications/initialized" && phase === "starting") phase = "ready"
+      if (method === "notifications/cancelled" && object(params)) calls.get(params.requestId)?.abort()
+      continue
+    }
+    function reply(result: object) {
+      console.log(JSON.stringify({ jsonrpc: "2.0", id, ...result }))
+    }
+    if (method === "ping") reply({ result: {} })
+    else if (method === "initialize") {
+      if (
+        phase !== "new" ||
+        !object(params) ||
+        typeof params.protocolVersion !== "string" ||
+        !object(params.capabilities) ||
+        !object(params.clientInfo) ||
+        typeof params.clientInfo.name !== "string" ||
+        typeof params.clientInfo.version !== "string"
+      ) {
+        reply(error(-32602, "Invalid initialization."))
+        continue
+      }
+      const protocolVersion = params.protocolVersion === "2025-06-18" ? params.protocolVersion : "2025-11-25"
+      phase = "starting"
+      reply({ result: { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "sumi", version } } })
+    } else if (phase !== "ready") reply(error(-32600, "Initialize the session first."))
+    else if (method === "tools/list") reply({ result: { tools } })
+    else if (method !== "tools/call") reply(error(-32601, "Method not found."))
+    else if (calls.has(id)) reply(error(-32600, "Duplicate request ID."))
+    else {
+      // Read cancellation notifications while tool calls run in request order.
+      const controller = new AbortController()
+      calls.set(id, controller)
+      pending = pending.then(async () => {
+        const { signal } = controller
+        if (!signal.aborted) {
+          const result = await call(params, signal)
+          if (!signal.aborted) reply(result)
+        }
+        calls.delete(id)
+      })
+    }
   }
+  for (const controller of calls.values()) controller.abort()
+  await pending
 }

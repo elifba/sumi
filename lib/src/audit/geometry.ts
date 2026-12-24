@@ -1,4 +1,5 @@
 import { equal } from "../math/index.js"
+import { typography } from "../core/vocabulary.js"
 import type { SnapshotNode } from "../scene/schema.js"
 
 type Point = { x: number; y: number }
@@ -65,7 +66,7 @@ export function compare(a: SnapshotNode, b: SnapshotNode): Motion {
     const x = last.x - first.x,
       y = last.y - first.y
     motion.distance = Math.max(motion.distance, Math.hypot(x, y))
-    if (vector) motion.deformed ||= x !== 0 || y !== 0
+    if (vector) motion.deformed ||= !near(x, 0) || !near(y, 0)
     else shift(motion, x, y)
   }
   for (const [i, p] of a.pointsMm.entries()) {
@@ -96,8 +97,7 @@ export function compare(a: SnapshotNode, b: SnapshotNode): Motion {
       point(prev, next)
       point({ x: prev.x + prev.w, y: prev.y + prev.h }, { x: next.x + next.w, y: next.y + next.h })
     } else if (prev !== next) motion.topology = true
-    for (const key of ["font-family", "font-size", "font-weight", "letter-spacing", "text-anchor"])
-      if (a.style[key] !== b.style[key]) motion.topology = true
+    for (const key of typography) if (a.style[key] !== b.style[key]) motion.topology = true
   }
   if (a.strokeWidthLocked || b.strokeWidthLocked) {
     if (a.strokeWidthMm !== b.strokeWidthMm) {

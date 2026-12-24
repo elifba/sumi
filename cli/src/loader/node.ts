@@ -1,12 +1,23 @@
 import { createRequire, registerHooks } from "node:module"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { extname } from "node:path"
-import { transformSync } from "oxc-transform"
 import { prelude } from "@roktas/sumi"
-import { dependency, source, specifier, type Sources } from "./resolve.js"
+import { dependency, historical, source, specifier, type Sources } from "./resolve.js"
 
 const local = createRequire(import.meta.url)
 const inject = Object.fromEntries(prelude.map((name): [string, [string, string]] => [name, ["@roktas/sumi", name]]))
+
+function loadOptional<T>(name: string, purpose: string): T {
+  try {
+    return local(name) as T
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "MODULE_NOT_FOUND")
+      throw new Error(`Optional dependency '${name}' is required ${purpose}. Run npm run setup or install ${name}.`, {
+        cause: error,
+      })
+    throw error
+  }
+}
 
 export function register(entry?: string, files: Sources = new Map()) {
   const modules = new Set(entry ? [pathToFileURL(entry).href] : [])
@@ -17,12 +28,17 @@ export function register(entry?: string, files: Sources = new Map()) {
           return next(name, { ...context, parentURL: import.meta.url })
         const parent = fileURLToPath(context.parentURL)
         name = specifier(parent, name)
-        if (name.startsWith("./") || name.startsWith("../") || name.startsWith("/") || name.startsWith("file:")) {
-          const path = dependency(parent, fileURLToPath(new URL(name, context.parentURL)))
-          const url = pathToFileURL(path).href
-          modules.add(url)
-          return { url, shortCircuit: true }
+        let target: URL
+        if (/^(?:\.\.?\/|\/|file:)/i.test(name)) target = new URL(name, context.parentURL)
+        else {
+          const resolved = next(name, context)
+          if (!historical(parent) || !resolved.url.startsWith("file:")) return resolved
+          target = new URL(resolved.url)
         }
+        const path = dependency(parent, fileURLToPath(target))
+        const url = pathToFileURL(path).href
+        modules.add(url)
+        return { url, shortCircuit: true }
       }
       return next(name, context)
     },
@@ -39,7 +55,13 @@ export function register(entry?: string, files: Sources = new Map()) {
       if ([".js", ".mjs"].includes(ext)) return { source: code, format: "module", shortCircuit: true }
       if (ext === ".json") return { format: "json", source: code, shortCircuit: true }
       const implicit = ext === ".svgx" || !ext
-      const mapped = implicit ? (local("./script.js") as typeof import("./script.js")).project(code, true) : undefined
+      const mapped = implicit
+        ? loadOptional<typeof import("./script.js")>("./script.js", "to parse SVGX scripts").project(code, true)
+        : undefined
+      const { transformSync } = loadOptional<typeof import("oxc-transform")>(
+        "oxc-transform",
+        "to load .ts/.tsx/.svgx modules in Node",
+      )
       const result = transformSync(path, mapped?.text ?? code, {
         inject,
         lang: ext === ".ts" ? "ts" : "tsx",

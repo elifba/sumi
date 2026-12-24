@@ -15,6 +15,7 @@ import {
 } from "@roktas/sumi"
 import { evaluate } from "@roktas/sumi/derender"
 import { inkscape, rdf } from "@roktas/sumi/extension"
+import { exportProof } from "@roktas/sumi/export"
 
 const canvas = Canvas({ width: 10, height: 10 })
 const layer = Layer({
@@ -86,8 +87,18 @@ test("Successive transforms see resolved occurrences and preserve Repeat boundar
   const doc = SVG({ canvas, extensions: [pass, inkscape()] })
   const result = preRender(doc)
   assert.deepEqual(calls, ["repeat", "row-1_grid", "row-2_grid"])
-  assert.deepEqual(result.warnings, ["empty layer"])
+  assert.deepEqual(result.warnings, ["Empty Layer at #row-1_grid.", "Empty Layer at #row-2_grid.", "empty layer"])
   assert.equal(result.ids.get("row-2_grid")?.attrs["inkscape:groupmode"], "layer")
+})
+
+test("A Proof retains render-time Dialects and registers its custom Canvas", () => {
+  const root = SVG({ size: [100, 60], viewBox: [10, 20, 1000, 600], children: layer })
+  const review = preRender(root, { extensions: [inkscape()] })
+  const proof = exportProof(review, Scene(review).canvas, [], "M1 0123456789abcdef")
+  assert.ok(proof)
+  assert.match(proof.svg, /inkscape:groupmode="layer"/)
+  assert.equal(exportSVG(proof.document), proof.svg)
+  assert.deepEqual(Scene(proof.document).canvas.localToMm, proof.localToMm)
 })
 
 test("Transforms cannot introduce broken references or duplicate IDs", () => {

@@ -8,13 +8,14 @@ function invoke(document, action) {
   if (!cwd) throw new Error("Open the folder that contains the SVGX project.")
   const tools = [".local/var/js/node_modules/@roktas/sumi", "node_modules/@roktas/sumi", ".local/var/js/build"]
     .map((root) => join(cwd, root, "cli/tools.js"))
+    .concat(join(__dirname, "..", "tools.js"))
     .find((file) => existsSync(file))
   if (!tools) throw new Error("Build Sumi or install @roktas/sumi in this workspace.")
   return new Promise((resolve, reject) => {
     const child = execFile(
       "node",
       [tools, action, "--stdin", document.fileName],
-      { cwd, maxBuffer: 32 * 1024 * 1024 },
+      { cwd, timeout: 5000, maxBuffer: 32 * 1024 * 1024 },
       (error, stdout, stderr) => {
         if (error && !(action === "lint" && error.code === 1)) reject(new Error(stderr || error.message))
         else resolve(stdout)
@@ -35,7 +36,10 @@ exports.activate = function (context) {
       const output = await invoke(document, "lint")
       if (document.isClosed || version !== document.version) return
       const items = []
-      for (const match of output.matchAll(/^.*?:(\d+):(\d+): (.*) \[(\w+)\//gm)) {
+      for (const line of output.split("\n")) {
+        if (!line.startsWith(document.fileName + ":")) continue
+        const match = /^:(\d+):(\d+): (.*) \[(\w+)\//.exec(line.slice(document.fileName.length))
+        if (!match) continue
         const pos = new vscode.Position(Number(match[1]) - 1, Number(match[2]) - 1)
         const range = document.getWordRangeAtPosition(pos) ?? new vscode.Range(pos, pos)
         const severity = match[4] === "Error" ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning
@@ -45,6 +49,7 @@ exports.activate = function (context) {
       }
       diagnostics.set(document.uri, items)
     } catch (error) {
+      if (document.isClosed || version !== document.version) return
       diagnostics.delete(document.uri)
       console.error(error)
     }
@@ -53,9 +58,10 @@ exports.activate = function (context) {
     diagnostics,
     vscode.languages.registerDocumentFormattingEditProvider(selector, {
       async provideDocumentFormattingEdits(document) {
+        const version = document.version
         const input = document.getText()
         const output = await invoke(document, "format")
-        return output === input
+        return document.isClosed || version !== document.version || output === input
           ? []
           : [
               vscode.TextEdit.replace(

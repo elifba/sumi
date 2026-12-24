@@ -4,10 +4,17 @@
     "correctness": "error",
     "suspicious": "warn"
   },
-  "env": {
-    "browser": true
-  },
   "overrides": [
+    {
+      "files": [
+        "lib/src/dom/**/*.ts",
+        "lib/src/derender/browser.ts",
+        "lib/src/export/png/browser.ts",
+        "lib/test/browser/**/*.ts",
+        "doc/site/src/**/*.{ts,svelte}"
+      ],
+      "env": { "browser": true }
+    },
     {
       "files": ["**/*.svelte", "**/*.svelte.{js,ts}"],
       "env": {
@@ -15,7 +22,15 @@
       }
     },
     {
-      "files": ["lib/test/**/*.mjs", "doc/help/**/*.mjs", "web/vite.config.ts", "web/test/**/*.{js,ts}"],
+      "files": [
+        "cli/**/*.ts",
+        "cli/**/*.cjs",
+        "lib/src/export/png/node.ts",
+        "lib/test/*.ts",
+        "doc/site/*.ts",
+        "doc/site.ts",
+        "lib/prelude.ts"
+      ],
       "env": {
         "node": true
       }

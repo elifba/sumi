@@ -5,10 +5,10 @@ import type { Placement } from "./snapshot.js"
 
 type Options = { subpath?: number; space?: "local" | "mm" }
 
-export function paths(placements: readonly Placement[]) {
+export function paths(lookup: (key: string) => Placement | undefined) {
   const sources = new Map<object, object>()
   return (stableKey: string, { subpath, space = "mm" }: Options = {}): Path => {
-    const placement = placements.find((p) => p.record.stableKey === stableKey)
+    const placement = lookup(stableKey)
     const data = placement?.node.path
     if (!placement || !data) throw new RangeError("Select one path occurrence by stableKey.")
     if (space !== "mm" && space !== "local") throw new RangeError("Invalid path space.")

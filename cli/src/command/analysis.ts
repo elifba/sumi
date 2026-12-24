@@ -1,4 +1,4 @@
-import { isNumeric, Scene, parameters } from "@roktas/sumi"
+import { isNumeric, M, Scene, parameters } from "@roktas/sumi"
 import { verify } from "@roktas/sumi/audit"
 import { detail, Failure } from "../error.js"
 import { numeric } from "../parse.js"
@@ -16,6 +16,12 @@ function samples({ schema, selection }: Prepared, query: string): Sample[] {
       if (sensitivity[1] && sensitivity[1] !== param) continue
       const current = values[param]
       if (typeof current !== "number" || !isNumeric(field)) continue
+      if (field.choices) {
+        const sorted = field.choices.toSorted((a, b) => a - b)
+        const value = sorted.find((n) => n > current) ?? sorted.at(-2)
+        if (value !== undefined) trials.push({ param, value })
+        continue
+      }
       const step = field.step ?? (field.kind === "int" ? 1 : Math.max(1, Math.abs(current)) / 100)
       const [lo, hi] =
         field.range ??
@@ -39,18 +45,23 @@ function samples({ schema, selection }: Prepared, query: string): Sample[] {
   if (
     !param ||
     typeof values[param] !== "number" ||
+    range?.includes("...") ||
     parts.length !== 2 ||
     ![lo, hi, step].every(Number.isFinite) ||
     step <= 0 ||
     hi < lo
   )
     throw new TypeError("Use sweep(param, low..high, step) with a positive step.")
-  const span = (hi - lo) / step
-  const tolerance = 8 * Number.EPSILON * Math.max(1, span)
-  if (span + tolerance >= limit) throw new RangeError("A sweep accepts at most 1000 samples.")
-  for (let i = 0; i <= span + tolerance; i++) {
-    const value = i && Math.abs(i - span) <= tolerance ? hi : lo + i * step
-    if (i && value <= (trials.at(-1)?.value ?? lo)) throw new RangeError("Increase the sweep step.")
+  const field = schema[param]
+  const choices = isNumeric(field) ? field.choices : undefined
+  for (const sample of M.steps(lo, hi, step, { limit })) {
+    let value = sample
+    // Recover a declared decimal choice after rounding in an intermediate step, such as 0.1 + 2 * 0.1.
+    if (choices && sample !== lo && sample !== hi && !choices.includes(sample)) {
+      const error = Math.min(step / 4, 2 * Number.EPSILON * Math.max(Math.abs(lo), Math.abs(sample), sample - lo))
+      value = choices.find((n) => Math.abs(n - sample) <= error) ?? sample
+    }
+    if (value <= (trials.at(-1)?.value ?? -Infinity)) throw new RangeError("Increase the sweep step.")
     parameters(schema, { [param]: value })
     trials.push({ param, value })
   }

@@ -1,5 +1,5 @@
 import { auto, type Measure } from "./auto.js"
-import { grid, spacing, offset, validate, type Spacing, type GridSpacing } from "./spacing.js"
+import { grid, spacing, offset, validate, limit, maxCount, type Spacing, type GridSpacing } from "./spacing.js"
 import { element, iteration, type Child, type VNode } from "../core/vnode.js"
 
 type RepeatProps = {
@@ -11,7 +11,7 @@ type RepeatProps = {
 }
 
 function validCount(n: number) {
-  return Number.isInteger(n) && n >= 0 && n < 2 ** 32
+  return Number.isInteger(n) && n >= 0 && n <= maxCount
 }
 
 function repeat({ id, n, start = 0, keys, children }: RepeatProps): readonly VNode[] {
@@ -111,7 +111,8 @@ function expand(options: RepeatProps | GridRepeat): readonly VNode[] {
     dx,
     dy,
   } = options.d === undefined ? { cols: options.nx, rows: options.ny, dx: 0, dy: 0 } : grid(options)
-  if (!validCount(nx) || !validCount(ny) || !Number.isSafeInteger(nx * ny)) throw new RangeError("Invalid Repeat grid.")
+  if (!validCount(nx) || !validCount(ny)) throw new RangeError("Invalid Repeat grid.")
+  limit(nx * ny)
   const nodes: VNode[] = []
   if (ny === 0) return Object.freeze(nodes)
   for (let col = 0; col < nx; col++) {
@@ -131,7 +132,9 @@ function expand(options: RepeatProps | GridRepeat): readonly VNode[] {
   }
   return Object.freeze(nodes)
 }
-export const Repeat = Object.assign(expand, {
-  X: (options: AxisRepeat) => axis(options, true),
-  Y: (options: AxisRepeat) => axis(options, false),
-})
+export const Repeat = Object.freeze(
+  Object.assign(expand, {
+    X: (options: AxisRepeat) => axis(options, true),
+    Y: (options: AxisRepeat) => axis(options, false),
+  }),
+)

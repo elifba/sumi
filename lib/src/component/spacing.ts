@@ -21,14 +21,15 @@ function positive(value: number) {
   return Number.isFinite(value) && value > 0
 }
 
-function limit(n: number) {
-  if (n > 200000) throw new RangeError("SVG expansion limit exceeded.")
+export const maxCount = 200000
+export function limit(n: number) {
+  if (n > maxCount) throw new RangeError("SVG expansion limit exceeded.")
   return n
 }
 
 function count(n: number | undefined, span: number | undefined, d: number): number {
   if (!Number.isFinite(d)) throw new RangeError("Expected a finite step.")
-  if (span === undefined && n !== undefined) return n
+  if (span === undefined && n !== undefined) return limit(n)
   if (n !== undefined || span === undefined || !positive(span) || d <= 0)
     throw new RangeError("Supply a count or a positive span and step.")
   // Keep the exact quotient. Cropped patterns can start just inside the boundary.
@@ -39,7 +40,7 @@ export function grid({ nx, ny, width, height, d }: Inputs<GridSpacing> & { d: St
   const [dx, dy] = typeof d === "number" ? [d, d] : d
   const cols = count(nx, width, dx)
   const rows = count(ny, height, dy)
-  if (width !== undefined || height !== undefined) limit(cols * rows)
+  limit(cols * rows)
   return { cols, rows, dx, dy }
 }
 
@@ -59,7 +60,7 @@ export function spacing({ n, d, size, gap, span, align }: Inputs<Spacing>) {
       d = size + gap
     }
     if (d === undefined || !positive(d)) throw new RangeError("Expected a positive step.")
-    n = size > span ? 0 : 1 + intervals(span - size, d)
+    n = size > span + Number.EPSILON * span ? 0 : 1 + intervals(Math.max(0, span - size), d)
   }
   limit(n)
   const rest = Math.max(0, span - size - (n - 1) * d)

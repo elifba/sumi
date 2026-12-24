@@ -2,6 +2,17 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { Canvas, SVG, element, Scene } from "@roktas/sumi"
 
+test("A zero corner radius keeps the transformed rectangle measurable", () => {
+  const scene = Scene(
+    SVG({
+      size: 20,
+      children: element("rect", { id: "box", width: 5, height: 3, rx: 0, ry: 1, transform: "rotate(30)" }),
+    }),
+  )
+  assert.equal(scene.select("#box")[0]?.bboxKind.geometry, "analytic")
+  assert.equal(scene.snapshot().nodes[1]?.pointsMm.length, 4)
+})
+
 test("Alignment compares extreme centers inclusively and spacing sorts without changing document order", () => {
   const scene = Scene(
     SVG({
@@ -14,6 +25,8 @@ test("Alignment compares extreme centers inclusively and spacing sorts without c
     }),
   )
   assert.deepEqual(scene.spacing("#dot-*", "x"), [6, 20])
+  assert.equal(scene.select("#d**t-*1").length, 1)
+  assert.equal(scene.select("#dot-*t-1").length, 0)
   assert.equal(scene.aligned("#dot-*", "y"), true)
   assert.equal(scene.aligned("#dot-*", "y", 0.009), false)
   assert.deepEqual(

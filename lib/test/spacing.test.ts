@@ -26,6 +26,8 @@ test("Size reserves each slot and alignment distributes the remaining space", ()
   assert.deepEqual(Tile.Y({ ...led, span: 19, n: 3, size: 4 }), Tile.Y({ ...led, n: 3, d: 7.5 }))
   assert.deepEqual(Tile.Y({ ...led, span: 10, size: 4, d: 3 }), Tile.Y({ ...led, n: 3, d: 3 }))
   assert.deepEqual(Tile.X({ ...slots, span: 3 }), [])
+  assert.deepEqual(Tile.X({ ...led, n: 0, d: 1 }), [])
+  assert.deepEqual(Tile.X({ ...led, span: 0.3, size: 0.1 + 0.2, gap: 0 }), Tile.X({ ...led, n: 1, d: 0.1 + 0.2 }))
   assert.deepEqual(Tile.X({ ...slots, span: 0.3, size: 0.1, gap: 0 }), Tile.X({ ...led, n: 3, d: 0.1, x: 1 }))
 })
 
@@ -57,6 +59,24 @@ test("Automatic size aligns the leading geometry edge and ignores stroke and she
   const expected = Tile.X({ def: "dot", x: 3, n: 3, d: 6, children: shape })
   const sheet = { size: 200, unit: "px", viewBox: "0 0 20 20" } as const
   assert.equal(exportSVG(SVG({ ...sheet, children: slots })), exportSVG(SVG({ ...sheet, children: expected })))
+  const empty = Tile.X({ def: "dot", size: "auto", span: 2, gap: 1, children: shape })
+  assert.equal(exportSVG(SVG({ ...sheet, children: empty })), exportSVG(SVG(sheet)))
+})
+
+test("Automatic Tiles can refer to an inline definition before or after its placement", () => {
+  const slots = { span: 10, size: "auto", gap: 2 } as const
+  const inline = Tile.X({ ...slots, def: "dot", children: element("circle", { r: 2 }) })
+  const uses = Tile.Y({ ...slots, href: "#dot" })
+  for (const order of [
+    [uses, inline],
+    [inline, uses],
+  ]) {
+    const svg = exportSVG(SVG({ size: 30, children: order }))
+    assert.equal(svg.match(/href="#dot"/g)?.length, 4)
+    assert.equal(svg.match(/id="dot"/g)?.length, 1)
+  }
+  const empty = Tile.X({ ...slots, def: "dot", children: element("circle", { r: 6 }) })
+  assert.equal(exportSVG(SVG({ size: 30, children: [empty, inline] })), exportSVG(SVG({ size: 30, children: inline })))
 })
 
 test("Forward references resolve in each Drawing and preserve transformed geometry and placement classes", () => {
@@ -136,4 +156,26 @@ test("Measured motifs can reuse a named child inside the same definition", () =>
   const svg = exportSVG(SVG({ size: 30, children: [rows, element("defs", { children: shape })] }))
   assert.equal(svg.match(/href="#shape"/g)?.length, 2)
   assert.match(svg, /tile-col-last" x="14"/)
+})
+
+test("Empty automatic Tile does not shadow a live definition and probes preserve xlink", () => {
+  const doc = SVG({
+    size: 40,
+    "xmlns:xlink": "http://www.w3.org/1999/xlink",
+    children: [
+      Tile.X({ def: "box", size: "auto", span: 5, gap: 1, children: element("rect", { width: 9, height: 9 }) }),
+      element("defs", {
+        children: element("g", {
+          id: "box",
+          children: [
+            element("rect", { id: "inner", width: 4, height: 4 }),
+            element("use", { "xlink:href": "#inner", x: 6 }),
+          ],
+        }),
+      }),
+      Tile.X({ href: "#box", span: 24, gap: 2, size: "auto" }),
+    ],
+  })
+  const svg = exportSVG(doc)
+  assert.match(svg, /tile-col-last" x="12"/)
 })

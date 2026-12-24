@@ -7,7 +7,7 @@ import { createInterface } from "node:readline"
 import type { PathQuery } from "@roktas/sumi/scene"
 import { decodeAttention, decodeDiff, decodeOverlay } from "@roktas/sumi/wire"
 
-export async function session(binary: string, cwd: string) {
+export async function session(binary: string, cwd: string, packed = true) {
   const child = spawn(binary, ["mcp"], { cwd, stdio: ["pipe", "pipe", "ignore"] })
   const closed = once(child, "close")
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
@@ -38,6 +38,11 @@ export async function session(binary: string, cwd: string) {
     return data
   }
   try {
+    child.stdin.write("\n")
+    send("tools/list", {})
+    const early = await lines.next()
+    assert.ok(!early.done)
+    assert.equal(JSON.parse(early.value).error.code, -32600)
     const hello = await request("initialize", {
       protocolVersion: "2025-11-25",
       capabilities: {},
@@ -45,6 +50,8 @@ export async function session(binary: string, cwd: string) {
     })
     assert.equal(hello.serverInfo.name, "sumi")
     send("notifications/initialized", {}, false)
+    send("tools/call", { name: "render", arguments: { input: "missing.svgx" } })
+    send("notifications/cancelled", { requestId: id }, false)
     const { tools } = await request("tools/list")
     assert.deepEqual(
       tools.map((tool: { name: string }) => tool.name),
@@ -69,6 +76,21 @@ export async function session(binary: string, cwd: string) {
       assert.equal(failure.diagnostics[0].code, "invalid-flag")
     }
     assert.deepEqual(await request("ping"), {})
+    writeFileSync(
+      join(cwd, "title.svgx"),
+      'SVG({params:{title:text("Title")},style:{ink:color("red")},size:20},(p,s)=><text fill={s.ink}>{p.title}</text>)',
+    )
+    for (const edits of [{ set: { title: 42 } }, { set: { title: false } }, { style: { ink: true } }]) {
+      const bad = await call("render", { input: "title.svgx", ...edits })
+      assert.equal(bad.diagnostics[0].code, "invalid-input")
+    }
+    const empty = await call("render", { input: "title.svgx", set: { title: "" }, style: { ink: "blue" } }, [
+      "title.svgx",
+      "--set=title=",
+      "--style=ink=blue",
+    ])
+    assert.ok(empty.ok, JSON.stringify(empty))
+    if (!packed) return
     const iris = readFileSync(join(cwd, "references/iris.md"), "utf8")
     const [attention, at, move, proposal] = Array.from(iris.matchAll(/\x60{3}json\n([^\x60]+)\x60{3}/g), ([, body]) =>
       JSON.parse(body!),
@@ -235,6 +257,9 @@ export async function session(binary: string, cwd: string) {
     assert.notEqual(first.rendered.provenance.sourceSha256, last.rendered.provenance.sourceSha256)
     assert.equal(first.verified.exitCode, 0)
     assert.equal(last.verified.exitCode, 4)
+    const nul = await call("render", { input: sheet, set: { nested: { bad: "a\0b" } } })
+    assert.equal(nul.exitCode, 2)
+    assert.equal(nul.diagnostics[0].code, "invalid-flag")
   } finally {
     child.stdin.end()
     const [code] = await closed

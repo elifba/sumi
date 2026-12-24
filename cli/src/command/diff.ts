@@ -34,10 +34,14 @@ export async function baseline<T>(
   return read(path, files)
 }
 
+export function referenceOptions(options: Options, input: string): Options {
+  const { variantId: _id, style: _style, ...rest } = options
+  return { ...rest, input, profile: undefined, params: {}, output: undefined, precision: undefined }
+}
+
 export async function reference(options: Options, version: string, files: Sources, current: Current): Promise<Side> {
   return baseline(options, files, current.saved, async (input, sources, root) => {
-    const { variantId: _id, ...rest } = options
-    const base = { ...rest, input, profile: undefined, params: {}, output: undefined }
+    const base = referenceOptions(options, input)
     if (root && !current.provenance) return side(await (await import("./derender.js")).reopen(base))
     let saved = root ? current.saved : undefined
     if (/\.json$/i.test(input)) {

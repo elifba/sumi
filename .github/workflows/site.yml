@@ -1,6 +1,7 @@
 name: Site
 
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -11,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -18,10 +20,16 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
+      - run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
       - run: npm run setup
       - run: .local/var/js/node_modules/playwright/cli.js install --with-deps chromium --only-shell
+      - run: npm test
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm exec --yes --package=bun@1.4.5 -- npm run benchmark
       - run: npm run site:test
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: github.event_name != 'pull_request'
         with:
           path: .local/var/js/site/build
 
@@ -29,6 +37,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pages: write

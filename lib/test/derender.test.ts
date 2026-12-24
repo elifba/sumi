@@ -1,6 +1,17 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { renderSVG, withStyles, canvasOf, exportSVG, preRender, element, SVG, Canvas, Scene } from "@roktas/sumi"
+import {
+  renderSVG,
+  withStyles,
+  canvasOf,
+  exportSVG,
+  preRender,
+  element,
+  SVG,
+  Canvas,
+  Scene,
+  hashes,
+} from "@roktas/sumi"
 import {
   Derender,
   SVG as Markup,
@@ -15,12 +26,56 @@ import {
 import { sample, unsafe, roundtrip } from "./consumer/imports.ts"
 
 test("The static SVG filter checks markup, expanded references and styles before output", () => {
+  for (const body of [
+    '<linearGradient x1="bogus"/>',
+    '<radialGradient gradientUnits="bogus"/>',
+    "<linearGradient><rect/></linearGradient>",
+    "<style>rect { fill:<!-- split -->red }</style>",
+    '<rect id="a"/><circle style="fill:url(#a)"/>',
+    '<svg preserveAspectRatio="bogus"/>',
+  ])
+    assert.throws(() => evaluate("<svg>" + body + "</svg>"), body)
   for (const input of unsafe) assert.throws(() => evaluate(input), input)
   assert.throws(() => sanitize(element("svg", { children: element("script", {}) })))
   assert.throws(
     () => exportSVG(SVG({ canvas: Canvas({ width: 1, height: 1 }), children: element("g", { id: "a.b" }) })),
     /Invalid ID/,
   )
+})
+
+function gradientHashes(fill: string) {
+  const tree = preRender(
+    evaluate(
+      '<svg width="20" height="20"><defs><linearGradient id="ink"><stop offset="0" stop-color="' +
+        fill +
+        '"/></linearGradient></defs><rect width="10" height="10" style="fill:url(#ink)"/></svg>',
+    ),
+  )
+  return hashes(tree, canvasOf(tree.original))
+}
+
+test("A gradient selected through CSS changes only the Style digest", async () => {
+  const red = await gradientHashes("red")
+  const blue = await gradientHashes("blue")
+  assert.equal(red.geometryHash, blue.geometryHash)
+  assert.notEqual(red.styleHash, blue.styleHash)
+})
+
+test("A document can mention a doctype inside a comment", () => {
+  assert.match(exportSVG(evaluate("<svg><!-- <!DOCTYPE svg> --></svg>")), /<!DOCTYPE svg>/)
+  assert.match(exportSVG(evaluate("<svg><text><![CDATA[<!DOCTYPE svg>]]></text></svg>")), /<!DOCTYPE svg>/)
+  assert.throws(() => evaluate('<?xml version="1.0"?>\n<!--first-->\n<!--second--> <!DOCTYPE svg><svg/>'), /DTD/)
+  assert.throws(() => evaluate("<!-- DTD --><!DOCTYPE svg><svg/>"), /DTD/)
+})
+
+test("Scene snapshots retain imported CSS and empty path evidence", () => {
+  const xml = '<svg width="100" height="100"><path id="empty" style="stroke-miterlimit:4;font-style:italic"/></svg>'
+  const path = Scene(evaluate(xml))
+    .snapshot()
+    .nodes.find((node) => node.id === "empty")
+  assert.deepEqual(path?.segments, [])
+  assert.equal(path?.style["stroke-miterlimit"], "4")
+  assert.equal(path?.style["font-style"], "italic")
 })
 
 test("Imported SVG preserves private strings, mixed text, declarations and the external cascade", () => {
@@ -254,6 +309,16 @@ test("Derender keeps documentation inert, including the detached ancestors of de
   assert.equal(Scene(nested).doc("#new-copy").at(-1)?.origin, "derendered")
 })
 
+test("Accessible names can refer to the sheet or a containing group without duplicating the target", () => {
+  const xml = `<svg id="sheet" aria-label="Page">
+    <g id="chart"><title>Chart</title><path id="bar" aria-labelledby="sheet chart"/><path id="other"/></g>
+  </svg>`
+  const part = extract(evaluate(xml), "#bar")
+  assert.deepEqual([...preRender(part).ids.keys()].toSorted(), ["bar", "chart", "sheet"])
+  assert.match(exportSVG(part), /<title>Chart<\/title>/)
+  assert.match(exportSVG(part), /aria-labelledby="sheet chart"/)
+})
+
 test("Extract bounds the size of inherited documentation across dependencies", () => {
   const ids = Array.from({ length: 65 }, (_, i) => "d" + i)
   const shapes = ids.map((id) => `<g id="${id}"/>`).join("")
@@ -320,4 +385,32 @@ test("Selected motifs retain ancestors, shared dependencies and source evidence"
     exportSVG(insert(host, "#slot", include('<svg width="4" height="4"><circle r="4"/></svg>').children)),
     /<circle/,
   )
+})
+
+test("Sanitize enforces stylesheet target types, namespace prefixes, and comment/style size limits", () => {
+  assert.throws(
+    () =>
+      include(
+        '<svg xmlns="http://www.w3.org/2000/svg"><style>.unused { mask: url(#r); }</style><rect id="r" width="2" height="2"/></svg>',
+      ),
+    /mask/,
+  )
+  assert.throws(() => include('<svg xmlns="http://www.w3.org/2000/svg" xmlns:a.b="urn:test"/>'), /namespace/)
+  assert.throws(() => include(`<!--${"x".repeat(4_194_305)}--><svg xmlns="http://www.w3.org/2000/svg"/>`), /limit/)
+  assert.throws(
+    () => include(`<svg xmlns="http://www.w3.org/2000/svg"><style>${"a{}".repeat(1_500_000)}</style></svg>`),
+    /limit/,
+  )
+  const doc = include(
+    '<svg xmlns="http://www.w3.org/2000/svg" id="root" clip-path="url(#c)" aria-labelledby="t"><title id="t">Root</title><defs><clipPath id="c"><rect width="1" height="1"/></clipPath></defs><g id="pick" aria-labelledby="root"><rect width="2" height="2"/></g></svg>',
+  )
+  const out = exportSVG(extract(doc, "#pick"))
+  assert.match(out, /<title id="t">Root<\/title>/)
+  assert.doesNotMatch(out, /clip-path=/)
+  const unref = include(
+    '<svg xmlns="http://www.w3.org/2000/svg" id="root" clip-path="url(#c)" aria-labelledby="unused"><title id="unused">Unused</title><defs><clipPath id="c"><rect width="1" height="1"/></clipPath></defs><g id="plain"><rect width="2" height="2"/></g></svg>',
+  )
+  const plainOut = exportSVG(extract(unref, "#plain"))
+  assert.doesNotMatch(plainOut, /clip-path=/)
+  assert.doesNotMatch(plainOut, /aria-labelledby=/)
 })

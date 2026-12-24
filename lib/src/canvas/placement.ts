@@ -2,6 +2,9 @@ import { inverse, type Affine } from "../geometry/index.js"
 import type { Canvas } from "./index.js"
 import { convertUnit } from "./paper.js"
 
+// Keep the sheet identity when a component or exporter creates a new document root.
+export const sheets = new WeakMap<object, Canvas>()
+
 export type SceneCanvas = Canvas &
   Readonly<{
     localToMm: Affine

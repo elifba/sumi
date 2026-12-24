@@ -72,6 +72,7 @@ function describe({ point: pointMm, edge, t, tangent, normal }: PathLocation): L
 
 export function inspectPath(
   placements: readonly Placement[],
+  lookup: (key: string) => Placement | undefined,
   read: ReturnType<typeof paths>,
   value: unknown,
 ): PathResult {
@@ -109,7 +110,7 @@ export function inspectPath(
     }
   }
 
-  const placement = placements.find((p) => p.record.stableKey === stableKey)
+  const placement = lookup(stableKey)
   if (!placement) throw new RangeError("Missing occurrence.")
   const { map } = placement.view,
     back = inverse(map)

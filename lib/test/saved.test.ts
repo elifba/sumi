@@ -101,7 +101,26 @@ test("Pitch measures successive ink gaps and clearance keeps its sign", () => {
   assert.equal(edge?.status, "fail")
   assert.deepEqual(edge?.measured, { value: -0.5, unit: "mm" })
   assert.equal(run([row(2), element("line", { class: "row", x1: 0, y1: 0, x2: 5, y2: 0 })], pitch)[0]?.status, "fail")
+  const diagonal = element("line", {
+    class: "row",
+    x2: 4,
+    y2: 3,
+    stroke: "black",
+    "stroke-dasharray": [1, 2],
+    transform: "scale(1 2)",
+  })
+  assert.equal(run([row(2), diagonal], pitch)[0]?.status, "fail")
   assert.equal(run(element("text", { class: "row", children: "A" }), clearance)[0]?.status, "needs-dom")
+})
+
+test("Hidden strokes keep their centerlines but cannot satisfy an ink pitch Check", () => {
+  const hidden = element("g", { display: "none", children: row(12) })
+  const children = [row(2), hidden]
+  const [ink, centerline] = run(children, pitch, { ...pitch, id: "center", basis: "centerline", nominalMm: 10 })
+  assert.equal(ink?.status, "fail")
+  assert.equal(centerline?.status, "pass")
+  const group = Scene(SVG({ size: 50, children: element("g", { id: "group", children: [...children, row(22)] }) }))
+  assert.deepEqual(group.pitch("#group", "ink"), [19])
 })
 
 test("Saved membership compares each run with the approved keys and measures new group members", () => {

@@ -19,7 +19,9 @@ function offset(origin: Point, dx: number, dy: number): OffsetPoint {
   return Object.freeze(point) as OffsetPoint
 }
 
-export const place = Object.assign(offset, {
-  X: (p: Point, dx: number) => offset(p, dx, 0),
-  Y: (p: Point, dy: number) => offset(p, 0, dy),
-})
+export const place = Object.freeze(
+  Object.assign(offset, {
+    X: (p: Point, dx: number) => offset(p, dx, 0),
+    Y: (p: Point, dy: number) => offset(p, 0, dy),
+  }),
+)

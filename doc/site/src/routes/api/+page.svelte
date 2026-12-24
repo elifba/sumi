@@ -21,7 +21,9 @@
   })
 </script>
 
-<svelte:head><title>API Reference · Sumi</title></svelte:head>
+<svelte:head>
+  <title>API Reference · Sumi</title>
+</svelte:head>
 <h1>API Reference</h1>
 <p>
   Try <a href="/docs/math/">Math</a> for angles and steps or <a href="/geometry/">Geometry</a> for curves and nodes. See
@@ -56,38 +58,43 @@
     {#each letters as [target] (target)}
       {@const href = "#letter-" + target.toLowerCase()}
       {#if target === letter}
-        <h2><a {href} aria-current="location"><span>{target}</span></a></h2>
+        <h2>
+          <a {href} aria-current="location"><span>{target}</span></a>
+        </h2>
       {:else}
         <a {href}><span>{target}</span></a>
       {/if}
     {/each}
   </div>
   {#each entries as item (item.name)}
-    {@const label = title(item.example) + " example"}
+    {@const drawing = examples.find((entry) => entry.name === item.example)}
     <article id={item.name} aria-label={item.name}>
       <h3><a href={"#" + item.name}>{item.name}</a></h3>
       <pre><Code tokens={highlight(item.usage)} /></pre>
       <p>{item.description}</p>
-      {#if interactive}
-        <button
-          class="icon"
-          aria-label={label}
-          title={(expanded[item.name] ? "Hide " : "Show ") + label}
-          aria-expanded={!!expanded[item.name]}
-          aria-controls={"example-" + item.name}
-          onclick={() => (expanded[item.name] = !expanded[item.name])}
-        >
-          <Icon name="expand" />
-        </button>
-        <div class="example" id={"example-" + item.name} hidden={!expanded[item.name]}>
-          {#if item.name in expanded}
-            <Editor compact example={examples.find((entry) => entry.name === item.example)!} />
-          {/if}
-        </div>
-      {:else}
-        <a class="icon" href={"/examples/" + item.example + "/"} aria-label={label} title={label}>
-          <Icon name="open" />
-        </a>
+      {#if drawing}
+        {@const label = title(drawing.name) + " example"}
+        {#if interactive}
+          <button
+            class="icon"
+            aria-label={label}
+            title={(expanded[item.name] ? "Hide " : "Show ") + label}
+            aria-expanded={!!expanded[item.name]}
+            aria-controls={"example-" + item.name}
+            onclick={() => (expanded[item.name] = !expanded[item.name])}
+          >
+            <Icon name="expand" />
+          </button>
+          <div class="example" id={"example-" + item.name} hidden={!expanded[item.name]}>
+            {#if item.name in expanded}
+              <Editor compact example={drawing} />
+            {/if}
+          </div>
+        {:else}
+          <a class="icon" href={"/examples/" + item.example + "/"} aria-label={label} title={label}>
+            <Icon name="open" />
+          </a>
+        {/if}
       {/if}
     </article>
   {/each}
@@ -109,12 +116,7 @@
     place-items: center;
     min-inline-size: clamp(2rem, 5.8cqi, 2.75rem);
     min-block-size: 44px;
-    color: color-mix(in oklch, var(--muted) 10%, var(--paper));
-  }
-  @media (prefers-contrast: more) {
-    .letters a {
-      color: var(--muted);
-    }
+    color: var(--muted);
   }
   .letters a[aria-current] {
     color: var(--accent);

@@ -502,7 +502,7 @@ scaled Euclidean norm for distances, segment lengths and curve measurements acro
 
 `G.project(line, p)` gives the projection parameter on the infinite carrier. Zero denotes the start of the line and one
 denotes its end. `G.closest(line, p)` returns the closest point on the finite line. Both operations require distinct
-endpoints. `G.arc(from, to, spec, map?)` returns the ellipse frame with `start` and signed `span` in degrees. The
+endpoints. `G.arc(from, to, parameters, map?)` returns the ellipse frame with `start` and signed `span` in degrees. The
 `G.Arc` input describes the radii, axis rotation and SVG flags. The result gives the center, axis vectors `u` and `v`,
 and endpoints `p` and `q` after the optional transform. The curve algorithms use radians internally. For short sweeps,
 measure displacements from the first endpoint. Preserve the height of a nearly straight arc in its bounds, projections
@@ -568,9 +568,10 @@ Phase 2 until a concrete consumer case needs them.
 
 ### Editable paths
 
-`G.path(start)` creates a `G.Path` in drawing coordinates. A path is one continuous subpath. Build, measure and edit the
-same immutable value. An edit returns a new path when the geometry changes. The original remains usable, including after
-a failed edit. Keep the path independent of SVG syntax, selection, history and the DOM. See the
+`G.path(start)` creates a `G.Path` in drawing coordinates. The Prelude and `@roktas/sumi` also expose this type as
+`Path`. Use `<Path d={path} />` to draw it. A path is one continuous subpath. Build, measure and edit the same immutable
+value. An edit returns a new path when the geometry changes. The original remains usable, including after a failed edit.
+Keep the path independent of SVG syntax, selection, history and the DOM. See the
 [authoring example](authoring.md#edit-a-path) and [placed paths](protocol.md#placed-paths).
 
 | Call                          | Effect                                                                          |
@@ -913,10 +914,10 @@ Compute SHA-256 over the tuple `[source, sumiVersion, geometryHash, styleHash, p
 Return the clean Provenance, review Profile, full printed Style digest, tag text, marker centers, and placement
 transforms in the render record for each sheet. Measure the actual glyphs before accepting a placement. Require the full
 ink box to fit the strip. The sheet must be at least 12 mm wider than the tag and more than 12 mm high. Use `<key>` only
-to find candidates, preserving [Iris registration rules](../../../iris/doc/spec/devices.md) for full identity checks,
-explicit selection on ambiguous, missing, unreadable, or stale matches, and calibration on failed registration. For
-imposition, return each logical sheet's placement transform, preserve physical scale, map each sheet through its own
-recorded placement exactly once, and reject a layout that cannot fit at that scale.
+to find candidates, preserving Iris registration rules for full identity checks, explicit selection on ambiguous,
+missing, unreadable, or stale matches, and calibration on failed registration. For imposition, return each logical
+sheet's placement transform, preserve physical scale, map each sheet through its own recorded placement exactly once,
+and reject a layout that cannot fit at that scale.
 
 **Deferred PDF container option.** Optional repeatable `--embed variant` (Variant JSON plus `Provenance`) and
 `--embed source` (`.tsx` or `.svg` via PDF `/EmbeddedFile` with `/FlateDecode`) stay deferred and off by default for

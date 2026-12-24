@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import type { Token } from "./site/src/lib/highlight.ts"
+import { gallery } from "./site/src/lib/gallery.ts"
 import { publish } from "./site/agents.ts"
 import { context, reference } from "./site/src/lib/reference.ts"
 import { cwd, run } from "./site/setup.ts"
@@ -21,10 +22,16 @@ cpSync(resolve(engine, "skills/sumi"), resolve(cwd, "static/skills/sumi"), { rec
 // Use ustar to keep macOS resource forks out of the download.
 run("tar", "--format=ustar", "-czf", "static/skills/sumi.tar.gz", "-C", "static/skills", "sumi")
 cpSync(resolve(engine, "cli/loader/script.js"), resolve(cwd, "src/lib/script.js"))
-const { imports, separate } = await import(resolve(engine, "cli/loader/script.js"))
+const { script } = await import(resolve(engine, "cli/loader/script.js"))
 const { specifier } = await import(resolve(engine, "cli/loader/resolve.js"))
 
 const files = globSync("*.svgx", { cwd: "doc/examples" }).toSorted()
+assert.deepEqual(
+  files,
+  Object.keys(gallery)
+    .map((name) => name + ".svgx")
+    .toSorted(),
+)
 const entries = []
 const { highlight, xml }: typeof import("./site/src/lib/highlight.ts") = await import(
   resolve(cwd, "src/lib/highlight.ts")
@@ -38,7 +45,7 @@ function encode(source: string, parser?: typeof xml): number[] {
   const ids = highlight(source, parser).map((token) =>
     indices.getOrInsertComputed(JSON.stringify(token), () => tokens.push(token) - 1),
   )
-  assert.equal(ids.map((id) => tokens[id].text).join(""), source)
+  assert.equal(ids.map((id) => tokens[id]!.text).join(""), source)
   return ids
 }
 
@@ -50,6 +57,7 @@ for (const file of files) {
   assert.doesNotMatch(source, /\S\n(?:<SVG\b|SVG\()/, file + " needs a blank line before the Drawing.")
   const { default: example } = await import("./examples/" + file)
   assert(isParametric(example) && example.profiles.dark, file + " needs a dark Profile.")
+  const profile = example.profiles.dark
   const light = renderSVG(example())
   const dark = renderSVG(example({}, { profile: "dark" }))
   const a = await hashes(light, canvasOf(light.original))
@@ -67,17 +75,12 @@ for (const file of files) {
     source,
     params: Object.entries(example.params).map(([key, field]) => ({ name: key, ...field })),
     style: Object.entries(example.style).map(([key, field]) => {
-      assert.equal(field.kind, "color")
-      return { name: key, light: field.default, dark: example.profiles.dark[key] ?? field.default }
+      return { name: key, kind: field.kind, light: field.default, dark: profile[key] ?? field.default }
     }),
   })
 }
 const save = (name: string, data: unknown) =>
   writeFileSync(resolve(cwd, "src/lib/" + name + ".json"), JSON.stringify(data))
-save(
-  "names",
-  entries.map(({ name }) => name),
-)
 save("listings", { listings, tokens })
 save("topics", publish(resolve(cwd, "static"), entries))
 const siblings = new Map(entries.map(({ name, source }) => ["./" + name + ".svgx", source]))
@@ -85,10 +88,16 @@ save(
   "examples",
   entries.map((entry) => {
     const modules: Record<string, string> = {}
-    for (const { value } of imports(separate(entry.source).program.body)) {
-      const path = specifier("doc/examples/" + entry.name + ".svgx", value)
-      const source = siblings.get(path)
-      if (source !== undefined) modules[path] = source
+    const pending = new Set(["./" + entry.name + ".svgx"])
+    for (const file of pending) {
+      const source = siblings.get(file)
+      if (source === undefined) continue
+      if (file !== "./" + entry.name + ".svgx") modules[file] = source
+      script(source, (value: string) => {
+        const path = specifier("doc/examples/" + file, value)
+        if (siblings.has(path)) pending.add(path)
+        return path
+      })
     }
     return { ...entry, modules }
   }),
@@ -98,7 +107,11 @@ assert.deepEqual(
   new Set(reference.filter((item) => item.task !== "Paths").map((item) => item.name.split(".")[0])),
   new Set(prelude),
 )
-for (const { example } of reference) assert(files.includes(example + ".svgx"), example)
+for (const { name, example } of reference) {
+  if (!example) continue
+  const source = siblings.get("./" + example + ".svgx")
+  assert(source?.includes(name.replace(/^path\./, ".")), example + " must use " + name)
+}
 const checks = [
   'import type {} from "@roktas/sumi/prelude"',
   context,

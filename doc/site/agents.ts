@@ -47,7 +47,9 @@ export function publish(root: string, examples: { name: string; source: string }
       .replace(/^---\n[\s\S]*?\n---\n+/, "")
       .replace(/^# Sumi$/m, "# Sumi skill")
       .replace(/^#+ /gm, (heading) => "#" + heading)
-      .replace(/\]\(([^)]+)\)/g, (_, href) => "](" + new URL(href, site + skillPath + file).href + ")")
+      .replace(/```[\s\S]*?```|`[^`\n]*`|\]\(([^)]+)\)/g, (match, href) =>
+        href ? "](" + new URL(href, site + skillPath + file).href + ")" : match,
+      )
     full.push(body)
   }
   for (const file of globSync("examples/*.svgx", { cwd: skill }).toSorted()) {
@@ -56,7 +58,14 @@ export function publish(root: string, examples: { name: string; source: string }
   const topics = guides.map((guide) => {
     const href = guidePath(guide.name)
     const page = [guide.title, guide.summary]
-    if (guide.name === "agents") page.push(list(resources))
+    if (guide.resources)
+      page.push(
+        list(
+          guide.resources.map(
+            ({ name, href: url, text }) => "[" + name + "](" + new URL(url, site).href + ") — " + text,
+          ),
+        ),
+      )
     const sections = guide.sections.map((part) => {
       page.push("## " + part.title, part.text)
       if (part.code) page.push(code(part.language ?? "tsx", part.code))
@@ -74,7 +83,8 @@ export function publish(root: string, examples: { name: string; source: string }
     code("tsx", context),
   ]
   for (const { name, description, usage, example } of reference) {
-    api.push("## " + name, description, code("tsx", usage), link(title(example), "/examples/" + example + ".svgx"))
+    api.push("## " + name, description, code("tsx", usage))
+    if (example) api.push(link(title(example), "/examples/" + example + ".svgx"))
   }
   const text = api.join("\n\n")
   save("/api/index.md", "# " + text)

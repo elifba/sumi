@@ -340,6 +340,8 @@ test("Repeat applies key scopes without wrappers or changes to the shared child"
   assert.throws(() => Repeat({ nx: -1, ny: 2, children: () => child }), RangeError)
   assert.deepEqual(Repeat({ nx: 3, ny: 0, children: unexpected }), [])
   assert.throws(() => Repeat({ n: 2 ** 32, children: unexpected }), RangeError)
+  assert.throws(() => Repeat({ nx: 500, ny: 500, children: unexpected }), /expansion limit/)
+  assert.throws(() => Tile.X({ href: "#unit", n: 200001, d: 1 }), /expansion limit/)
   assert.throws(() => Repeat({ nx: 1, ny: 2 ** 32, children: unexpected }), RangeError)
 })
 

@@ -1,6 +1,6 @@
 import { element, type Dialect } from "../core/index.js"
 
-declare module "../core/vocabulary.js" {
+declare module "../core/index.js" {
   interface DialectAttributes {
     "inkscape:groupmode"?: "layer" | "group"
     "inkscape:label"?: string

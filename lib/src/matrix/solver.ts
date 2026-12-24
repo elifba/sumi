@@ -1,12 +1,12 @@
-import { sheets } from "../scene/sheet.js"
+import { sheets } from "../canvas/placement.js"
 import { decode, dictionary, name } from "../core/codec.js"
 import { preRender, type Document } from "../core/index.js"
-import { authoredRoot } from "../core/style.js"
+import { authoredRoot } from "../core/vnode.js"
 import { apply, inverse, type Point } from "../geometry/index.js"
 import { locate } from "../scene/handle.js"
 import { viewport } from "../scene/transform.js"
 import { isParametric, type Drawing } from "./drawing.js"
-import type { Matrix } from "./expand.js"
+import type { Cell, Matrix } from "./expand.js"
 import { bindings, point } from "./handle.js"
 import { isNumeric, parameters, snap, type Schema, type Values } from "./param.js"
 import { parameter } from "./schema.js"
@@ -48,6 +48,17 @@ function complete(schema: Schema, values: Params): Params {
   return decoded
 }
 
+// A drag keeps its revision and original cell. Resolve edits and exclusions again for each preview.
+const selections = new WeakMap<Matrix, { revision: string; cell: Cell }>()
+function selectedCell(matrix: Matrix, variantId: string, revision: string) {
+  const previous = selections.get(matrix)
+  if (previous?.revision === revision && previous.cell.variantId === variantId) return previous.cell
+  const cell = matrix.expand().cells.find((entry) => entry.variantId === variantId)
+  if (cell) selections.set(matrix, { revision, cell })
+  else selections.delete(matrix)
+  return cell
+}
+
 export function solveHandle<S extends Schema = Schema>(
   target: Target<S>,
   id: string,
@@ -57,7 +68,7 @@ export function solveHandle<S extends Schema = Schema>(
 export function solveHandle(target: Target<Schema>, id: string, pointMm: Point, start: Start<Schema>): Preview<Schema> {
   const { revision } = target
   if (!name(revision, "revision")) throw new TypeError("Expected a revision.")
-  const cell = target.matrix?.expand().cells.find((entry) => entry.variantId === target.variantId)
+  const cell = target.matrix && selectedCell(target.matrix, target.variantId, revision)
   const schema = target.drawing?.params ?? cell?.schema
   if (!schema) return { revision, status: "cancelled", params: target.params ?? start.params }
   const initial = complete(schema, start.params)

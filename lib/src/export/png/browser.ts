@@ -1,6 +1,6 @@
 import { BackendUnavailable, encoder } from "./index.js"
 
-export { exportProof } from "../proof.js"
+export { exportProof, type Proof } from "../proof.js"
 export { BackendUnavailable }
 
 export const exportPNG: ReturnType<typeof encoder> = encoder(async (svg, width, height) => {
@@ -11,7 +11,11 @@ export const exportPNG: ReturnType<typeof encoder> = encoder(async (svg, width, 
   canvas.height = height
   const context = canvas.getContext("2d")
   if (!context) throw new BackendUnavailable("Cannot create a 2D context.")
-  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }))
+  // A standalone image needs an explicit namespace, even for an imported fragment.
+  const source = svg
+    .replace(/^(?:(?:<\?xml .*?\?>|<!--[\s\S]*?-->)\n)*/, "")
+    .replace(/^<svg(?!\s+xmlns=)/, '<svg xmlns="http://www.w3.org/2000/svg"')
+  const url = URL.createObjectURL(new Blob([source], { type: "image/svg+xml" }))
   try {
     const image = new Image()
     image.src = url

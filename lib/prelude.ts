@@ -7,7 +7,7 @@ const declarations = [
   "declare global {",
   "  export import G = Sumi.G",
   ...prelude.filter((name) => name !== "G").map((name) => `  const ${name}: typeof Sumi.${name}`),
-  ...["Canvas", "Grid", "Margin", "Paper", "Scene"].map((name) => `  type ${name} = Sumi.${name}`),
+  ...["Canvas", "Grid", "Margin", "Paper", "Path", "Scene"].map((name) => `  type ${name} = Sumi.${name}`),
   "}",
   "",
 ]

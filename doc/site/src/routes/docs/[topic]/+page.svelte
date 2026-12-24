@@ -2,7 +2,7 @@
   import Code from "#lib/code.svelte"
   import Editor from "#lib/editor.svelte"
   import Topics from "#lib/topics.svelte"
-  import { highlight } from "#lib/highlight.ts"
+  import { highlight, json } from "#lib/highlight.ts"
   import { title } from "#lib/title.ts"
   import type { PageProps } from "./$types"
 
@@ -16,34 +16,24 @@
 <Topics />
 <h1>{data.title}</h1>
 <p>{data.summary}</p>
-{#if data.name === "agents"}
+{#if data.resources}
   <ul>
-    <li>
-      <a href="/skills/sumi.tar.gz" download>Download the Sumi skill</a>. Extract the complete <code>sumi/</code>
-      folder into your agent’s skills directory. Keep <code>references/</code> and <code>examples/</code> beside
-      <a href="/skills/sumi/SKILL.md">SKILL.md</a>. The package includes the same folder under
-      <code>skills/sumi/</code>.
-    </li>
-    <li><a href="/llms.txt">llms.txt</a> · Find a guide or an example by task.</li>
-    <li><a href="/llms-full.txt">llms-full.txt</a> · Read the guides, API and example sources offline.</li>
+    {#each data.resources as resource (resource.href)}
+      <li>
+        <a href={resource.href} download={/\.(gz|svgx)$/.test(resource.href) ? "" : undefined}>{resource.name}</a> ·
+        {resource.text}
+      </li>
+    {/each}
   </ul>
-{:else if data.name === "draw"}
-  <p>
-    Run the editor below without installing anything. For local work, use Node 26 or later and the <a
-      href="https://github.com/roktas/sumi"
-    >
-      Sumi package
-    </a>. It supplies <code>svgx</code> and <code>sumi</code>.
-  </p>
-{:else if data.name === "inspect"}
-  <p><a href="/examples/bezier.svgx" download>Download bezier.svgx</a></p>
 {/if}
 {#each data.sections as part (data.name + part.title)}
   <section aria-labelledby={part.id}>
     <h2 id={part.id}>{part.title}</h2>
     <p>{part.text}</p>
     {#if part.code}
-      <pre>{#if part.language === "sh"}<code>{part.code}</code>{:else}<Code tokens={highlight(part.code)} />{/if}</pre>
+      <pre>{#if part.language === "sh"}<code>{part.code}</code>{:else}<Code
+            tokens={highlight(part.code, part.language === "json" ? json : undefined)}
+          />{/if}</pre>
     {/if}
     {#if part.drawing}
       <p><a href={"/examples/" + part.drawing.name + "/"}>Open {title(part.drawing.name)}</a></p>

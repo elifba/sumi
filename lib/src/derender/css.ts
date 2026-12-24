@@ -1,36 +1,25 @@
-import { presentation, type ElementNode } from "../core/index.js"
+import type { ElementNode } from "../core/index.js"
+import { styleProperties } from "../core/vocabulary.js"
 import { paint } from "../core/style.js"
 
 type Block = { values: Record<string, string>; important: Record<string, string> }
 export type Sheet = { selector: string[]; rank: number; block: Block }[]
 const identifier = /^[-_a-zA-Z][\w-]*$/
 
-const textProperties = new Set([
-  "direction",
-  "dominant-baseline",
-  "word-spacing",
-  "font-stretch",
-  "font-style",
-  "font-variant",
-  "font-variant-caps",
-  "font-variant-east-asian",
-  "font-variant-ligatures",
-  "font-variant-numeric",
-  "line-height",
-  "text-align",
-  "writing-mode",
-  "-inkscape-font-specification",
-])
+export type RefKind = "paint" | "mask" | "clip"
+export type RefMap = Map<string, Set<RefKind>>
 
-export function property(key: string, value: string, refs: Set<string>): void {
-  if (
-    !textProperties.has(key) &&
-    !Object.hasOwn(presentation, key) &&
-    !["mask", "stop-color", "stop-opacity", "clip-path", "stroke-miterlimit"].includes(key)
-  )
-    throw new TypeError(`Unsupported CSS property ${key}.`)
+function record(refs: RefMap, ref: string, kind: RefKind): void {
+  let kinds = refs.get(ref)
+  if (!kinds) refs.set(ref, (kinds = new Set()))
+  kinds.add(kind)
+}
+
+export function property(key: string, value: string, refs: RefMap): void {
+  if (!styleProperties.has(key)) throw new TypeError(`Unsupported CSS property ${key}.`)
   if (["mask", "clip-path", "fill", "stroke"].includes(key) && /^url\(#[\w.-]+\)$/.test(value)) {
-    refs.add(value.slice(4, -1))
+    const kind: RefKind = key === "mask" ? "mask" : key === "clip-path" ? "clip" : "paint"
+    record(refs, value.slice(4, -1), kind)
     return
   }
   if (["fill", "stroke", "color", "stop-color"].includes(key)) paint(value)
@@ -41,7 +30,7 @@ export function property(key: string, value: string, refs: Set<string>): void {
     throw new TypeError(`Unsupported CSS value for ${key}.`)
 }
 
-export function declarations(text: string, refs: Set<string>): Block {
+export function declarations(text: string, refs: RefMap): Block {
   const values: Record<string, string> = {},
     important: Record<string, string> = {}
   for (const entry of text.split(";")) {
@@ -57,7 +46,7 @@ export function declarations(text: string, refs: Set<string>): Block {
   return { values, important }
 }
 
-export function stylesheet(text: string, sheet: Sheet, refs: Set<string>): void {
+export function stylesheet(text: string, sheet: Sheet, refs: RefMap): void {
   const rule = /([^{}]+)\{([^{}]*)\}/gy
   let index = 0
   while (index < text.length) {

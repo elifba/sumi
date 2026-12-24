@@ -100,6 +100,7 @@ export async function repair<T extends Review>(
   async function collect(findings: readonly Finding[], index: number) {
     for (const finding of findings) {
       if (finding.status !== "fail" && finding.status !== "warn") continue
+      let selected = false
       for (const suggestion of finding.suggest ?? []) {
         const entry = { index, finding, suggestion }
         try {
@@ -107,7 +108,8 @@ export async function repair<T extends Review>(
         } catch {
           continue
         }
-        candidates.push(entry)
+        if (!selected) candidates.push(entry)
+        selected = true
         safe.add(suggestion)
       }
     }

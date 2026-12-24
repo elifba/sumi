@@ -51,8 +51,8 @@ source. A Diff records both targets. Its spatial updates name side `A` or `B`. R
 
 ## Scene and SceneSnapshot
 
-In the Prelude and `@roktas/sumi`, `const scene = Scene(drawing)` uses the drawing's Canvas by default. Pass a second
-argument to specify the Canvas. The `@roktas/sumi/scene` entry point requires both arguments.
+The Prelude, `@roktas/sumi` and `@roktas/sumi/scene` expose the same `Scene(drawing, canvas?)` function. It uses the
+drawing's Canvas unless you supply a second argument.
 
 Every rendered `Drawing` or ingested SVG yields a structured inspection graph across four explicit assurance stages
 without pixel reads on the headless path:
@@ -99,6 +99,10 @@ excludes host CSS, zoom, and overlays. Discard the result if the mount disconnec
 For plain filled text, the DOM ink box uses the SVG text cell bounds. Keep stroke extents and dependent ink unknown when
 the browser cannot measure the outline. Keep affected ink unknown for unsupported clips, masks, and filters. The browser
 can measure a `use` placement without identifying its individual painted descendants.
+
+For a referenced fill or stroke, the optional `paintServers` table maps each local `url(#id)` to one canonical string
+for the server's geometry and resolved styles. Compare the entries for each occurrence that uses that reference. If
+either snapshot lacks this evidence, a digest change alone cannot identify the affected occurrence.
 
 Each node includes its `localToMm` transform and resolved `style`. The `pointsMm` list holds line endpoints, polygon or
 polyline vertices, rectangle corners, or the center and positive axis endpoints of a circle or ellipse. Rounded
@@ -232,8 +236,9 @@ For `pitch`, select one family of straight segments at a time. Expand a selected
 Require at least two distinct supporting lines. Compare directions modulo 180° with a maximum spread of 0.001°. Use the
 longest segment's unit normal (first in document order on ties). Project segment midpoints onto that normal, sort the
 offsets, and measure successive gaps. Collinear fragments on the same line count once. Clipping can shorten a segment
-without changing its supporting line. For `ink`, measure the clear gap between adjacent projected stroke edges, with
-zero for touching or overlapping ink. If the required edges are unknown, report incomplete evidence.
+without changing its supporting line. For `ink`, omit hidden and unpainted strokes. Each selected occurrence must
+contribute a stroke. Measure the clear gap between adjacent projected stroke edges, with zero for touching or
+overlapping ink. If the required edges are unknown, report incomplete evidence.
 
 Use the nominated center coordinate for alignment and axis-sorted `spacing`. Alignment compares the extreme difference
 to the inclusive tolerance. Spacing returns successive differences in sorted order. Both require two or more matches.
@@ -408,8 +413,8 @@ Import the builders from `@roktas/sumi/audit`. Use `withinCanvas(box)` for ink c
 `bleed`. Use `noFill()` for visible fills and `duplicateSegments(max)` for cuts. The default maximum is zero.
 `minStroke(mm)`, `maxStroke(mm)`, and `minMargin(mm)` use physical widths and the signed ink margin to trim.
 `maxTravel(mm)` limits pen-up travel. `noOverlap(a, b)` uses the Scene geometry predicate. Omit `b` to compare the
-members of one selection. `noOcclusion(a, b?)` fails for a fully covered pair or a missing selector target. If no pair
-fails and coverage remains uncertain, report `needs-dom`.
+members of one selection. `noOcclusion(a, b?)` fails for a fully covered pair. Both Checks fail if a selector matches no
+targets. If no pair fails and coverage remains uncertain, report `needs-dom`.
 
 `hierarchy(primary, secondary, ratio)` compares the narrowest primary stroke with the widest secondary stroke. Supply
 selectors for stroked marks. `minContrast(ratio, background)` compares the relative luminance of each print swatch with
@@ -438,11 +443,12 @@ non-null values before it accepts a partial repair.
 4. All required measurements and both output digests are available. Combined `--fix` patches re-verify together against
    the final state, bound to the evaluated revision and target `Variant` set.
 
-For combined repairs, compare writes to the same input on the same owner. A cell owns its local Params, Profile
-selection, and Style overrides. Identify it by its original `variantId`. A shared assembly Param belongs to the
-assembly. Compare Style writes by selector and property. Identical writes to one input apply once. Different values for
-one input invalidate the entire repair. For example, independent cells can set their own `width` to 60 and 90, but two
-parts cannot assign those values to the same shared `width`.
+Test each suggestion independently. For each Finding, use the first safe suggestion in the combined repair. For combined
+repairs, compare writes to the same input on the same owner. A cell owns its local Params, Profile selection, and Style
+overrides. Identify it by its original `variantId`. A shared assembly Param belongs to the assembly. Compare Style
+writes by selector and property. Identical writes to one input apply once. Different values for one input invalidate the
+entire repair. For example, independent cells can set their own `width` to 60 and 90, but two parts cannot assign those
+values to the same shared `width`.
 
 Use `repair(initial, apply, shared)` from `@roktas/sumi/audit` to test suggestions. The initial review has `cells`,
 `setFindings`, and `complete`. Each cell supplies its original `id`, active `checks`, `findings`, and `provenance`. Use
@@ -572,7 +578,8 @@ of the saved SceneSnapshot.
 
 - **`vary` mode:** Names 1 or 2 distinct numeric `Param` keys without inverse math. Sumi solves drags via bounded,
   warm-started damped Gauss-Newton over forward evaluation, using continuous trials with final rounding for `int` and
-  `step` parameters.
+  `step` parameters. If a Drawing requires an integer during a trial, the solver interpolates the Handle position
+  between adjacent integer samples. It validates the final rounded value against the Drawing.
 - **`solve` mode:** Receives frozen drag `start` (`ptr` and `params`) plus `delta` to compute multi-parameter
   constraints or locked ratios.
 - **Safety and thin clients:** `solveHandle` lives in `matrix` alongside `<Handle />`. Sumi validates runtime patches
@@ -596,9 +603,9 @@ result.
 ## FeedbackPacket
 
 Use `decodeFeedback(value)` from `@roktas/sumi/wire`. For a blank sheet, supply `canvas` and omit `target`. For a
-Review, supply the active target. A nested Variant must identify that same Drawing or Matrix cell. In a Diff, supply
-both targets in `diffIntent`. A nested attention update must match the revision, surface and target on the indicated
-side.
+Review, supply the active target. A nested Variant must identify that same Drawing or Matrix cell. If you supply
+`matrixScope` for a cell target, include that cell in `scopeVariants`. In a Diff, supply both targets in `diffIntent`. A
+nested attention update must match the revision, surface and target on the indicated side.
 
 `FeedbackPacket` is the transport-agnostic payload emitted by `iris` workbenches, tablet inputs, and live file watchers
 (`Derender`). Blank `Draft` packets are valid without an active `Drawing`:
@@ -675,8 +682,10 @@ edits source. Hosts expose `iris.overlay` operations to push, update, toggle, or
 Use `approvalKey(packet, candidateId, active)` to bind a host decision to one editable ghost. Add the current `preview`
 identifier to the active scope. For a Matrix, also supply `matrix: { kind, variantIds, scopeVariants }` from the host.
 Include every cell ID in `variantIds` and only approved IDs in `scopeVariants`. The function checks the affected cells,
-including shared assembly Params. It returns a canonical comparison string. Store it only on explicit approval. Before
-Apply, recompute it and require an exact match. The host still runs all safety checks.
+including shared assembly Params. A saved Check for the whole Matrix requires at least one cell and approval for every
+cell. To limit a Check to one cell, include its `variantId` in the target. The function returns a canonical comparison
+string. Store it only on explicit approval. Before Apply, recompute it and require an exact match. The host still runs
+all safety checks.
 
 ## Live attention stream (`LiveAttention`)
 

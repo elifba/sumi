@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.test.json",
+  "compilerOptions": {
+    "lib": ["ES2026", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@lezer/*": ["./.local/var/js/site/node_modules/@lezer/*/dist/index.d.ts"],
+      "playwright": ["./.local/var/js/node_modules/playwright/index.d.ts"]
+    }
+  },
+  "include": ["doc/site.ts", "doc/site/*.ts"]
+}

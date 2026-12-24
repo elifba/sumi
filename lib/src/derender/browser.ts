@@ -21,6 +21,8 @@ export function evaluate(input: string): Document {
       const text = node.nodeValue ?? ""
       switch (node.nodeType) {
         case 1:
+          if (node.nodeName === "parsererror" || node.nodeName.endsWith(":parsererror"))
+            throw new TypeError("Invalid XML document.")
           reader.open(node.nodeName, Object.fromEntries(Array.from(node.attributes, (a) => [a.name, a.value])))
           for (const child of Array.from(node.childNodes)) visit(child)
           reader.close()

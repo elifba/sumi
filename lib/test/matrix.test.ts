@@ -1,6 +1,19 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, choice, color, percent, axis, drawing, element, exportSVG, matrix, param } from "@roktas/sumi"
+import {
+  Canvas,
+  SVG,
+  choice,
+  color,
+  percent,
+  axis,
+  drawing,
+  element,
+  exportSVG,
+  matrix,
+  isMatrix,
+  param,
+} from "@roktas/sumi"
 
 const box = drawing({
   params: { width: param.mm(2, [1, 10]), height: param.mm(2), side: param.enum("left", ["left", "right"]) },
@@ -35,6 +48,8 @@ test("Rules match the original row, see previous patches and preserve the origin
       }),
     ],
   })
+  assert(isMatrix(product))
+  assert(!isMatrix({ ...product }))
   const result = product.expand()
   const [first, second, third] = result.cells
   assert.ok(first && second && third)

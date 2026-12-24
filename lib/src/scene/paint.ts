@@ -1,5 +1,6 @@
 import { clamp } from "../math/index.js"
-import { presentation, type Occurrence } from "../core/index.js"
+import type { Occurrence } from "../core/index.js"
+import { styleProperties } from "../core/vocabulary.js"
 export type Appearance = Record<string, string>
 function alpha(color: string): number | undefined {
   if (color === "none" || color === "transparent") return 0
@@ -44,7 +45,9 @@ export function appearance(node: Occurrence, parent: Appearance): Appearance {
     parent.opacity !== undefined ||
     parent.overflow !== undefined ||
     parent.mask !== undefined ||
-    parent["clip-path"] !== undefined
+    parent["clip-path"] !== undefined ||
+    parent["stop-color"] !== undefined ||
+    parent["stop-opacity"] !== undefined
   ) {
     const {
       display: _display,
@@ -52,12 +55,14 @@ export function appearance(node: Occurrence, parent: Appearance): Appearance {
       overflow: _overflow,
       mask: _mask,
       "clip-path": _clip,
+      "stop-color": _stopColor,
+      "stop-opacity": _stopOpacity,
       ...inherited
     } = parent
     result = inherited
   }
   for (const key in node.attrs) {
-    if (!Object.hasOwn(presentation, key) || !Object.hasOwn(node.attrs, key)) continue
+    if (!styleProperties.has(key) || key === "mask" || key === "clip-path" || !Object.hasOwn(node.attrs, key)) continue
     const value = node.attrs[key]
     if (value === undefined) continue
     result ??= { ...parent }

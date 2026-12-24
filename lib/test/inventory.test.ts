@@ -12,7 +12,8 @@ test("Travel uses physical millimeters in all five units and counts only visible
       children: [
         element("defs", { children: element("line", { id: "bar", x1: 2 * n, x2: 5 * n, y1: 3 * n, y2: 7 * n }) }),
         element("g", {
-          stroke: "navy",
+          color: "navy",
+          stroke: "currentcolor",
           "stroke-width": n / 2,
           children: [
             element("use", { href: "#bar" }),
@@ -43,6 +44,8 @@ test("Travel uses physical millimeters in all five units and counts only visible
     assert.equal(laser.duplicateSegments, 0)
     assert.deepEqual(print.swatches, ["navy"])
     assert.deepEqual(scene.inventory(), { plotter, laser, print })
+    print.swatches.push("red")
+    assert.deepEqual(scene.inventory().print.swatches, ["navy"])
   }
 })
 
@@ -656,4 +659,18 @@ test("A curve beyond the length error budget keeps its known endpoints and count
   assert.equal(laser.cutLengthMm, "incomplete")
   assert.equal(laser.openCount, 1)
   assert.deepEqual(plotter, { penDownMm: "incomplete", penUpMm: 0, passes: 1, penLifts: 0 })
+})
+
+test("Zero-length closing commands do not report duplicate segments on touching squares", () => {
+  const { laser } = Scene(
+    SVG({
+      canvas,
+      children: [
+        element("path", { fill: "none", stroke: "black", d: "M0 0 L10 0 L10 10 L0 10 L0 0 Z" }),
+        element("path", { fill: "none", stroke: "black", d: "M10 10 L20 10 L20 20 L10 20 L10 10 Z" }),
+      ],
+    }),
+  ).inventory()
+  assert.equal(laser.closedCount, 2)
+  assert.equal(laser.duplicateSegments, 0)
 })

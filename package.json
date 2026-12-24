@@ -1,23 +1,21 @@
 {
   "name": "@roktas/sumi",
   "version": "0.1.0",
+  "private": true,
   "description": "Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics",
   "license": "GPL-3.0-or-later",
   "bin": {
     "sumi": "./.local/var/js/build/cli/index.js",
     "svgx": "./.local/var/js/build/cli/svgx.js"
   },
-  "files": [
-    "doc/skills/sumi",
-    ".local/var/js/build/lib",
-    ".local/var/js/build/cli"
-  ],
+  "files": [],
   "type": "module",
   "imports": {
     "#bounds": "./.local/var/js/build/lib/scene/bounds.js",
     "#codec": "./.local/var/js/build/lib/core/codec.js",
     "#format": "./.local/var/js/build/lib/core/format.js",
     "#manifest": "./package.json",
+    "#paint": "./.local/var/js/build/lib/scene/paint.js",
     "#placement": "./.local/var/js/build/lib/canvas/placement.js"
   },
   "exports": {
@@ -37,12 +35,14 @@
     "./component": "./.local/var/js/build/lib/component/index.js",
     "./derender": {
       "browser": "./.local/var/js/build/lib/derender/browser.js",
-      "default": "./.local/var/js/build/lib/derender/node.js"
+      "node": "./.local/var/js/build/lib/derender/node.js",
+      "default": "./.local/var/js/build/lib/derender/browser.js"
     },
     "./extension": "./.local/var/js/build/lib/extension/index.js",
     "./export": {
       "browser": "./.local/var/js/build/lib/export/png/browser.js",
-      "default": "./.local/var/js/build/lib/export/png/node.js"
+      "node": "./.local/var/js/build/lib/export/png/node.js",
+      "default": "./.local/var/js/build/lib/export/png/browser.js"
     },
     "./scene": "./.local/var/js/build/lib/scene/index.js",
     "./dom": "./.local/var/js/build/lib/dom/index.js",
@@ -51,10 +51,11 @@
   "scripts": {
     "setup": "node cli/setup.ts",
     "prebuild": "rm -rf .local/var/js/build/lib .local/var/js/build/cli",
-    "build": ".local/var/js/node_modules/typescript/bin/tsc && node lib/prelude.ts && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.dom.json && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.export.json && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.cli.json && chmod +x .local/var/js/build/cli/index.js .local/var/js/build/cli/svgx.js",
+    "build": ".local/var/js/node_modules/typescript/bin/tsc && node lib/prelude.ts && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.dom.json && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.browser.json && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.export.json && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.cli.json && chmod +x .local/var/js/build/cli/index.js .local/var/js/build/cli/svgx.js",
+    "prepack": "node -e \"if (['pack', 'publish'].includes(process.env.npm_command)) throw Error('Use npm run pack to stage Sumi.')\"",
     "pack": "npm run build && node cli/pack.ts",
     "site": "npm run pack && node --import @roktas/sumi/register doc/site.ts",
-    "site:test": "npm run site && node --test doc/site/site.test.ts",
+    "site:test": "npm run site && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.site.json && node --test doc/site/site.test.ts",
     "latency": "npm run build && node --import @roktas/sumi/register cli/test/interactive.ts",
     "benchmark": "npm run pack && node --test cli/test/consumer.ts",
     "test": "npm run build && .local/var/js/node_modules/typescript/bin/tsc --runExternalCode -p doc/examples && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.test.json && node --test lib/test/*.test.ts cli/test/*.test.ts",
@@ -63,8 +64,6 @@
     "lint": ".local/var/js/node_modules/oxlint/bin/oxlint . && node .local/var/js/build/cli/tools.js lint doc/examples doc/skills"
   },
   "dependencies": {
-    "@babel/parser": "^7.29.21",
-    "oxc-transform": "^0.163.0",
     "saxes": "^6.0.0"
   },
   "devDependencies": {
@@ -73,6 +72,10 @@
     "oxlint": "^1.98.0",
     "playwright": "^1.66.0",
     "typescript": "^7.1.2"
+  },
+  "optionalDependencies": {
+    "@babel/parser": "^7.29.21",
+    "oxc-transform": "^0.163.0"
   },
   "typescript": {
     "contentMapper": {

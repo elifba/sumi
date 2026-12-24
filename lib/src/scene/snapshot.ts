@@ -1,5 +1,6 @@
 import { arcAxes, asCubic } from "../geometry/curve.js"
-import type { Occurrence } from "../core/index.js"
+import type { Occurrence, PreRender } from "../core/index.js"
+import { paintServers } from "./hash.js"
 import { apply, type Point, type Affine, type Line, type Arc, type Bezier } from "../geometry/index.js"
 import type { SceneNode } from "./measure.js"
 import type { Appearance } from "./paint.js"
@@ -53,7 +54,7 @@ function occurrence(placement: Placement): SnapshotNode {
     strokeBboxMm: record.strokeBboxMm && { ...record.strokeBboxMm },
     inkBboxMm: record.inkBboxMm && { ...record.inkBboxMm },
     ...(record.source && { source: { ...record.source } }),
-    ...(segments && { segments }),
+    ...(node.tag === "path" && { segments: segments ?? [] }),
     ...(strokeWidthMm !== undefined && { strokeWidthMm }),
   }
   if (node.tag === "text" || node.tag === "tspan")
@@ -68,12 +69,14 @@ function occurrence(placement: Placement): SnapshotNode {
 }
 
 export function snapshot(
+  tree: PreRender,
   canvas: SceneCanvas,
   placements: readonly Placement[],
   { sourceSha256, inputsSha256 }: Fingerprints,
 ): SceneSnapshot {
   const { unit, origin, margin, inner, trim, bleed, localToMm, mmToLocal, mmToPDF, pdfToMm } = canvas
   const viewBox = placements[0]?.node.viewBox
+  const servers = paintServers(tree, placements)
   const result: SceneSnapshot = {
     schemaVersion: "sumi.scene/1",
     canvas: {
@@ -91,6 +94,7 @@ export function snapshot(
       ...(viewBox && { viewBox: [...viewBox] }),
     },
     nodes: placements.map(occurrence),
+    ...(servers && { paintServers: servers }),
     ...(sourceSha256 !== undefined && { sourceSha256 }),
     ...(inputsSha256 !== undefined && { inputsSha256 }),
   }

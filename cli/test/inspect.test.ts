@@ -288,6 +288,23 @@ test("Sensitivity probes effective numeric Params independently, including upper
   assert.deepEqual(rest, [])
 })
 
+test("Discrete sensitivity and sweeps use declared numeric choices", (t) => {
+  const { run, write } = setup(t)
+  write(
+    "sizes.svgx",
+    "SVG({ size: 10, params: { x: param.discrete(mm(0.3), [0.4, 0.1, 0.3, 0.2]), fixed: param.discrete(int(1), [1]) } }, p => <circle r={p.x}/>)",
+  )
+  const values = (query: string, ...edits: string[]) => {
+    const output = run("inspect", "sizes.svgx", query, ...edits)
+    assert.equal(output.status, 0, output.stderr)
+    return JSON.parse(output.stdout).result.map((trial: { value: number }) => trial.value)
+  }
+  assert.deepEqual(values("sensitivity()"), [0.4])
+  assert.deepEqual(values("sensitivity(x)", "--set=x=0.4"), [0.3])
+  assert.deepEqual(values("sweep(x,0.1..0.4,0.1)"), [0.1, 0.2, 0.3, 0.4])
+  assert.match(run("inspect", "sizes.svgx", "sweep(x,0.1..0.4,0.15)").stderr, /invalid-query/)
+})
+
 test("Sweep samples a selected Matrix cell without accumulating changes", (t) => {
   const { run } = setup(t)
   const id = JSON.parse(run("inspect", "parallel.tsx", "matrix").stdout).result.cells[0].variantId
@@ -307,6 +324,7 @@ test("Sweep samples a selected Matrix cell without accumulating changes", (t) =>
     "sweep(nib,2..3,0)",
     "sweep(nib,2..3,0.001)",
     "sweep(nib,3..2,1)",
+    "sweep(nib,3...5,1)",
   ]) {
     assert.match(inspect(query).stderr, /invalid-query/)
   }

@@ -36,10 +36,23 @@ for await (const chunk of process.stdin) {
     if (!Number.isSafeInteger(length)) throw new Error("Invalid Content-Length.")
     const end = split + 4 + length
     if (pending.length < end) break
-    const { id, method, params } = JSON.parse(pending.toString("utf8", split + 4, end))
+    const body = pending.toString("utf8", split + 4, end)
     pending = pending.subarray(end)
-    if (id === undefined) continue
-    const message = JSON.stringify({ jsonrpc: "2.0", id, result: respond(method, params) })
+    let id: unknown = null
+    let message: string
+    try {
+      const request = JSON.parse(body)
+      if (request.id === undefined) continue
+      id = request.id
+      message = JSON.stringify({ jsonrpc: "2.0", id, result: respond(request.method, request.params) })
+    } catch (error) {
+      const code = error instanceof SyntaxError ? -32700 : -32602
+      message = JSON.stringify({
+        jsonrpc: "2.0",
+        id,
+        error: { code, message: error instanceof Error ? error.message : "Invalid mapper request." },
+      })
+    }
     process.stdout.write("Content-Length: " + Buffer.byteLength(message) + "\r\n\r\n" + message)
   }
 }

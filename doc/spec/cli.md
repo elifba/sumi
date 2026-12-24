@@ -44,7 +44,7 @@ the raw-output and shebang command and does not appear in MCP. `mcp` is the stdi
 On `render`, `inspect`, `verify`, and `svgx`, you can omit the positional `INPUT` and pass `--variant FILE.json` to load
 a saved `Variant`. `sumi --help` and `sumi COMMAND --help` reject extra arguments, write plain text to stdout, and exit
 with code `0`. `sumi --version` rejects extra arguments, spawns no subprocesses, and prints static JSON containing
-`version`, `runtime` (`node` or `bun`), `contracts` (schema versions for all supported `sumi.*/1` payloads, including
+`version`, `runtime` (`node` or `bun`), `contracts` (all supported schema versions, including `sumi.variant/2`,
 `sumi.baseline/1` and `sumi.checks/1`), and `dependencies`.
 
 ## Invocation and input kinds
@@ -272,9 +272,11 @@ lists `newFailures` by comparison with the original failing Finding IDs, `unreso
 
 - `sensitivity()` advances each variable numeric Param by its declared step. The default step is 1 for integers and 1%
   of the larger of 1 and the absolute value otherwise. Stop at the upper bound. At that bound, step down instead. Use
-  `sensitivity(frameWidth)` for a single Param.
+  `sensitivity(frameWidth)` for a single Param. For discrete numeric choices, use the next larger value or the next
+  smaller one at the maximum. Skip a Param with only one choice.
 - `sweep(nib, 3..6, 0.5)` tests evenly spaced values in ascending order. Include the upper bound if a step reaches it.
-  Require a positive step and valid Param values.
+  Require a positive step and valid Param values. For a discrete Param, use the declared value if an intermediate step
+  differs only by floating-point roundoff.
 
 Each query requires 1 to 1000 trials per input. The geometric [sweep](drawing.md#two-dimensional-geometry) is
 independent.
@@ -431,12 +433,13 @@ execution stays strictly inside `cli/` and never enters `lib/`. To resolve `git:
    For a `Matrix` with `--variant ID`, select `ID` at that commit. For a saved `Variant` as the current input, replay it
    against its current source first. Evaluate its effective inputs separately against the historical module at the saved
    precision. The historical result is a comparison baseline. Do not require its digests to match the current Variant.
-   Never apply candidate `--set` or `--profile` overrides to the baseline.
+   Never apply candidate `--set`, `--style`, `--profile`, or `--precision` overrides to the baseline.
 
 Repeatable `--lock TARGET` guards compare against side `A`. On `diff --sequence`, reject `Variant` locks and scoped
 element locks (such as `front` or `front#cut_outline`) with exit code `2` (`invalid-input`) before rendering, because
 adjacent cells have distinct IDs and cannot substitute for each other. Unscoped element locks (such as `#frame`) are
-evaluated on each adjacent pair `(cell[i], cell[i + 1])`. Reject `--set` and `--profile` on `diff`.
+evaluated on each adjacent pair `(cell[i], cell[i + 1])`. Reject `--set`, `--style`, `--profile`, and `--precision` on
+`diff`.
 
 ### `derender`
 
@@ -654,15 +657,17 @@ bindings inside each module and use the original file bytes for the source finge
 data, and external SVG data unchanged. The loaders transpile source without running the TypeScript type checker.
 
 Zero-dependency standalone binaries compile with
-`bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig`. A thin `Bun.plugin` hook resolves
-`@roktas/sumi`, `@roktas/sumi/jsx-runtime`, `@roktas/sumi/jsx-dev-runtime`, and canonical `@roktas/sumi/*` subpaths
-inside user `.svgx` and `.tsx` files without `node_modules`. Both loaders must select `@roktas/sumi` as the JSX import
-source even when the input directory has no `tsconfig.json`. Support the
-[spread-before-key case](drawing.md#tsx-runtime-and-vnode-tree) on both hosts. Release automation runs an isolated
-`./sumi render` smoke test (plus `svgx` and `derender` checks) outside any `node_modules` directory.
+`bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --external oxc-transform`. The Bun loader
+does not use the Node transformer. A thin `Bun.plugin` hook resolves `@roktas/sumi`, `@roktas/sumi/jsx-runtime`,
+`@roktas/sumi/jsx-dev-runtime`, and canonical `@roktas/sumi/*` subpaths inside user `.svgx` and `.tsx` files without
+`node_modules`. Both loaders must select `@roktas/sumi` as the JSX import source even when the input directory has no
+`tsconfig.json`. Support the [spread-before-key case](drawing.md#tsx-runtime-and-vnode-tree) on both hosts. Release
+automation runs an isolated `./sumi render` smoke test (plus `svgx` and `derender` checks) outside any `node_modules`
+directory.
 
 The CLI reads no implicit configuration environment variables. It uses `PATH` only to locate optional `rsvg-convert` and
-`git`. Autoloading of `.env` and `bunfig.toml` stays disabled in compiled binaries.
+`git`. Autoloading of `.env` and `bunfig.toml` stays disabled in compiled binaries. Internally, `sumi mcp` sets
+`SUMI_MCP_CHILD=1` when spawning each isolated per-call CLI child process.
 
 The CLI and MCP adapter serialize their own response envelopes. Neither loads `oxfmt` or reads project formatting
 settings at runtime. Preserve the library's SVG and TSX strings through JSON, JSON Lines, and JSON-RPC encoding.
@@ -678,11 +683,16 @@ that request `2025-06-18`. Send one JSON-RPC message per line. Use `initialize`,
 separate standard input. Read the CLI response from `structuredContent`. The text content contains the same JSON object.
 A nonzero CLI exit code sets `isError` to `true`.
 
+The adapter runs tool calls in request order. Send `notifications/cancelled` with the request ID to stop a pending call.
+Closing standard input cancels all pending calls. The adapter stops a child after two minutes or if its response exceeds
+256 MiB.
+
 Each tool schema maps CLI flags 1:1 to JSON properties, with these stdio transport exceptions:
 
 - Single-word flags keep their exact lowercase names. Repeatable `--set` and `--style` map to `set` and `style` objects,
   repeatable `--lock` maps to `lock` (string array), repeatable `--checks` maps to `checks` (string array of
-  `sumi.checks/1` paths), and valueless switches map to booleans.
+  `sumi.checks/1` paths), and valueless switches map to booleans. Supply `set` and `style` values in their declared JSON
+  types. A text Param accepts an empty string if its length constraint permits it.
 - Map `INPUT` and `QUERY` to `input` and `query`. With `input`, `variant` selects a cell ID. Without `input`, `variant`
   must be a saved Variant path. To query that file, pass its path as `input` and omit `variant`.
 - Reject `input: "-"` (and `inputA: "-"` or `inputB: "-"`) before reading standard input, returning `ok: false`,

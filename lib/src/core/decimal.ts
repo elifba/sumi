@@ -1,4 +1,6 @@
 export function decimal(value: number, precision: number): string {
+  if (!Number.isInteger(precision) || precision < 0 || precision > 100)
+    throw new RangeError("Precision must be an integer from 0 to 100.")
   if (!Number.isFinite(value)) throw new RangeError("Expected a finite number.")
   const raw = String(value)
   const dot = raw.indexOf(".")

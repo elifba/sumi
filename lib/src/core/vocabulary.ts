@@ -1,3 +1,4 @@
+import type { DialectAttributes } from "./index.js"
 import type { Slot } from "./reference.js"
 import type { TransformList, TransformMatrix } from "./transform.js"
 import type { Child } from "./vnode.js"
@@ -25,6 +26,38 @@ export const presentation = Object.freeze({
   "fill-rule": "string",
   "shape-rendering": "string",
 } as const)
+
+export const typography = new Set([
+  "font-family",
+  "font-size",
+  "font-weight",
+  "letter-spacing",
+  "text-anchor",
+  "direction",
+  "dominant-baseline",
+  "word-spacing",
+  "font-stretch",
+  "font-style",
+  "font-variant",
+  "font-variant-caps",
+  "font-variant-east-asian",
+  "font-variant-ligatures",
+  "font-variant-numeric",
+  "line-height",
+  "text-align",
+  "writing-mode",
+  "-inkscape-font-specification",
+])
+
+export const styleProperties = new Set([
+  ...Object.keys(presentation),
+  ...typography,
+  "mask",
+  "clip-path",
+  "stop-color",
+  "stop-opacity",
+  "stroke-miterlimit",
+])
 
 const common = {
   mask: "string",
@@ -76,8 +109,6 @@ type Value<K> = K extends "number"
 type Attributes<T extends Tag> = typeof common &
   (typeof vocabulary)[T] &
   (T extends "svg" ? Record<`xmlns:${string}`, "string"> : unknown)
-export interface DialectElements {}
-export interface DialectAttributes {}
 export type Props<T extends Tag> = DialectAttributes & {
   readonly [K in keyof Attributes<T>]?:
     | Value<Attributes<T>[K]>

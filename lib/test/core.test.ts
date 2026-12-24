@@ -3,6 +3,7 @@ import { test } from "node:test"
 import {
   Canvas,
   Repeat,
+  Tile,
   revise,
   convertUnit,
   SVG,
@@ -16,16 +17,46 @@ import {
   Scene,
   exportSVG,
   preRender,
+  renderSVG,
   hashes,
+  geometric,
+  Translate,
+  Scale,
+  Rotate,
+  Align,
+  Grid,
+  place,
   type Child,
 } from "@roktas/sumi"
 import { jsxDEV } from "@roktas/sumi/jsx-dev-runtime"
 import { jsx, jsxs, Fragment } from "@roktas/sumi/jsx-runtime"
+import { include } from "@roktas/sumi/derender"
 
 const canvas = Canvas({ width: 90, height: 60 })
 function drawing(children: Child) {
   return SVG({ canvas, children })
 }
+
+test("Authored Style omits absent values, screens paint, and preserves the cascade", () => {
+  const rect = element("rect", { id: "box", class: "b a", width: 0, height: 2, visibility: "hidden" })
+  const theme = Style({
+    rules: {
+      // @ts-expect-error JavaScript callers can supply an absent property.
+      rect: { fill: undefined, stroke: "red" },
+      ".a": { stroke: "green" },
+      ".b": { stroke: "blue" },
+    },
+  })
+  const tree = preRender(drawing([rect, theme]))
+  assert.deepEqual(tree.ids.get("box")?.css, { stroke: "blue" })
+  assert.deepEqual(tree.warnings, ["Zero dimension at #box.", "Hidden geometry at #box."])
+  for (const value of [tree, tree.root, tree.root.attrs, Translate, Scale, Grid, place])
+    assert.ok(Object.isFrozen(value))
+  for (const fill of ["notacolor", "rgb(+++///)", "rgb(0 1 2 3)", "url(#missing)"]) {
+    assert.throws(() => preRender(drawing(element("circle", { fill }))))
+    assert.throws(() => preRender(drawing([rect, Style({ rules: { rect: { fill } } })])))
+  }
+})
 
 test("Canvas uses positioned trim, inner and bleed boxes", () => {
   const sheet = Canvas({ width: 10, height: 20, margin: [1, 2, 3, 4], bleed: [2, 1] })
@@ -59,6 +90,21 @@ test("Reused authored nodes keep independent IDs, anchors and source locations",
   assert.equal(exportSVG(root), exportSVG(root))
 })
 
+test("A placement can refer to a scoped ID and inherits its geometric width before cascade", () => {
+  const group = element("g", {
+    id: "left",
+    "stroke-width": geometric(2, "w"),
+    children: element("rect", { id: "./rib" }),
+  })
+  const placement = element("use", { id: "placed", href: "#left_rib" })
+  const style = Style({ rules: { "#left_rib": { fill: "red" } } })
+  const tree = preRender(drawing([placement, group, style]))
+  assert.equal(tree.ids.get("left_rib")?.css.fill, "red")
+  assert.equal(tree.ids.get("placed")?.meta.strokeWidthParam, "w")
+  const override = Style({ rules: { "#placed": { strokeWidth: 5 } } })
+  assert.throws(() => preRender(drawing([group, placement, override])), /geometric stroke width/)
+})
+
 test("Repeat preserves intrinsic and component locations through revisions", () => {
   const inner = { fileName: "mark.tsx", lineNumber: 8, columnNumber: 12 }
   const outer = { ...inner, lineNumber: 14 }
@@ -73,6 +119,15 @@ test("Repeat preserves intrinsic and component locations through revisions", () 
   assert.deepEqual(copies[0], mark)
   assert.ok(Object.isFrozen(ids.get("row-0_mark")?.meta.source))
   assert.ok(preRender(drawing(shared)).ids.has("mark"))
+  const saved = element("circle", { r: 1 })
+  const occurrences = [inner, outer].map((source) => jsxDEV(() => saved, {}, undefined, false, source))
+  const children = preRender(drawing([...occurrences, saved])).root.children
+  assert.deepEqual(
+    children.map((child) => child.kind === "element" && child.meta.source),
+    [inner, outer, undefined],
+  )
+  const root = SVG({ canvas })
+  assert.equal(Scene(jsxDEV(() => root, {}, undefined, false, inner)).canvas.unit, canvas.unit)
 })
 
 test("Reference checks count anonymous descendants and repeated expansions", () => {
@@ -234,4 +289,172 @@ test("Definitions resolve at the call site and hoist once before typed styles", 
   assert.throws(() => exportSVG(drawing([dot, def(jsx("circle", { id: "dot", r: 2 }))])), /Conflicting definition/)
   assert.throws(() => exportSVG(drawing([dot, jsx("circle", { id: "dot", r: 1 })])), /Duplicate ID/)
   assert.throws(() => def(jsx("circle", { r: 1 })), /ID/)
+  const tree = preRender(drawing([jsx("defs", { class: "local", children: jsx("circle", { r: 1 }) }), pair]))
+  const keys = tree.root.children.map((child) => child.kind === "element" && child.meta.stableKey)
+  assert.deepEqual(keys, ["/svg/defs[0]", "/svg/defs[1]"])
+})
+
+const grad = (id: string, color = "red") =>
+  element("radialGradient", {
+    id,
+    children: element("stop", { offset: 0, "stop-color": color }),
+  })
+
+test("Scoped Style paint refs, reference checks, ancestor locks, warnings, and freezing hold", async () => {
+  const scoped = preRender(
+    drawing([
+      element("g", {
+        id: "left",
+        children: [
+          grad("./g"),
+          Style({ rules: { ".mark": { fill: "url(#./g)" } } }),
+          element("rect", { class: "mark", width: 2, height: 2 }),
+        ],
+      }),
+    ]),
+  )
+  assert.equal(scoped.rules[0]?.declarations.fill, "url(#left_g)")
+  assert.throws(
+    () =>
+      preRender(
+        drawing([Style({ rules: { ".never": { fill: "url(#missing)" } } }), element("rect", { width: 2, height: 2 })]),
+      ),
+    /Unresolved reference #missing/,
+  )
+  assert.throws(
+    () =>
+      preRender(
+        drawing([
+          Style({ rules: { "#r": { fill: "red" } } }),
+          element("rect", { id: "r", fill: "url(#missing)", width: 2, height: 2 }),
+        ]),
+      ),
+    /Unresolved reference #missing/,
+  )
+  assert.throws(
+    () =>
+      preRender(
+        drawing([
+          element("defs", {
+            children: element("rect", { id: "locked", "stroke-width": geometric(2), width: 2, height: 2 }),
+          }),
+          Style({ rules: { "#wrap": { strokeWidth: 5 } } }),
+          element("g", { id: "wrap", children: element("use", { href: "#locked" }) }),
+        ]),
+      ),
+    /geometric stroke width/,
+  )
+  const warningsTree = preRender(
+    drawing([
+      element("title", { display: "none", children: "Hidden title" }),
+      element("rect", { width: "0mm", height: 2 }),
+    ]),
+  )
+  assert.ok(warningsTree.warnings.some((w) => w.startsWith("Zero dimension")))
+  assert.ok(!warningsTree.warnings.some((w) => w.includes("Hidden geometry")))
+  const rootIdTree = preRender(
+    element("svg", {
+      id: "root",
+      width: "10mm",
+      height: "10mm",
+      viewBox: "0 0 10 10",
+      children: [
+        element("defs", { class: "local", children: element("circle", { r: 1 }) }),
+        def(element("rect", { id: "box", width: 2, height: 2 })),
+      ],
+    }),
+  )
+  assert.deepEqual(
+    rootIdTree.root.children.map((c) => c.kind === "element" && c.meta.stableKey),
+    ["#root/defs[0]", "#root/defs[1]"],
+  )
+  const rendered = renderSVG(drawing(element("rect", { width: 2, height: 2 })))
+  assert.ok(Object.isFrozen(rendered))
+  assert.ok(Object.isFrozen(rendered.prolog))
+  assert.ok(Object.isFrozen(rendered.rules))
+  assert.ok(Object.isFrozen(Rotate))
+  assert.ok(Object.isFrozen(Align))
+  assert.ok(Object.isFrozen(Tile))
+  assert.ok(Object.isFrozen(Repeat))
+  const grid = Grid({ x: 0, y: 0, width: 10, height: 10 }, 1, 5)
+  assert.ok(Object.isFrozen(grid))
+  assert.ok(Object.isFrozen(grid.minor.horizontal))
+  assert.ok(Object.isFrozen(grid.halves.horizontal))
+  assert.ok(Object.isFrozen(grid.border.horizontal))
+
+  const hashTree = (id: string) =>
+    hashes(
+      preRender(
+        drawing([
+          element("defs", { children: grad(id, "blue") }),
+          element("g", { fill: `url(#${id})`, children: element("rect", { width: 2, height: 2 }) }),
+        ]),
+      ),
+      canvas,
+    )
+  const [h1, h2] = await Promise.all([hashTree("alpha"), hashTree("beta")])
+  assert.equal(h1.styleHash, h2.styleHash)
+  const changed = await hashes(
+    preRender(
+      drawing([
+        element("defs", { children: grad("alpha", "green") }),
+        element("g", { fill: "url(#alpha)", children: element("rect", { width: 2, height: 2 }) }),
+      ]),
+    ),
+    canvas,
+  )
+  assert.notEqual(h1.styleHash, changed.styleHash)
+  const withStop = await hashes(
+    preRender(
+      include(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="90mm" height="60mm" viewBox="0 0 90 60"><g style="stop-color:red"><rect width="2" height="2"/></g></svg>',
+      ),
+    ),
+    canvas,
+  )
+  const plain = await hashes(
+    preRender(
+      include(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="90mm" height="60mm" viewBox="0 0 90 60"><g><rect width="2" height="2"/></g></svg>',
+      ),
+    ),
+    canvas,
+  )
+  assert.notEqual(withStop.styleHash, plain.styleHash)
+  const stopOnParent = await hashes(
+    preRender(
+      include(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="90mm" height="60mm" viewBox="0 0 90 60"><g style="stop-color:red"><rect width="2" height="2"/></g></svg>',
+      ),
+    ),
+    canvas,
+  )
+  const stopOnChild = await hashes(
+    preRender(
+      include(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="90mm" height="60mm" viewBox="0 0 90 60"><g style="stop-color:red"><rect style="stop-color:red" width="2" height="2"/></g></svg>',
+      ),
+    ),
+    canvas,
+  )
+  assert.notEqual(stopOnParent.styleHash, stopOnChild.styleHash)
+  const rounded = Scene(
+    drawing([
+      element("rect", { id: "rotRounded", width: 10, height: 6, rx: 2, transform: "rotate(30)" }),
+      element("rect", { id: "plainRounded", width: 10, height: 6, rx: 2 }),
+    ]),
+  )
+  const rotNode = rounded.nodes.find((n) => n.id === "rotRounded")
+  assert.equal(rotNode?.bboxKind.geometry, "unknown")
+  assert.equal(rotNode?.geometryBboxMm, null)
+  assert.throws(() => rounded.bbox("#rotRounded"), /No analytic geometry/)
+  assert.throws(() => rounded.select("#bad!"), /Invalid selector/)
+  assert.equal(
+    Scene(
+      include(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10mm" height="10mm" viewBox="0 0 10 10"><g id="ğ"><rect width="2" height="2"/></g></svg>',
+      ),
+    ).select("#ğ/rect").length,
+    1,
+  )
 })

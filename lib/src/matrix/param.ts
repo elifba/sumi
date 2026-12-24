@@ -76,7 +76,10 @@ function accepts(field: Param, value: unknown, path: string): boolean {
     if (field.kind === "ratio" && (!value[1] || !Number.isFinite(Number(value[0]) / value[1]))) return false
     if (field.kind === "margin" && value.some((n) => n < 0)) return false
     if ((field.kind === "size" || field.kind === "rect") && value.slice(-2).some((n) => n <= 0)) return false
-    if (field.kind === "range" && Number(value[0]) > Number(value[1])) return false
+    if (field.kind === "range") {
+      const [start, end] = field.fields
+      if (!start || !end || convert(start, Number(value[0]), "mm") > convert(end, Number(value[1]), "mm")) return false
+    }
     return value.every((n, i) => {
       const item = field.fields[i]
       return !item || accepts(item, n, path)
@@ -118,6 +121,7 @@ function checked<T extends Param>(field: T): Readonly<T> {
 
 export function clamp(value: number, field: Numeric): number {
   if (!Number.isFinite(value)) throw new RangeError("Invalid Handle result.")
+  if (field.kind === "int" && field.range) return M.clamp(value, Math.ceil(field.range[0]), Math.floor(field.range[1]))
   return field.range ? M.clamp(value, ...field.range) : value
 }
 
@@ -130,7 +134,7 @@ export function snap(value: number, field: Numeric): number {
   const [lo, hi] = field.range
   const base = field.kind === "int" ? Math.ceil(lo) : lo
   const nearest = M.snap(x, step, base)
-  if (nearest <= hi) return nearest
+  if (nearest <= hi) return Math.max(base, nearest)
   return clamp(base + M.count(hi - base, step) * step, field)
 }
 

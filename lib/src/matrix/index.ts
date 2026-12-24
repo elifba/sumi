@@ -19,6 +19,7 @@ export {
   text,
   font,
   point,
+  displacement as vector,
   size,
   rect,
   ratio,

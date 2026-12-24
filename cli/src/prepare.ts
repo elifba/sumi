@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs"
-import { dirname, relative, resolve, sep } from "node:path"
+import { dirname, resolve } from "node:path"
 import {
   isSVGDocument,
   isMatrix,
@@ -19,14 +19,15 @@ import {
 import type { Patch } from "@roktas/sumi/audit"
 import { Failure, detail } from "./error.js"
 import { load, type Sources } from "./loader/index.js"
-import { compareReplay, readJSON, variant } from "./variant.js"
-import type { Options } from "./parse.js"
+import { compareReplay, local, readJSON, variant } from "./variant.js"
+import { numeric, type Options } from "./parse.js"
 
-function local(base: string, path: string): string {
-  return relative(base, path).split(sep).join("/")
-}
-
-function parseValue(field: Param | Cell["appearance"][string] | undefined, text: string): Param["default"] {
+function parseValue(
+  field: Param | Cell["appearance"][string] | undefined,
+  text: string,
+  json = false,
+): Param["default"] {
+  if (json) return JSON.parse(text)
   switch (field?.kind) {
     case "color":
     case "text":
@@ -34,7 +35,7 @@ function parseValue(field: Param | Cell["appearance"][string] | undefined, text:
     case "enum":
       return text
     case "ratio":
-      if (text.includes(":")) return text.split(":").map((part) => (part.trim() ? Number(part) : NaN))
+      if (text.includes(":")) return text.split(":").map((part) => numeric(part.trim()))
       return JSON.parse(text)
     case "list":
     case "choices":
@@ -49,28 +50,33 @@ function parseValue(field: Param | Cell["appearance"][string] | undefined, text:
       return text.trimStart().startsWith("{") ? parameters({ paper: field }, { paper: JSON.parse(text) }).paper : text
     case "bool":
       return text === "true" || text === "false" ? text === "true" : text
-    default:
-      return /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text) ? Number(text) : text
+    default: {
+      const value = numeric(text)
+      return Number.isNaN(value) ? text : value
+    }
   }
 }
 
 type Selection = ReturnType<Cell["resolve"]>
 export type Selected = { cell: Cell; files: Sources; signal: AbortSignal; selection: Selection }
 
-function changes(schema: Cell["schema"], overrides: Options["params"]) {
+function changes(schema: Cell["schema"], overrides: Options["params"], json = false) {
   return Object.fromEntries(
-    Object.entries(overrides).map(([key, text]) => [key, parseValue(schema[key], text)] as const),
+    Object.entries(overrides).map(([key, text]) => [key, parseValue(schema[key], text, json)] as const),
   )
 }
 
 function namedEdits(fields: Cell["appearance"], options?: Options, previous?: Selection["named"]) {
-  const updates = Object.entries(options?.style ?? {}).map(([key, value]) => [key, parseValue(fields[key], value)])
+  const updates = Object.entries(options?.style ?? {}).map(([key, value]) => [
+    key,
+    parseValue(fields[key], value, options?.jsonEdits),
+  ])
   if (!previous && !updates.length) return undefined
   return styleEdits(fields, { ...previous, ...Object.fromEntries(updates) })
 }
 
 export function select(cell: Cell, edits?: Options, saved?: Selection): Selection {
-  const params = changes(cell.schema, edits?.params ?? {})
+  const params = changes(cell.schema, edits?.params ?? {}, edits?.jsonEdits)
   const named = namedEdits(cell.appearance, edits)
   return cell.resolve(
     {
@@ -173,7 +179,7 @@ export async function prepare(
             definition.params,
             repair
               ? { ...repair.before.params, ...repair.patch.params }
-              : { ...saved?.params, ...changes(definition.params, overrides) },
+              : { ...saved?.params, ...changes(definition.params, overrides, edits?.jsonEdits) },
           )
           named = namedEdits(definition.style, edits, named)
           drawing = definition(params, { ...(profile !== null && { profile }), ...(named && { style: named }) })
@@ -229,6 +235,7 @@ export async function prepare(
         checks: cell?.checks ?? (isParametric(definition) ? definition.checks : []),
       }
     } catch (error) {
+      if (error instanceof Failure) throw error
       throw new Failure("validation-error", detail(error))
     }
   }

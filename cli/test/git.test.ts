@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { mkdirSync, readdirSync, symlinkSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { test, type TestContext } from "node:test"
 import pkg from "#manifest" with { type: "json" }
 import { setup, repository } from "./setup.ts"
@@ -70,11 +71,15 @@ test("Historical imports cannot fall back to a live file or follow an escaping p
   write("repo/page.tsx", page)
   write("outside.ts", "export const x=9;")
   write("repo/escape.tsx", page.replace("./point.js", "../outside.ts"))
+  write(
+    "repo/absolute.tsx",
+    page.replace("./point.js", pathToFileURL(resolve(cwd, "outside.ts")).href.replace("file:", "FILE:")),
+  )
   symlinkSync(resolve(cwd, "outside.ts"), join(cwd, "repo/alias.ts"))
   write("repo/link.tsx", page.replace("./point.js", "./alias.ts"))
   commit()
   write("repo/point.ts", "export const x=3;")
-  for (const file of ["page", "escape", "link"]) {
+  for (const file of ["page", "escape", "absolute", "link"]) {
     const result = run("diff", "repo/" + file + ".tsx", "--baseline=git:HEAD")
     assert.equal(result.status, 2, result.stderr)
     assert.match(result.stderr, /module-load-error/)

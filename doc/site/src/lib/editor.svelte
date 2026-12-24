@@ -14,7 +14,7 @@
   const original = untrack(() => example)
   const initial = originals(original.name)
   const modes = ["light", "dark"] as const
-  let colors = $state<Record<string, string>>({})
+  let edits = $state<Record<string, string | boolean | number>>({})
   let scheme = $derived($theme ?? "light")
   let panel = $state("SVGX")
   let offset = $state("")
@@ -34,7 +34,7 @@
   function reset() {
     source = original.source
     preview = initial
-    colors = {}
+    edits = {}
     status = "Original preview"
     failure = ""
     changed = false
@@ -72,14 +72,22 @@
         params[name] = value
         values.push(name + " " + value)
       }
-      for (const [name, value] of Object.entries(colors)) {
+      for (const [name, value] of Object.entries(edits)) {
+        if (typeof value === "number" && !Number.isFinite(value)) {
+          failure = title(name) + " must be a finite number."
+          const input = event.currentTarget.elements.namedItem(name)
+          panel = "Parameters"
+          await tick()
+          if (input instanceof HTMLElement) input.focus()
+          return
+        }
         values.push(name + " " + value)
       }
     }
     busy = true
     try {
       const { run } = await import("./run")
-      preview = await run({ source, modules: original.modules, params, style: edited ? {} : { ...colors } })
+      preview = await run({ source, modules: original.modules, params, style: edited ? {} : { ...edits } })
       status = "Preview updated" + (values.length ? " · " + values.join(", ") : "")
       changed = false
     } catch (error) {
@@ -108,9 +116,7 @@
           Preview
           {#each $theme ? [$theme] : modes as mode (mode)}
             <a
-              class="icon"
-              class:light={!$theme && mode === "light"}
-              class:dark={!$theme && mode === "dark"}
+              class={["icon", !$theme && mode]}
               href={preview[mode]}
               download={original.name + ".svg"}
               aria-label="Download SVG"
@@ -173,19 +179,22 @@
           aria-labelledby={id + "-tab-Parameters"}
           hidden={panel !== "Parameters"}
         >
-          <div class="fields">
-            {#if edited}
-              <p>Edited code uses its own defaults. Reset to use the original parameters.</p>
-            {:else}
+          {#if edited}
+            <p>Edited code uses its own defaults. Reset to use the original parameters.</p>
+          {/if}
+          <div hidden={edited}>
+            <div class="fields">
               {#each original.params as field (field.name)}
                 {@const name = field.name}
                 <label>
                   <span>
                     {title(name.replace(/[A-Z]/g, (c) => " " + c.toLowerCase()))}
-                    {#if field.range}<small>
+                    {#if field.range}
+                      <small>
                         {field.range.join("–")}
-                        {field.kind === "int" ? "" : field.kind}
-                      </small>{/if}
+                        {field.kind === "int" || field.kind === "num" ? "" : field.kind}
+                      </small>
+                    {/if}
                   </span>
                   <input
                     type="number"
@@ -193,7 +202,7 @@
                     defaultValue={field.default}
                     min={field.range?.[0]}
                     max={field.range?.[1]}
-                    step={field.kind === "int" ? 1 : "any"}
+                    step={"step" in field ? field.step : field.kind === "int" ? 1 : "any"}
                     required
                   />
                 </label>
@@ -201,16 +210,44 @@
               {#each original.style as field (field.name)}
                 {@const name = field.name}
                 <label>
-                  {title(name)}<input
-                    type="color"
-                    {name}
-                    defaultValue={String(field[scheme])}
-                    value={colors[name] ?? String(field[scheme])}
-                    oninput={(event) => (colors[name] = event.currentTarget.value)}
-                  />
+                  {title(name)}
+                  {#if field.kind === "bool"}
+                    <input
+                      type="checkbox"
+                      {name}
+                      defaultChecked={Boolean(field[scheme])}
+                      checked={Boolean(edits[name] ?? field[scheme])}
+                      onchange={(event) => (edits[name] = event.currentTarget.checked)}
+                    />
+                  {:else if field.kind === "color" && String(field[scheme]).length === 7}
+                    <input
+                      type="color"
+                      {name}
+                      defaultValue={String(field[scheme])}
+                      value={String(edits[name] ?? field[scheme])}
+                      oninput={(event) => (edits[name] = event.currentTarget.value)}
+                    />
+                  {:else if field.kind === "color"}
+                    <input
+                      type="text"
+                      {name}
+                      defaultValue={String(field[scheme])}
+                      value={String(edits[name] ?? field[scheme])}
+                      oninput={(event) => (edits[name] = event.currentTarget.value)}
+                    />
+                  {:else}
+                    <input
+                      type="number"
+                      step="any"
+                      {name}
+                      defaultValue={Number(field[scheme])}
+                      value={Number(edits[name] ?? field[scheme])}
+                      oninput={(event) => (edits[name] = event.currentTarget.valueAsNumber)}
+                    />
+                  {/if}
                 </label>
               {/each}
-            {/if}
+            </div>
           </div>
         </div>
         {#if failure}<p role="alert">{failure} The preview still shows the last valid drawing.</p>{/if}

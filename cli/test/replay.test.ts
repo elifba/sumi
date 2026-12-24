@@ -121,6 +121,15 @@ test("Replay checks transitive source drift and reuses a single unedited render"
   assert.equal(run("render", "sheet.json", "--variant", "sheet.json").status, 2)
 })
 
+test("Text edits accept empty strings and signed numbers use the same decimal syntax", (t) => {
+  const { write, run } = setup(t)
+  write("label.svgx", 'SVG({params:{title:text("Title"),x:mm(1)},size:20},p=><text x={p.x}>{p.title}</text>)')
+  const result = run("svgx", "label.svgx", "--set=title=", "--set=x=+2")
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /<text x="2"/)
+  assert.doesNotMatch(result.stdout, /Title/)
+})
+
 test("Extensionless Drawings preserve named edits and declared inputs across replay", (t) => {
   const { write, run } = setup(t)
   const entry = `#!/usr/bin/env svgx
@@ -182,6 +191,9 @@ export default matrix({drawings:{mark}})`,
     assert.equal(out.status, 0, out.stderr)
     return JSON.parse(out.stdout)
   }
+  const lock = ["verify", "ink.svgx", "--variant=mark", "--baseline=ink.svgx", "--lock=mark"]
+  assert.equal(run(...lock).status, 0)
+  assert.equal(run(...lock, "--style=ink=navy").status, 5)
   const first = render("ink.svgx", "--variant=mark", "--style=ink=navy", "--style=opacity=40")
   write(
     "saved.json",

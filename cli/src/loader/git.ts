@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:f
 import { tmpdir } from "node:os"
 import { dirname, join, relative, sep } from "node:path"
 import { setImmediate } from "node:timers/promises"
-import { Failure } from "../error.js"
+import { Failure, detail } from "../error.js"
 import { inside } from "./resolve.js"
 
 export async function revision<T>(
@@ -21,8 +21,12 @@ export async function revision<T>(
         /\r?\n$/,
         "",
       )
-    } catch {
-      throw new Failure("missing-baseline", "Cannot read Git reference " + ref + ".")
+    } catch (error) {
+      if (error instanceof Error && "signal" in error && (error.signal === "SIGINT" || error.signal === "SIGTERM"))
+        throw new Failure("cancelled", "Cancelled.", 130)
+      if (args[0] === "rev-parse" && error instanceof Error && "status" in error && error.status === 128)
+        throw new Failure("missing-baseline", "Cannot read Git reference " + ref + ".")
+      throw new Failure("input-read-error", detail(error), 6)
     }
   }
   if (!ref) throw new Failure("missing-baseline", "Expected a Git revision.")
@@ -42,7 +46,12 @@ export async function revision<T>(
     mkdirSync(root)
     env.GIT_INDEX_FILE = join(temp, "index")
     git("-C", repo, "read-tree", commit)
-    git("-C", repo, "checkout-index", "--all", "--prefix=" + root + sep)
+    // Historical sources must not pass through the host's checkout filters.
+    const filters = git("config", "--list", "--name-only", "-z")
+      .split("\0")
+      .filter((key) => /^filter\..+\.(smudge|process|required)$/.test(key))
+      .flatMap((key) => ["-c", key + (key.endsWith(".required") ? "=false" : "=")])
+    git("-C", repo, ...filters, "checkout-index", "--all", "--prefix=" + root + sep)
     const file = join(root, path)
     if (!existsSync(file)) throw new Failure("missing-baseline", "The revision does not contain " + path + ".")
     inside(file, root)

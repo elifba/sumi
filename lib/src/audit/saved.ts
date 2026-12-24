@@ -1,6 +1,6 @@
 import { decode, list, object, oneOf } from "../core/codec.js"
 import type { Result, SceneCheck } from "../matrix/check.js"
-import type { Scene } from "../scene/index.js"
+import { UnknownWidth, type Scene } from "../scene/index.js"
 import { constraint, minimum, type Saved } from "./constraint.js"
 
 const file = object({ schemaVersion: oneOf("sumi.checks/1"), checks: list(constraint) })
@@ -72,12 +72,7 @@ function evaluate(scene: Scene, entry: Saved): Result {
     return outcome(pass ? "pass" : "fail", "Successive perpendicular gaps.", gaps)
   } catch (error) {
     if (!(error instanceof RangeError)) throw error
-    if (
-      relation === "perpendicularPitch" &&
-      entry.basis === "ink" &&
-      nodes.some((node) => node.bboxKind.stroke === "unknown")
-    )
-      return outcome("needs-dom", "Unknown stroke width.")
+    if (error instanceof UnknownWidth) return outcome("needs-dom", "Unknown stroke width.")
     return outcome("fail", error.message)
   }
 }

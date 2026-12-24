@@ -18,6 +18,7 @@ test("The six protocol examples decode without adding omitted fields", () => {
   assert.equal(decodeFeedback(draft).locks, undefined)
   assert.deepEqual(decodeFeedback({ ...draft, locks: [] }).locks, [])
   assert.equal(decodeFeedback(review).review?.pins?.[0]?.detached, true)
+  assert.throws(() => decodeFeedback({ ...review, matrixScope: { scopeVariants: ["left"] } }), /scope/)
   assert.equal(decodeAttention(attention, single).reply?.questionId, "q1")
 })
 
@@ -120,6 +121,16 @@ test("Saved constraints are validated separately from Variant edits", () => {
     targets: { kind: "fixed", keys: ["#a", "#b", "#c"] },
   }
   const proposal = { kind: "ghost", id: "C", check }
+  const whole = decodeOverlay({ ...batch, primitives: [proposal] })
+  const matrix = { kind: "collection", variantIds: ["front", "left"], scopeVariants: ["front"] } as const
+  const approve = (variantIds: readonly string[], scopeVariants = variantIds) =>
+    approvalKey(whole, "C", { ...whole, preview: "first", matrix: { ...matrix, variantIds, scopeVariants } })
+  assert.ok(approve(matrix.variantIds))
+  assert.throws(() => approve(matrix.variantIds, matrix.scopeVariants), /scope/)
+  assert.throws(() => approve([]))
+  assert.throws(() => approve(["bad/id"]))
+  const cell = decodeOverlay({ ...whole, target: review.target })
+  assert.ok(approvalKey(cell, "C", { ...cell, preview: "first", matrix }))
   const overlay = (change: object) => decodeOverlay({ ...single, primitives: [{ ...proposal, ...change }] })
   assert.ok(overlay({}))
   assert.throws(() => overlay({ patch: { params: { x: 1 } } }))

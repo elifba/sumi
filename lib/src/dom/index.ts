@@ -28,8 +28,9 @@ export function mountVNode(input: Document, host: HTMLElement, options?: RenderO
   const root = build(tree.root, document, meta, tree.rules) ?? parse(tree, view, meta)
   if (!(root instanceof view.SVGSVGElement)) throw new TypeError("Expected an SVG root.")
   const previous = mounted.get(host)
-  if (previous && previous.parentNode === host.shadowRoot) previous.replaceWith(root)
-  else host.attachShadow({ mode: "open" }).append(root)
+  const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" })
+  if (previous?.parentNode === shadow) previous.replaceWith(root)
+  else shadow.append(root)
   mounted.set(host, root)
   return { root, meta, tree, ...(options?.extensions && { extensions: options.extensions }) }
 }

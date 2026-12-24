@@ -1,4 +1,5 @@
 import { script } from "./script.js"
+import { isBuiltin } from "node:module"
 import { dirname, extname, resolve as absolute } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import * as sumi from "@roktas/sumi"
@@ -14,7 +15,7 @@ import * as extension from "@roktas/sumi/extension"
 import * as scene from "@roktas/sumi/scene"
 import * as output from "@roktas/sumi/export"
 import * as wire from "@roktas/sumi/wire"
-import { dependency, source, specifier, type Sources } from "./resolve.js"
+import { dependency, historical, source, specifier, type Sources } from "./resolve.js"
 
 type Builder = {
   module(name: string, load: () => { loader: "object"; exports: object } | { loader: "tsx"; contents: string }): void
@@ -31,6 +32,7 @@ type Builder = {
 }
 type Loader = "ts" | "tsx"
 declare const Bun: {
+  resolveSync(name: string, parent: string): string
   plugin(options: { name: string; setup: (builder: Builder) => void }): void
   Transpiler: new (options: {
     loader: Loader
@@ -50,17 +52,24 @@ function imports(code: string, loader: Loader): string {
   return names.length ? code + "\nimport { " + names.join(", ") + ' } from "@roktas/sumi";' : code
 }
 
-function tsx(code: string) {
+function tsx(path: string, input: string) {
+  const resolve = extname(path).toLowerCase() === ".tsx" ? undefined : (name: string) => specifier(path, name)
+  const code = script(input, resolve, path)
   return {
     loader: "tsx" as const,
-    contents: "/** @jsxImportSource @roktas/sumi */" + imports(code.replace(/^#![^\n]*/, ""), "tsx"),
+    contents: "/** @jsxImportSource @roktas/sumi */" + imports(code, "tsx"),
   }
+}
+
+function located(...[tag, props, key, isStatic, loc, self]: Parameters<typeof dev.jsxDEV>) {
+  const { __source, ...rest } = props
+  return dev.jsxDEV(tag, rest, key, isStatic, __source ?? loc, self)
 }
 
 const modules = {
   "@roktas/sumi": sumi,
-  "@roktas/sumi/jsx-runtime": runtime,
-  "@roktas/sumi/jsx-dev-runtime": dev,
+  "@roktas/sumi/jsx-runtime": { ...runtime, jsx: located, jsxs: located },
+  "@roktas/sumi/jsx-dev-runtime": { ...dev, jsxDEV: located },
   "@roktas/sumi/core": core,
   "@roktas/sumi/math": sumi.M,
   "@roktas/sumi/geometry": sumi.G,
@@ -81,13 +90,15 @@ Bun.plugin({
   name: "sumi",
   setup(build) {
     for (const [name, exports] of Object.entries(modules)) build.module(name, () => ({ loader: "object", exports }))
-    build.onResolve({ filter: /^(?:\.\.?\/|\/|file:)/ }, ({ path, importer }) => {
+    build.onResolve({ filter: /.*/ }, ({ path, importer }) => {
       const files = locals.get(importer)
       if (!files) return
-      const file = dependency(
-        importer,
-        path.startsWith("file:") ? fileURLToPath(path) : absolute(dirname(importer), path),
-      )
+      if (/^file:/i.test(path)) path = fileURLToPath(path)
+      else if (!/^(?:\.\.?\/|\/)/.test(path)) {
+        if (!historical(importer) || Object.hasOwn(modules, path) || isBuiltin(path)) return
+        path = Bun.resolveSync(path, dirname(importer))
+      }
+      const file = dependency(importer, absolute(dirname(importer), path))
       locals.set(file, files)
       return { path: file }
     })
@@ -100,9 +111,7 @@ Bun.plugin({
       if (ext === ".svg") return { loader: "object", exports: { default: code } }
       if (ext === ".js" || ext === ".mjs") return { loader: "js", contents: code }
       if (ext === ".json") return { loader: "object", exports: { default: JSON.parse(code) } }
-      if (ext === ".tsx") return tsx(code)
-      // Bun can skip onResolve for bare names. Expand them before it looks for packages.
-      if (ext === ".svgx") return tsx(script(code, (name) => specifier(path, name)))
+      if (ext === ".tsx" || ext === ".svgx") return tsx(path, code)
     })
   },
 })
@@ -112,7 +121,7 @@ export async function drawing(entry: string, files: Sources): Promise<unknown> {
     Bun.plugin({
       name: "shebang",
       setup(build) {
-        build.module(entry, () => tsx(script(source(entry, files), (name) => specifier(entry, name))))
+        build.module(entry, () => tsx(entry, source(entry, files)))
       },
     })
   }

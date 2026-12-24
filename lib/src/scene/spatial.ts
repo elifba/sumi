@@ -252,7 +252,8 @@ export function spatial(canvas: Canvas, nodes: readonly SceneNode[], parts: Read
     pitch(selector, basis = "centerline") {
       const selected = select(selector)
       const lines = selected.flatMap((node) => {
-        const segments = parts.get(node)?.lines ?? []
+        const source = parts.get(node)?.lines ?? []
+        const segments = basis === "ink" ? source.filter((line) => line.width !== 0) : source
         if (!segments.length) throw new RangeError("Select straight segments for pitch.")
         return segments
       })

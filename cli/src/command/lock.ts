@@ -3,7 +3,7 @@ import { checkLocks, MissingBaseline, type Side } from "@roktas/sumi/audit"
 import { detail, Failure } from "../error.js"
 import { load, type Sources } from "../loader/index.js"
 import type { Options } from "../parse.js"
-import { baseline, reference } from "./diff.js"
+import { baseline, reference, referenceOptions } from "./diff.js"
 import { prepare, select, type Selected } from "../prepare.js"
 
 type Guard = { baseline: Side; targets: readonly string[] }
@@ -36,7 +36,7 @@ export async function guards(
       for (const [path, digest] of sources) protectedFiles.set(path, digest)
       const selected = new Set(batch.map(({ cell }) => cell.variantId))
       const groups = Map.groupBy(options.locks, (key) => key.split(/[#/]/, 1)[0] ?? "")
-      const base = { ...options, input, profile: undefined, params: {}, output: undefined }
+      const base = referenceOptions(options, input)
       const signal = batch[0]?.signal ?? new AbortController().signal
       try {
         const cells = new Map(matrix.expand().cells.map((cell) => [cell.variantId, cell]))

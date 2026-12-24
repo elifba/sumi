@@ -56,7 +56,7 @@ export function label(canvas: Canvas, tag: string) {
         "stroke-width": canvas.toUnit(0.8, "pt"),
         "stroke-linecap": "round",
         "stroke-linejoin": "round",
-        "stroke-dasharray": [0, 0],
+        "stroke-dasharray": "none",
       })
     },
   }

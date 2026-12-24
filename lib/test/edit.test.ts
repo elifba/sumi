@@ -121,6 +121,8 @@ test("Rotation preserves a cusp, a stationary inflection and a flat extreme", ()
     for (const key of ["top", "bottom", "left", "right"] as const) assert.throws(() => roundtrip[key](), RangeError)
   }
   assert.throws(() => side.transform(G.rotate(72)).transform(G.rotate(-72)).top(), RangeError)
+  const distant = G.path(p(0, 1000)).line(p(1, 1000))
+  assert.throws(() => distant.transform(G.rotate(1)).transform(G.rotate(-1)).top(), RangeError)
   assert.equal(G.path(origin).line(p(10, -1e-10)).top().t, 1)
   assert.equal(
     G.path(p(0, 1e15))
@@ -334,4 +336,14 @@ test("Correspondence uses a live definition, including a reflected and skewed el
   assert.throws(() => copy.reverse().at({ corresponding: pin }), RangeError)
   assert.throws(() => scene.path("#flat/#bend"), RangeError)
   near(scene.path("#flat/#bend", { space: "local" }).at({ corresponding: pin }).point, pin.point)
+})
+
+test("Distant flat edges tolerate round-trip rotation without spurious ambiguity", () => {
+  const base = G.path({ x: 1000, y: 0 }).line({ x: 1000, y: 10 }).line({ x: 1010, y: 10 })
+  for (const angle of [17, 45, 73, 137]) {
+    const roundtrip = base.transform(G.rotate(angle)).transform(G.rotate(-angle))
+    assert.throws(() => roundtrip.left(), RangeError)
+    assert.throws(() => roundtrip.bottom(), RangeError)
+    assert.ok(Math.abs(roundtrip.top().point.y) < 1e-12)
+  }
 })

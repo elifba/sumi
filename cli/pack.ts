@@ -9,12 +9,18 @@ mkdirSync(destination, { recursive: true })
 mkdirSync(".local/tmp", { recursive: true })
 const stage = mkdtempSync(".local/tmp/package.")
 try {
-  const { scripts: _scripts, devDependencies: _dev, files: _files, ...manifest } = pkg
+  const { scripts: _scripts, devDependencies: _dev, files: _files, private: _private, ...manifest } = pkg
+  const prefix = "./" + build
+  function relative(_key: string, value: unknown) {
+    return typeof value === "string" && value.startsWith(prefix) ? "./" + value.slice(prefix.length) : value
+  }
   for (const name of ["lib", "cli"]) cpSync(join(build, name), join(stage, name), { recursive: true })
+  // register installs Node hooks on import and has no exported values.
+  writeFileSync(join(stage, "cli/loader/register.d.ts"), "export {}\n")
   cpSync("cli/editor", join(stage, "cli/editor"), { recursive: true })
   cpSync("doc/skills/sumi", join(stage, "skills/sumi"), { recursive: true })
   for (const file of ["LICENSE", "README.md"]) copyFileSync(file, join(stage, file))
-  writeFileSync(join(stage, "package.json"), JSON.stringify(manifest, null, 2).replaceAll("./" + build, "./") + "\n")
+  writeFileSync(join(stage, "package.json"), JSON.stringify(manifest, relative, 2) + "\n")
   execFileSync("npm", ["pack", "--pack-destination", destination], { cwd: stage, stdio: "inherit" })
 } finally {
   rmSync(stage, { recursive: true, force: true })

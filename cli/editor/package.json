@@ -16,7 +16,7 @@
     ]
   },
   "activationEvents": [
-    "onLanguage:typescriptreact"
+    "workspaceContains:**/*.svgx"
   ],
   "engines": {
     "vscode": "^1.110.0"

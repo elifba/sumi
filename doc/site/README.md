@@ -6,8 +6,8 @@ private package.
 
 ## Build and preview
 
-On each push to `main`, the [Site workflow](../../.github/workflows/site.yml) builds and tests the site. If the tests
-pass, GitHub Pages publishes it at [sumi.alef.tr](https://sumi.alef.tr/).
+The [Site workflow](../../.github/workflows/site.yml) builds and tests pull requests and pushes to `main`. After a
+successful build on `main`, GitHub Pages publishes the site at [sumi.alef.tr](https://sumi.alef.tr/).
 
 Run these commands from the Sumi repository root with Node 26 or later.
 

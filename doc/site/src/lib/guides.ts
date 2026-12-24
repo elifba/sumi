@@ -13,6 +13,7 @@ export type Guide = {
   name: string
   title: string
   summary: string
+  resources?: { name: string; href: string; text: string }[]
   sections: Section[]
 }
 
@@ -25,6 +26,13 @@ export const guidePath = (name: string) => (name === "geometry" ? "/geometry/" :
 export const guides: Guide[] = [
   {
     name: "draw",
+    resources: [
+      {
+        name: "Sumi package",
+        href: "https://github.com/roktas/sumi",
+        text: "Run the editor here, or install the package with Node 26 or later to use svgx and sumi locally.",
+      },
+    ],
     title: "Drawing",
     summary: "Draw a circle, give it a parameter and save the SVG.",
     sections: [
@@ -208,17 +216,22 @@ matrix({ drawing: row, axes: { gap: axis([4, 8], { candidates: [6] }) } })`,
   },
   {
     name: "inspect",
+    resources: [
+      {
+        name: "Download bezier.svgx",
+        href: "/examples/bezier.svgx",
+        text: "Read the source before you run the Drawing.",
+      },
+    ],
     title: "Inspect",
     summary: "Trace a shape, preview an edit and verify the result.",
     sections: [
       {
         title: "Find the Target",
-        text: "Download bezier.svgx from the example. Read the file preamble without running it. Run the remaining commands only for trusted drawings. Find the stable key for the arch and read its enclosing instructions.",
+        text: "For a trusted Drawing, inspect the sheet and find the stable key for the arch in the list of anchors.",
         language: "sh",
-        code: `sumi inspect bezier.svgx preamble
-sumi inspect bezier.svgx brief
-sumi inspect bezier.svgx anchors
-sumi inspect bezier.svgx 'doc(#arch)'`,
+        code: `sumi inspect bezier.svgx brief
+sumi inspect bezier.svgx anchors`,
       },
       {
         title: "Move the Crown",
@@ -251,6 +264,15 @@ scene.path("#line").bounds().width                   // 40`,
   },
   {
     name: "agents",
+    resources: [
+      {
+        name: "Download the Sumi skill",
+        href: "/skills/sumi.tar.gz",
+        text: "Extract the complete sumi/ folder into your agent’s skills directory. Keep references/ and examples/ beside SKILL.md. The npm package includes the same folder under skills/sumi/.",
+      },
+      { name: "llms.txt", href: "/llms.txt", text: "Find a guide or an example by task." },
+      { name: "llms-full.txt", href: "/llms-full.txt", text: "Read the guides, API and example sources offline." },
+    ],
     title: "Agents",
     summary: "Start with the skill. Load the reference for the task and check the result against the drawing.",
     sections: [

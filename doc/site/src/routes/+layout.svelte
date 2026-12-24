@@ -7,10 +7,7 @@
   import "#lib/site.css"
   import Logo, { setLogo } from "#lib/logo.svelte"
   import { goto } from "$app/navigation"
-  import { onDestroy } from "svelte"
   let replay = $state(0)
-  let clicks = 0
-  let timer: ReturnType<typeof setTimeout>
   setLogo({
     get replay() {
       return replay
@@ -18,17 +15,11 @@
   })
   function home(event: MouseEvent) {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (page.url.pathname !== "/") return
     event.preventDefault()
-    clearTimeout(timer)
-    clicks++
-    timer = setTimeout(() => {
-      if (clicks >= 3) void goto("/examples/")
-      else if (clicks === 2 || page.url.pathname === "/") replay++
-      else void goto("/")
-      clicks = 0
-    }, 400)
+    if (event.detail === 3) void goto("/examples/")
+    else replay++
   }
-  onDestroy(() => clearTimeout(timer))
   function shortcut(event: KeyboardEvent) {
     if (event.metaKey || event.ctrlKey || event.altKey || !(event.target instanceof HTMLElement)) return
     if (event.key === "Escape" && event.target.matches("input[type=search]")) event.target.blur()

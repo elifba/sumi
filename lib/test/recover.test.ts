@@ -65,6 +65,8 @@ test("An SVG row supports two distinct spacing rules and an interactive span cha
       )
   }
   assert.throws(() => second({ span: 135 }), /end margins/)
+  const invalid = { scene: Scene(sheet()), params: parameters(second.params, { span: 135 }), style: {} }
+  assert.equal(verify(invalid, { checks: second.checks }).findings[0]?.status, "fail")
 })
 
 test("Raster recovery retains point indices and shows residuals before a rule is chosen", () => {

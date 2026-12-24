@@ -2,7 +2,7 @@ import { cssText } from "../core/format.js"
 import { element, preRender, type Document, type ElementNode, type VNode } from "../core/index.js"
 import { imported, origins } from "../core/vnode.js"
 import { attribute, tagName } from "../core/vocabulary.js"
-import { cascade, declarations, property, stylesheet, type Sheet } from "./css.js"
+import { cascade, declarations, property, stylesheet, type RefMap, type Sheet } from "./css.js"
 
 const namespaces: Record<string, string> = {
   xmlns: "http://www.w3.org/2000/svg",
@@ -46,14 +46,16 @@ function content(tag: string, parent?: string): void {
       throw new TypeError("Invalid editor page metadata.")
   } else if (parent === "metadata" || descriptive.has(parent)) {
     if (!descriptive.has(tag)) throw new TypeError("Unsupported metadata.")
+  } else if (parent.endsWith("Gradient")) {
+    if (!["stop", "title", "desc"].includes(tag)) throw new TypeError("Unsupported gradient child.")
   } else if (
     ["textPath", "pattern"].includes(tag) ||
     (!tagName(tag) && !extra.has(tag)) ||
     (tag === "metadata" && parent !== "svg") ||
-    (tag === "stop" && !parent.endsWith("Gradient")) ||
+    tag === "stop" ||
     (tag === "tspan"
       ? !["text", "tspan"].includes(parent)
-      : !["svg", "g", "defs", "mask", "symbol", "clipPath", "linearGradient", "radialGradient"].includes(parent) &&
+      : !["svg", "g", "defs", "mask", "symbol", "clipPath"].includes(parent) &&
         !(parent !== "style" && ["desc", "title"].includes(tag)))
   )
     throw new TypeError(`Unsupported SVG element <${tag}>.`)
@@ -63,8 +65,9 @@ function check(tag: string, key: string, value: string, refs: Set<string>, bindi
   const colon = key.indexOf(":")
   if (/^on/i.test(key.slice(colon + 1))) throw new TypeError("Event attributes are not permitted.")
   if (key === "xmlns" || key.startsWith("xmlns:")) {
+    if (key === "xmlns:xml" && value === "http://www.w3.org/XML/1998/namespace") return
     if (
-      (key !== "xmlns" && !/^xmlns:(?!xml)[A-Za-z_][\w.-]*$/i.test(key)) ||
+      (key !== "xmlns" && !/^xmlns:(?!xml)[A-Za-z_][\w-]*$/i.test(key)) ||
       !value ||
       /\s/.test(value) ||
       (Object.hasOwn(namespaces, key) && namespaces[key] !== value)
@@ -110,12 +113,13 @@ function check(tag: string, key: string, value: string, refs: Set<string>, bindi
   )
     return
   if ((tag === "style" && key === "type" && value === "text/css") || (tag === "svg" && key === "version")) return
-  if (tag.endsWith("Gradient") && key === "gradientTransform") return
-  if (
-    tag.endsWith("Gradient") &&
-    ["x1", "y1", "x2", "y2", "cx", "cy", "r", "fx", "fy", "gradientUnits", "spreadMethod"].includes(key)
-  )
-    return
+  if (tag.endsWith("Gradient")) {
+    if (key === "gradientTransform") return
+    if (key === "gradientUnits" && ["userSpaceOnUse", "objectBoundingBox"].includes(value)) return
+    if (key === "spreadMethod" && ["pad", "reflect", "repeat"].includes(value)) return
+    const coordinates = tag === "linearGradient" ? ["x1", "y1", "x2", "y2"] : ["cx", "cy", "r", "fx", "fy"]
+    if (coordinates.includes(key)) return
+  }
   if (tag === "stop" && key === "offset") return
   if (tag === "clipPath" && key === "clipPathUnits") return
   const kind = tagName(tag) ? attribute(tag, key) : undefined
@@ -139,14 +143,16 @@ function check(tag: string, key: string, value: string, refs: Set<string>, bindi
     ].includes(key)
   )
     return
-  property(key, value, refs)
+  const localRefs: RefMap = new Map()
+  property(key, value, localRefs)
+  for (const ref of localRefs.keys()) refs.add(ref)
 }
 
 export const maxSize = 4194304
 
 export function sanitize(document: Document): Document {
   const sheet: Sheet = []
-  const resources = new Set<string>()
+  const resources: RefMap = new Map()
   let count = 0,
     work = 0,
     paths = 0,
@@ -155,6 +161,7 @@ export function sanitize(document: Document): Document {
   const root = nodes.at(-1)
   if (root?.kind !== "element" || root.tag !== "svg") throw new TypeError("Expected an SVG root.")
   const styles = new Map<VNode, ElementNode>()
+  let styleSize = 0
   function collect(node: VNode, depth: number): void {
     if (node.kind === "style") {
       const { rules } = preRender(element("svg", { children: node }))
@@ -166,11 +173,13 @@ export function sanitize(document: Document): Document {
     if (++count > 50000 || depth > 96) throw new RangeError("SVG tree limit exceeded.")
     if (node.kind === "element") {
       if (node.tag === "style") {
-        stylesheet(
-          node.children.map((child) => (child.kind === "text" || child.kind === "cdata" ? child.text : "")).join(""),
-          sheet,
-          resources,
-        )
+        if (node.children.some((child) => child.kind !== "text" && child.kind !== "cdata"))
+          throw new TypeError("Expected CSS text in style.")
+        const cssContent = node.children
+          .map((child) => (child.kind === "text" || child.kind === "cdata" ? child.text : ""))
+          .join("")
+        if ((styleSize += cssContent.length) > maxSize) throw new RangeError("SVG input limit exceeded.")
+        stylesheet(cssContent, sheet, resources)
       }
       for (const child of node.children) collect(child, depth + 1)
     }
@@ -202,7 +211,9 @@ export function sanitize(document: Document): Document {
     stack.push(node)
     if ((work += sheet.length * stack.length) > 2000000 || size > maxSize)
       throw new RangeError("SVG work limit exceeded.")
-    const css = cascade(stack, sheet, declarations(attrs.style ?? "", refs))
+    const inlineRefs: RefMap = new Map()
+    const css = cascade(stack, sheet, declarations(attrs.style ?? "", inlineRefs))
+    for (const ref of inlineRefs.keys()) refs.add(ref)
     for (const value of Object.values(css)) if (value.startsWith("url(#")) refs.add(value.slice(4, -1))
     const children: VNode[] = []
     const mixed =
@@ -215,7 +226,7 @@ export function sanitize(document: Document): Document {
       if (child.kind === "element") children.push(visit(child, bindings, preserve || attrs["xml:space"] === "preserve"))
       else if (!("text" in child) || child.kind === "xml-decl") throw new TypeError("Unexpected SVG content.")
       else if (mixed || child.kind !== "text" || child.text.trim()) {
-        size += child.text.length
+        if ((size += child.text.length) > maxSize) throw new RangeError("SVG input limit exceeded.")
         children.push(Object.freeze({ kind: child.kind, text: child.text }))
       }
     }
@@ -233,10 +244,18 @@ export function sanitize(document: Document): Document {
   }
   const prolog = nodes.slice(0, -1).map((node) => {
     if (node.kind !== "comment" && node.kind !== "xml-decl") throw new TypeError("Invalid prolog.")
+    if ((size += node.text.length) > maxSize) throw new RangeError("SVG input limit exceeded.")
     return Object.freeze({ kind: node.kind, text: node.text })
   })
   const result = Object.freeze([...prolog, visit(root, {}, false)])
   const tree = preRender(result)
-  for (const ref of resources) if (!tree.ids.has(ref.slice(1))) throw new TypeError(`Unresolved reference ${ref}.`)
+  for (const [ref, kinds] of resources) {
+    const target = tree.ids.get(ref.slice(1))
+    if (!target) throw new TypeError(`Unresolved reference ${ref}.`)
+    if (kinds.has("paint") && !["radialGradient", "linearGradient", "pattern"].includes(target.tag))
+      throw new TypeError("Expected a paint server.")
+    if (kinds.has("mask") && target.tag !== "mask") throw new TypeError("Expected a mask.")
+    if (kinds.has("clip") && target.tag !== "clipPath") throw new TypeError("Expected a clipPath.")
+  }
   return result
 }

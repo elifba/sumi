@@ -1,4 +1,5 @@
 import type { Provenance } from "../matrix/schema.js"
+import { typography } from "../core/vocabulary.js"
 import type { SceneSnapshot, SnapshotNode } from "../scene/schema.js"
 import { trimSize } from "../scene/transform.js"
 import { compare, include, measurable, near, type Motion } from "./geometry.js"
@@ -94,7 +95,7 @@ function matches(a: Index, b: Index) {
     if (
       !node.id &&
       (a.counts.get(group) !== b.counts.get(group) ||
-        (motion && (motion.topology || motion.deformed) && (pair.motion.topology || pair.motion.distance > 0)))
+        (motion && (motion.topology || motion.deformed) && (pair.motion.topology || !near(pair.motion.distance, 0))))
     )
       pair.ambiguous = true
     if (node.parent && key.startsWith(node.parent + "/") && pairs.get(node.parent)?.ambiguous) pair.ambiguous = true
@@ -124,7 +125,16 @@ function guard(
   const key = target.slice(split)
   const prev = a.nodes.get(key)
   const pair = pairs.get(key)
-  if (!prev || !measurable(prev) || pair?.missing) throw new MissingBaseline(target)
+  if (!prev || pair?.missing) throw new MissingBaseline(target)
+  if (!pair || pair.motion.topology) {
+    // A removed subtree has no matched descendants to carry missing baseline evidence.
+    const subtree = new Set([key])
+    for (const member of subtree) {
+      const node = a.nodes.get(member)
+      if (!node || !measurable(node)) throw new MissingBaseline(target)
+      for (const child of a.children.get(member) ?? []) subtree.add(child)
+    }
+  }
   if (!pair) return !prev.id && b.counts.has(family(prev)) ? "ambiguous" : "removed"
   if (pair.ambiguous) return "ambiguous"
   if (pair.motion.topology) return "geometry-changed"
@@ -175,6 +185,8 @@ export function diff(previous: Side, next: Side, { mode = "baseline", locks = []
     unchanged = [],
     unresolved = []
   const hashed = !!a.provenance && !!b.provenance
+  const geometryDrift = hashed && a.provenance?.geometryHash !== b.provenance?.geometryHash
+  const styleDrift = hashed && a.provenance?.styleHash !== b.provenance?.styleHash
   let geometry = sizeDiff
   let style = false
   for (const [stableKey, prev] of a.nodes) {
@@ -188,9 +200,20 @@ export function diff(previous: Side, next: Side, { mode = "baseline", locks = []
     const nextBboxMm = current.geometryBboxMm
     const delta = { stableKey, prevBboxMm, nextBboxMm }
     const { motion, missing, ambiguous } = pair
-    const changed =
-      Object.keys(prev.style).length !== Object.keys(current.style).length ||
-      Object.entries(prev.style).some(([key, value]) => current.style[key] !== value)
+    let missingPaint = false
+    const changed = [...Object.keys(prev.style), ...Object.keys(current.style)].some((key) => {
+      if (typography.has(key)) return false
+      const value = prev.style[key]
+      if (current.style[key] !== value) return true
+      if (!value?.startsWith("url(#") || (key !== "fill" && key !== "stroke")) return false
+      const left = previous.snapshot.paintServers?.[value]
+      const right = next.snapshot.paintServers?.[value]
+      if (left === undefined || right === undefined) {
+        missingPaint = true
+        return false
+      }
+      return left !== right
+    })
     style ||= changed
     if (missing || ambiguous || pair.incomplete) {
       unresolved.push({ ...delta, detail: ambiguous ? "Ambiguous occurrence." : "Missing geometry." })
@@ -205,17 +228,17 @@ export function diff(previous: Side, next: Side, { mode = "baseline", locks = []
         dh: (nextBboxMm?.h ?? 0) - (prevBboxMm?.h ?? 0),
         detail: ((motion.topology ? "Topology changed. " : "Shape changed. ") + detail).trim(),
       })
-    } else if (motion.distance && motion.shift) {
+    } else if (!near(motion.distance, 0) && motion.shift) {
       geometry = true
       moved.push({ ...delta, dx: motion.shift.x, dy: motion.shift.y, ...(detail && { detail }) })
     } else if (changed) styleOnlyChanged.push({ ...delta, before: paint(prev), after: paint(current) })
+    else if (missingPaint && (styleDrift || !hashed))
+      unresolved.push({ ...delta, detail: "Missing paint server evidence." })
     else unchanged.push(delta)
   }
   for (const [stableKey, node] of b.nodes)
     if (!a.nodes.has(stableKey)) added.push({ stableKey, prevBboxMm: null, nextBboxMm: node.geometryBboxMm })
   geometry ||= !!(added.length || removed.length)
-  const geometryDrift = hashed && a.provenance?.geometryHash !== b.provenance?.geometryHash
-  const styleDrift = hashed && a.provenance?.styleHash !== b.provenance?.styleHash
   if ((!geometry && geometryDrift) || (!style && styleDrift && !added.length && !removed.length)) {
     const root = unchanged[0]
     if (root && root.stableKey === previous.snapshot.nodes[0]?.stableKey) {

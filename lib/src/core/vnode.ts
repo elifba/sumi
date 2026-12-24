@@ -1,7 +1,8 @@
 import { resolve } from "./reference.js"
 import { TransformList } from "./transform.js"
 import type { RenderOptions } from "./extension.js"
-import type { Props, Tag, DialectElements } from "./vocabulary.js"
+import type { Props, Tag } from "./vocabulary.js"
+import type { DialectElements } from "./index.js"
 import type { Rules } from "./style.js"
 import type { PathData } from "./path.js"
 
@@ -51,8 +52,11 @@ type Iteration = Readonly<{
 }>
 type Origin = Source | Iteration
 const origin = Symbol("origin")
-// Components can return an already frozen node without an intrinsic source location.
-const componentSources = new WeakMap<VNode, Source>()
+// Copies made only for source or Style metadata keep the authored root's Canvas.
+export const roots = new WeakMap<ElementNode, ElementNode>()
+export function authoredRoot(node: ElementNode): ElementNode {
+  return roots.get(node) ?? node
+}
 
 type Located = VNode & { [origin]?: Origin }
 
@@ -63,7 +67,7 @@ export function scopeOf(node: Located) {
 
 export function sourceOf(node: Located) {
   const value = node[origin]
-  return (value && "key" in value ? value.source : value) ?? componentSources.get(node)
+  return value && "key" in value ? value.source : value
 }
 
 function locate<T extends VNode>(node: T, value?: Origin): T {
@@ -93,14 +97,23 @@ export function deferred(node: VNode): boolean {
 
 export function revise(
   node: ElementNode,
-  { attrs = node.attrs, children = node.children }: Partial<Pick<ElementNode, "attrs" | "children">>,
+  {
+    attrs = node.attrs,
+    children = node.children,
+    extensions = node.extensions,
+  }: Partial<Pick<ElementNode, "attrs" | "children" | "extensions">>,
 ): ElementNode {
   const copy = Object.freeze([...children])
   if (pending && children.some(deferred)) pending.add(copy)
   const scope = scopeOf(node)
   const source = sourceOf(node)
   const result = locate(
-    { ...node, attrs: Object.freeze({ ...attrs }), children: copy },
+    {
+      ...node,
+      attrs: Object.freeze({ ...attrs }),
+      children: copy,
+      ...(extensions && { extensions: Object.freeze([...extensions]) }),
+    },
     scope ? Object.freeze({ ...scope, source }) : source,
   )
   const hint = origins.get(node)
@@ -115,6 +128,18 @@ export function def(document: Document): VNode {
   return Object.freeze({ kind: "definition", node })
 }
 
+function occurrence(node: VNode, position: Origin): VNode {
+  const copy = locate({ ...node }, position)
+  if (node.kind === "element" && copy.kind === "element") {
+    if (node.tag === "svg") roots.set(copy, authoredRoot(node))
+    const evidence = imported.get(node)
+    if (evidence) imported.set(copy, evidence)
+    const hint = origins.get(node)
+    if (hint) origins.set(copy, hint)
+  }
+  return copy
+}
+
 export function iteration(nodes: VNode[], children: Child, id: string | undefined, key: string, row?: number): void {
   const start = nodes.length
   flatten(children, nodes)
@@ -122,14 +147,7 @@ export function iteration(nodes: VNode[], children: Child, id: string | undefine
     const node = nodes[i]
     if (!node) throw new TypeError("Expected a VNode.")
     const scope = Object.freeze({ id, key, row, nested: scopeOf(node), source: sourceOf(node) })
-    const copy = locate({ ...node }, scope)
-    if (node.kind === "element" && copy.kind === "element") {
-      const evidence = imported.get(node)
-      if (evidence) imported.set(copy, evidence)
-      const hint = origins.get(node)
-      if (hint) origins.set(copy, hint)
-    }
-    nodes[i] = copy
+    nodes[i] = occurrence(node, scope)
   }
 }
 
@@ -248,8 +266,10 @@ export function jsxDEV<P extends Inputs>(
 ): Document {
   if (typeof tag === "string") return intrinsic(tag, props, source && copySource(source))
   const node = jsx(tag, props, key)
-  if (source && "kind" in node && !sourceOf(node)) componentSources.set(node, copySource(source))
-  return node
+  if (!source || !("kind" in node) || sourceOf(node)) return node
+  const scope = scopeOf(node)
+  const location = copySource(source)
+  return occurrence(node, scope ? Object.freeze({ ...scope, source: location }) : location)
 }
 
 export function createElement(tag: string | Component<Inputs>, props: Inputs | null, ...content: Child[]): Document {
@@ -276,9 +296,11 @@ export function isPrologNode(value: unknown, index: number): value is Extract<VN
 }
 
 export function Comment({ children }: { children: string }): VNode {
+  if (typeof children !== "string") throw new TypeError("Expected comment text.")
   return Object.freeze({ kind: "comment", text: children })
 }
 export function CDATA({ children }: { children: string }): VNode {
+  if (typeof children !== "string") throw new TypeError("Expected CDATA text.")
   return Object.freeze({ kind: "cdata", text: children })
 }
 export function XMLDecl({

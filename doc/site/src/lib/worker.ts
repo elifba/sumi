@@ -11,12 +11,19 @@ const libraries = new Map<string, unknown>([
 ])
 
 // Keep Prelude names outside module scope so local declarations can shadow them.
-function execute(source: string, modules: Record<string, string>) {
+function execute(
+  source: string,
+  modules: Record<string, string>,
+  cache = new Map<string, Record<string, unknown>>(),
+  filename?: string,
+): Record<string, unknown> {
   function load(path: string): unknown {
     if (libraries.has(path)) return libraries.get(path)
     if (/^(?:\.\/)?[\w-]+$/.test(path)) path = "./" + path.replace(/^\.\//, "") + ".svgx"
-    if (Object.hasOwn(modules, path)) return execute(modules[path], modules)
-    throw new Error("Cannot import " + path + " in this example.")
+    if (!Object.hasOwn(modules, path)) throw new Error("Cannot import " + path + " in this example.")
+    const loaded = cache.get(path)
+    if (loaded) return loaded
+    return execute(modules[path], modules, cache, path)
   }
   const { code } = transform(script(source), {
     transforms: ["typescript", "jsx", "imports"],
@@ -25,6 +32,7 @@ function execute(source: string, modules: Record<string, string>) {
     production: true,
   })
   const entry: Record<string, unknown> = {}
+  if (filename) cache.set(filename, entry)
   const compile = new Function(...sumi.prelude, 'return function(require,exports){"use strict";\n' + code + "\n}")
   compile(...sumi.prelude.map((name) => sumi[name]))(load, entry)
   return entry

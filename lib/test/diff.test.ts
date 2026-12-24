@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, Scene, renderSVG, G, Path, type Child } from "@roktas/sumi"
-import { diff, MissingBaseline, type Side } from "@roktas/sumi/audit"
-import { decodeDiff, type Provenance } from "@roktas/sumi/wire"
+import { Canvas, SVG, element, Scene, renderSVG, G, Path, Style, hashes, evidence, type Child } from "@roktas/sumi"
+import { checkLocks, diff, MissingBaseline, type Side } from "@roktas/sumi/audit"
+import { decodeScene, decodeDiff, type Provenance } from "@roktas/sumi/wire"
 
 const canvas = Canvas({ width: 100, height: 50 })
 const provenance = {
@@ -27,6 +27,56 @@ function line(dx = 0, dy = 0, stroke = "black") {
   )
 }
 const locks = ["#cut", "front#frame"]
+
+test("Evidence sorts source paths and Locks agree with the corresponding diff", async () => {
+  const tree = renderSVG(SVG({ canvas, children: element("circle", { r: 3 }) }))
+  const selection = { params: {}, profile: null, style: {} }
+  const sources = new Map([
+    ["z", "1".repeat(64)],
+    ["a", "2".repeat(64)],
+  ])
+  const first = await evidence(tree, selection, { sources })
+  assert.deepEqual(first, await evidence(tree, selection, { sources: new Map([...sources].toReversed()) }))
+  await assert.rejects(evidence(tree, selection, { sources: new Map([["a", "invalid"]]) }), TypeError)
+  assert.deepEqual(checkLocks(line(), line(), locks), { incomplete: false, lockViolations: [] })
+  const moved = checkLocks(line(), line(3), locks)
+  assert.ok(moved.lockViolations.length)
+  assert.deepEqual(moved.lockViolations, diff(line(), line(3), { locks }).lockViolations)
+})
+
+async function orb(color: string) {
+  const gradient = element("radialGradient", {
+    id: "orb",
+    children: element("stop", { offset: 0, "stop-color": color }),
+  })
+  const tree = renderSVG(
+    SVG({
+      canvas,
+      children: [
+        element("defs", { children: gradient }),
+        element("circle", { id: "ball", r: 4 }),
+        Style({ rules: { "#ball": { fill: "url(#orb)" } } }),
+      ],
+    }),
+  )
+  const snapshot = decodeScene(JSON.parse(JSON.stringify(Scene(tree).snapshot())))
+  return { snapshot, provenance: { ...provenance, ...(await hashes(tree, canvas)) } }
+}
+
+test("A changed paint server identifies the affected occurrence after a snapshot round trip", async () => {
+  const a = await orb("purple"),
+    b = await orb("navy")
+  const result = diff(a, b)
+  assert.equal(result.verdict, "style-only")
+  assert.equal(result.sameGeometry, true)
+  assert.equal(result.sameStyle, false)
+  assert.deepEqual(
+    result.styleOnlyChanged.map((entry) => entry.stableKey),
+    ["#ball"],
+  )
+  delete a.snapshot.paintServers
+  assert.equal(diff(a, b).verdict, "incomplete")
+})
 
 test("Element Locks compare descendant motion in millimeters, independently of paint and rounded output", () => {
   const a = line()
@@ -126,6 +176,16 @@ test("Unresolved metrics and ambiguous anonymous keys take precedence over equal
   assert.ok(report.unresolved.some((d) => d.stableKey === target))
 })
 
+test("A missing descendant measurement prevents a Lock even when the candidate removed the group", () => {
+  const original = line()
+  const child = original.snapshot.nodes.at(-1)
+  assert.ok(child)
+  child.pointsMm = []
+  for (const candidate of [side([]), side(element("g", { id: "frame" }))]) {
+    assert.throws(() => diff(original, candidate, { locks: ["#frame"] }), MissingBaseline)
+  }
+})
+
 test("A proven descendant breach survives missing evidence elsewhere in the group", () => {
   const fixed = element("circle", { id: "second", cx: 10, cy: 5, r: 1 })
   const pair = (x: number) =>
@@ -161,4 +221,28 @@ test("Physical trim and a thousand translations survive the strict wire decoder"
     assert.throws(() => decodeDiff({ ...report, ...invalid }))
   assert.equal(diff(side([]), side([], Canvas({ width: 10, height: 5, unit: "cm" }))).sizeDiff, false)
   assert.equal(diff(side([]), side([], Canvas({ width: 100, height: 51 }))).sizeDiff, true)
+})
+
+const grad = (color: string) =>
+  element("defs", {
+    children: element("radialGradient", { id: "g", children: element("stop", { offset: 0, "stop-color": color }) }),
+  })
+
+test("Missing paint server evidence reports unresolved when hashes drift or are absent", () => {
+  const a = side([grad("red"), element("rect", { id: "r", width: 5, height: 5, fill: "url(#g)" })])
+  const b = side([grad("blue"), element("rect", { id: "r", width: 5, height: 5, fill: "url(#g)" })])
+  const strippedA = { ...a, snapshot: { ...a.snapshot } }
+  delete strippedA.snapshot.paintServers
+  const strippedB = { ...b, snapshot: { ...b.snapshot } }
+  delete strippedB.snapshot.paintServers
+  const drifted = diff(strippedA, { ...strippedB, provenance: { ...provenance, styleHash: "4".repeat(64) } })
+  assert.equal(drifted.verdict, "incomplete")
+  assert.ok(drifted.unresolved.some((item) => item.stableKey === "#r" && item.detail?.includes("paint server")))
+  const unhashed = diff(
+    { snapshot: strippedA.snapshot, provenance: null },
+    { snapshot: strippedB.snapshot, provenance: null },
+  )
+  assert.equal(unhashed.verdict, "incomplete")
+  assert.ok(unhashed.unresolved.some((item) => item.stableKey === "#r" && item.detail?.includes("paint server")))
+  assert.throws(() => decodeScene({ ...a.snapshot, paintServers: { bad: "{}" } }), /Invalid paint server key/)
 })

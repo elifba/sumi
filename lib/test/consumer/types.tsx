@@ -21,6 +21,8 @@ import { SVG, mm, color, int, Style, percent, Tile, Path, Repeat, choice } from 
 import * as G from "@roktas/sumi/geometry"
 import { steps } from "@roktas/sumi/math"
 import { Scene } from "@roktas/sumi/scene"
+import type { Proof } from "@roktas/sumi/export"
+void (undefined as Proof | undefined)
 
 const positions: Axis<"left" | "right"> = axis(["left"], { candidates: ["right"] })
 const expanded: ExpandedAxis | undefined = matrix({ drawing: label, axes: { position: positions } }).expand().axes
@@ -32,7 +34,7 @@ void Scene(
     <g transform={transform} />
   </SVG>,
 )
-const arch: G.Path = G.path({ x: 0, y: 8 }).quadratic({ x: 5, y: 0 }, { x: 10, y: 8 })
+const arch: Path = G.path({ x: 0, y: 8 }).quadratic({ x: 5, y: 0 }, { x: 10, y: 8 })
 const { path, node } = arch.insert(arch.top(), { select: true })
 const contours: Document = <Path d={[arch, path.move(node, { x: 5, y: 2 })]} stroke="black" />
 void contours

@@ -150,7 +150,7 @@ function circleDashes(
   return box
 }
 
-function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
+function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, geometryOnly = false) {
   const nodes: SceneNode[] = []
   const placements: Placement[] = []
   const parts = new Map<SceneNode, Parts>()
@@ -186,7 +186,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
     const [a, b, c, d] = map
     const scale = b === 0 ? Math.abs(a) : hypot(a, b)
     const uniform = scale === (c === 0 ? Math.abs(d) : hypot(c, d)) && a * c + b * d === 0
-    const paint = resolvePaint(node, parent, !!prefix)
+    const paint = geometryOnly ? parent : resolvePaint(node, parent, !!prefix)
     if (Number(paint.opacity ?? 1) < 1) layer = nodes.length + 1
     hidden ||= paint.display === "none" || Number(paint.opacity) <= 0
     const mask = node.css.mask ?? attrs.mask,
@@ -206,7 +206,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
     }
     const container =
       tag === "use" || tag === "svg" || tag === "g" || tag === "symbol" || tag === "text" || tag === "tspan"
-    if (container && (clip || mask)) restrict(null)
+    if (!geometryOnly && container && (clip || mask)) restrict(null)
     const stableKey = prefix + node.meta.stableKey
     const href = attrs.href ?? attrs["xlink:href"]
     const record: SceneNode = {
@@ -229,7 +229,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
     const x = (key: string) => size(key, view.width)
     const y = (key: string) => size(key, view.height)
     const weight = radial(paint["stroke-width"] ?? 1, view) * scale
-    const strokeOpacity = opacity(paint, "stroke")
+    const strokeOpacity = geometryOnly ? 0 : opacity(paint, "stroke")
     const outlined = strokeOpacity !== 0
     const width = outlined ? weight : 0
     const miter =
@@ -267,6 +267,8 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
         part.lines = source.lines
         part.geometry = source.geometry
         part.ink = source.ink
+        if (source.projection) part.projection = source.projection
+        if (source.outset !== undefined) part.outset = source.outset
       } else {
         for (const line of source.lines) lines.push(line)
         for (const key of ["geometry", "ink"] as const) {
@@ -292,7 +294,19 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
       for (const child of node.children)
         if (
           child.kind === "element" &&
-          !["title", "desc", "metadata", "style", "symbol", "mask", "clipPath", "defs"].includes(child.tag)
+          ![
+            "title",
+            "desc",
+            "metadata",
+            "style",
+            "symbol",
+            "mask",
+            "clipPath",
+            "defs",
+            "pattern",
+            "linearGradient",
+            "radialGradient",
+          ].includes(child.tag)
         )
           include(visit(child, prefix, stableKey, view, paint, hidden, clipped, undefined, layer))
     } else {
@@ -348,9 +362,10 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
             { x: left, y: bottom },
           ].map((p) => apply(map, p))
           points.push(...corners)
-          if (attrs.rx || attrs.ry) {
-            const rx = attrs.rx === undefined ? y("ry") : x("rx"),
-              ry = attrs.ry === undefined ? rx : y("ry")
+          const rx = attrs.rx === undefined ? y("ry") : x("rx"),
+            ry = attrs.ry === undefined ? rx : y("ry")
+          const rounded = rx > 0 && ry > 0
+          if (rounded) {
             points.push(
               apply(map, { x: left + Math.min(rx, (right - left) / 2), y: top }),
               apply(map, { x: left, y: top + Math.min(ry, (bottom - top) / 2) }),
@@ -358,8 +373,8 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
           }
           if (!(right > left && bottom > top)) return record
           for (const p of corners) record.geometryBboxMm = union(record.geometryBboxMm, { ...p, w: 0, h: 0 })
-          if (!attrs.rx && !attrs.ry && a * d !== b * c) shape = polygon(corners)
-          if ((a * b || c * d) && (attrs.rx || attrs.ry)) record.bboxKind.geometry = "unknown"
+          if (!rounded && a * d !== b * c) shape = polygon(corners)
+          if ((a * b || c * d) && rounded) record.bboxKind.geometry = "unknown"
         } else {
           const radius = radial(original.attrs.r ?? 0, view)
           const rx = tag === "circle" ? radius : x("rx"),
@@ -406,89 +421,93 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
               include(visit(child, prefix, stableKey, view, paint, hidden, clipped, undefined, layer))
         }
       }
-      const dash = paint["stroke-dasharray"]
-      let pattern = width > 0 && dash && dash !== "none" ? dash.split(/[\s,]+/).map(Number) : []
-      if (pattern.length && pattern.every((n) => n === 0)) pattern = []
-      const butt = (paint["stroke-linecap"] ?? "butt") === "butt"
-      const painted =
-        !butt || !pattern.length || pattern.length % 2 === 1 || pattern.some((n, i) => i % 2 === 0 && n > 0)
-      if ((outlined && !uniform) || !Number.isFinite(width) || (width > 0 && lines.length && !butt))
-        record.bboxKind.stroke = "unknown"
-      if (lines.length && !node.path?.segments.some((edge) => edge.curve)) {
-        const closed = tag === "polygon" || !!node.path?.closed
-        const evenodd = paint["fill-rule"] === "evenodd"
-        if (compound && closed) shape = contours([{ edges: lines, closed, evenodd }])
-        else if (!compound || !node.path?.segments.some((edge) => edge.command === "Z"))
-          shape = { edges: lines, closed, evenodd }
-      }
-      if (record.geometryBboxMm) part.geometry = shape ? [shape] : undefined
-      let stroke: Shape | undefined
-      if (!painted) {
-        record.strokeBboxMm = null
-        record.bboxKind.stroke = "analytic"
-      } else if (pattern.length && shape && "center" in shape && butt && record.bboxKind.stroke === "analytic") {
-        const box = circleDashes(shape, map, width, pattern, scale, dashBudget)
-        if (box === undefined) record.bboxKind.stroke = "unknown"
-        else record.strokeBboxMm = box
-      } else if (pattern.length && record.bboxKind.stroke === "analytic") {
-        const runs =
-          lines.length === 1 ? dashed({ edges: lines, closed: false }, pattern, scale, dashBudget)?.runs : undefined
-        if (!runs) record.bboxKind.stroke = "unknown"
-        else {
-          const edges = runs.flatMap((run) => run.edges)
+      if (!geometryOnly) {
+        const dash = paint["stroke-dasharray"]
+        let pattern = width > 0 && dash && dash !== "none" ? dash.split(/[\s,]+/).map(Number) : []
+        if (pattern.length && pattern.every((n) => n === 0)) pattern = []
+        const butt = (paint["stroke-linecap"] ?? "butt") === "butt"
+        const painted =
+          !butt || !pattern.length || pattern.length % 2 === 1 || pattern.some((n, i) => i % 2 === 0 && n > 0)
+        if ((outlined && !uniform) || !Number.isFinite(width) || (width > 0 && lines.length && !butt))
+          record.bboxKind.stroke = "unknown"
+        if (lines.length && !node.path?.segments.some((edge) => edge.curve)) {
+          const closed = tag === "polygon" || !!node.path?.closed
+          const evenodd = paint["fill-rule"] === "evenodd"
+          if (compound && closed) shape = contours([{ edges: lines, closed, evenodd }])
+          else if (!compound || !node.path?.segments.some((edge) => edge.command === "Z"))
+            shape = { edges: lines, closed, evenodd }
+        }
+        if (record.geometryBboxMm) part.geometry = shape ? [shape] : undefined
+        let stroke: Shape | undefined
+        if (!painted) {
           record.strokeBboxMm = null
-          for (const edge of edges) record.strokeBboxMm = union(record.strokeBboxMm, strokeBounds(edge, width))
-          stroke = { edges, closed: false }
+          record.bboxKind.stroke = "analytic"
+        } else if (pattern.length && shape && "center" in shape && butt && record.bboxKind.stroke === "analytic") {
+          const box = circleDashes(shape, map, width, pattern, scale, dashBudget)
+          if (box === undefined) record.bboxKind.stroke = "unknown"
+          else record.strokeBboxMm = box
+        } else if (pattern.length && record.bboxKind.stroke === "analytic") {
+          const runs =
+            lines.length === 1 ? dashed({ edges: lines, closed: false }, pattern, scale, dashBudget)?.runs : undefined
+          if (!runs) record.bboxKind.stroke = "unknown"
+          else {
+            const edges = runs.flatMap((run) => run.edges)
+            record.strokeBboxMm = null
+            for (const edge of edges) record.strokeBboxMm = union(record.strokeBboxMm, strokeBounds(edge, width))
+            stroke = { edges, closed: false }
+          }
         }
-      }
-      hidden ||= paint.visibility === "hidden"
-      if (!container && (clip || mask)) restrict(record.bboxKind.geometry === "analytic" ? record.geometryBboxMm : null)
-      if (typeof clipped !== "boolean" && (!clipped.width || !clipped.height)) hidden = true
-      if (!hidden) {
-        const fillOpacity = opacity(paint, "fill")
-        const filled = fillOpacity !== 0 && (!lines.length || hasArea(node.path?.segments ?? lines))
-        const channels = []
-        if (filled) channels.push(fillOpacity)
-        if (painted && width > 0) channels.push(strokeOpacity)
-        if (channels.every((value) => value !== undefined && value < 1)) part.opaque = false
-        else if (channels.every((value) => value === 1)) part.opaque = true
-        record.inkBboxMm = union(record.strokeBboxMm, filled ? record.geometryBboxMm : null)
-        if (record.inkBboxMm && record.bboxKind.stroke === "analytic") {
-          part.ink = stroke
-            ? ink(stroke, false, width, false)
-            : shape &&
-                !(pattern.length && painted) &&
-                !(filled && compound && !node.path?.closed) &&
-                !(tag === "rect" && width > 0 && !miter)
-              ? ink(shape, filled, painted ? width : 0, tag === "rect")
-              : undefined
+        hidden ||= paint.visibility === "hidden"
+        if (!container && (clip || mask))
+          restrict(record.bboxKind.geometry === "analytic" ? record.geometryBboxMm : null)
+        if (typeof clipped !== "boolean" && (!clipped.width || !clipped.height)) hidden = true
+        if (hidden || !painted || width === 0) for (const line of lines) line.width = 0
+        if (!hidden) {
+          const fillOpacity = opacity(paint, "fill")
+          const filled = fillOpacity !== 0 && (!lines.length || hasArea(node.path?.segments ?? lines))
+          const channels = []
+          if (filled) channels.push(fillOpacity)
+          if (painted && width > 0) channels.push(strokeOpacity)
+          if (channels.every((value) => value !== undefined && value < 1)) part.opaque = false
+          else if (channels.every((value) => value === 1)) part.opaque = true
+          record.inkBboxMm = union(record.strokeBboxMm, filled ? record.geometryBboxMm : null)
+          if (record.inkBboxMm && record.bboxKind.stroke === "analytic") {
+            part.ink = stroke
+              ? ink(stroke, false, width, false)
+              : shape &&
+                  !(pattern.length && painted) &&
+                  !(filled && compound && !node.path?.closed) &&
+                  !(tag === "rect" && width > 0 && !miter)
+                ? ink(shape, filled, painted ? width : 0, tag === "rect")
+                : undefined
+          }
+          const known = record.bboxKind.geometry === "analytic" && record.bboxKind.stroke === "analytic"
+          const inkClip = effectiveClip(clipped, known ? record.inkBboxMm : null)
+          const crop =
+            typeof inkClip === "object" && known ? clipInk(part.ink, inkClip, filled, painted ? width : 0) : undefined
+          if (known && !inkClip && filled && !pattern.length && part.projection?.inside) part.outset = width / 2
+          if (crop) {
+            record.inkBboxMm = crop.box
+            part.ink = crop.visible
+          } else if (inkClip && record.inkBboxMm) record.bboxKind.ink = "unknown"
+          if ((filled || width > 0) && (record.geometryBboxMm || record.bboxKind.geometry === "unknown"))
+            marks.push({
+              stableKey,
+              path: node.path,
+              map,
+              scale: uniform ? scale : undefined,
+              paint,
+              width,
+              painted: crop?.stroke ?? painted,
+              paintKnown: !inkClip || !!crop,
+              inkClipped: !!inkClip,
+              pattern,
+              filled: crop?.fill ?? filled,
+              clip: effectiveClip(clipped, record.bboxKind.geometry === "analytic" ? record.geometryBboxMm : null),
+              shape,
+              ellipse,
+            })
         }
-        const known = record.bboxKind.geometry === "analytic" && record.bboxKind.stroke === "analytic"
-        const inkClip = effectiveClip(clipped, known ? record.inkBboxMm : null)
-        const crop =
-          typeof inkClip === "object" && known ? clipInk(part.ink, inkClip, filled, painted ? width : 0) : undefined
-        if (known && !inkClip && filled && !pattern.length && part.projection?.inside) part.outset = width / 2
-        if (crop) {
-          record.inkBboxMm = crop.box
-          part.ink = crop.visible
-        } else if (inkClip && record.inkBboxMm) record.bboxKind.ink = "unknown"
-        if ((filled || width > 0) && (record.geometryBboxMm || record.bboxKind.geometry === "unknown"))
-          marks.push({
-            stableKey,
-            path: node.path,
-            map,
-            scale: uniform ? scale : undefined,
-            paint,
-            width,
-            painted: crop?.stroke ?? painted,
-            paintKnown: !inkClip || !!crop,
-            inkClipped: !!inkClip,
-            pattern,
-            filled: crop?.fill ?? filled,
-            clip: effectiveClip(clipped, record.bboxKind.geometry === "analytic" ? record.geometryBboxMm : null),
-            shape,
-            ellipse,
-          })
       }
     }
     const box = record.geometryBboxMm
@@ -523,7 +542,13 @@ export function Scene(input: Document | PreRender, canvasOverride?: Canvas): Sce
   const root = viewport(tree.root, canvas)
   const sheet = coordinates(canvas, root.map)
   const { document, nodes, placements, parts, marks } = measureSubtree(tree, tree.root, root)
-  const path = paths(placements)
+  let index: Map<string, Placement> | undefined
+  function lookup(key: string) {
+    index ??= new Map(placements.map((p) => [p.record.stableKey, p]))
+    return index.get(key)
+  }
+  const path = paths(lookup)
+  let totals: Inventory | undefined
   const boxes = new Map<string, Readonly<Rect>>()
   let docs: Scene["doc"] | undefined
   const bbox: Scene["bbox"] = (selector, { slant = 0 } = {}) => {
@@ -536,7 +561,12 @@ export function Scene(input: Document | PreRender, canvasOverride?: Canvas): Sce
     if (cached) return cached
     // Shear the curves before finding extrema. Shearing their enclosing box overestimates the width.
     const map: Affine = [1, 0, tan(slant), 1, 0, 0]
-    const { geometryBboxMm } = measureSubtree(tree, subject, { width: root.width, height: root.height, map }).document
+    const { geometryBboxMm } = measureSubtree(
+      tree,
+      subject,
+      { width: root.width, height: root.height, map },
+      true,
+    ).document
     if (!geometryBboxMm) throw new RangeError(`No analytic geometry for ${selector}`)
     const { x, y, w: width, h: height } = geometryBboxMm
     const box = Object.freeze({ x, y, width, height })
@@ -559,11 +589,24 @@ export function Scene(input: Document | PreRender, canvasOverride?: Canvas): Sce
     },
     handles: descriptors(tree, root),
     isFor: (other) => tree.root.original === other.root.original && tree.precision === other.precision,
-    snapshot: (fingerprints = {}) => snapshot(sheet, placements, fingerprints),
+    snapshot: (fingerprints = {}) => snapshot(tree, sheet, placements, fingerprints),
     path,
-    inspectPath: (query) => inspectPath(placements, path, query),
+    inspectPath: (query) => inspectPath(placements, lookup, path, query),
     nodes,
-    inventory: () => inventory(marks, document, clearance(canvas, document.inkBboxMm, canvas.trim)),
+    inventory() {
+      totals ??= inventory(marks, document, clearance(canvas, document.inkBboxMm, canvas.trim))
+      const { plotter, laser, print } = totals
+      const { swatches, inkBoundsMm } = print
+      return {
+        plotter: { ...plotter },
+        laser: { ...laser },
+        print: {
+          ...print,
+          swatches: Array.isArray(swatches) ? [...swatches] : swatches,
+          inkBoundsMm: inkBoundsMm && inkBoundsMm !== "incomplete" ? { ...inkBoundsMm } : inkBoundsMm,
+        },
+      }
+    },
     ink: () =>
       marks.map(({ stableKey, filled, inkClipped, width, scale, painted }) => ({
         stableKey,

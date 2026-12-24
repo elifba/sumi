@@ -1,4 +1,5 @@
 import { project, union } from "#bounds"
+import { opacity } from "#paint"
 import type { Document, RenderOptions } from "@roktas/sumi/core"
 import { decodeScene, type Fingerprints, type Scene, type SceneSnapshot, type SnapshotNode } from "@roktas/sumi/scene"
 import type { Mount } from "./index.js"
@@ -26,6 +27,8 @@ export async function enrichWithDOM(
   root.getBoundingClientRect()
   await root.ownerDocument.fonts.ready
   if (!root.isConnected) throw new TypeError("Expected a connected SVG mount.")
+  const view = root.ownerDocument.defaultView
+  if (!view) throw new TypeError("Expected a browser document.")
   const snapshot = scene.snapshot(fingerprints)
   if (!root.getClientRects().length) return snapshot
   const elements = new Map<string, SVGGraphicsElement>()
@@ -54,7 +57,7 @@ export async function enrichWithDOM(
   for (const node of snapshot.nodes.toReversed()) {
     const { stableKey, tag, bboxKind, localToMm } = node
     if (hidden.has(stableKey)) continue
-    const group = children.get(stableKey) ?? []
+    const group = (children.get(stableKey) ?? []).filter((child) => !hidden.has(child.stableKey))
     if ((tag === "g" || tag === "svg") && group.length) {
       combine(node, group)
       continue
@@ -62,26 +65,38 @@ export async function enrichWithDOM(
     const element = elements.get(stableKey)
     if (!element || bboxKind.geometry !== "unknown") continue
     const box = element.getBBox()
-    if (!box.width && !box.height) continue
+    if (!box.width && !box.height) {
+      if (tag !== "use" && !element.textContent) {
+        bboxKind.geometry = bboxKind.stroke = bboxKind.ink = "analytic"
+      }
+      continue
+    }
     node.geometryBboxMm = project(localToMm, box)
     bboxKind.geometry = "dom"
     const [a, b, c, d] = localToMm
     if ((a || d) && (b || c)) node.conservative = true
     // A use instance does not expose its painted descendants.
     if (tag === "use") continue
-    const paint = getComputedStyle(element)
+    const paint = view.getComputedStyle(element)
+    const colors = {
+      fill: paint.fill,
+      stroke: paint.stroke,
+      "fill-opacity": paint.fillOpacity,
+      "stroke-opacity": paint.strokeOpacity,
+    }
     if (
-      (paint.stroke !== "none" && paint.strokeOpacity !== "0" && paint.strokeWidth !== "0px") ||
+      (opacity(colors, "stroke") !== 0 && paint.strokeWidth !== "0px") ||
       group.some((child) => child.bboxKind.stroke === "unknown")
     )
       continue
     bboxKind.stroke = "analytic"
     if (bboxKind.ink !== "unknown" || clipped.has(stableKey) || paint.filter !== "none") continue
-    if (group.some((child) => child.bboxKind.ink !== "dom" || !child.inkBboxMm)) continue
-    if (paint.fill !== "none" && paint.fillOpacity !== "0") {
+    if (group.some((child) => child.bboxKind.ink === "unknown")) continue
+    if (opacity(colors, "fill") !== 0 && paint.visibility === "visible" && paint.opacity !== "0") {
       node.inkBboxMm = { ...node.geometryBboxMm }
       bboxKind.ink = "dom"
-    } else if (!group.length) bboxKind.ink = "analytic"
+      if (group.some((child) => !child.inkBboxMm)) node.conservative = true
+    } else combine(node, group)
   }
   if (preview) {
     const bytes = await preview([...tree.prolog, tree.original], {

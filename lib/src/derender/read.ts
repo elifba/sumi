@@ -3,7 +3,7 @@ import { fragment } from "./extract.js"
 import { source, type Options } from "./source.js"
 import { origins } from "../core/vnode.js"
 import type { ElementNode, RenderedSVG } from "../core/index.js"
-import { sanitize } from "./sanitize.js"
+import { maxSize, sanitize } from "./sanitize.js"
 
 type Parent = { tag: string; attrs: Record<string, string>; children: VNode[] }
 export type Reader = {
@@ -47,9 +47,13 @@ export function operations(evaluate: (input: string) => Document) {
 }
 
 export function read(input: string, parse: (xml: string, reader: Reader) => void): Document {
-  if (typeof input !== "string" || input.length > 4_194_304) throw new RangeError("SVG input limit exceeded.")
+  if (typeof input !== "string" || input.length > maxSize) throw new RangeError("SVG input limit exceeded.")
   const xml = input.replace(/^\uFEFF/, "")
-  if (/<!DOCTYPE/i.test(xml)) throw new TypeError("An SVG cannot contain a DTD.")
+  if (xml.includes("<!DOCTYPE")) {
+    // A DTD can only precede the root. Skip comments and processing instructions before invoking either XML parser.
+    const prolog = /^\s*(?:(?:<\?[\s\S]*?\?>|<!--[\s\S]*?-->)\s*)*/.exec(xml)
+    if (xml.startsWith("<!DOCTYPE", prolog?.[0].length)) throw new TypeError("An SVG cannot contain a DTD.")
+  }
   const stack: Parent[] = [],
     document: VNode[] = []
   if (xml.startsWith("<?xml")) {
