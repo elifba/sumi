@@ -212,7 +212,7 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   const page = await open()
   await page.goto("/")
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "API" }).click()
-  await page.getByRole("heading", { name: "API Reference" }).waitFor()
+  await page.getByRole("heading", { name: "API Reference", level: 1 }).waitFor()
   const indexes = page.getByRole("navigation", { name: /Alphabetical Index/ })
   const names = await page.locator("article h3").allTextContents()
   assert.deepEqual(
