@@ -1,11 +1,11 @@
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
-import { writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
 import type { PathQuery } from "@roktas/sumi/scene"
-import { decodeDiff } from "@roktas/sumi/wire"
+import { decodeAttention, decodeDiff, decodeOverlay } from "@roktas/sumi/wire"
 
 export async function session(binary: string, cwd: string) {
   const child = spawn(binary, ["mcp"], { cwd, stdio: ["pipe", "pipe", "ignore"] })
@@ -69,6 +69,38 @@ export async function session(binary: string, cwd: string) {
       assert.equal(failure.diagnostics[0].code, "invalid-flag")
     }
     assert.deepEqual(await request("ping"), {})
+    const iris = readFileSync(join(cwd, "references/iris.md"), "utf8")
+    const [attention, at, move, proposal] = Array.from(iris.matchAll(/\x60{3}json\n([^\x60]+)\x60{3}/g), ([, body]) =>
+      JSON.parse(body!),
+    )
+    const active = { surface: "single", revision: "r4", target: { drawing: at.input } } as const
+    const focus = decodeAttention(attention, active)
+    assert.deepEqual(focus.selections, [{ kind: "pick", stableKey: at.query.stableKey }])
+    assert.equal(focus.hoveredStableKey, at.query.other)
+    assert.equal(move.query.stableKey, at.query.stableKey)
+    const { result: selected } = await call("inspect", at)
+    assert.deepEqual(selected.location.pointMm, { x: 30, y: 58 })
+    assert.deepEqual(selected.corresponding.pointMm, { x: 30, y: 6 })
+    const { result: preview } = await call("inspect", move)
+    assert.deepEqual(preview.affected, ["#arch", "#copy/#arch"])
+    const overlay = decodeOverlay(proposal, active)
+    assert.throws(() => decodeOverlay(proposal, { ...active, revision: "r5" }))
+    const ghost = overlay.primitives.find((item) => item.kind === "ghost")
+    assert.ok(ghost?.patch?.params)
+    const { result: candidate } = await call("inspect", { ...at, set: ghost.patch.params })
+    assert.equal(candidate.location.pointMm.y, 60)
+    assert.equal(candidate.corresponding.pointMm.y, 4)
+    assert.deepEqual(preview.edgesMm[0].to, candidate.location.pointMm)
+    for (const fraction of [0, 1]) {
+      const feet = { ...at, query: { ...at.query, where: { fraction } } }
+      const { result: before } = await call("inspect", feet)
+      const { result: after } = await call("inspect", { ...feet, set: ghost.patch.params })
+      assert.equal(before.location.pointMm.y, 36)
+      assert.equal(before.corresponding.pointMm.y, 28)
+      assert.deepEqual(after.location.pointMm, before.location.pointMm)
+      assert.deepEqual(after.corresponding.pointMm, before.corresponding.pointMm)
+    }
+
     const variants = tools.find((tool: { name: string }) => tool.name === "inspect").inputSchema.properties.query.oneOf
     const input = "arch.svg",
       stableKey = "#arch",

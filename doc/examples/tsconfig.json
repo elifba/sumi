@@ -1,11 +1,11 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "rootDir": ".",
+    "rootDir": "..",
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["*.svgx", "../../.local/var/js/build/lib/prelude.d.ts"],
+  "include": ["*.svgx", "../skills/sumi/examples/*.svgx", "../../.local/var/js/build/lib/prelude.d.ts"],
   "contentMappers": [
     {
       "package": "../.."

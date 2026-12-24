@@ -1,0 +1,3 @@
+import rows from "rows"
+
+matrix({ drawing: rows, axes: { span: axis([45, 46], { candidates: [106] }) } })

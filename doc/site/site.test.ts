@@ -44,14 +44,28 @@ async function download(page: Page) {
   return readFileSync(await (await result).path(), "utf8")
 }
 
-const read = (file: string) => readFileSync(join(".local/var/js/site/build", file), "utf8")
+const build = ".local/var/js/site/build"
+const read = (file: string) => readFileSync(join(build, file), "utf8")
 
 test("Agent documents publish the skill, guides and runnable example sources together", () => {
-  const skill = "skills/sumi/SKILL.md"
-  assert.equal(read(skill), readFileSync(skill, "utf8"))
+  const skill = read("skills/sumi/SKILL.md")
   const index = read("llms.txt")
   const full = read("llms-full.txt")
-  assert.ok(full.includes(read(skill).split("# Sumi\n")[1].trim()))
+  const files = globSync("**/*.{md,svgx}", { cwd: "doc/skills/sumi" })
+  const archive = join(build, "skills/sumi.tar.gz")
+  assert.ok(read("docs/agents/index.html").includes('href="/skills/sumi.tar.gz"'))
+  assert.ok(full.includes("## Sumi skill"))
+  for (const file of files) {
+    const source = readFileSync(join("doc/skills/sumi", file), "utf8")
+    assert.equal(read("skills/sumi/" + file), source, file)
+    assert.equal(execFileSync("tar", ["-xOf", archive, "sumi/" + file], { encoding: "utf8" }), source, file)
+    if (file === "SKILL.md") continue
+    assert.ok(skill.includes("](" + file + ")"), file)
+    if (file.endsWith(".svgx")) assert.ok(full.includes(source.trim()), file)
+    else assert.ok(full.includes("#" + source.split("\n")[0]), file)
+  }
+  for (const [, target] of full.matchAll(/\]\(https:\/\/sumi\.alef\.tr\/([^)]+)\)/g))
+    assert.ok(read(target).length, target)
   const links = new Set([...index.matchAll(/\]\(https:\/\/sumi\.alef\.tr\/([^)]+)\)/g)].map((match) => match[1]))
   for (const link of links) assert.ok(read(link).length, link)
   for (const file of globSync("*.svgx", { cwd: "doc/examples" })) {

@@ -8,9 +8,10 @@ updated: 2026-12-24
 
 Sumi is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. The engine
 (`lib/` and `cli/`) has no UI, HTTP server or embedded LLM logic. The [static site](site/README.md) in `doc/site/`
-consumes the packed engine. The package and the site distribute the same [Sumi skill](../skills/sumi/SKILL.md). The site
-generates `llms.txt` and `llms-full.txt` from the guides, API entries, skill and examples. Keep its browser code and
-dependencies separate from the engine.
+consumes the packed engine. The [Sumi skill](skills/sumi/SKILL.md) in `doc/skills/sumi/` links to task-specific
+references and runnable examples. Distribute the complete directory under `skills/sumi/` in the package and on the site.
+The site generates `llms.txt` and `llms-full.txt` from the guides, API entries, skill and examples. Keep its browser
+code and dependencies separate from the engine.
 
 Read this overview for module boundaries and canonical vocabulary. Then read the specification owner for each subsystem.
 
@@ -139,7 +140,7 @@ CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) s
    `core/jsx/runtime.ts`, `core/jsx/dev.ts`, `cli/src/loader/node.ts`, `cli/src/loader/bun.ts`, `export/png/node.ts`,
    `export/png/browser.ts`, `matrix/solver.ts`). Exceptions are external tool-mandated root files (`package-lock.json`,
    `.node-version`), standard uppercase package root files (`README.md`, `LICENSE`, `DICT.md`, `AGENTS.md`), SvelteKit
-   route names under `doc/site/`, the agent entry `skills/sumi/SKILL.md`, and automatic JSX protocol keys in
+   route names under `doc/site/`, the agent entry `doc/skills/sumi/SKILL.md`, and automatic JSX protocol keys in
    `package.json` `exports` (`./jsx-runtime`, `./jsx-dev-runtime`). Specification examples such as
    `parallel-pen.matrix.ts` and `laser-box.matrix.tsx` represent authored consumer paths outside Sumi's own source tree.
 3. **Singular concern-based modules:** Name each library module with one short, singular word describing a single

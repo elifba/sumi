@@ -1,0 +1,34 @@
+SVG(
+  {
+    params: { span: mm(106, [26, 166]) },
+    size: ({ span }) => [80, span],
+    style: { model: color("purple"), guide: color("gray") },
+  },
+  ({ span }, s) => {
+    const rows = Tile.rows(
+      span,
+      [
+        { count: 1, dy: 26, ink: s.model },
+        { dy: 20, ink: s.guide },
+      ],
+      { fit: "complete" },
+    )
+    return (
+      <>
+        {def(<circle id="dot" cx={5} cy={10} r={3} />)}
+        {rows.map(({ block, y, ny }) =>
+          ny ? (
+            <Tile
+              href="#dot"
+              y={y}
+              nx={8}
+              ny={ny}
+              d={[10, block.dy]}
+              fill={block.ink}
+            />
+          ) : null,
+        )}
+      </>
+    )
+  },
+)

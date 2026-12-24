@@ -89,7 +89,8 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     if (args[0] === "svgx") return execFileSync(runner(binary), args.slice(1), { cwd: isolated, encoding: "utf8" })
     return execFileSync(binary, args, { cwd: isolated, encoding: "utf8" })
   }
-  checkSkill(join(local, "@roktas/sumi/skills/sumi/SKILL.md"), isolated, (...args) => check(cli, ...args))
+  cpSync(join(local, "@roktas/sumi/skills/sumi"), isolated, { recursive: true })
+  checkSkill(isolated, (...args) => check(cli, ...args))
   mkdirSync(join(cwd, "host"))
   writeFileSync(join(cwd, "host/marks.tsx"), "export const Mark = () => <circle r={2} />")
   writeFileSync(
@@ -652,24 +653,34 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   }
 })
 
-function checkSkill(file: string, isolated: string, run: (...args: string[]) => string) {
-  const skill = readFileSync(file, "utf8")
-  const arch = skill.match(/\x60{3}tsx\n([^\x60]+)\x60{3}/)?.[1]
-  assert.ok(arch)
-  writeFileSync(join(isolated, "crown.svgx"), arch)
-  const commands = skill.match(/\x60{3}sh\n([^\x60]+)\x60{3}/)?.[1]
-  assert.ok(commands)
-  const [preview, raised, verified] = commands
-    .trim()
-    .split("\n")
-    .map((command) => {
-      const [program, ...args] = command.split(" ")
-      assert.equal(program, "sumi")
-      return JSON.parse(run(...args.map((arg) => arg.replaceAll("'", ""))))
-    })
+function checkSkill(cwd: string, run: (...args: string[]) => string) {
+  function commands(reference: string) {
+    const guide = readFileSync(join(cwd, "references", reference + ".md"), "utf8")
+    return Array.from(guide.matchAll(/\x60{3}sh\n([^\x60]+)\x60{3}/g)).flatMap(([, block]) =>
+      block!
+        .trim()
+        .split("\n")
+        .map((command) => {
+          const [program, ...args] = command.split(" ")
+          assert.ok(program === "sumi" || program === "svgx")
+          if (program === "svgx") return run(program, ...args)
+          return JSON.parse(run(...args.map((arg) => arg.replaceAll("'", ""))))
+        }),
+    )
+  }
+  const [preview, raised, verified] = commands("paths")
   assert.equal(preview.result.beforeBoundsMm.y, 6)
   assert.equal(preview.result.afterBoundsMm.y, 4)
+  assert.deepEqual(preview.result.affected, ["#arch", "#copy/#arch"])
   assert.equal(raised.provenance.geometryHash, verified.provenance.geometryHash)
-  const top = JSON.parse(run("inspect", "crown.svgx", '{"op":"at","stableKey":"#arch","where":"top"}', "--set=rise=6"))
-  assert.equal(top.result.location.pointMm.y, preview.result.afterBoundsMm.y)
+  const [narrow, wide] = commands("layout")
+  assert.equal(narrow.match(/href="#dot"/g)?.length, 8)
+  assert.equal(wide.match(/href="#dot"/g)?.length, 16)
+  const [matrix, batch, , , comparison] = commands("inspect")
+  assert.deepEqual(matrix.result.axes.span.values, [45, 46])
+  assert.deepEqual(
+    batch.items.map((item: { svg: string }) => item.svg),
+    [narrow, wide],
+  )
+  assert.equal(comparison.diff.verdict, "geometry-changed")
 }

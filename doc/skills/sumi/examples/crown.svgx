@@ -1,0 +1,26 @@
+export const doc = "The two arches share their rise. Keep all four feet fixed."
+
+const arch = G.path({ x: 4, y: 28 }).cubic(
+  { x: 4, y: 4 },
+  { x: 56, y: 4 },
+  { x: 56, y: 28 },
+)
+const { path, node } = arch.insert(arch.top(), { select: true })
+
+SVG(
+  {
+    size: [60, 64],
+    params: { rise: mm(4, [0, 8]) },
+    style: { ink: color("black") },
+  },
+  ({ rise }, s, { Handle }) => {
+    const raised = path.move(node, place.Y(node.point, -rise))
+    return (
+      <g fill="none" stroke={s.ink}>
+        <Path id="arch" d={raised} />
+        <use id="copy" href="#arch" transform={Rotate(180, { x: 30, y: 32 })} />
+        <Handle id="crown" at={raised.node(node).point} vary={["rise"]} />
+      </g>
+    )
+  },
+)

@@ -19,8 +19,10 @@
 {#if data.name === "agents"}
   <ul>
     <li>
-      <a href="/skills/sumi/SKILL.md">Sumi skill</a> · Save as <code>sumi/SKILL.md</code> in your agent’s skills
-      directory. The package also includes it under <code>skills/sumi/</code>.
+      <a href="/skills/sumi.tar.gz" download>Download the Sumi skill</a>. Extract the complete <code>sumi/</code>
+      folder into your agent’s skills directory. Keep <code>references/</code> and <code>examples/</code> beside
+      <a href="/skills/sumi/SKILL.md">SKILL.md</a>. The package includes the same folder under
+      <code>skills/sumi/</code>.
     </li>
     <li><a href="/llms.txt">llms.txt</a> · Find a guide or an example by task.</li>
     <li><a href="/llms-full.txt">llms-full.txt</a> · Read the guides, API and example sources offline.</li>

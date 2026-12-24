@@ -1,11 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { guides, guidePath, sectionId } from "./src/lib/guides.ts"
 import { context, reference } from "./src/lib/reference.ts"
 import { title } from "./src/lib/title.ts"
 
 const site = "https://sumi.alef.tr"
-const skillPath = "/skills/sumi/SKILL.md"
+const skillPath = "/skills/sumi/"
 const code = (language: string, text: string) => "```" + language + "\n" + text.trimEnd() + "\n```"
 const link = (name: string, path: string) => "[" + name + "](" + site + path + ")"
 
@@ -17,12 +17,10 @@ export function publish(root: string, examples: { name: string; source: string }
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, body.trimEnd() + "\n")
   }
-  const skill = readFileSync("." + skillPath, "utf8")
-  save(skillPath, skill)
   const summary =
     "> Sumi builds deterministic SVG from TypeScript, TSX and SVGX. Use the SVGX Prelude for layout, M for scalar math, G for geometry and Scene for inspection."
   const resources = [
-    link("Sumi skill", skillPath),
+    link("Sumi skill", skillPath + "SKILL.md") + " — Start here. Follow the links for your task.",
     link("API reference", "/api/index.md"),
     link("Full guide with example sources", "/llms-full.txt"),
   ]
@@ -41,7 +39,20 @@ export function publish(root: string, examples: { name: string; source: string }
   save("/llms.txt", index)
   save("/docs/index.md", index)
 
-  const full = ["# Sumi", summary, skill.slice(skill.indexOf("# Sumi") + "# Sumi".length).trim()]
+  const skill = join(root, skillPath)
+  const read = (file: string) => readFileSync(join(skill, file), "utf8").trimEnd()
+  const full = ["# Sumi", summary]
+  for (const file of ["SKILL.md", ...globSync("references/*.md", { cwd: skill }).toSorted()]) {
+    const body = read(file)
+      .replace(/^---\n[\s\S]*?\n---\n+/, "")
+      .replace(/^# Sumi$/m, "# Sumi skill")
+      .replace(/^#+ /gm, (heading) => "#" + heading)
+      .replace(/\]\(([^)]+)\)/g, (_, href) => "](" + new URL(href, site + skillPath + file).href + ")")
+    full.push(body)
+  }
+  for (const file of globSync("examples/*.svgx", { cwd: skill }).toSorted()) {
+    full.push("### " + file, code("tsx", read(file)))
+  }
   const topics = guides.map((guide) => {
     const href = guidePath(guide.name)
     const page = [guide.title, guide.summary]

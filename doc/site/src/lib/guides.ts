@@ -252,8 +252,12 @@ scene.path("#line").bounds().width                   // 40`,
   {
     name: "agents",
     title: "Agents",
-    summary: "Give an agent the Sumi skill, examples and a way to check its edits.",
+    summary: "Start with the skill. Load the reference for the task and check the result against the drawing.",
     sections: [
+      {
+        title: "Check a Shared Edit",
+        text: "In the skill’s examples directory, open crown.svgx. Ask an agent to move only the lower tip down 2 mm. Both arches share Rise, so the agent should explain the effect on the upper arch before it proposes any change. If both may move, try Rise = 6 and check all four feet.",
+      },
       {
         title: "Choose a Task",
         text: "Ask for an observable result. For example, raise the crown in bezier.svgx by 2 mm. Keep both feet fixed, preserve the stroke color and report the before and after bounds. The agent can test a Rise override before it edits any source.",
