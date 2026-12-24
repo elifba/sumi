@@ -2,7 +2,10 @@ type Entry = [usage: string, description: string, example: string]
 export const summaries = {
   "Set Up a Drawing": "Choose a canvas, set margins and organize layers and styles.",
   "Repeat and Reuse": "Place copies of a shape or vary each item in a row or grid.",
-  "Measure and Place": "Find positions, draw guides and transform shapes.",
+  Math: "Work in degrees, map a range and compare measurements.",
+  Geometry: "Construct a path, find a point or fit a shape.",
+  Paths: "Each call starts with the cubic in G.path. Edits return a new path.",
+  "Measure and Place": "Measure a drawing and position its elements.",
   "Define Parameters": "Choose units, set defaults and limit the values a drawing accepts.",
   "Generate Variants": "Combine parameter values and apply rules to a set of drawings.",
 }
@@ -44,33 +47,112 @@ const groups: Record<keyof typeof summaries, Entry[]> = {
       "logos",
     ],
     [
-      "<Repeat n={4}>{i => <circle cx={10 * i} r={3} />}</Repeat>",
-      "Call a function for each index. Use nx and ny for columns and rows.",
-      "checkers",
+      "<Repeat nx={4} ny={2} d={10}>{(col, row) => <circle r={1 + col + row} />}</Repeat>",
+      "Give each column and row a step. Both indices start at zero. Use n for a single index.",
+      "grid",
     ],
     [
       "<Repeat.X n={4} d={10}>{i => <circle r={i + 1} />}</Repeat.X>",
       "Move horizontally between calls. Each call can draw a different shape.",
-      "dots",
+      "checkers",
     ],
     ["<Repeat.Y n={4} d={10}>{i => <circle r={i + 1} />}</Repeat.Y>", "Move vertically between calls.", "copperplate"],
     ['def(<path id="leaf" d="M0 10Q10 10 10 0Q0 0 0 10" />)', "Place a reusable shape in the root defs.", "clover"],
+  ],
+  Math: [
+    [
+      "M.lerpAngle(300, 60, 0.5)",
+      "Move halfway along the shorter turn to reach 0°. M also interpolates numbers and generates steps.",
+      "bearings",
+    ],
+    ["M.steps(0, 10, 4)", "Generate 0, 4 and 8. Include the end only when a step lands on it.", "bearings"],
+    ["M.lerp(46, 54, 0.5)", "Interpolate between two values. Here the result is 50.", "bearings"],
+    ["M.remap(15, 0, 60, 0, 1)", "Map 15 minutes on a dial to a quarter turn.", "bearings"],
+    ["M.clamp(105, 0, 100)", "Limit a value to an inclusive interval.", "meter"],
+    ["M.snap(17, 5)", "Choose the nearest tick on a regular scale.", "ruler"],
+    ["M.turn(350, 10)", "Find the signed turn across zero. This turn is +20°.", "bearings"],
+    ["M.wrap(-15)", "Wrap the angle to 345°.", "bearings"],
+    ["M.equal(5, 5.0001, 0.001)", "Compare with an absolute tolerance in the same unit.", "arch"],
+    ["M.round(1.235, 2)", "Round once for the displayed value.", "arch"],
+  ],
+  Geometry: [
+    [
+      "G.path(origin).cubic({ x: 0, y: 8 }, { x: 12, y: 8 }, { x: 12, y: 0 })",
+      "Draw a cubic Bézier from the origin. Supply two controls and an endpoint.",
+      "bezier",
+    ],
+    ["G.line(origin, { length: 10, angle: 90 })", "Draw a directed line down from the origin.", "bearings"],
+    [
+      "G.polar(G.line(origin, { length: 10, angle: 90 }))",
+      "Recover length and clockwise angle. Keep the line if you need the endpoints.",
+      "bearings",
+    ],
+    ["G.midpoint(origin, { x: 80, y: 0 })", "Find the point halfway between two endpoints.", "heart"],
+    ["G.distance(origin, { x: 3, y: 4 })", "Measure the straight distance. Here it is 5.", "arc"],
+    ["G.snap({ x: 3, y: 9 }, 5)", "Snap a point to the nearest grid crossing.", "grid"],
+    [
+      "G.closest(G.line(origin, { length: 5, angle: 0 }), { x: 8, y: 2 })",
+      "Choose the nearest point on a finite line, including either end.",
+      "ruler",
+    ],
+    ["G.fit(box, inset(box, 3))", "Fit the first rectangle into the second with a centered uniform scale.", "arch"],
+    ["G.apply(G.translate(8, 2), origin)", "Move a point with an affine transform.", "logos"],
+    ["G.hatch(box, 35, 6)", "Obtain actual parallel line segments inside the boundary. Hatch draws them.", "hatch"],
+    ["G.inverse(G.scale(2))", "Undo a transform before editing a point in local coordinates.", "logos"],
+    ["G.translate(8, 2)", "Build a translation for a point, a path or a transform attribute.", "logos"],
+    ["G.rotate(30, 8, 4)", "Rotate 30° about (8, 4).", "rosette"],
+    ["G.scale(-1, 1, 8, 0)", "Reflect across the vertical line x = 8.", "logo"],
+    ["G.vector({ length: 10, angle: 90 })", "Convert a polar displacement to x and y.", "bearings"],
+    ["G.equation(G.line(origin, { length: 10, angle: 0 }))", "Get the infinite line through two endpoints.", "ruler"],
+  ],
+  Paths: [
+    [
+      "path.quadratic({ x: 16, y: 8 }, { x: 20, y: 0 })",
+      "Append a quadratic Bézier with one control and an endpoint.",
+      "heart",
+    ],
+    [
+      "path.cubic({ x: 12, y: 8 }, { x: 24, y: 8 }, { x: 24, y: 0 })",
+      "Append a cubic Bézier with two controls and an endpoint.",
+      "bezier",
+    ],
+    [
+      "path.arc({ x: 24, y: 0 }, { rx: 6, ry: 6, angle: 0, large: false, sweep: true })",
+      "Append an elliptical arc in SVG endpoint form.",
+      "arc",
+    ],
+    ["path.close()", "Join the last node to the first. The closing edge can also be a curve.", "heart"],
+    ["path.node(0)", "Read a node and its control points. Node indices start at zero.", "bezier"],
+    ["path.edge(0)", "Read the endpoints and curve of an edge. A straight edge has a null curve.", "bezier"],
+    ["path.at({ fraction: 0.5 })", "Locate the midpoint by length. Use t for an edge parameter.", "bezier"],
+    ["path.along({ step: 4 })", "Walk the path in order at equal distances.", "bezier"],
+    ["path.nearest({ x: 6, y: 10 })", "Find all nearest locations. A continuous tie gives null.", "bezier"],
+    ["path.bounds()", "Get the tight geometry rectangle in path units.", "arc"],
+    [
+      "path.length(0.001)",
+      "Measure with an absolute tolerance. A result of null means the work limit was reached.",
+      "arc",
+    ],
+    ["path.ticks({ step: 5, length: 2 })", "Get normals at equal distances including the start.", "bezier"],
+    [
+      "path.insert(path.bottom(), { select: true })",
+      "Split the cubic at its lowest point and retain a node reference.",
+      "bezier",
+    ],
+    [
+      'path.control(0, "out", { x: 1, y: 9 })',
+      "Move the first outgoing control without changing the endpoint.",
+      "bezier",
+    ],
+    ["path.move(0, { x: 1, y: 0 })", "Move a node with its adjacent cubic controls.", "bezier"],
+    ["path.pull({ t: 0.5 }, { x: 6, y: 9 })", "Pull an interior point without adding a node.", "bezier"],
+    ["path.transform(G.rotate(90))", "Rotate all nodes and controls. Keep the original path for comparison.", "bezier"],
   ],
   "Measure and Place": [
     [
       'Scene(<SVG size={60}><circle id="dot" r={4} /></SVG>).size("#dot")',
       "Measure a definition in source units. This circle is 8 units wide and 8 high.",
       "logos",
-    ],
-    [
-      "M.lerpAngle(300, 60, 0.5)",
-      "Move halfway along the shorter turn to reach 0°. M also interpolates numbers and generates steps.",
-      "bearings",
-    ],
-    [
-      "G.path(origin).cubic({ x: 0, y: 8 }, { x: 12, y: 8 }, { x: 12, y: 0 })",
-      "Draw a cubic Bézier from the origin. Supply two controls and an endpoint.",
-      "bezier",
     ],
     ["Grid(box, 6, 5)", "Divide a box into grid lines. Make every fifth line a major line.", "squared"],
     ["Ruler(100, 1, 10)", "Mark a span at regular intervals with a major mark every ten steps.", "ruler"],
@@ -96,7 +178,7 @@ const groups: Record<keyof typeof summaries, Entry[]> = {
     ["mm(6, [3, 12])", "Set a length in millimeters with an inclusive range.", "squared"],
     ["cm(2)", "Set a length in centimeters.", "squared"],
     ["inch(1)", "Set a length in inches.", "ruler"],
-    ["px(16)", "Set a length in CSS pixels.", "dots"],
+    ["px(60, [30, 64])", "Set a length in CSS pixels with an inclusive range.", "heart"],
     ["pt(12)", "Set a length in points.", "ruler"],
     ["deg(55, [45, 65])", "Set an angle in degrees.", "copperplate"],
     ["rad(Math.PI / 2)", "Set an angle in radians.", "arc"],
@@ -139,7 +221,14 @@ const groups: Record<keyof typeof summaries, Entry[]> = {
 }
 export const reference = Object.entries(groups).flatMap(([task, items]) =>
   items.map(([usage, description, example]) => {
-    const name = usage.match(/^<?[a-zA-Z]+(?:\.(?:[XY]|rows)\b)?/)![0].replace("<", "")
+    const name = usage.match(/^<?(?:[MG]|path|Tile|Repeat|Flip|Skew)\.[a-zA-Z]+|^<?[a-zA-Z]+/)![0].replace("<", "")
     return { task, name, usage, description, example }
   }),
 )
+
+export const context = [
+  "const box = { x: 0, y: 0, width: 90, height: 60 }",
+  "const origin = { x: 0, y: 0 }",
+  "const path = " + reference.find((item) => item.name === "G.path")!.usage,
+  "const dots = SVG({ size: 100, params: { gap: int(8) } }, p => <circle r={p.gap} />)",
+].join("\n")

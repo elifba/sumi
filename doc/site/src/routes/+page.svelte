@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Hero } from "@roktas/alef-ui"
+  import topics from "#lib/topics.json"
   import Gallery from "#lib/gallery.svelte"
   import Code from "#lib/code.svelte"
   import { listing } from "#lib/listing.ts"
@@ -24,8 +25,8 @@
     summary="Write SVG elements directly in SVGX. Use geometry helpers and parameters to vary a drawing."
   >
     {#snippet actions()}
-      <a class="button" href="/examples/dots/">Get Started</a>
-      <a class="button secondary" href="/dsl/">DSL Catalog</a>
+      <a class="button" href="/docs/draw/">Get Started</a>
+      <a class="button secondary" href="/docs/">Guides</a>
     {/snippet}
     {#snippet artwork()}
       <button
@@ -48,34 +49,15 @@
     {/snippet}
   </Hero>
   <div class="features">
+    {#each topics as topic (topic.href)}
+      <section>
+        <h2><a href={topic.href}>{topic.title}</a></h2>
+        <p>{topic.summary}</p>
+      </section>
+    {/each}
     <section>
-      <h2>SVG in TypeScript</h2>
-      <p>
-        Use familiar elements like <code>&lt;circle&gt;</code> and <code>&lt;path&gt;</code>. In the
-        <a href="/examples/rosette/">rosette</a> above, one ellipse turns twelve times around the center.
-      </p>
-    </section>
-    <section>
-      <h2>Parametric Drawings</h2>
-      <p>
-        Change the spacing in <a href="/examples/dots/">Dots</a> or the slant of the guides in
-        <a href="/examples/copperplate/">Copperplate</a>. Run the drawing in your browser and download the SVG.
-      </p>
-    </section>
-    <section>
-      <h2>Reusable Components</h2>
-      <p>
-        Define a <a href="/examples/logo/">logo</a> once. In <a href="/examples/logos/">Logos</a>, its height sets the
-        grid spacing. Copies on the same diagonal share an opacity.
-      </p>
-    </section>
-    <section>
-      <h2>Geometry and Layout</h2>
-      <p>
-        Try <a href="/geometry/">Math and Geometry</a> to build a dial and edit a Bézier curve. Measure a slanted
-        <a href="/examples/arch/">arch</a> and <a href="/examples/arches/">repeat it in rows</a>. Change the available
-        height to see how many complete rows fit.
-      </p>
+      <h2><a href="/api/">API Reference</a></h2>
+      <p>Find a function by name and try it in an editable example.</p>
     </section>
   </div>
 </div>

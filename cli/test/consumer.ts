@@ -89,6 +89,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     if (args[0] === "svgx") return execFileSync(runner(binary), args.slice(1), { cwd: isolated, encoding: "utf8" })
     return execFileSync(binary, args, { cwd: isolated, encoding: "utf8" })
   }
+  checkSkill(join(local, "@roktas/sumi/skills/sumi/SKILL.md"), isolated, (...args) => check(cli, ...args))
   mkdirSync(join(cwd, "host"))
   writeFileSync(join(cwd, "host/marks.tsx"), "export const Mark = () => <circle r={2} />")
   writeFileSync(
@@ -650,3 +651,25 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     await browser.close()
   }
 })
+
+function checkSkill(file: string, isolated: string, run: (...args: string[]) => string) {
+  const skill = readFileSync(file, "utf8")
+  const arch = skill.match(/\x60{3}tsx\n([^\x60]+)\x60{3}/)?.[1]
+  assert.ok(arch)
+  writeFileSync(join(isolated, "crown.svgx"), arch)
+  const commands = skill.match(/\x60{3}sh\n([^\x60]+)\x60{3}/)?.[1]
+  assert.ok(commands)
+  const [preview, raised, verified] = commands
+    .trim()
+    .split("\n")
+    .map((command) => {
+      const [program, ...args] = command.split(" ")
+      assert.equal(program, "sumi")
+      return JSON.parse(run(...args.map((arg) => arg.replaceAll("'", ""))))
+    })
+  assert.equal(preview.result.beforeBoundsMm.y, 6)
+  assert.equal(preview.result.afterBoundsMm.y, 4)
+  assert.equal(raised.provenance.geometryHash, verified.provenance.geometryHash)
+  const top = JSON.parse(run("inspect", "crown.svgx", '{"op":"at","stableKey":"#arch","where":"top"}', "--set=rise=6"))
+  assert.equal(top.result.location.pointMm.y, preview.result.afterBoundsMm.y)
+}

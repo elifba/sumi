@@ -1,15 +1,20 @@
 <script lang="ts">
+  import topics from "./topics.json"
   import names from "./names.json"
   import { title } from "./title"
   import { reference } from "./reference"
   const items = [
-    { name: "Math and Geometry", href: "/geometry/", kind: "Guide" },
-    ...reference.map(({ name }) => ({ name, href: "/dsl/#" + name, kind: "DSL" })),
+    ...topics.map(({ title: name, href }) => ({ name, href, kind: "Guide" })),
+    ...reference.map(({ name }) => ({ name, href: "/api/#" + name, kind: "API" })),
+    ...topics.flatMap((topic) => topic.sections.map(({ title: name, href }) => ({ name, href, kind: topic.title }))),
     ...names.map((name) => ({ name: title(name), href: "/examples/" + name + "/", kind: "Example" })),
   ]
   let query = $state("")
-  let term = $derived(query.trim().toLowerCase())
-  let results = $derived(items.filter((item) => item.name.toLowerCase().includes(term)).slice(0, 8))
+  function normalize(value: string) {
+    return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+  }
+  let term = $derived(normalize(query.trim()))
+  let results = $derived(items.filter((item) => normalize(item.name).includes(term)).slice(0, 8))
   let active = $state(false)
   function navigate(event: KeyboardEvent & { currentTarget: HTMLElement }) {
     const form = event.currentTarget.closest("form")!
@@ -39,7 +44,7 @@
   }}
 >
   <input
-    aria-label="Search the DSL and examples"
+    aria-label="Search guides, API and examples"
     onkeydown={navigate}
     type="search"
     placeholder="Search…"

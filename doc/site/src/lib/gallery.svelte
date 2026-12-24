@@ -8,7 +8,7 @@
     pacman: "A mask shapes the face and Tile.X repeats the dots",
 
     orb: "A radial gradient gives a circle depth",
-    heart: "A curved path masks part of a circle",
+    heart: "Adjust the depth of a heart made of arcs and quadratic Béziers",
 
     stars: "Tile one star across four rows and columns",
     meter: "Light up part of a row by changing each bar’s opacity",
@@ -38,7 +38,7 @@
     arc: "Length, endpoints and bounds of an elliptical arc",
 
     bearings: "Turn a needle through zero degrees along the shorter arc",
-    bezier: "Raise the crown of a Bézier curve and space marks along it",
+    bezier: "Raise the crown of a cubic Bézier and space marks along it",
 
     arch: "Fit a pen stroke inside a slanted box",
     arches: "Measure the arch and fill the space below the first row",
@@ -53,13 +53,16 @@
     <div class="contents">
       <details open>
         <summary>Start</summary>
-        <a href="/examples/dots/">Get Started</a>
+        <a href="/docs/draw/">Get Started</a>
         <a href="/examples/" aria-current={page.url.pathname === "/examples/" ? "page" : undefined}>Examples</a>
       </details>
       <details>
         <summary>Reference</summary>
-        <a href="/geometry/">Math and Geometry</a>
-        <a href="/dsl/">DSL Catalog</a>
+        <a href="/docs/">Guides</a>
+        <a href="/docs/math/">Math</a>
+        <a href="/geometry/">Geometry</a>
+        <a href="/docs/agents/">Agents</a>
+        <a href="/api/">API Reference</a>
       </details>
     </div>
   </aside>

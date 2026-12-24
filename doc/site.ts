@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import type { Token } from "./site/src/lib/highlight.ts"
-import { reference } from "./site/src/lib/reference.ts"
+import { publish } from "./site/agents.ts"
+import { context, reference } from "./site/src/lib/reference.ts"
 import { cwd, run } from "./site/setup.ts"
 import { cpSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
@@ -75,6 +76,7 @@ save(
   entries.map(({ name }) => name),
 )
 save("listings", { listings, tokens })
+save("topics", publish(resolve(cwd, "static"), entries))
 const siblings = new Map(entries.map(({ name, source }) => ["./" + name + ".svgx", source]))
 save(
   "examples",
@@ -88,13 +90,15 @@ save(
     return { ...entry, modules }
   }),
 )
-assert.deepEqual(new Set(reference.map((item) => item.name.split(".")[0])), new Set(prelude))
+assert.equal(new Set(reference.map((item) => item.name)).size, reference.length)
+assert.deepEqual(
+  new Set(reference.filter((item) => item.task !== "Paths").map((item) => item.name.split(".")[0])),
+  new Set(prelude),
+)
 for (const { example } of reference) assert(files.includes(example + ".svgx"), example)
 const checks = [
   'import type {} from "@roktas/sumi/prelude"',
-  "const box = {x:0,y:0,width:90,height:60}",
-  "const origin = {x:0,y:0}",
-  "const dots = SVG({size:100,params:{gap:int(8)}}, p=><circle r={p.gap}/>)",
+  context,
   ...reference.map(({ usage }, i) => "const entry" + i + " = (" + usage + ")"),
 ]
 writeFileSync(resolve(cwd, "reference.tsx"), checks.join("\n"))

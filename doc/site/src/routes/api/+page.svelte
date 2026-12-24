@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { summaries, reference } from "#lib/reference.ts"
+  import { context, summaries, reference } from "#lib/reference.ts"
   import { title } from "#lib/title.ts"
   import Icon from "#lib/icon.svelte"
   import Code from "#lib/code.svelte"
@@ -21,14 +21,21 @@
   })
 </script>
 
-<svelte:head><title>DSL Catalog · Sumi</title></svelte:head>
-<h1>DSL Catalog</h1>
-<p>Explore angles, paths and Bézier controls in <a href="/geometry/">Math and Geometry</a>.</p>
-<div class="topics" role="navigation" aria-label="DSL by Task">
+<svelte:head><title>API Reference · Sumi</title></svelte:head>
+<h1>API Reference</h1>
+<p>
+  Try <a href="/docs/math/">Math</a> for angles and steps or <a href="/geometry/">Geometry</a> for curves and nodes. See
+  <a href="/docs/">all guides</a> for worked examples.
+</p>
+<details>
+  <summary>Example Inputs</summary>
+  <pre><Code tokens={highlight(context)} /></pre>
+</details>
+<div class="topics" role="navigation" aria-label="API by Task">
   {#each topics as { task, summary, entries } (task)}
     <section>
       <div>
-        <h2>{task}</h2>
+        <h2 id={task === "Math" ? "M" : task === "Geometry" ? "G" : undefined}>{task}</h2>
         <p>{summary}</p>
       </div>
       <div class="links">
@@ -175,6 +182,13 @@
     color: var(--accent);
     background: var(--tint);
   }
+  summary {
+    cursor: pointer;
+  }
+  .links a,
+  h3 {
+    overflow-wrap: anywhere;
+  }
   pre {
     margin: 0;
     white-space: pre-wrap;
@@ -183,12 +197,15 @@
     background: var(--soft);
     padding: var(--pad);
   }
-  article {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+  article,
+  details {
     --line: 1.4rem;
     --pad: 0.8rem;
     --first: calc(2 * var(--pad) + var(--line));
+  }
+  article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
     gap: 0.4rem var(--gap);
     border-block-start: 1px solid var(--border);
@@ -239,7 +256,7 @@
       grid-column: 2;
     }
     article {
-      grid-template-columns: 9rem minmax(0, 1fr) auto;
+      grid-template-columns: 11rem minmax(0, 1fr) auto;
     }
   }
 </style>

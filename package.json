@@ -8,6 +8,7 @@
     "svgx": "./.local/var/js/build/cli/svgx.js"
   },
   "files": [
+    "skills/sumi",
     ".local/var/js/build/lib",
     ".local/var/js/build/cli"
   ],

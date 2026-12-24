@@ -44,6 +44,39 @@ async function download(page: Page) {
   return readFileSync(await (await result).path(), "utf8")
 }
 
+const read = (file: string) => readFileSync(join(".local/var/js/site/build", file), "utf8")
+
+test("Agent documents publish the skill, guides and runnable example sources together", () => {
+  const skill = "skills/sumi/SKILL.md"
+  assert.equal(read(skill), readFileSync(skill, "utf8"))
+  const index = read("llms.txt")
+  const full = read("llms-full.txt")
+  assert.ok(full.includes(read(skill).split("# Sumi\n")[1].trim()))
+  const links = new Set([...index.matchAll(/\]\(https:\/\/sumi\.alef\.tr\/([^)]+)\)/g)].map((match) => match[1]))
+  for (const link of links) assert.ok(read(link).length, link)
+  for (const file of globSync("*.svgx", { cwd: "doc/examples" })) {
+    assert.ok(links.has("examples/" + file), file)
+    assert.ok(full.includes(readFileSync(join("doc/examples", file), "utf8").trim()), file)
+  }
+})
+
+test("Docs link to narrow-screen guides and search finds Bézier without accents", async () => {
+  const page = await open()
+  await page.goto("/docs/")
+  const guides = await page.locator("section h2 a").evaluateAll((links) => links.map((a) => a.getAttribute("href")!))
+  assert.ok(guides.includes("/docs/math/") && guides.includes("/geometry/") && guides.includes("/docs/agents/"))
+  for (const guide of guides) {
+    await page.goto(guide)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), guide)
+  }
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await page.getByRole("searchbox").fill("bezier")
+  await page.locator('form a[href="/examples/bezier/"]').click()
+  await page.waitForURL("**/examples/bezier/")
+  assert.equal(await page.title(), "Bézier · Sumi")
+  await page.close()
+})
+
 test("Browser examples match svgx", async () => {
   const page = await open()
   for (const file of globSync("*.svgx", { cwd: "doc/examples" })) {
@@ -65,17 +98,31 @@ test("Browser examples match svgx", async () => {
   await page.close()
 })
 
+test("Heart exposes the depth of its two quadratic curves in the API example", async () => {
+  const page = await open()
+  await page.goto("/api/#path.quadratic")
+  const entry = page.getByRole("article", { name: "path.quadratic" })
+  await entry.getByRole("button", { name: "Heart example" }).click()
+  await entry.getByRole("tab", { name: "Parameters" }).click()
+  await entry.getByRole("spinbutton", { name: /Depth/ }).fill("30")
+  await run(page)
+  const result = await download(page)
+  assert.equal(result, svg("heart", "--set", "depth=30"))
+  assert.match(result, /Q 90 50 50 65 Q 10 50 10 35 Z/)
+  await page.close()
+})
+
 test("The geometry guide edits the arch independently of the dial", async () => {
   const page = await open()
   await page.goto("/")
-  await page.getByRole("link", { name: "Math and Geometry" }).click()
-  const arch = page.getByRole("region", { name: "Raise the Crown of a Bézier Curve" })
+  await page.getByRole("link", { name: "Geometry", exact: true }).first().click()
+  const arch = page.getByRole("region", { name: "Bézier Curves" })
   await arch.getByRole("tab", { name: "Parameters" }).click()
   await arch.getByRole("spinbutton", { name: /Rise/ }).fill("12")
   await arch.getByRole("button", { name: "Run" }).click()
   await arch.getByRole("status").filter({ hasText: "rise 12" }).waitFor()
   assert.equal(
-    await page.getByRole("region", { name: "Turn a Needle Through Zero" }).getByRole("status").innerText(),
+    await page.getByRole("region", { name: "Dial Angles" }).getByRole("status").innerText(),
     "Original preview",
   )
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -87,7 +134,7 @@ test("The guide snippets run together as one SVGX drawing", async () => {
   await page.goto("/geometry/")
   const snippets = await page.locator("main > section > pre code").allTextContents()
   assert.equal(snippets.length, 7)
-  const editor = page.getByRole("region", { name: "Raise the Crown of a Bézier Curve" })
+  const editor = page.getByRole("region", { name: "Bézier Curves" })
   const source = editor.getByLabel("SVGX source")
   await source.click()
   await source.fill(
@@ -142,7 +189,7 @@ test("A saved theme selects the drawing and preserves explicit edits", async () 
 test("Tile.rows keeps the first row and fits only complete practice rows", async () => {
   const page = await open()
   await page.emulateMedia({ colorScheme: "dark" })
-  await page.goto("/dsl/#Tile.rows")
+  await page.goto("/api/#Tile.rows")
   const entry = page.getByRole("article", { name: "Tile.rows", exact: true })
   await entry.getByRole("button", { name: "Arches example" }).click()
   await entry.getByRole("tab", { name: "Parameters" }).click()
@@ -164,8 +211,8 @@ test("Tile.rows keeps the first row and fits only complete practice rows", async
 test("Find Tile.X, change a parameter and recover from invalid input", async () => {
   const page = await open()
   await page.goto("/")
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "DSL" }).click()
-  await page.getByRole("heading", { name: "DSL Catalog" }).waitFor()
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "API" }).click()
+  await page.getByRole("heading", { name: "API Reference" }).waitFor()
   const indexes = page.getByRole("navigation", { name: /Alphabetical Index/ })
   const names = await page.locator("article h3").allTextContents()
   assert.deepEqual(
@@ -177,14 +224,14 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   assert.equal(await indexes.count(), letters.length)
   assert.deepEqual(await indexes.first().getByRole("link").allTextContents(), letters)
   await indexes.first().getByRole("link", { name: "T", exact: true }).click()
-  await page.waitForURL("**/dsl/#letter-t")
+  await page.waitForURL("**/api/#letter-t")
   assert(await page.locator("#letter-t").evaluate((h) => h.getBoundingClientRect().top < innerHeight))
   await page.locator("#letter-t").getByRole("link", { name: "A", exact: true }).click()
-  await page.waitForURL("**/dsl/#letter-a")
-  const index = page.getByRole("navigation", { name: "DSL by Task" })
+  await page.waitForURL("**/api/#letter-a")
+  const index = page.getByRole("navigation", { name: "API by Task" })
   assert.equal(await index.getByRole("link").count(), await page.getByRole("article").count())
   await index.getByRole("link", { name: "Tile.X", exact: true }).click()
-  await page.waitForURL("**/dsl/#Tile.X")
+  await page.waitForURL("**/api/#Tile.X")
   await page.setViewportSize({ width: 1440, height: 900 })
   const tile = page.getByRole("article", { name: "Tile.X" })
   const [line, icon] = await tile.locator("code, .icon").evaluateAll((items) =>
@@ -197,7 +244,7 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   const toggle = tile.getByRole("button", { name: "Dots example" })
   await toggle.click()
   assert.equal(await toggle.getAttribute("aria-expanded"), "true")
-  assert.equal(new URL(page.url()).pathname, "/dsl/")
+  assert.equal(new URL(page.url()).pathname, "/api/")
   await page.setViewportSize({ width: 768, height: 1024 })
   const tabs = page.getByRole("tablist")
   await tabs.getByRole("tab", { name: "Parameters" }).click()
@@ -241,7 +288,7 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   await page.getByRole("button", { name: "Reset" }).click()
   assert.equal(await gap.inputValue(), "8")
   await gap.fill("12")
-  const second = page.getByRole("article", { name: "Repeat.X" })
+  const second = page.getByRole("article", { name: "int", exact: true })
   await second.getByRole("button", { name: "Dots example" }).click()
   await second.getByRole("tab", { name: "Parameters" }).click()
   assert.equal(await second.getByRole("spinbutton", { name: /Gap/ }).inputValue(), "8")
@@ -283,7 +330,7 @@ test("Run edited source in isolation and keep the last valid SVG on failure", as
 test("Without JavaScript the source and preview remain available", async () => {
   const page = await open(false)
   await page.emulateMedia({ colorScheme: "dark" })
-  await page.goto("/dsl/#Layer")
+  await page.goto("/api/#Layer")
   await page.locator("#Layer").getByRole("link", { name: "Copperplate example" }).click()
   assert(await page.getByLabel("SVGX source").isDisabled())
   assert.equal(await page.getByLabel("SVGX source").inputValue(), readFileSync("doc/examples/copperplate.svgx", "utf8"))
@@ -342,7 +389,7 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
   await page.keyboard.type("Tile.X")
   await page.keyboard.press("ArrowDown")
   await page.keyboard.press("Enter")
-  await page.waitForURL("**/dsl/#Tile.X")
+  await page.waitForURL("**/api/#Tile.X")
   await page.goto("/#examples")
   const card = page.getByRole("article", { name: "Dots", exact: true })
   await page.route("**/examples/dots.*", (route) => route.abort())

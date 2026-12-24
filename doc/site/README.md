@@ -46,14 +46,21 @@ results or to switch between the preview, SVGX and SVG tabs. The gallery include
 Switching tabs needs no network request. Keep the original line breaks in code cards and editors. Scroll horizontally to
 read long lines.
 
-The [DSL Catalog](src/lib/reference.ts) groups links by task and lists entries in alphabetical order. Each letter starts
-with an index that highlights the current letter and links to the other sections. Expand an entry to edit its example in
-place. Each entry keeps its edits when you collapse it. Without JavaScript, the link opens the standalone example.
+The [API Reference](src/lib/reference.ts) groups links by task and lists entries in alphabetical order. Each letter
+starts with an index that highlights the current letter and links to the other sections. Expand an entry to edit its
+example in place. Each entry keeps its edits when you collapse it. Without JavaScript, the link opens the standalone
+example.
 
-The [Math and Geometry guide](src/routes/geometry/+page.svelte) uses the same editors for
-[Bearings](../examples/bearings.svgx) and [Bézier](../examples/bezier.svgx). Keep the instructions and the example
-parameters in sync. The [site test](site.test.ts) runs the guide's code samples together in reading order. Keep each
-sample usable with the declarations from the preceding samples.
+Start at [Docs](src/routes/docs/+page.svelte). Edit [guides and section names](src/lib/guides.ts) for Drawing, Layout,
+Math, Geometry, Variants, Inspect and Agents. Search uses the same names, API entries and example titles. The
+[publisher](agents.ts) builds `llms.txt`, `llms-full.txt`, Markdown pages and the
+[Sumi skill](../../skills/sumi/SKILL.md) from these sources. The site build checks the API samples and their shared
+inputs against the packed Prelude.
+
+The [Geometry guide](src/routes/geometry/+page.svelte) uses the same editors for [Bearings](../examples/bearings.svgx)
+and [Bézier](../examples/bezier.svgx). Keep the instructions and the example parameters in sync. The
+[site test](site.test.ts) runs the guide's code samples together in reading order. Keep each sample usable with the
+declarations from the preceding samples.
 
 ## Edit and check examples
 
@@ -70,14 +77,14 @@ resets the example or leaves the page.
 
 Keep sibling imports with the example when you run it outside the site. [Logos](../examples/logos.svgx) reads the height
 of the curve in [Logo](../examples/logo.svgx). [Arches](../examples/arches.svgx) uses the stroke and slant from
-[Arch](../examples/arch.svgx). In the DSL Catalog, open `Tile.rows` and change Span from 45 to 46 mm. The first practice
-row appears below the model. See [Drawing authoring](../spec/authoring.md#measure-a-definition) for the measurement and
-[the CLI](../spec/cli.md#render) for full-scale Proofs on separate paper.
+[Arch](../examples/arch.svgx). In the API Reference, open `Tile.rows` and change Span from 45 to 46 mm. The first
+practice row appears below the model. See [Drawing authoring](../spec/authoring.md#measure-a-definition) for the
+measurement and [the CLI](../spec/cli.md#render) for full-scale Proofs on separate paper.
 
 The branch geometry in [Snowflake](../examples/snowflake.svgx) comes from
 [SVG Tutorial](https://svg-tutorial.com/svg/use).
 
-Run `npm run site:test` with Playwright Chromium installed. The build checks the DSL Catalog against the Prelude and
+Run `npm run site:test` with Playwright Chromium installed. The build checks the API Reference against the Prelude and
 type-checks each usage. Browser tests compare downloads in both themes with `svgx`, check the parameter and source
 controls, and read an example with JavaScript disabled.
 

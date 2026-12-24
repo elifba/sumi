@@ -42,6 +42,13 @@
   let { children } = $props()
 </script>
 
+<svelte:head>
+  <link rel="describedby" href="/llms.txt" />
+  {#if page.url.pathname.startsWith("/docs/") || ["/geometry/", "/api/"].includes(page.url.pathname)}
+    <link rel="alternate" type="text/markdown" href={page.url.pathname + "index.md"} />
+  {/if}
+</svelte:head>
+
 <svelte:window onkeydown={shortcut} />
 <a class="skip" href="#main">Skip to content</a>
 <header>
@@ -56,11 +63,17 @@
     >
       {#key replay}<Logo />{/key}
     </a>
-    {#if page.url.pathname !== "/dsl/"}
-      <Search />
-    {/if}
+    <Search />
+    <a
+      href="/docs/"
+      aria-current={page.url.pathname.startsWith("/docs/") || page.url.pathname === "/geometry/"
+        ? "location"
+        : undefined}
+    >
+      Docs
+    </a>
     <a href="/examples/" aria-current={page.url.pathname.startsWith("/examples/") ? "location" : undefined}>Examples</a>
-    <a href="/dsl/" aria-current={page.url.pathname === "/dsl/" ? "page" : undefined}>DSL</a>
+    <a href="/api/" aria-current={page.url.pathname === "/api/" ? "page" : undefined}>API</a>
     <a class="icon" href="https://github.com/roktas/sumi" aria-label="Sumi on GitHub" title="Sumi on GitHub">
       <Icon name="github" />
     </a>
