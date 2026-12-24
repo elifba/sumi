@@ -23,25 +23,28 @@ SVG(
     return (
       <g fill="none" stroke-width={0.55}>
         <Path d={arch} stroke={s.guide} stroke-dasharray="2 2" />
-        <Path lines={ticks} stroke={s.guide} />
+        {ticks.map((line, i) => (
+          <Path id={"tick-" + i} line={line} stroke={s.guide} />
+        ))}
         <Path id="arch" d={raised} stroke={s.ink} stroke-width={1.2} />
         {crown.in && crown.out && (
           <g stroke={s.accent}>
             <Path line={{ from: crown.in, to: crown.out }} />
-            {[crown.in, crown.out].map(({ x, y }) => (
-              <circle cx={x} cy={y} r={1.7} />
-            ))}
+            <circle id="incoming" cx={crown.in.x} cy={crown.in.y} r={1.7} />
+            <circle id="outgoing" cx={crown.out.x} cy={crown.out.y} r={1.7} />
           </g>
         )}
-        {[left, crown.point, right].map(({ x, y }) => (
-          <rect
-            x={x - 1.6}
-            y={y - 1.6}
-            width={3.2}
-            height={3.2}
-            fill={s.accent}
-          />
-        ))}
+        {Object.entries({ left, crown: crown.point, right }).map(
+          ([id, point]) => (
+            <rect
+              id={id}
+              {...place(point, -1.6, -1.6)}
+              width={3.2}
+              height={3.2}
+              fill={s.accent}
+            />
+          ),
+        )}
       </g>
     )
   },

@@ -41,7 +41,7 @@ SVG(
         {M.steps(0, 6, 1).map((i) => {
           const { x, y } = tip(i / 6, 61)
           return (
-            <text x={x} y={y + 1.6} font-size={5} fill={s.ink}>
+            <text x={x} y={y} dy={1.6} font-size={5} fill={s.ink}>
               {M.round(heading(i / 6), 0)}°
             </text>
           )

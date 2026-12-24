@@ -21,9 +21,7 @@ SVG(
         {(i) => (
           <use
             href="#leaf"
-            x={half - anchor.x}
-            y={-half - anchor.y}
-            transform={Rotate(i * 90)}
+            transform={Rotate(i * 90).Align(anchor, { x: half, y: -half })}
           />
         )}
       </Repeat>

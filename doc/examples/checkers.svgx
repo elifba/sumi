@@ -32,8 +32,8 @@ SVG(
   (_, s) => {
     const cell = (col: number, row: number) => (
       <rect
-        x={margin + col * side}
-        y={margin + row * side}
+        x={margin}
+        y={margin}
         width={side}
         height={side}
         fill={(row + col) % 2 ? s.light : s.dark}
@@ -45,17 +45,15 @@ SVG(
       const offset = margin + side / 2
       const first = row % 2 === 0 ? 1 : 0
       return (
-        <Repeat n={count / 2}>
-          {(i) => (
-            <circle
-              cx={offset + (first + 2 * i) * side}
-              cy={offset + row * side}
-              r={40}
-              fill={row < 2 ? s.black : s.white}
-              filter="drop-shadow(8px 8px 8px rgba(0, 0, 0, 0.5))"
-            />
-          )}
-        </Repeat>
+        <Repeat.X n={count / 2} d={2 * side}>
+          <circle
+            cx={offset + first * side}
+            cy={offset + row * side}
+            r={40}
+            fill={row < 2 ? s.black : s.white}
+            filter="drop-shadow(8px 8px 8px rgba(0, 0, 0, 0.5))"
+          />
+        </Repeat.X>
       )
     }
 
@@ -71,7 +69,7 @@ SVG(
           stroke={s.dark}
           stroke-width={35}
         />
-        <Repeat nx={count} ny={count}>
+        <Repeat nx={count} ny={count} d={side}>
           {cell}
         </Repeat>
         {[0, 1, 6, 7].map(pieces)}

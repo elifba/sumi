@@ -4,10 +4,12 @@ const center = { x: 75, y: 75 }
 
 const { minors, halves, majors, labels } = marks(180)
 
-const ticks = (angles: readonly number[], length: number) =>
-  angles.map((angle) => (
-    <path d={`M5 75h${length}`} transform={Rotate(angle, center)} />
+function ticks(angles: readonly number[], length: number) {
+  const line = G.line({ x: 5, y: center.y }, { length, angle: 0 })
+  return angles.map((angle) => (
+    <Path line={line} transform={Rotate(angle, center)} />
   ))
+}
 
 SVG(
   {

@@ -1,5 +1,14 @@
-const heart =
-  "M10 35 A20 20 0 0 1 50 35 A20 20 0 0 1 90 35 Q90 65 50 95 Q10 65 10 35 Z"
+const left = { x: 10, y: 35 }
+const right = { x: 90, y: 35 }
+const notch = G.midpoint(left, right)
+const lobe = { rx: 20, ry: 20, angle: 0, large: false, sweep: true }
+const top = G.path(left).arc(notch, lobe).arc(right, lobe)
+const heart = (depth: number) =>
+  top
+    .quadratic(place.Y(right, depth / 2), place.Y(notch, depth))
+    .quadratic(place.Y(left, depth / 2), left)
+    .close()
+
 const size = { width: 100, height: 100 }
 
 SVG(
@@ -7,15 +16,15 @@ SVG(
     size: 120,
     unit: "px",
     origin: [-10, -10],
-    params: {},
+    params: { depth: px(60, [30, 64]) },
     style: { ink: color("purple"), corner: color("#e5c39c") },
     profiles: { dark: { ink: "#e5c39c", corner: "#800080" } },
   },
-  (_, s) => (
+  ({ depth }, s) => (
     <>
       <mask id="heart" maskUnits="userSpaceOnUse" x={0} y={0} {...size}>
         <rect {...size} fill="white" />
-        <path d={heart} fill="black" />
+        <Path d={heart(depth)} fill="black" />
       </mask>
       <polygon points="-10,120 120,120 120,-10" fill={s.corner} />
       <circle cx={50} cy={50} r={50} fill={s.ink} mask="url(#heart)" />

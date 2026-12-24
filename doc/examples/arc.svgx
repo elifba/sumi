@@ -15,9 +15,9 @@ function at(degrees: number) {
 const from = at(180)
 const to = at(390)
 
-const path = ({ rx, ry, angle, large, sweep }: G.Arc) =>
-  `M${from.x} ${from.y} A${rx} ${ry} ${angle} ` +
-  `${Number(large)} ${Number(sweep)} ${to.x} ${to.y}`
+const start = G.path(from)
+const long = start.arc(to, route)
+const short = start.arc(to, remainder)
 
 SVG(
   {
@@ -34,12 +34,12 @@ SVG(
   (_, s) => (
     <g fill={s.label}>
       <g fill="none" stroke={s.guide} stroke-width={0.3} stroke-dasharray="2 2">
-        <path id="arc-remainder" d={path(remainder)} />
-        <rect {...G.curveBounds(from, to, route)} />
+        <Path id="arc-remainder" d={short} />
+        <rect {...long.bounds()} />
       </g>
-      <path
+      <Path
         id="arc-route"
-        d={path(route)}
+        d={long}
         fill="none"
         stroke={s.ink}
         stroke-width={1}
@@ -47,12 +47,12 @@ SVG(
       <g font-family="monospace" font-size={5} text-anchor="middle">
         <text dy={7}>
           <textPath href="#arc-route" startOffset="50%">
-            {G.curveLength(from, to, route)?.toFixed(1)}
+            {long.length()?.toFixed(1)}
           </textPath>
         </text>
         <text dy={-4} fill={s.guide}>
           <textPath href="#arc-remainder" startOffset="50%">
-            {G.curveLength(from, to, remainder)?.toFixed(1)}
+            {short.length()?.toFixed(1)}
           </textPath>
         </text>
       </g>

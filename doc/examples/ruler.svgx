@@ -14,10 +14,12 @@ export function marks(span: number) {
 const { minors, halves, labels } = marks(width)
 
 const ticks = (x: number, length: number) => (
-  <>
-    <path d={`M${x} 0v${length}`} />
-    <path d={`M${x} ${height}v-${length}`} />
-  </>
+  <Path
+    lines={[
+      G.line({ x, y: 0 }, { length, angle: 90 }),
+      G.line({ x, y: height }, { length, angle: -90 }),
+    ]}
+  />
 )
 
 SVG(

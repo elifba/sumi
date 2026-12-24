@@ -1,7 +1,22 @@
 import assert from "node:assert/strict"
+import { resolve } from "node:path"
 import { test } from "node:test"
 import { decodeDiff } from "@roktas/sumi/wire"
 import { setup } from "./setup.ts"
+
+test("The Inspect guide tracks the crown and each tick after a rise change", (t) => {
+  const { run } = setup(t)
+  const input = resolve("doc/examples/bezier.svgx")
+  for (const [file, ...flags] of [["original.svg"], ["raised.svg", "--set", "rise=10"]] as const) {
+    const render = run("render", input, ...flags, "--output", file)
+    assert.equal(render.status, 0, render.stderr)
+  }
+  const result = run("diff", "original.svg", "raised.svg")
+  assert.equal(result.status, 0, result.stderr)
+  const diff = decodeDiff(JSON.parse(result.stdout).diff)
+  assert.deepEqual(diff.unresolved, [])
+  assert.equal(diff.moved.find((node) => node.stableKey === "#crown")?.dy, -2)
+})
 
 test("Diff accepts only one comparison form and rejects scoped sequence Locks before loading", (t) => {
   const { run, write } = setup(t)

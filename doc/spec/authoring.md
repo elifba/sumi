@@ -119,11 +119,9 @@ Only length fields appear on `stroke`. Use `geometric(expression)` for a compute
 `M` for scalar values and `G` for points and transforms. Both namespaces use degrees.
 
 ```svgx
-const angle = 30
-const radius = 20
-const x = radius * M.cos(angle)
-const y = radius * M.sin(angle)
-const tip = G.snap({ x, y }, 0.5)
+const angle = M.lerpAngle(350, 70, 0.5)
+const ray = G.line({ x: 0, y: 0 }, { length: 20, angle })
+const tip = G.snap(ray.to, 0.5)
 ```
 
 To recover the center and angles from an SVG arc, use `const { center, start, span } = G.arc(from, to, route)` with the
@@ -154,7 +152,8 @@ export default (
 )
 ```
 
-Try [Bézier](../examples/bezier.svgx) to change the height and tick spacing. Compare it with
+In [Heart](../examples/heart.svgx), change Depth to reshape two quadratic Béziers. Each has one control. Try
+[Bézier](../examples/bezier.svgx) to change the height and tick spacing of a cubic with two controls. Compare it with
 [Bearings](../examples/bearings.svgx), which uses `M.steps` and `M.lerpAngle` for equal angular steps.
 
 To turn the tangent without moving the node, move a control. For example,

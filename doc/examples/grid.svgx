@@ -27,21 +27,12 @@ SVG(
 
     function cell(col: number, row: number) {
       const fill = colors[(col + row) % colors.length] ?? colors[0]
-      return (
-        <rect
-          x={col * side}
-          y={row * side}
-          width={side}
-          height={side}
-          rx={side / 10}
-          fill={fill}
-        />
-      )
+      return <rect width={side} height={side} rx={side / 10} fill={fill} />
     }
 
     return (
       <g stroke={s.paper}>
-        <Repeat nx={cols} ny={rows}>
+        <Repeat nx={cols} ny={rows} d={side}>
           {cell}
         </Repeat>
       </g>
