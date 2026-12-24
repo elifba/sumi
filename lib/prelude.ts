@@ -1,9 +1,9 @@
 import { writeFileSync } from "node:fs"
-import { prelude } from "@roktas/sumi"
+import { prelude } from "@elifba/sumi"
 
 const declarations = [
   '/// <reference path="./assets.d.ts" />',
-  'import * as Sumi from "@roktas/sumi"',
+  'import * as Sumi from "@elifba/sumi"',
   "declare global {",
   "  export import G = Sumi.G",
   ...prelude.filter((name) => name !== "G").map((name) => `  const ${name}: typeof Sumi.${name}`),

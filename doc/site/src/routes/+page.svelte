@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Hero } from "@roktas/alef-ui"
+  import { Hero } from "@elifba/alef-ui"
   import topics from "#lib/topics.json"
   import Gallery from "#lib/gallery.svelte"
   import Code from "#lib/code.svelte"

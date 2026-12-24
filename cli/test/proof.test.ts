@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
-import { apply, convertUnit, hash } from "@roktas/sumi"
+import { apply, convertUnit, hash } from "@elifba/sumi"
 import { setup } from "./setup.ts"
 
 test("Proof keeps the clean Matrix selection and hashes the printed appearance separately", async (t) => {

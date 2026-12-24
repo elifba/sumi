@@ -1,4 +1,4 @@
-import { Canvas, Paper, SVG, axis, drawing, matrix, param } from "@roktas/sumi"
+import { Canvas, Paper, SVG, axis, drawing, matrix, param } from "@elifba/sumi"
 
 const pen = drawing({
   params: {

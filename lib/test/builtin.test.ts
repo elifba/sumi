@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, Scene, type Child } from "@roktas/sumi"
+import { Canvas, SVG, element, Scene, type Child } from "@elifba/sumi"
 import {
   builtin,
   composePolicies,
@@ -16,7 +16,7 @@ import {
   policy,
   verify,
   withinCanvas,
-} from "@roktas/sumi/audit"
+} from "@elifba/sumi/audit"
 
 function input(children: Child) {
   return {

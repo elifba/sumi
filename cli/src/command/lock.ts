@@ -1,5 +1,5 @@
-import { Scene, isMatrix, type Provenance, type Variant } from "@roktas/sumi"
-import { checkLocks, MissingBaseline, type Side } from "@roktas/sumi/audit"
+import { Scene, isMatrix, type Provenance, type Variant } from "@elifba/sumi"
+import { checkLocks, MissingBaseline, type Side } from "@elifba/sumi/audit"
 import { detail, Failure } from "../error.js"
 import { load, type Sources } from "../loader/index.js"
 import type { Options } from "../parse.js"

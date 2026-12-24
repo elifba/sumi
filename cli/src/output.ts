@@ -16,7 +16,7 @@ import { dirname, join } from "node:path"
 import { Failure, detail } from "./error.js"
 import type { Sources } from "./loader/resolve.js"
 import { canonical } from "#codec"
-import type { Cell, Finding } from "@roktas/sumi/matrix"
+import type { Cell, Finding } from "@elifba/sumi/matrix"
 
 function script(path: string): boolean {
   if (/\.(?:svgx|tsx?|m?js)$/i.test(path)) return true

@@ -1,6 +1,6 @@
 import { extname } from "node:path"
 import { parseArgs } from "node:util"
-import { Paper } from "@roktas/sumi/canvas"
+import { Paper } from "@elifba/sumi/canvas"
 import { Failure, detail } from "./error.js"
 
 export type Options = {

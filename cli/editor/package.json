@@ -3,7 +3,7 @@
   "displayName": "Sumi SVGX",
   "version": "0.1.0",
   "description": "Edit SVGX drawings with TypeScript, Oxfmt and Oxlint.",
-  "publisher": "roktas",
+  "publisher": "elifba",
   "main": "./extension.cjs",
   "contributes": {
     "languages": [

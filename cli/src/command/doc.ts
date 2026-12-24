@@ -1,6 +1,6 @@
 import { extname } from "node:path"
 import { parse } from "@babel/parser"
-import { parseDoc, type Doc } from "@roktas/sumi/scene"
+import { parseDoc, type Doc } from "@elifba/sumi/scene"
 import { Failure, detail } from "../error.js"
 import { source, type Sources } from "../loader/resolve.js"
 import { separate } from "../loader/script.js"

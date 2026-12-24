@@ -1,4 +1,4 @@
-import { decodeVariant, type Provenance, type Variant } from "@roktas/sumi/matrix"
+import { decodeVariant, type Provenance, type Variant } from "@elifba/sumi/matrix"
 import { realpathSync } from "node:fs"
 import { dirname, isAbsolute, relative, sep } from "node:path"
 import { Failure, detail } from "./error.js"

@@ -1,4 +1,4 @@
-import type { PathQuery } from "@roktas/sumi/scene"
+import type { PathQuery } from "@elifba/sumi/scene"
 import { spawn } from "node:child_process"
 import { once } from "node:events"
 import { createInterface } from "node:readline"

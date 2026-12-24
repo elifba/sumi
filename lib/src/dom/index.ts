@@ -6,7 +6,7 @@ import {
   type Occurrence,
   type PreRender,
   type RenderOptions,
-} from "@roktas/sumi/core"
+} from "@elifba/sumi/core"
 
 export { enrichWithDOM } from "./measure.js"
 

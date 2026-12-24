@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, drawing, element, Scene, matrix, param } from "@roktas/sumi"
-import { check, composePolicies, policy, verify, verifySet } from "@roktas/sumi/audit"
+import { Canvas, SVG, drawing, element, Scene, matrix, param } from "@elifba/sumi"
+import { check, composePolicies, policy, verify, verifySet } from "@elifba/sumi/audit"
 
 const canvas = Canvas({ width: 50, height: 30 })
 const card = drawing({

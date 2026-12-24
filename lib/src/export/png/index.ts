@@ -1,6 +1,6 @@
-import { convertUnit } from "@roktas/sumi/canvas"
+import { convertUnit } from "@elifba/sumi/canvas"
 import { rendered } from "#format"
-import { renderSVG, type Document, type RenderedSVG, type RenderOptions } from "@roktas/sumi/core"
+import { renderSVG, type Document, type RenderedSVG, type RenderOptions } from "@elifba/sumi/core"
 
 export class BackendUnavailable extends Error {
   readonly code = "backend-unavailable"

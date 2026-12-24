@@ -12,10 +12,10 @@ import {
   preRender,
   revise,
   type Extension,
-} from "@roktas/sumi"
-import { evaluate } from "@roktas/sumi/derender"
-import { inkscape, rdf } from "@roktas/sumi/extension"
-import { exportProof } from "@roktas/sumi/export"
+} from "@elifba/sumi"
+import { evaluate } from "@elifba/sumi/derender"
+import { inkscape, rdf } from "@elifba/sumi/extension"
+import { exportProof } from "@elifba/sumi/export"
 
 const canvas = Canvas({ width: 10, height: 10 })
 const layer = Layer({

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Repeat, SVG, Tile, element, exportSVG } from "@roktas/sumi"
+import { Repeat, SVG, Tile, element, exportSVG } from "@elifba/sumi"
 
 const dot = element("circle", { r: 2 })
 const children = (i: number) => element("circle", { r: i })

@@ -14,8 +14,8 @@ import {
   hashes,
   renderSVG,
   type Rules,
-} from "@roktas/sumi"
-import { jsx } from "@roktas/sumi/jsx-runtime"
+} from "@elifba/sumi"
+import { jsx } from "@elifba/sumi/jsx-runtime"
 
 const canvas = Canvas({ width: 60, height: 60 })
 function page(rules: Rules) {

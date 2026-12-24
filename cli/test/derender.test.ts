@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { decompile } from "@roktas/sumi/derender"
+import { decompile } from "@elifba/sumi/derender"
 import { sample } from "../../lib/test/consumer/imports.ts"
 import { test } from "node:test"
 import { setup } from "./setup.ts"

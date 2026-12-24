@@ -4,8 +4,8 @@ import { once } from "node:events"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
-import type { PathQuery } from "@roktas/sumi/scene"
-import { decodeAttention, decodeDiff, decodeOverlay } from "@roktas/sumi/wire"
+import type { PathQuery } from "@elifba/sumi/scene"
+import { decodeAttention, decodeDiff, decodeOverlay } from "@elifba/sumi/wire"
 
 export async function session(binary: string, cwd: string, packed = true) {
   const child = spawn(binary, ["mcp"], { cwd, stdio: ["pipe", "pipe", "ignore"] })

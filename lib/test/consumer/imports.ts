@@ -1,5 +1,5 @@
-import { evaluate } from "@roktas/sumi/derender"
-import { exportSVG } from "@roktas/sumi/core"
+import { evaluate } from "@elifba/sumi/derender"
+import { exportSVG } from "@elifba/sumi/core"
 
 export const sample = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!--source-->

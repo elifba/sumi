@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
-import { hash } from "@roktas/sumi"
-import { decodeVariant } from "@roktas/sumi/wire"
+import { hash } from "@elifba/sumi"
+import { decodeVariant } from "@elifba/sumi/wire"
 import { test } from "node:test"
 import { setup } from "./setup.ts"
 
@@ -20,7 +20,7 @@ test("Replay verifies the saved precision and effective inputs before edits", as
     write(
       "styled.tsx",
       `import guide from "./copperplate.js";
-      import { withStyles } from "@roktas/sumi";
+      import { withStyles } from "@elifba/sumi";
       export default withStyles(guide({ slant: ${slant} }, {profile:"${selected}"}), undefined, ${JSON.stringify(style)});`,
     )
     const output = run("render", "styled.tsx", "--precision", String(digits))
@@ -85,7 +85,7 @@ test("Replay checks transitive source drift and reuses a single unedited render"
   write("size.ts", "export const radius = 4;")
   write(
     drawing,
-    `import { Canvas, SVG, drawing } from "@roktas/sumi";
+    `import { Canvas, SVG, drawing } from "@elifba/sumi";
     import { radius } from "./size.js";
     let calls = 0;
     export default drawing({ params: {}, render() {

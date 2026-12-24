@@ -1,5 +1,5 @@
-import { convertUnit, type Canvas } from "@roktas/sumi/canvas"
-import { element } from "@roktas/sumi/core"
+import { convertUnit, type Canvas } from "@elifba/sumi/canvas"
+import { element } from "@elifba/sumi/core"
 
 // Each pair is an (x,y) pen position in points on an 8 pt em. Spaces lift the pen.
 const glyphs: Readonly<Record<string, string>> = {

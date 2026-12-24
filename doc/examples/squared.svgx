@@ -1,4 +1,4 @@
-import type { References } from "@roktas/sumi"
+import type { References } from "@elifba/sumi"
 
 export const Squares = ({ grid }: { grid: Grid }) => (
   <Layer id="Squares">

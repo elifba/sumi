@@ -1,4 +1,4 @@
-import { Canvas, SVG, XMLDecl } from "@roktas/sumi"
+import { Canvas, SVG, XMLDecl } from "@elifba/sumi"
 import { Dots } from "./dots.js"
 
 const canvas = Canvas({ width: 180, height: 90, unit: "px" })

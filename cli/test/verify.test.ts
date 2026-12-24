@@ -99,7 +99,7 @@ test("Matrix verification separates per-cell and whole-set results in JSON and J
   )
   write(
     "conflict.ts",
-    'import {policy,withinCanvas} from "@roktas/sumi/audit"; export default policy([withinCanvas("trim")]);',
+    'import {policy,withinCanvas} from "@elifba/sumi/audit"; export default policy([withinCanvas("trim")]);',
   )
   const error = run(...args, "--policy=conflict.ts")
   assert.equal(error.status, 2)
@@ -121,7 +121,7 @@ test("Verification combines local Checks, file Policies and strictly decoded sav
   )
   write(
     "press.ts",
-    'import {builtin,minMargin} from "@roktas/sumi/audit"; export default builtin.print.extend({disable:["withinCanvas"],add:[minMargin(1)]});',
+    'import {builtin,minMargin} from "@elifba/sumi/audit"; export default builtin.print.extend({disable:["withinCanvas"],add:[minMargin(1)]});',
   )
   const check = {
     id: "clear",
@@ -239,7 +239,7 @@ test("Copperplate exposes the same coincident cuts under print and plotter revie
   for (const name of ["print", "plotter"]) {
     write(
       "grid.ts",
-      `import {builtin,duplicateSegments} from "@roktas/sumi/audit";
+      `import {builtin,duplicateSegments} from "@elifba/sumi/audit";
       export default builtin.${name}.extend({add:[duplicateSegments()]});`,
     )
     const result = run("verify", "copperplate.tsx", "--policy=grid.ts")

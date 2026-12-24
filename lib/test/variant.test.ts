@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { decodeVariant as read, decodeProvenance } from "@roktas/sumi/matrix"
-import { decodeVariant } from "@roktas/sumi/wire"
+import { decodeVariant as read, decodeProvenance } from "@elifba/sumi/matrix"
+import { decodeVariant } from "@elifba/sumi/wire"
 
 const evidence = {
   sourceSha256: "1".repeat(64),

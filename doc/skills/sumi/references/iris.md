@@ -88,7 +88,7 @@ Both upper feet stay at y = 28 mm and both lower feet at y = 36 mm. Use the same
 }
 ```
 
-For host code, use `decodeAttention` and `decodeOverlay` from `@roktas/sumi/wire` with the active scope. Wire points
+For host code, use `decodeAttention` and `decodeOverlay` from `@elifba/sumi/wire` with the active scope. Wire points
 here are pairs. Path queries use `{ x, y }`. Discard stale replies. Only a host that offers overlays can show this
 packet. With CLI access alone, report the preview values and affected keys.
 

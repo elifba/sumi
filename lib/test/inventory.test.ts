@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, convertUnit, element, Scene, renderSVG, withStyles } from "@roktas/sumi"
+import { Canvas, SVG, convertUnit, element, Scene, renderSVG, withStyles } from "@elifba/sumi"
 
 const canvas = Canvas({ width: 40, height: 30 })
 

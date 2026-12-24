@@ -1,5 +1,5 @@
 {
-  "name": "@roktas/sumi-site",
+  "name": "@elifba/sumi-site",
   "private": true,
   "type": "module",
   "imports": {
@@ -7,10 +7,10 @@
   },
   "devDependencies": {
     "@babel/parser": "7.29.21",
+    "@elifba/alef-ui": "https://github.com/elifba/alef/releases/download/ui-v0.3.0/elifba-alef-ui-0.3.0.tgz",
     "@lezer/highlight": "1.2.5",
     "@lezer/javascript": "1.5.8",
     "@lezer/xml": "1.0.7",
-    "@roktas/alef-ui": "https://github.com/roktas/alef/releases/download/ui-v0.2.0/roktas-alef-ui-0.2.0.tgz",
     "@sveltejs/adapter-static": "4.0.1",
     "@sveltejs/kit": "3.5.3",
     "@sveltejs/vite-plugin-svelte": "7.3.3",

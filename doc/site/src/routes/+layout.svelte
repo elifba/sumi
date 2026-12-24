@@ -1,9 +1,9 @@
 <script lang="ts">
   import Search from "#lib/search.svelte"
   import Icon from "#lib/icon.svelte"
-  import { Theme } from "@roktas/alef-ui"
+  import { Theme } from "@elifba/alef-ui"
   import { page } from "$app/state"
-  import "@roktas/alef-ui/theme.css"
+  import "@elifba/alef-ui/theme.css"
   import "#lib/site.css"
   import Logo, { setLogo } from "#lib/logo.svelte"
   import { goto } from "$app/navigation"
@@ -65,7 +65,7 @@
     </a>
     <a href="/examples/" aria-current={page.url.pathname.startsWith("/examples/") ? "location" : undefined}>Examples</a>
     <a href="/api/" aria-current={page.url.pathname === "/api/" ? "page" : undefined}>API</a>
-    <a class="icon" href="https://github.com/roktas/sumi" aria-label="Sumi on GitHub" title="Sumi on GitHub">
+    <a class="icon" href="https://github.com/elifba/sumi" aria-label="Sumi on GitHub" title="Sumi on GitHub">
       <Icon name="github" />
     </a>
     <Theme />

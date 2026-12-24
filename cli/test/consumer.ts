@@ -6,9 +6,9 @@ import { join, resolve } from "node:path"
 import { test } from "node:test"
 import { pathToFileURL } from "node:url"
 import { createRequire } from "node:module"
-import { decompile, evaluate, extract } from "@roktas/sumi/derender"
-import { exportSVG } from "@roktas/sumi/core"
-import { decodeScene, decodeVariant } from "@roktas/sumi/wire"
+import { decompile, evaluate, extract } from "@elifba/sumi/derender"
+import { exportSVG } from "@elifba/sumi/core"
+import { decodeScene, decodeVariant } from "@elifba/sumi/wire"
 import { roundtrip, sample, unsafe } from "../../lib/test/consumer/imports.ts"
 import pkg from "#manifest" with { type: "json" }
 import { repository } from "./setup.ts"
@@ -40,7 +40,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     join(cwd, "target.tsx"),
   ])
   const expected = readFileSync(join(cwd, "pacman.svg"), "utf8")
-  const archive = resolve(`.local/var/js/pkg/roktas-sumi-${pkg.version}.tgz`)
+  const archive = resolve(`.local/var/js/pkg/elifba-sumi-${pkg.version}.tgz`)
   writeFileSync(join(cwd, "package.json"), '{"type":"module","private":true}')
   execFileSync(
     "npm",
@@ -59,7 +59,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const local = join(cwd, "node_modules")
   // Copy only core so both compilers and the runtime must resolve it without the other subpaths.
   const core = join(cwd, "standalone/core")
-  cpSync(join(local, "@roktas/sumi/lib/core"), core, { recursive: true })
+  cpSync(join(local, "@elifba/sumi/lib/core"), core, { recursive: true })
   const isolatedCore = await import(pathToFileURL(join(core, "index.js")).href)
   assert.equal(isolatedCore.element("g", {}).tag, "g")
   const geometry = (runtime: string) =>
@@ -75,11 +75,11 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const measurements = geometry(process.execPath)
   assert.ok(measurements.trim())
   assert.equal(measurements, geometry("bun"))
-  const cli = join(local, "@roktas/sumi/cli/index.js")
-  const packed = readFileSync(join(cwd, "node_modules/@roktas/sumi/package.json"), "utf8")
+  const cli = join(local, "@elifba/sumi/cli/index.js")
+  const packed = readFileSync(join(cwd, "node_modules/@elifba/sumi/package.json"), "utf8")
   assert.doesNotMatch(packed, /\.local\//)
 
-  const svgx = join(local, "@roktas/sumi/cli/svgx.js")
+  const svgx = join(local, "@elifba/sumi/cli/svgx.js")
   const standalone = join(isolated, "sumi")
   const compiled = join(isolated, "svgx")
   function runner(binary: string) {
@@ -89,7 +89,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     if (args[0] === "svgx") return execFileSync(runner(binary), args.slice(1), { cwd: isolated, encoding: "utf8" })
     return execFileSync(binary, args, { cwd: isolated, encoding: "utf8" })
   }
-  cpSync(join(local, "@roktas/sumi/skills/sumi"), isolated, { recursive: true })
+  cpSync(join(local, "@elifba/sumi/skills/sumi"), isolated, { recursive: true })
   await t.test("Skill examples run against the packaged CLI", () =>
     checkSkill(isolated, (...args) => check(cli, ...args)),
   )
@@ -103,10 +103,10 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     process.execPath,
     [
       "--import",
-      "@roktas/sumi/register",
+      "@elifba/sumi/register",
       "--input-type=module",
       "-e",
-      'import { sheet } from "./host/sheet.tsx"\nimport { exportSVG } from "@roktas/sumi"\nconsole.log(exportSVG(sheet()))',
+      'import { sheet } from "./host/sheet.tsx"\nimport { exportSVG } from "@elifba/sumi"\nconsole.log(exportSVG(sheet()))',
     ],
     { cwd, encoding: "utf8" },
   )
@@ -151,7 +151,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const preview = { revision: "r1", status: "ok", params: { paper: "a6", landscape: false, position: "right" } }
   writeFileSync(
     join(cwd, "scope.ts"),
-    'import "@roktas/sumi";\nimport type {} from "@roktas/sumi/register";\nimport "./standalone/core/index.js";\n// @ts-expect-error The Prelude requires opt-in.\nvoid Canvas;',
+    'import "@elifba/sumi";\nimport type {} from "@elifba/sumi/register";\nimport "./standalone/core/index.js";\n// @ts-expect-error The Prelude requires opt-in.\nvoid Canvas;',
   )
   for (const jsx of ["react-jsx", "react-jsxdev"])
     await t.test("Packed types and rendering with " + jsx, async () => {
@@ -167,7 +167,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
             lib: ["ES2024"],
             types: [],
             jsx,
-            jsxImportSource: "@roktas/sumi",
+            jsxImportSource: "@elifba/sumi",
             outDir: jsx,
           },
           include: ["*.tsx", "*.ts"],
@@ -227,7 +227,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   writeFileSync(join(isolated, "data.svg"), "export default 1;")
   writeFileSync(
     join(isolated, "import.tsx"),
-    'import value from "./data.svg"; import settings from "./settings.json" with { type: "json" }; import {SVG, Canvas} from "@roktas/sumi"; export default <SVG canvas={Canvas({width:value.length,height:settings.height})} />;',
+    'import value from "./data.svg"; import settings from "./settings.json" with { type: "json" }; import {SVG, Canvas} from "@elifba/sumi"; export default <SVG canvas={Canvas({width:value.length,height:settings.height})} />;',
   )
   const labelArgs = ["render", "label.tsx", "--set=paper=a4", "--set=landscape=true", "--set=position=right"]
   const labelReport = check(cli, ...labelArgs)
@@ -248,12 +248,12 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   assert.equal(JSON.parse(repair).patched, true)
   writeFileSync(
     join(isolated, "press.ts"),
-    'import "./dots.js"; import {builtin} from "@roktas/sumi/audit"; export default builtin.laser;',
+    'import "./dots.js"; import {builtin} from "@elifba/sumi/audit"; export default builtin.laser;',
   )
   const verifyArgs = ["verify", "pair.tsx", "--matrix", "--set=width=9", "--policy=press.ts"]
   writeFileSync(
     join(isolated, "empty.ts"),
-    'import "./dots.js"; import {policy} from "@roktas/sumi/audit"; export default policy([]);',
+    'import "./dots.js"; import {policy} from "@elifba/sumi/audit"; export default policy([]);',
   )
   const verified = check(cli, ...verifyArgs)
   assert.equal(JSON.parse(verified).setFindings[0].status, "pass")
@@ -294,7 +294,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     join(isolated, "scope.tsx"),
     `
     import { sheet } from "./size.js";
-    import { SVG } from "@roktas/sumi/component";
+    import { SVG } from "@elifba/sumi/component";
     const Layer = () => <g id="local" />;
     function dot(Grid: number) { return <circle cx={Grid} r={1}/>; }
     if ("Canvas" in globalThis) throw Error("Leaked binding.");
@@ -322,7 +322,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   )
   writeFileSync(
     join(isolated, "row.svgx"),
-    'import { Dot } from "dots"\nimport { cos } from "@roktas/sumi/math"\nconst span = M.round(28 * cos(60), 2)\n<SVG size={20} id="row" doc="Row"><Repeat.X span={span} size="auto" gap={2}><Dot /></Repeat.X></SVG>',
+    'import { Dot } from "dots"\nimport { cos } from "@elifba/sumi/math"\nconst span = M.round(28 * cos(60), 2)\n<SVG size={20} id="row" doc="Row"><Repeat.X span={span} size="auto" gap={2}><Dot /></Repeat.X></SVG>',
   )
   writeFileSync(join(isolated, "dynamic.svgx"), 'const { Dot } = await import("dots"); <SVG size={20}><Dot /></SVG>')
   let face: Buffer | undefined
@@ -478,7 +478,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   await t.test("Browser consumers see only the static Derender exports", () => {
     writeFileSync(
       join(cwd, "browser.ts"),
-      'import * as d from "@roktas/sumi/derender";\n// @ts-expect-error Only the Node entry provides preserve.\nvoid d.preserve;',
+      'import * as d from "@elifba/sumi/derender";\n// @ts-expect-error Only the Node entry provides preserve.\nvoid d.preserve;',
     )
     for (const tsc of compilers)
       execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--customConditions", "browser", "--lib", "ES2024,DOM"], {
@@ -494,7 +494,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     join(cwd, "checks.tsx"),
     `
     import label from "./implicit.js";
-    declare module "@roktas/sumi/core" {
+    declare module "@elifba/sumi/core" {
       interface DialectAttributes { "sample:note"?: string }
       interface DialectElements { "sample:part": { label: string } }
     }
@@ -536,7 +536,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   `,
   )
   for (const tsc of compilers) {
-    execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--types", "@roktas/sumi/prelude", "--lib", "ES2024,DOM"], {
+    execFileSync(tsc, ["-p", "tsconfig.json", "--noEmit", "--types", "@elifba/sumi/prelude", "--lib", "ES2024,DOM"], {
       cwd,
       stdio: "inherit",
     })

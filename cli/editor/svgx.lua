@@ -10,7 +10,7 @@ return function(root)
 	if not vim.uv.fs_stat(modules) then
 		modules = root .. "/node_modules"
 	end
-	local tools = modules .. "/@roktas/sumi/cli/tools.js"
+	local tools = modules .. "/@elifba/sumi/cli/tools.js"
 	if not vim.uv.fs_stat(tools) then
 		tools = root .. "/.local/var/js/build/cli/tools.js"
 	end

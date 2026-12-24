@@ -1,4 +1,4 @@
-import { canvasOf, convertUnit, Scene, renderSVG, revise, decimal, hash, type PreRender } from "@roktas/sumi"
+import { canvasOf, convertUnit, Scene, renderSVG, revise, decimal, hash, type PreRender } from "@elifba/sumi"
 import { nestSVG } from "#format"
 import { Failure, detail } from "../error.js"
 import { install } from "../output.js"
@@ -19,7 +19,7 @@ async function registration(clean: Prepared, { profile: override, paper }: Optio
       : { drawing: provenance.drawing }
   const digest = await hash([source, sumiVersion, geometryHash, styleHash, profile, printedStyleHash])
   const tag = "M1 " + digest.slice(0, 16)
-  const { exportProof } = await import("@roktas/sumi/export")
+  const { exportProof } = await import("@elifba/sumi/export")
   try {
     const scene = Scene(review.tree)
     const visible = paper ? [] : scene.select(scene.ink().map((mark) => mark.stableKey))
@@ -65,7 +65,7 @@ async function crop(
     },
     children: [...metadata, sheet],
   })
-  const document = imported ? (await import("@roktas/sumi/derender")).sanitize([...prolog, frame]) : [...prolog, frame]
+  const document = imported ? (await import("@elifba/sumi/derender")).sanitize([...prolog, frame]) : [...prolog, frame]
   return { document, svg: renderSVG(document, { precision }).svg }
 }
 
@@ -98,7 +98,7 @@ export async function render(
   selected?.signal.throwIfAborted()
   let content: string | Uint8Array = svg
   if (options.format === "png") {
-    const { exportPNG, BackendUnavailable } = await import("@roktas/sumi/export")
+    const { exportPNG, BackendUnavailable } = await import("@elifba/sumi/export")
     const { prolog, original, precision } = clean.tree
     try {
       content = await exportPNG(frame?.document ?? result?.document ?? [...prolog, original], { precision })

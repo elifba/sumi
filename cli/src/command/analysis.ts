@@ -1,5 +1,5 @@
-import { isNumeric, M, Scene, parameters } from "@roktas/sumi"
-import { verify } from "@roktas/sumi/audit"
+import { isNumeric, M, Scene, parameters } from "@elifba/sumi"
+import { verify } from "@elifba/sumi/audit"
 import { detail, Failure } from "../error.js"
 import { numeric } from "../parse.js"
 import type { Prepared } from "../prepare.js"

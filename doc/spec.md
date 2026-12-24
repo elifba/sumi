@@ -106,28 +106,28 @@ the result satisfies it.
 
 CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) share one public package export map:
 
-- `@roktas/sumi`: Validated top-level authoring and render facade combining `core`, `math`, `geometry`, `canvas`,
-  `component`, `scene`, and `matrix`. The facade, Prelude and `@roktas/sumi/scene` use the same
+- `@elifba/sumi`: Validated top-level authoring and render facade combining `core`, `math`, `geometry`, `canvas`,
+  `component`, `scene`, and `matrix`. The facade, Prelude and `@elifba/sumi/scene` use the same
   `Scene(document, canvas?)` for measurement. The Prelude exposes `M` for [math](spec/drawing.md#math) and `G` for
   geometry. The facade re-exports parametric `SVG(...)` and `matrix(...)`, validated `exportSVG` and `createElement`,
-  and composes `scene` measurement with `Canvas.fit` when fitting a `VNode` tree in one call. Both `@roktas/sumi/dom`
-  and `@roktas/sumi/export` run the same resolution and `PreRender` validation pass before consuming a tree.
-- `@roktas/sumi/jsx-runtime` and `@roktas/sumi/jsx-dev-runtime`: Automatic JSX runtimes (`lib/src/core/jsx/runtime.ts`
+  and composes `scene` measurement with `Canvas.fit` when fitting a `VNode` tree in one call. Both `@elifba/sumi/dom`
+  and `@elifba/sumi/export` run the same resolution and `PreRender` validation pass before consuming a tree.
+- `@elifba/sumi/jsx-runtime` and `@elifba/sumi/jsx-dev-runtime`: Automatic JSX runtimes (`lib/src/core/jsx/runtime.ts`
   and `lib/src/core/jsx/dev.ts`), `Fragment`, and the `JSX` namespace.
-- `@roktas/sumi/register`: Use `node --import @roktas/sumi/register app.ts` in a trusted Node application to import
+- `@elifba/sumi/register`: Use `node --import @elifba/sumi/register app.ts` in a trusted Node application to import
   local `.svgx` and `.tsx` modules with the [Prelude](spec/drawing.md#prelude). Each file can export named functions or
   components. SVGX also supports [short local imports and a final expression](spec/authoring.md#entry-files). Normal ESM
   caching applies. The registration lasts for the process.
-- `@roktas/sumi/prelude`: Type declarations for [Drawing projects](spec/drawing.md#prelude). Hosts read the frozen
-  `prelude` list from `@roktas/sumi` to resolve the same names at load time. The type declarations require explicit
+- `@elifba/sumi/prelude`: Type declarations for [Drawing projects](spec/drawing.md#prelude). Hosts read the frozen
+  `prelude` list from `@elifba/sumi` to resolve the same names at load time. The type declarations require explicit
   project selection.
-- `@roktas/sumi/core`, `@roktas/sumi/math`, `@roktas/sumi/geometry`, `@roktas/sumi/canvas`, `@roktas/sumi/derender`,
-  `@roktas/sumi/extension`, `@roktas/sumi/component`, `@roktas/sumi/scene`, `@roktas/sumi/matrix`,
-  `@roktas/sumi/export`, `@roktas/sumi/audit`, and `@roktas/sumi/wire`: Direct headless subpaths with zero DOM types in
-  their `.d.ts` declarations (`@roktas/sumi/derender` and `@roktas/sumi/export` route `"browser"` and `"default"`
-  runtimes through conditional `exports`, while `@roktas/sumi/wire` re-exports lightweight schema decoders without
+- `@elifba/sumi/core`, `@elifba/sumi/math`, `@elifba/sumi/geometry`, `@elifba/sumi/canvas`, `@elifba/sumi/derender`,
+  `@elifba/sumi/extension`, `@elifba/sumi/component`, `@elifba/sumi/scene`, `@elifba/sumi/matrix`,
+  `@elifba/sumi/export`, `@elifba/sumi/audit`, and `@elifba/sumi/wire`: Direct headless subpaths with zero DOM types in
+  their `.d.ts` declarations (`@elifba/sumi/derender` and `@elifba/sumi/export` route `"browser"` and `"default"`
+  runtimes through conditional `exports`, while `@elifba/sumi/wire` re-exports lightweight schema decoders without
   initializing rendering, solving, or export engines).
-- `@roktas/sumi/dom`: Browser-only `mountVNode` and `enrichWithDOM` entry keeping DOM types out of headless builds.
+- `@elifba/sumi/dom`: Browser-only `mountVNode` and `enrichWithDOM` entry keeping DOM types out of headless builds.
 
 ## Naming conventions
 

@@ -1,4 +1,4 @@
-import * as G from "@roktas/sumi/geometry"
+import * as G from "@elifba/sumi/geometry"
 
 const from = { x: 0, y: 0 }
 const to = { x: 7.3, y: 11.7 }

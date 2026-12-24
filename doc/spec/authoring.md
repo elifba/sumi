@@ -82,11 +82,11 @@ For document nodes before the root, pass `prolog` in the function options. Coppe
 [document order](drawing.md#tsx-runtime-and-vnode-tree). Validate the complete document. Keep the prolog out of the root
 attributes, children, Scene, and DOM mount.
 
-The `@roktas/sumi` entry combines the static Component and the parametric factory. Keep `component` independent of
+The `@elifba/sumi` entry combines the static Component and the parametric factory. Keep `component` independent of
 `matrix`. Register the returned function itself. Use the same identity check for the loader, Matrix collections, and
 Handle solving. Never execute an arbitrary exported function to determine its type.
 
-Use `isDrawing(entry)` from `@roktas/sumi` to recognize either form of a Drawing. Within that branch,
+Use `isDrawing(entry)` from `@elifba/sumi` to recognize either form of a Drawing. Within that branch,
 `isParametric(entry) ? entry() : entry` gives the document with default values. Use `isSVGDocument(entry)` when the
 caller accepts only an SVG document, including a document with a prolog. All three checks leave the body unevaluated. A
 Matrix requires a separate `isMatrix` check and cell selection.
@@ -211,7 +211,7 @@ Declare appearance fields in `style`. For example,
 Use `s.ink` for `fill`, `stroke` or `stop-color`. Accept CSS color names and hexadecimal colors with or without `#`.
 Reject unknown names. Equivalent colors produce the same `styleHash`.
 
-Use `References<typeof style>` from `@roktas/sumi` to pass a set of Style references to a Component.
+Use `References<typeof style>` from `@elifba/sumi` to pass a set of Style references to a Component.
 [Orb](../examples/orb.svgx) uses a Profile to change the colors of a radial gradient. Run
 `svgx doc/examples/orb.svgx --profile dark` to see the result.
 
@@ -454,7 +454,7 @@ export takes precedence. A module with only named exports can supply Components 
 
 Use a relative import such as `import xml from "./master.svg"` to read a local SVG as UTF-8 text. The Node and Bun
 loaders include the original bytes in the source fingerprint. They never execute the SVG. Pass the text to `include`
-from `@roktas/sumi/derender` to select artwork.
+from `@elifba/sumi/derender` to select artwork.
 
 In `dots.svgx`, define a Component.
 
@@ -479,7 +479,7 @@ import { Dots } from "dots"
 In SVGX and extensionless scripts, `"dots"`, `"./dots"` and `"./dots.svgx"` refer to the same file. Use `"parts/dots"`
 for a subdirectory or `"../dots"` for the parent directory. The loader looks for a `.svgx` file relative to the
 importing file first. If the file does not exist, normal module resolution applies. Use `node:` for built-in modules.
-Scoped packages such as `@roktas/sumi` and package imports that start with `#` keep their usual meaning. In `.ts` and
+Scoped packages such as `@elifba/sumi` and package imports that start with `#` keep their usual meaning. In `.ts` and
 `.tsx` files, use standard module paths.
 
 Run `svgx row.svgx` to print the SVG or `svgx row.svgx --save` to create `row.svg`. The loader evaluates the final
@@ -500,9 +500,9 @@ show the local setup. After `npm run setup` and `npm run build`, use `npm run fo
 `npm run lint`. In a consumer project with a standard npm layout, use these commands.
 
 ```sh
-node node_modules/@roktas/sumi/cli/tools.js format src
-node node_modules/@roktas/sumi/cli/tools.js format --check src
-node node_modules/@roktas/sumi/cli/tools.js lint src
+node node_modules/@elifba/sumi/cli/tools.js format src
+node node_modules/@elifba/sumi/cli/tools.js format --check src
+node node_modules/@elifba/sumi/cli/tools.js lint src
 ```
 
 The tools accept SVGX files or directories. With `--stdin`, supply one file name and send its text to stdin. The

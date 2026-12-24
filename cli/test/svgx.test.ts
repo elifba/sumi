@@ -33,8 +33,8 @@ test("SVGX shares implicit, named and explicit exports across the loader, mapper
       compilerOptions: {
         rootDir: ".",
         paths: {
-          "@roktas/sumi": [relative(cwd, resolve(".local/var/js/build/lib/index.d.ts"))],
-          "@roktas/sumi/jsx-runtime": [relative(cwd, resolve(".local/var/js/build/lib/core/jsx/runtime.d.ts"))],
+          "@elifba/sumi": [relative(cwd, resolve(".local/var/js/build/lib/index.d.ts"))],
+          "@elifba/sumi/jsx-runtime": [relative(cwd, resolve(".local/var/js/build/lib/core/jsx/runtime.d.ts"))],
         },
         noEmit: true,
         allowImportingTsExtensions: true,

@@ -1,4 +1,4 @@
-import type { Document } from "@roktas/sumi/core"
+import type { Document } from "@elifba/sumi/core"
 
 export function Dots({ pitch }: { pitch: number }): Document {
   return (

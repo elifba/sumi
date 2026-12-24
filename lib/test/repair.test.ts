@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { inputCheck } from "@roktas/sumi/matrix"
-import { parseDoc } from "@roktas/sumi/scene"
-import { policy, isPolicy, repair, type Finding } from "@roktas/sumi/audit"
+import { inputCheck } from "@elifba/sumi/matrix"
+import { parseDoc } from "@elifba/sumi/scene"
+import { policy, isPolicy, repair, type Finding } from "@elifba/sumi/audit"
 
 test("A suggested edit must change the inputs and pass the same Check", async () => {
   const [definition] = parseDoc("@define gap Clear space").definitions

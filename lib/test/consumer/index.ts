@@ -1,19 +1,19 @@
 import drawing from "./pacman.js"
 import sheet from "./copperplate.js"
 import label from "./label.js"
-import { solveHandle } from "@roktas/sumi/matrix"
-import { exportSVG, preRender } from "@roktas/sumi/core"
-import { canvasOf } from "@roktas/sumi/component"
-import { hashes, Scene } from "@roktas/sumi/scene"
-import { diff } from "@roktas/sumi/audit"
-import { decodeScene, decodeDiff, type SceneSnapshot, type SemanticDiff } from "@roktas/sumi/wire"
+import { solveHandle } from "@elifba/sumi/matrix"
+import { exportSVG, preRender } from "@elifba/sumi/core"
+import { canvasOf } from "@elifba/sumi/component"
+import { hashes, Scene } from "@elifba/sumi/scene"
+import { diff } from "@elifba/sumi/audit"
+import { decodeScene, decodeDiff, type SceneSnapshot, type SemanticDiff } from "@elifba/sumi/wire"
 
-export { decompile } from "@roktas/sumi/derender"
-export { exportProof } from "@roktas/sumi/export"
-import { exportPNG } from "@roktas/sumi/export"
+export { decompile } from "@elifba/sumi/derender"
+export { exportProof } from "@elifba/sumi/export"
+import { exportPNG } from "@elifba/sumi/export"
 export const face = () => exportPNG(drawing)
 export const thumbnail = () => exportPNG(sheet(), { height: 48 })
-export { decodeVariant, decodeFeedback, decodeOverlay, decodeAttention } from "@roktas/sumi/wire"
+export { decodeVariant, decodeFeedback, decodeOverlay, decodeAttention } from "@elifba/sumi/wire"
 export { roundtrip, rejected } from "./imports.js"
 export const svg = exportSVG(drawing)
 export const preview = solveHandle(

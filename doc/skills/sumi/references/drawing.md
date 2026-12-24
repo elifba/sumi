@@ -40,7 +40,7 @@ SVG({ size: 40, params: { radius: mm(8, [2, 18]) }, style: { ink: color("purple"
   `inset(canvas.inner, p.frameWidth / 2)`. Use `geometric(value)` for a computed geometric stroke width.
 - If a value enters coordinate math, put it in Params. For ink, use Style. For named appearances, use a Profile.
   Changing only ink should preserve `geometryHash`. Check legibility separately.
-- A TypeScript host can import `G`, `M`, `Scene` and `exportSVG` from `@roktas/sumi`. Test `isDrawing(entry)` first,
+- A TypeScript host can import `G`, `M`, `Scene` and `exportSVG` from `@elifba/sumi`. Test `isDrawing(entry)` first,
   then use `isParametric(entry) ? entry() : entry` for the default document. `isSVGDocument` accepts a ready document
   with its optional prolog. A Matrix needs cell selection. Never call an unknown function to classify it.
 

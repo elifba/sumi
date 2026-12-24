@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, Margin, Paper } from "@roktas/sumi/canvas"
-import { SVG, apply, compose, element, exportSVG, fitCanvas, Scene, inverse, rotate, type Point } from "@roktas/sumi"
-import { evaluate } from "@roktas/sumi/derender"
+import { Canvas, Margin, Paper } from "@elifba/sumi/canvas"
+import { SVG, apply, compose, element, exportSVG, fitCanvas, Scene, inverse, rotate, type Point } from "@elifba/sumi"
+import { evaluate } from "@elifba/sumi/derender"
 
 test("Paper presets and local sizes are immutable and keep their units", () => {
   assert.ok(Object.isFrozen(Paper) && Object.isFrozen(Paper.a4))

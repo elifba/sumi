@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, geometric, Scene, renderSVG } from "@roktas/sumi"
-import { decodeScene } from "@roktas/sumi/wire"
-import { evaluate } from "@roktas/sumi/derender"
+import { Canvas, SVG, element, geometric, Scene, renderSVG } from "@elifba/sumi"
+import { decodeScene } from "@elifba/sumi/wire"
+import { evaluate } from "@elifba/sumi/derender"
 
 const canvas = Canvas({ width: 100, height: 50 })
 function drawing(x: number) {

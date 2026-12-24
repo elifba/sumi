@@ -79,7 +79,7 @@ export function publish(root: string, examples: { name: string; source: string }
   })
   const api = [
     "API Reference",
-    "SVGX supplies the Prelude. In TypeScript, import G and M from @roktas/sumi. These examples share the following inputs.",
+    "SVGX supplies the Prelude. In TypeScript, import G and M from @elifba/sumi. These examples share the following inputs.",
     code("tsx", context),
   ]
   for (const { name, description, usage, example } of reference) {

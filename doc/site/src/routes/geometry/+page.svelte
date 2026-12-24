@@ -23,7 +23,7 @@
 <p>
   Use <a href="/docs/math/"><code>M</code></a> to calculate a value and <a href="/api/#G.path"><code>G</code></a> to
   give it a position or a shape. Both names are available in SVGX. In TypeScript, import them from
-  <code>@roktas/sumi</code>. Angles use degrees. Distances use the units of your drawing.
+  <code>@elifba/sumi</code>. Angles use degrees. Distances use the units of your drawing.
 </p>
 <nav aria-label="In this guide">
   {#each guide.sections as part (part.id)}<a href={"#" + part.id}>{part.title}</a>{/each}

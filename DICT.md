@@ -76,7 +76,7 @@ composable with `.extend(...)` and evaluated on one `Scene` or a `Matrix`.
 
 **Prelude** The set of authoring names that a Sumi loader imports into a TypeScript module when the author uses them
 without a local binding. The package exports the list as `prelude` and the matching types through
-`@roktas/sumi/prelude`. The [math](doc/spec/drawing.md#math) namespace `M` operates on numbers. The
+`@elifba/sumi/prelude`. The [math](doc/spec/drawing.md#math) namespace `M` operates on numbers. The
 [geometry](doc/spec/drawing.md#two-dimensional-geometry) namespace `G` operates on points, vectors and shapes.
 
 **Profile** A named `Style` preset, such as `outlined`, `filled`, or `dark`, that changes visual appearance without

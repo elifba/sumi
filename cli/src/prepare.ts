@@ -15,8 +15,8 @@ import {
   type Provenance,
   type Variant,
   decodeVariant,
-} from "@roktas/sumi"
-import type { Patch } from "@roktas/sumi/audit"
+} from "@elifba/sumi"
+import type { Patch } from "@elifba/sumi/audit"
 import { Failure, detail } from "./error.js"
 import { load, type Sources } from "./loader/index.js"
 import { compareReplay, local, readJSON, variant } from "./variant.js"

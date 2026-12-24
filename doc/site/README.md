@@ -1,6 +1,6 @@
 # Sumi site
 
-The static SvelteKit site uses [Alef UI](https://github.com/roktas/alef/tree/main/ui) for the landing page and theme. It
+The static SvelteKit site uses [Alef UI](https://github.com/elifba/alef/tree/main/ui) for the landing page and theme. It
 reads the [SVGX examples](../examples) from the same files as the CLI. Keep Svelte and the browser compiler in this
 private package.
 
@@ -29,7 +29,7 @@ caches keep the versions separate.
 To try a local Alef UI archive, set `ALEF_UI` to its path. Only the staged package files change.
 
 ```sh
-ALEF_UI=../alef/.local/var/js/roktas-alef-ui-0.2.0.tgz npm run site
+ALEF_UI=../alef/.local/var/js/elifba-alef-ui-0.3.0.tgz npm run site
 ```
 
 ## Presentation

@@ -23,8 +23,8 @@ import {
   preRender,
   sweep,
   type Polygon,
-} from "@roktas/sumi"
-import { jsx } from "@roktas/sumi/jsx-runtime"
+} from "@elifba/sumi"
+import { jsx } from "@elifba/sumi/jsx-runtime"
 import {
   anchors,
   edges,
@@ -35,7 +35,7 @@ import {
   polar,
   vector,
   type Polyline,
-} from "@roktas/sumi/geometry"
+} from "@elifba/sumi/geometry"
 
 const canvas = Canvas({ width: 90, height: 60 })
 function close(actual: number, expected: number): void {

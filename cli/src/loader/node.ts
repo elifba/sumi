@@ -1,11 +1,11 @@
 import { createRequire, registerHooks } from "node:module"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { extname } from "node:path"
-import { prelude } from "@roktas/sumi"
+import { prelude } from "@elifba/sumi"
 import { dependency, historical, source, specifier, type Sources } from "./resolve.js"
 
 const local = createRequire(import.meta.url)
-const inject = Object.fromEntries(prelude.map((name): [string, [string, string]] => [name, ["@roktas/sumi", name]]))
+const inject = Object.fromEntries(prelude.map((name): [string, [string, string]] => [name, ["@elifba/sumi", name]]))
 
 function loadOptional<T>(name: string, purpose: string): T {
   try {
@@ -24,7 +24,7 @@ export function register(entry?: string, files: Sources = new Map()) {
   return registerHooks({
     resolve(name, context, next) {
       if (context.parentURL && modules.has(context.parentURL)) {
-        if (name === "@roktas/sumi" || name.startsWith("@roktas/sumi/"))
+        if (name === "@elifba/sumi" || name.startsWith("@elifba/sumi/"))
           return next(name, { ...context, parentURL: import.meta.url })
         const parent = fileURLToPath(context.parentURL)
         name = specifier(parent, name)
@@ -66,7 +66,7 @@ export function register(entry?: string, files: Sources = new Map()) {
         inject,
         lang: ext === ".ts" ? "ts" : "tsx",
         sourceType: "module",
-        jsx: { importSource: "@roktas/sumi", development: true },
+        jsx: { importSource: "@elifba/sumi", development: true },
       })
       if (result.errors.length) throw new SyntaxError(result.errors.map((e) => e.message).join("\n"))
       return { source: mapped?.finish ? mapped.finish(result.code) : result.code, format: "module", shortCircuit: true }

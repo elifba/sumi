@@ -1,5 +1,5 @@
 import { basename } from "node:path"
-import { hash, Scene, isMatrix, recoverSpacing } from "@roktas/sumi"
+import { hash, Scene, isMatrix, recoverSpacing } from "@elifba/sumi"
 import { load, type Sources } from "../loader/index.js"
 import { decodeBaseline } from "../baseline.js"
 import { analyze, assessment } from "./analysis.js"

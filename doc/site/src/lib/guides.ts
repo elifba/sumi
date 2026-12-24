@@ -29,7 +29,7 @@ export const guides: Guide[] = [
     resources: [
       {
         name: "Sumi package",
-        href: "https://github.com/roktas/sumi",
+        href: "https://github.com/elifba/sumi",
         text: "Run the editor here, or install the package with Node 26 or later to use svgx and sumi locally.",
       },
     ],
@@ -59,9 +59,9 @@ SVG(
       },
       {
         title: "TypeScript",
-        text: "In a TSX module, export the Drawing as default. A host imports a callable Drawing and passes overrides when it needs a document. For a static SVG document, pass it directly to exportSVG. Save this host as draw.ts beside dot.svgx and run node --import @roktas/sumi/register draw.ts with Node 26.",
+        text: "In a TSX module, export the Drawing as default. A host imports a callable Drawing and passes overrides when it needs a document. For a static SVG document, pass it directly to exportSVG. Save this host as draw.ts beside dot.svgx and run node --import @elifba/sumi/register draw.ts with Node 26.",
         language: "ts",
-        code: `import { exportSVG, isParametric } from "@roktas/sumi"
+        code: `import { exportSVG, isParametric } from "@elifba/sumi"
 import drawing from "./dot.svgx"
 
 const document = isParametric(drawing) ? drawing({ radius: 12 }) : drawing

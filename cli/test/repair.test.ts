@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process"
 import { mkdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { test } from "node:test"
-import { decodeVariant } from "@roktas/sumi/wire"
+import { decodeVariant } from "@elifba/sumi/wire"
 import pkg from "#manifest" with { type: "json" }
 import { setup } from "./setup.ts"
 
@@ -25,7 +25,7 @@ test("A static Drawing can combine different Style properties on one selector an
   write("dot.tsx", `export default <SVG canvas={Canvas(Paper.a6)}><circle id="dot" cx={4} cy={4} r={1}/></SVG>;`)
   write(
     "paint.ts",
-    `import {policy} from "@roktas/sumi/audit";
+    `import {policy} from "@elifba/sumi/audit";
   export default policy(["stroke","fill"].map(id=>({
     id,title:id,scope:"scene",run({scene}){
       const color=scene.snapshot().nodes[1].style[id];
@@ -152,7 +152,7 @@ test("Assembly repairs update every affected cell and require whole-set coverage
   assert.equal(read("out.json"), "original")
   write(
     "press.ts",
-    `import {policy} from "@roktas/sumi/audit";
+    `import {policy} from "@elifba/sumi/audit";
   export default policy([{id:"width",scope:"scene",title:"Width",run({params:{width}}){
     return {status:width===9?"pass":"fail",targets:["#tab"],detail:"Tab width",measured:{value:width,unit:"mm"},
       suggest:[{label:"Narrow the tab",patch:{params:{width:9}}}]}
@@ -171,7 +171,7 @@ test("The same Param name can belong to independent cells or one shared assembly
   const { run, write } = setup(t)
   write(
     "press.ts",
-    `import {policy} from "@roktas/sumi/audit";
+    `import {policy} from "@elifba/sumi/audit";
  export default policy([{id:"width",scope:"scene",title:"Minimum",run({scene,params:{width}}){
    const key=scene.nodes[1].stableKey, min=key==="#front"?60:90;
    return {status:width>=min?"pass":"fail",detail:"Minimum",measured:{value:width,unit:"mm"},targets:[key],

@@ -13,7 +13,7 @@ import {
   matrix,
   isMatrix,
   param,
-} from "@roktas/sumi"
+} from "@elifba/sumi"
 
 const box = drawing({
   params: { width: param.mm(2, [1, 10]), height: param.mm(2), side: param.enum("left", ["left", "right"]) },

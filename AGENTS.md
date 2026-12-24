@@ -47,7 +47,7 @@ Load only the skills whose guidance applies to the active task.
 | `testing`        | Before writing or revising tests, choosing test seams, or designing benchmark coverage         |
 | `naming`         | Before creating, renaming, or proposing durable names, paths, CLI flags, or schema keys        |
 | `lfhs`           | Before placing, configuring, or cleaning ignored project-local paths under `.local/`           |
-| `playwright-cli` | When automating browser checks or inspecting `@roktas/sumi/dom` mounts                         |
+| `playwright-cli` | When automating browser checks or inspecting `@elifba/sumi/dom` mounts                         |
 | `simple-english` | When writing or revising specifications, `README.md`, `AGENTS.md`, or CLI diagnostics          |
 | `bash`           | When writing or revising reusable shell scripts                                                |
 | `mint`           | Only when the user explicitly requests a repository history reset                              |
@@ -70,9 +70,9 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
   `../onyx/showcase/srv/pacman.{orb,svg,yml}` and `../onyx/showcase/srv/copperplate.{orb,svg,yml}` as Phase 1
   benchmarks. Preserve math and output semantics, not Ruby execution scope (`method_missing`, `instance_eval`, global
   mutable `Paper` registries, or multi-gem packaging).
-- `../iris` consumes `@roktas/sumi/*` subpaths, `@roktas/sumi/dom`, `solveHandle`, `Proof` registration, and versioned
+- `../iris` consumes `@elifba/sumi/*` subpaths, `@elifba/sumi/dom`, `solveHandle`, `Proof` registration, and versioned
   wire packets through built package `exports` (`.js` and `.d.ts`). Never point `svelte-check` at raw `sumi` `.tsx`
-  sources or extend `sumi/tsconfig.json`, because `"jsxImportSource": "@roktas/sumi"` and TypeScript 7 settings must
+  sources or extend `sumi/tsconfig.json`, because `"jsxImportSource": "@elifba/sumi"` and TypeScript 7 settings must
   stay isolated from Svelte compilation. Keep application UI, HTTP or WebSocket hosting, workspace state, and hardware
   adapters outside the engine. Treat `../iris/mockup/` as exploratory Phase 0 history only, and never infer production
   schemas or field names from mockup code.
@@ -87,11 +87,11 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 
 ## Architecture invariants
 
-- Keep `lib/src/core` free of external and internal dependencies. Keep headless package subpaths (`@roktas/sumi`,
-  `@roktas/sumi/core`, `@roktas/sumi/math`, `@roktas/sumi/geometry`, `@roktas/sumi/canvas`, `@roktas/sumi/derender`,
-  `@roktas/sumi/extension`, `@roktas/sumi/component`, `@roktas/sumi/scene`, `@roktas/sumi/matrix`,
-  `@roktas/sumi/export`, `@roktas/sumi/audit`, `@roktas/sumi/wire`) free of DOM types in their `.d.ts` declarations, and
-  isolate browser DOM types in `@roktas/sumi/dom`.
+- Keep `lib/src/core` free of external and internal dependencies. Keep headless package subpaths (`@elifba/sumi`,
+  `@elifba/sumi/core`, `@elifba/sumi/math`, `@elifba/sumi/geometry`, `@elifba/sumi/canvas`, `@elifba/sumi/derender`,
+  `@elifba/sumi/extension`, `@elifba/sumi/component`, `@elifba/sumi/scene`, `@elifba/sumi/matrix`,
+  `@elifba/sumi/export`, `@elifba/sumi/audit`, `@elifba/sumi/wire`) free of DOM types in their `.d.ts` declarations, and
+  isolate browser DOM types in `@elifba/sumi/dom`.
 - Keep `math` and `geometry` usable without a renderer. Share decimal rounding through the isolated `core/decimal`
   module. Use degrees for public angles and keep radian calculations inside the curve algorithms.
 - Name all Sumi directories and source, test, and documentation files with lowercase single ASCII words (zero `-` or
@@ -102,8 +102,8 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
   `exports` keys. Follow W3C DOM acronym casing (`<SVG>`, `<XMLDecl>`, `<CDATA>`, `exportSVG`, `enrichWithDOM`,
   `exportPNG`, `exportPDF`, standalone lowercase `dom/` or `svg`, and `variantId` / `overlayId` / `questionId`). Name
   every CLI command and flag with one lowercase ASCII word (zero hyphens, underscores, or short aliases).
-- Route public SVG serialization (`exportSVG`), DOM mounting (`@roktas/sumi/dom`), and export entries
-  (`@roktas/sumi/export`) through `PreRender` (`lib/src/core`) validation first. Keep `exportSVG` output canonical,
+- Route public SVG serialization (`exportSVG`), DOM mounting (`@elifba/sumi/dom`), and export entries
+  (`@elifba/sumi/export`) through `PreRender` (`lib/src/core`) validation first. Keep `exportSVG` output canonical,
   human-readable pure W3C SVG formatted inside `core` with zero synthetic IDs and zero `data-sumi-*` attributes, and map
   DOM elements to occurrence `NodeMeta` through `WeakMap<SVGElement, NodeMeta>` per mount.
 - Keep `VNode` records immutable with no per-occurrence mutable metadata. Compute resolved scopes, occurrence
@@ -116,7 +116,7 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
   without `eval`.
 - Decode every versioned public payload (`sumi.variant/1`, `sumi.variant/2`, `sumi.scene/1`, `sumi.diff/1`,
   `sumi.feedback/1`, `sumi.overlay/1`, `sumi.attention/1`) through `core`'s shared strict runtime JSON `codec`
-  (`core/codec.ts`, with each producer module owning its schema while `@roktas/sumi/wire` re-exports all six decoders
+  (`core/codec.ts`, with each producer module owning its schema while `@elifba/sumi/wire` re-exports all six decoders
   for thin clients), rejecting unknown keys, nonfinite numbers, and unsupported `schemaVersion` values.
 - Reserve CLI stdout for deterministic JSON or `--jsonl` output on the five machine verbs (`render`, `inspect`,
   `verify`, `diff`, `derender`), raw formatted SVG on `svgx` (empty with `--output` or `--save`), and JSON-RPC frames on
@@ -126,17 +126,17 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
 
 ## Toolchain and verification
 
-Target Node 26+ ESM and TypeScript 7.1+ strict mode with `"jsx": "react-jsx"`, `"jsxImportSource": "@roktas/sumi"`, and
+Target Node 26+ ESM and TypeScript 7.1+ strict mode with `"jsx": "react-jsx"`, `"jsxImportSource": "@elifba/sumi"`, and
 erasable TypeScript syntax. Keep emitted `.d.ts` declarations compatible with both TypeScript 7 and TypeScript 6
-consumers. In the Phase 1 packed consumer check, type-check the unpacked `@roktas/sumi` `.d.ts` surface under both
-TypeScript 7 and TypeScript 6 in an isolated consumer directory so `../iris` (`svelte-check`) consumes `@roktas/sumi/*`
+consumers. In the Phase 1 packed consumer check, type-check the unpacked `@elifba/sumi` `.d.ts` surface under both
+TypeScript 7 and TypeScript 6 in an isolated consumer directory so `../iris` (`svelte-check`) consumes `@elifba/sumi/*`
 exports cleanly without replacing the project compiler. Use the package format and lint scripts to include SVGX modules.
 Use `oxfmt` for formatting (including Markdown) and `oxlint` for linting. Do not add competing formatters or linters.
 
 For changes to [the site](doc/site/README.md), run `npm run site:test` after setup. Keep its Svelte dependencies and
 TypeScript configuration in `doc/site/`. The format scripts use the staged site compiler for Svelte files.
 
-Run headless unit and integration suites with `node --test`. Run `@roktas/sumi/dom`, `needs-dom`, and multi-mount
+Run headless unit and integration suites with `node --test`. Run `@elifba/sumi/dom`, `needs-dom`, and multi-mount
 isolation tests (Shadow DOM or `<iframe>`) in Playwright. Build standalone CLI releases with
 `bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --external oxc-transform`, then run a
 smoke test of the compiled binary outside `node_modules`.

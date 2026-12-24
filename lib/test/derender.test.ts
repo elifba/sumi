@@ -11,7 +11,7 @@ import {
   Canvas,
   Scene,
   hashes,
-} from "@roktas/sumi"
+} from "@elifba/sumi"
 import {
   Derender,
   SVG as Markup,
@@ -22,7 +22,7 @@ import {
   insert,
   preserve,
   sanitize,
-} from "@roktas/sumi/derender"
+} from "@elifba/sumi/derender"
 import { sample, unsafe, roundtrip } from "./consumer/imports.ts"
 
 test("The static SVG filter checks markup, expanded references and styles before output", () => {

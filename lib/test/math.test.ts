@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { M } from "@roktas/sumi"
-import * as math from "@roktas/sumi/math"
-import * as G from "@roktas/sumi/geometry"
+import { M } from "@elifba/sumi"
+import * as math from "@elifba/sumi/math"
+import * as G from "@elifba/sumi/geometry"
 
 test("The math entry and Prelude share degree functions with exact quarter turns", () => {
   assert.equal(M, math)

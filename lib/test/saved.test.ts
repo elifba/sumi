@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, Scene, type Child } from "@roktas/sumi"
-import { decodeChecks, verify } from "@roktas/sumi/audit"
+import { Canvas, SVG, element, Scene, type Child } from "@elifba/sumi"
+import { decodeChecks, verify } from "@elifba/sumi/audit"
 
 const schemaVersion = "sumi.checks/1"
 const targets = { kind: "group", selector: ".row" }

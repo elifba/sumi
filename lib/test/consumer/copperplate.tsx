@@ -12,7 +12,7 @@ import {
   inset,
   param,
   type Document,
-} from "@roktas/sumi"
+} from "@elifba/sumi"
 
 function Guides({ grid, slant, unit }: { grid: Grid; slant: number; unit: number }): Document {
   return (

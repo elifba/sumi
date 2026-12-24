@@ -3,8 +3,8 @@ import { spawnSync } from "node:child_process"
 import { mkdirSync, readFileSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { test } from "node:test"
-import { element, renderSVG } from "@roktas/sumi/core"
-import { exportPNG, BackendUnavailable } from "@roktas/sumi/export"
+import { element, renderSVG } from "@elifba/sumi/core"
+import { exportPNG, BackendUnavailable } from "@elifba/sumi/export"
 import pkg from "#manifest" with { type: "json" }
 import { setup } from "./setup.ts"
 

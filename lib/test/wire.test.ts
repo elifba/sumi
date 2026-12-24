@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { approvalKey, decodeFeedback, decodeOverlay, decodeAttention } from "@roktas/sumi/wire"
+import { approvalKey, decodeFeedback, decodeOverlay, decodeAttention } from "@elifba/sumi/wire"
 import { packets } from "./packets.ts"
 
 const [draft, review, diff, batch, single, attention] = packets

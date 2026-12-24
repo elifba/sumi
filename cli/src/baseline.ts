@@ -1,6 +1,6 @@
 import { decode, nullable, object, oneOf, type Decoded, type Guard } from "#codec"
-import { decodeProvenance, type Provenance } from "@roktas/sumi/matrix"
-import { decodeScene, type SceneSnapshot } from "@roktas/sumi/wire"
+import { decodeProvenance, type Provenance } from "@elifba/sumi/matrix"
+import { decodeScene, type SceneSnapshot } from "@elifba/sumi/wire"
 
 const provenance: Guard<Provenance> = (value): value is Provenance => {
   decodeProvenance(value)

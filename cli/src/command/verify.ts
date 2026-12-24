@@ -1,4 +1,4 @@
-import { Scene } from "@roktas/sumi"
+import { Scene } from "@elifba/sumi"
 import {
   builtin,
   composePolicies,
@@ -11,7 +11,7 @@ import {
   type SceneCheck,
   type Policy,
   type CellInspection,
-} from "@roktas/sumi/audit"
+} from "@elifba/sumi/audit"
 import { detail, Failure } from "../error.js"
 import { load, source as readSource, type Sources } from "../loader/index.js"
 import { install, response } from "../output.js"

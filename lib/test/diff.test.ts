@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, Scene, renderSVG, G, Path, Style, hashes, evidence, type Child } from "@roktas/sumi"
-import { checkLocks, diff, MissingBaseline, type Side } from "@roktas/sumi/audit"
-import { decodeScene, decodeDiff, type Provenance } from "@roktas/sumi/wire"
+import { Canvas, SVG, element, Scene, renderSVG, G, Path, Style, hashes, evidence, type Child } from "@elifba/sumi"
+import { checkLocks, diff, MissingBaseline, type Side } from "@elifba/sumi/audit"
+import { decodeScene, decodeDiff, type Provenance } from "@elifba/sumi/wire"
 
 const canvas = Canvas({ width: 100, height: 50 })
 const provenance = {

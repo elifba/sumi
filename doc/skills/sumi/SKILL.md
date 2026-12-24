@@ -1,7 +1,7 @@
 ---
 name: sumi
 description:
-  Author, edit, inspect and verify Sumi drawings. Use for .svgx files, TSX with @roktas/sumi, SVG import, parametric
+  Author, edit, inspect and verify Sumi drawings. Use for .svgx files, TSX with @elifba/sumi, SVG import, parametric
   layout, editable paths, Matrix variants, Sumi CLI or MCP diagnostics, and geometry in hosts such as Iris.
 ---
 

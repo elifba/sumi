@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { linkSync, readdirSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
-import { decompile } from "@roktas/sumi/derender"
+import { decompile } from "@elifba/sumi/derender"
 import { test } from "node:test"
 import { setup, sha } from "./setup.ts"
 
@@ -111,7 +111,7 @@ test("A local alias cannot load SVG data as executable code", (t) => {
   symlinkSync("data.svg", join(cwd, "alias.ts"))
   write(
     "import.tsx",
-    'import width from "./alias.js"; import {SVG,Canvas} from "@roktas/sumi"; export default <SVG canvas={Canvas({width,height:1})}/>;',
+    'import width from "./alias.js"; import {SVG,Canvas} from "@elifba/sumi"; export default <SVG canvas={Canvas({width,height:1})}/>;',
   )
   const result = run("render", "import.tsx")
   assert.equal(result.status, 2)

@@ -44,7 +44,7 @@ drawing-local `checks`, and a pure body that returns the root children. Iris rea
 `matrix` defines the structural types for `Check`, `Finding`, and `Policy` and retains the declarations. The
 [Check scope](protocol.md#policy-check-and-finding) determines the callback input. Drawing-local Checks receive inferred
 `{ params, scene, style }` values for one render. A whole-set Check receives all cells in expansion order. Authored
-assemblies can import built-in Policies such as `builtin.laser` from `@roktas/sumi/audit`. The `audit` module imports
+assemblies can import built-in Policies such as `builtin.laser` from `@elifba/sumi/audit`. The `audit` module imports
 the declaration types from `matrix` and owns the built-in Policies, `.extend(...)`, execution, and suggestion
 validation.
 
@@ -100,8 +100,8 @@ selected. Do not select the first declared Profile implicitly. Resolve source pa
 Browser hosts supply an equivalent base and resolver. Hosts authorize code and resources before loading them. A Variant
 carries data only. It cannot archive source, dependencies, or Paper methods.
 
-Use `decodeVariant(value)` from `@roktas/sumi/matrix` or `@roktas/sumi/wire` to validate the record before loading the
-source. Use `decodeProvenance(value)` from `@roktas/sumi/matrix` for a separate Provenance record. The decoders check
+Use `decodeVariant(value)` from `@elifba/sumi/matrix` or `@elifba/sumi/wire` to validate the record before loading the
+source. Use `decodeProvenance(value)` from `@elifba/sumi/matrix` for a separate Provenance record. The decoders check
 the recorded identity, precision, digest format, and data types where applicable. The source schema determines the
 allowed Param names, ranges, choices, and Profiles during replay.
 
@@ -264,7 +264,7 @@ surface shared layouts automatically.
 
 ## Recover equal spacing
 
-Use `recoverSpacing({ scene, selector }, axis)` from `@roktas/sumi/matrix` on a measured SVG selection. For a calibrated
+Use `recoverSpacing({ scene, selector }, axis)` from `@elifba/sumi/matrix` on a measured SVG selection. For a calibrated
 raster, pass `{ spanPx, spanMm, centersPx }` instead. The host supplies the physical span of the image and the selected
 pixel positions along the same axis (`"x"` or `"y"`), measured from the trim origin. Select 3 to 10,000 distinct centers
 within the sheet. Sumi sorts the centers and reports each SVG `stableKey` or raster `index`, `centerMm` and signed

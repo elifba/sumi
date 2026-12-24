@@ -186,7 +186,7 @@ Derender, preserve the screened SVG in its pixel viewport and keep metadata at t
 these five values and the original Provenance. This applies to SVG and PNG, including Matrix cells. Proof registration
 needs the full sheet, so reject `--proof` with `--crop`. MCP accepts the same string in `crop`.
 
-Keep extra PNG and PDF controls (such as DPI, imposition, and embedded label fonts) in the `@roktas/sumi/export` library
+Keep extra PNG and PDF controls (such as DPI, imposition, and embedded label fonts) in the `@elifba/sumi/export` library
 API. Reject `--embed`.
 
 ### `inspect`
@@ -427,8 +427,8 @@ execution stays strictly inside `cli/` and never enters `lib/`. To resolve `git:
    `git checkout-index`, avoiding `git archive` so `export-ignore` cannot omit files). Remove the temporary directory on
    exit or cancellation.
 5. Load `.svg` baselines through `Derender` with no code execution. Load `.svgx`, `.ts`, `.tsx`, `.js`, `.mjs`, and
-   shebang baselines as host-authorized code strictly inside the temporary commit root. Resolve `@roktas/sumi` and
-   `@roktas/sumi/*` through the CLI loader, and reject any relative import or symlink that escapes the temporary root. A
+   shebang baselines as host-authorized code strictly inside the temporary commit root. Resolve `@elifba/sumi` and
+   `@elifba/sumi/*` through the CLI loader, and reject any relative import or symlink that escapes the temporary root. A
    missing historical import fails with exit code `2` (`module-load-error`) and never falls back to the working tree.
    For a `Matrix` with `--variant ID`, select `ID` at that commit. For a saved `Variant` as the current input, replay it
    against its current source first. Evaluate its effective inputs separately against the historical module at the saved
@@ -649,7 +649,7 @@ match a fresh CLI invocation in geometry, Findings, Provenance, and source finge
 also let a long-lived MCP process reclaim replaced module graphs.
 
 Development and `npm` usage target `Node 26+`. The Node loader uses `module.registerHooks` and `oxc-transform` for user
-`.svgx` and `.tsx` compilation and `@roktas/sumi/*` package subpath resolution.
+`.svgx` and `.tsx` compilation and `@elifba/sumi/*` package subpath resolution.
 
 Both loaders apply the [Prelude](drawing.md#prelude) to the TypeScript entry, local TypeScript dependencies, and
 extensionless Sumi scripts. Resolve only unbound value references. Preserve local names and source locations. Keep the
@@ -658,9 +658,9 @@ data, and external SVG data unchanged. The loaders transpile source without runn
 
 Zero-dependency standalone binaries compile with
 `bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig --external oxc-transform`. The Bun loader
-does not use the Node transformer. A thin `Bun.plugin` hook resolves `@roktas/sumi`, `@roktas/sumi/jsx-runtime`,
-`@roktas/sumi/jsx-dev-runtime`, and canonical `@roktas/sumi/*` subpaths inside user `.svgx` and `.tsx` files without
-`node_modules`. Both loaders must select `@roktas/sumi` as the JSX import source even when the input directory has no
+does not use the Node transformer. A thin `Bun.plugin` hook resolves `@elifba/sumi`, `@elifba/sumi/jsx-runtime`,
+`@elifba/sumi/jsx-dev-runtime`, and canonical `@elifba/sumi/*` subpaths inside user `.svgx` and `.tsx` files without
+`node_modules`. Both loaders must select `@elifba/sumi` as the JSX import source even when the input directory has no
 `tsconfig.json`. Support the [spread-before-key case](drawing.md#tsx-runtime-and-vnode-tree) on both hosts. Release
 automation runs an isolated `./sumi render` smoke test (plus `svgx` and `derender` checks) outside any `node_modules`
 directory.

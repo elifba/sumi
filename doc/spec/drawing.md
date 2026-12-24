@@ -67,7 +67,7 @@ generated `VNode` records in the source. These are authoring guidelines. `PreRen
 
 ### Prelude
 
-The [Sumi loaders](cli.md#invocation-and-input-kinds) resolve these names from `@roktas/sumi` in `.svgx`, `.tsx`, `.ts`,
+The [Sumi loaders](cli.md#invocation-and-input-kinds) resolve these names from `@elifba/sumi` in `.svgx`, `.tsx`, `.ts`,
 and extensionless Sumi scripts. Each module has its own bindings. Explicit imports, local declarations, and function
 arguments take precedence in their scopes.
 
@@ -83,7 +83,7 @@ members.
 - Use `place`, `inset`, and `geometric` for geometry and the [input builders](authoring.md#editable-inputs) for Params.
 - Use `matrix`, `axis`, and `rule` for [Matrix expansion](matrix.md#matrix-expansion-models).
 
-For editor support and type checks, install `@roktas/sumi` and give the Drawing directory its own `tsconfig.json`.
+For editor support and type checks, install `@elifba/sumi` and give the Drawing directory its own `tsconfig.json`.
 
 ```json
 {
@@ -93,11 +93,11 @@ For editor support and type checks, install `@roktas/sumi` and give the Drawing 
     "strict": true,
     "noEmit": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "@roktas/sumi",
+    "jsxImportSource": "@elifba/sumi",
     "allowImportingTsExtensions": true,
-    "types": ["@roktas/sumi/prelude"]
+    "types": ["@elifba/sumi/prelude"]
   },
-  "contentMappers": [{ "package": "@roktas/sumi" }]
+  "contentMappers": [{ "package": "@elifba/sumi" }]
 }
 ```
 
@@ -107,12 +107,12 @@ SVGX, use TypeScript 7.1 or later and run `tsc --runExternalCode` in a trusted p
 to run the configured mapper. For plain TSX, omit `contentMappers` and run `tsc --noEmit`.
 
 TypeScript only adds the JSX runtime imports when it emits JavaScript. For code that runs outside a Prelude-aware
-loader, write explicit imports such as `import { Canvas, SVG } from "@roktas/sumi"` and omit `@roktas/sumi/prelude` from
+loader, write explicit imports such as `import { Canvas, SVG } from "@elifba/sumi"` and omit `@elifba/sumi/prelude` from
 `types`. Keep explicit imports in `.js` and `.mjs` files.
 
 ## TSX runtime and VNode tree
 
-When `tsconfig.json` sets `"jsx": "react-jsx"` and `"jsxImportSource": "@roktas/sumi"`, TSX tags compile to a plain
+When `tsconfig.json` sets `"jsx": "react-jsx"` and `"jsxImportSource": "@elifba/sumi"`, TSX tags compile to a plain
 `VNode` runtime (`core/jsx/runtime.ts`) without React. Function components take typed props and return `VNode` subtrees
 without `instance_eval` or implicit `self`.
 
@@ -158,11 +158,11 @@ bindings, including solver functions, stay in a side table.
 
 Static strings and conditional arrays work for `class` and `points` attributes to keep source readable. JSX `key` stays
 distinct from SVG `id` and `<Repeat keys={...}>`. The automatic runtimes consume a separate JSX key without emitting it.
-The root `@roktas/sumi` entry also exports `createElement` for the spread-before-key emit path. It normalizes children
+The root `@elifba/sumi` entry also exports `createElement` for the spread-before-key emit path. It normalizes children
 and removes the JSX key under the same rules. Consume the development arguments `__source` and `__self` before SVG
 validation. Retain only the source location in `NodeMeta`. If the transformer omits it, leave `source` absent.
 
-**Multi-mount browser isolation:** `mountVNode` (`@roktas/sumi/dom`) stores per-occurrence `NodeMeta` in
+**Multi-mount browser isolation:** `mountVNode` (`@elifba/sumi/dom`) stores per-occurrence `NodeMeta` in
 `WeakMap<SVGElement, NodeMeta>` per mount. When a host shows multiple SVGs at once (such as `Matrix` cards or `Diff`
 sides), each live SVG mounts in an isolated DOM tree. Shadow DOM, `<iframe>`, or raster previews prevent duplicate SVG
 ID and `<style>` selector collisions.
@@ -266,7 +266,7 @@ For authored paint, use local `url(#id)` references to `pattern` or `radialGradi
 `stop` elements. A `textPath` inside `text` references a local path. Circles accept a CSS drop shadow with pixel
 offsets, a pixel blur radius and an RGBA color. Keep the import filter's separate restrictions on external markup.
 
-All public serialization, mount, and export paths invoke `PreRender` (`lib/src/core`, exposed via `@roktas/sumi/core`):
+All public serialization, mount, and export paths invoke `PreRender` (`lib/src/core`, exposed via `@elifba/sumi/core`):
 
 - **Validate:** Enforces hyphenated attribute names, spreads, namespace bindings, mandatory W3C element content-model
   nesting, and unique resolved IDs. Authored local ID segments must match `^[A-Za-z][A-Za-z0-9-]*$`, so authored
@@ -421,7 +421,7 @@ facing spreads, and content sizing:
   `scene` measures geometry bounds by default (or explicit ink bounds) in a known coordinate space, resolves missing
   viewports or font metrics before fitting, and propagates `needs-dom` when required measurements remain unknown. Keep
   explicit ink-fitted sheets fixed across later `Profile` changes, and reject empty or zero-area bounds. The root
-  `@roktas/sumi` facade exposes `fitCanvas(document, options)`. It returns `{ status: "ok", canvas, transform }` or
+  `@elifba/sumi` facade exposes `fitCanvas(document, options)`. It returns `{ status: "ok", canvas, transform }` or
   `{ status: "needs-dom" }`. Apply the affine `transform` to the original content once. Set `basis: "ink"` to include
   visible stroke extents. For percentage dimensions, supply `viewport: { width, height, unit }`.
 - **Imported viewports and host metadata:** Unitless imported SVG viewports (such as `width="180" height="90"`) convert
@@ -441,8 +441,8 @@ Use `M` and `G` directly in the Prelude. An editor or a standalone TypeScript pr
 without loading the SVG renderer, a DOM or a JSX runtime.
 
 ```ts
-import * as M from "@roktas/sumi/math"
-import * as G from "@roktas/sumi/geometry"
+import * as M from "@elifba/sumi/math"
+import * as G from "@elifba/sumi/geometry"
 
 const heading = M.wrap(350 + M.turn(350, 10) / 2)
 const tip = G.snap({ x: 8.3, y: 1.8 }, 0.5)
@@ -568,7 +568,7 @@ Phase 2 until a concrete consumer case needs them.
 
 ### Editable paths
 
-`G.path(start)` creates a `G.Path` in drawing coordinates. The Prelude and `@roktas/sumi` also expose this type as
+`G.path(start)` creates a `G.Path` in drawing coordinates. The Prelude and `@elifba/sumi` also expose this type as
 `Path`. Use `<Path d={path} />` to draw it. A path is one continuous subpath. Build, measure and edit the same immutable
 value. An edit returns a new path when the geometry changes. The original remains usable, including after a failed edit.
 Keep the path independent of SVG syntax, selection, history and the DOM. See the
@@ -737,7 +737,7 @@ Sumi separates document primitives, pure sheet builders, TSX drawing components,
   with different vertical steps. Only the last block can omit `count`.
 - **`Extension` and `Dialect` (`core` contract, `extension` built-ins):** `core` defines the stateless `Extension` and
   `Dialect` interfaces and hook runner (staying pure W3C SVG with zero global registry), while `extension`
-  (`lib/src/extension/`, exposed via `@roktas/sumi/extension`) provides the built-in `Dialect` implementations
+  (`lib/src/extension/`, exposed via `@elifba/sumi/extension`) provides the built-in `Dialect` implementations
   (`inkscape()` and `rdf(meta)`) and optional pure W3C SVG passes strictly through `core`'s public contract.
   `inkscape()` declares both `xmlns:inkscape` and `xmlns:sodipodi` on `<SVG>` and admits `inkscape:groupmode`,
   `inkscape:label`, and `sodipodi:insensitive` attributes. Without `inkscape()`, `<Layer>` emits `<g id="...">` with
@@ -837,7 +837,7 @@ By default, `Decompile` removes auto-generated Inkscape IDs matching
 exists. References include `url(#...)`, `href="#..."`, `xlink:href="#..."`, CSS `#id`, ARIA ID lists, and the selected
 root. Pass `--keep ids` to retain raw IDs.
 
-`decompile` in `@roktas/sumi/derender` emits editable TSX. Show the retained SVG hierarchy as nested tags. Keep
+`decompile` in `@elifba/sumi/derender` emits editable TSX. Show the retained SVG hierarchy as nested tags. Keep
 definitions, groups, and `<use>` references visible so an author can edit a shared shape once. Do not flatten
 placements, dump a serialized tree into a string, or infer Params and repeat formulas from coincident geometry. Source
 indentation must not add text nodes on recompilation.
@@ -856,7 +856,7 @@ The `core` module owns `exportSVG`. The `export` module consumes the same valida
 - **Reuse a render.** Pass the result of `renderSVG` directly to `exportPNG` to reuse its original SVG bytes and
   physical size. Set precision and extensions when rendering. PNG resolution and the rasterizer remain export options.
   The result must come from the same Sumi instance.
-- **PNG.** Call `await exportPNG(document, options)` from `@roktas/sumi/export` to get PNG bytes as a `Uint8Array`. The
+- **PNG.** Call `await exportPNG(document, options)` from `@elifba/sumi/export` to get PNG bytes as a `Uint8Array`. The
   Node and Bun hosts use `rsvg-convert` on `PATH`. Browsers use a native canvas. Supply the SVG render options and an
   optional positive `dpi` (default 96). To make a proportional preview, supply a positive integer `width` or `height` in
   pixels instead of `dpi`. For example, `exportPNG(sheet(), { height: 288 })` gives 204 × 288 pixels for A4 portrait.

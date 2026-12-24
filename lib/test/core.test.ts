@@ -27,10 +27,10 @@ import {
   Grid,
   place,
   type Child,
-} from "@roktas/sumi"
-import { jsxDEV } from "@roktas/sumi/jsx-dev-runtime"
-import { jsx, jsxs, Fragment } from "@roktas/sumi/jsx-runtime"
-import { include } from "@roktas/sumi/derender"
+} from "@elifba/sumi"
+import { jsxDEV } from "@elifba/sumi/jsx-dev-runtime"
+import { jsx, jsxs, Fragment } from "@elifba/sumi/jsx-runtime"
+import { include } from "@elifba/sumi/derender"
 
 const canvas = Canvas({ width: 90, height: 60 })
 function drawing(children: Child) {

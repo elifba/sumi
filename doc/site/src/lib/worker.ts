@@ -1,13 +1,13 @@
-import * as sumi from "@roktas/sumi"
-import * as jsx from "@roktas/sumi/jsx-runtime"
+import * as sumi from "@elifba/sumi"
+import * as jsx from "@elifba/sumi/jsx-runtime"
 import { transform } from "sucrase"
 import { script } from "./script.js"
 
 const libraries = new Map<string, unknown>([
-  ["@roktas/sumi", sumi],
-  ["@roktas/sumi/jsx-runtime", jsx],
-  ["@roktas/sumi/math", sumi.M],
-  ["@roktas/sumi/geometry", sumi.G],
+  ["@elifba/sumi", sumi],
+  ["@elifba/sumi/jsx-runtime", jsx],
+  ["@elifba/sumi/math", sumi.M],
+  ["@elifba/sumi/geometry", sumi.G],
 ])
 
 // Keep Prelude names outside module scope so local declarations can shadow them.
@@ -28,7 +28,7 @@ function execute(
   const { code } = transform(script(source), {
     transforms: ["typescript", "jsx", "imports"],
     jsxRuntime: "automatic",
-    jsxImportSource: "@roktas/sumi",
+    jsxImportSource: "@elifba/sumi",
     production: true,
   })
   const entry: Record<string, unknown> = {}

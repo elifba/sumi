@@ -1,7 +1,7 @@
 /* oxlint-disable unicorn/no-array-reverse -- G.Path.reverse() returns an immutable path. */
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { G, M, Path, Scene, SVG, element, renderSVG, place } from "@roktas/sumi"
+import { G, M, Path, Scene, SVG, element, renderSVG, place } from "@elifba/sumi"
 
 const p = (x: number, y: number) => ({ x, y })
 const start = p(0, 20),

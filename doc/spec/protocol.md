@@ -37,11 +37,11 @@ live in the [Matrix specification](matrix.md).
    lightweight schema module (`matrix` for `sumi.variant/1` and `sumi.variant/2`, `scene` for `sumi.scene/1`, `audit`
    for `sumi.diff/1`, and `wire` for `sumi.feedback/1`, `sumi.overlay/1`, and `sumi.attention/1`). `wire` imports and
    re-exports each decoder directly from its owner's schema module so a thin client decoding a packet never initializes
-   the renderer, handle solver, or an encoder, while browser DOM types stay confined to `@roktas/sumi/dom`. Reject
+   the renderer, handle solver, or an encoder, while browser DOM types stay confined to `@elifba/sumi/dom`. Reject
    unsupported versions before applying updates. Omission supplies no information. An empty list explicitly reports no
    entries. Only documented nullable fields accept `null`. Decode Variants with the
    [Matrix schema](matrix.md#variant-and-provenance). Two additional strict file-exchange records share the same codec
-   outside `@roktas/sumi/wire`: `sumi.checks/1` (owned by `audit` for persisted data-only Checks) and `sumi.baseline/1`
+   outside `@elifba/sumi/wire`: `sumi.checks/1` (owned by `audit` for persisted data-only Checks) and `sumi.baseline/1`
    (owned by `cli` to pair a `SceneSnapshot` with its separate `Provenance`).
 
 A host assigns an opaque `revision` to the active state. Change it on source, input, resource, or baseline changes.
@@ -51,7 +51,7 @@ source. A Diff records both targets. Its spatial updates name side `A` or `B`. R
 
 ## Scene and SceneSnapshot
 
-The Prelude, `@roktas/sumi` and `@roktas/sumi/scene` expose the same `Scene(drawing, canvas?)` function. It uses the
+The Prelude, `@elifba/sumi` and `@elifba/sumi/scene` expose the same `Scene(drawing, canvas?)` function. It uses the
 drawing's Canvas unless you supply a second argument.
 
 Every rendered `Drawing` or ingested SVG yields a structured inspection graph across four explicit assurance stages
@@ -83,16 +83,16 @@ approximation that can change the decision.
 
 Call `scene.snapshot({ sourceSha256, inputsSha256 })` with the available fingerprints, or `scene.snapshot()` if neither
 is available. The result contains `schemaVersion: "sumi.scene/1"`, the serializable Canvas fields, the fingerprints, and
-`nodes` in document order. Use `decodeScene(value)` from `@roktas/sumi/scene` or `@roktas/sumi/wire` to validate a
+`nodes` in document order. Use `decodeScene(value)` from `@elifba/sumi/scene` or `@elifba/sumi/wire` to validate a
 parsed JSON value. Only the SVG root has `parent: null`. Each other `parent` refers to an earlier `stableKey`.
 
-Call `await enrichWithDOM(scene, mount, fingerprints?)` from `@roktas/sumi/dom` with the Scene from `Scene(mount.tree)`.
+Call `await enrichWithDOM(scene, mount, fingerprints?)` from `@elifba/sumi/dom` with the Scene from `Scene(mount.tree)`.
 The function returns a new snapshot and leaves the headless Scene unchanged. It rejects a different source tree or
 precision and a mount that disconnects while fonts load. The local SVG bounds of text and `use` placements map through
 `localToMm`. Browser zoom and the host's CSS transform do not enter that map. A rotated or skewed local box can exceed
 the transformed glyph bounds. The node and dependent groups record `conservative: true` in this case.
 
-To include a preview, add `preview: exportPNG` from `@roktas/sumi/export` to the third argument. The snapshot then
+To include a preview, add `preview: exportPNG` from `@elifba/sumi/export` to the third argument. The snapshot then
 carries `previewPNG` as base64 without a data URL prefix. The preview uses the Drawing and its render options. It
 excludes host CSS, zoom, and overlays. Discard the result if the mount disconnects during encoding.
 
@@ -127,7 +127,7 @@ coordinates or with `maskUnits="userSpaceOnUse"`. Keep the target geometry avail
 
 ### Placed paths
 
-Import `Scene` from `@roktas/sumi` or `@roktas/sumi/scene`. Both entries infer the Canvas from the SVG document or its
+Import `Scene` from `@elifba/sumi` or `@elifba/sumi/scene`. Both entries infer the Canvas from the SVG document or its
 PreRender. Pass a second argument to supply a Canvas explicitly.
 
 The Scene exposes one [editable path](drawing.md#editable-paths) per subpath of a resolved path occurrence.
@@ -158,7 +158,7 @@ two transformed positions. Apply the edit to the local path. Keep the candidate 
 verifies the intended change.
 
 `scene.inspectPath(query)` takes the same [structured query](cli.md#path-queries) as CLI and MCP `inspect`.
-`@roktas/sumi/scene` exports the `PathQuery` and `PathResult` types. Use the result's `op` to distinguish a measurement
+`@elifba/sumi/scene` exports the `PathQuery` and `PathResult` types. Use the result's `op` to distinguish a measurement
 from an edit preview. A preview applies the displacement in the selected occurrence, solves the edit in local units and
 returns the new contour in millimeters. The `affected` list names all occurrences of the same definition in this Scene.
 The bounds describe the selected contour before and after the edit. They exclude paint and clipping.
@@ -171,7 +171,7 @@ requires separate review and authorization.
 
 ### Scene documentation
 
-`@roktas/sumi/scene` exports `parseDoc(text)`. It retains the full plain text and returns `{ text, definitions }`. Each
+`@elifba/sumi/scene` exports `parseDoc(text)`. It retains the full plain text and returns `{ text, definitions }`. Each
 complete `@define` line adds a `{ name, text }` entry in source order. Other lines remain ordinary text.
 
 `scene.doc()` lists nonblank entries once in source tree order, including hidden definitions. Pass an exact `stableKey`
@@ -319,7 +319,7 @@ validation:
 
 - **Data-only saved Checks (`sumi.checks/1`):** Persistent user or review Check files stay limited to three serializable
   spatial relations (`perpendicularPitch`, `equalSpacing`, and `minInkClearance`). The `audit` module defines their
-  schema and uses the strict JSON `codec` in `core`. Call `decodeChecks(value)` from `@roktas/sumi/audit` to obtain the
+  schema and uses the strict JSON `codec` in `core`. Call `decodeChecks(value)` from `@elifba/sumi/audit` to obtain the
   scene Checks for `verify`. Reject unknown keys, missing required fields, non-finite numbers, and unsupported
   `schemaVersion` values. An empty `checks` array is valid and adds no Checks. Keep host callbacks in compiled TSX or TS
   modules, never in JSON Check data.
@@ -393,7 +393,7 @@ validation:
   }
   ```
 
-Import `check`, `policy`, `verify`, and `verifySet` from `@roktas/sumi/audit`. A Check declares `id`, `title`, `scope`,
+Import `check`, `policy`, `verify`, and `verifySet` from `@elifba/sumi/audit`. A Check declares `id`, `title`, `scope`,
 optional `thresholds`, and a `run` method. Return `status`, `targets`, `detail`, and `measured: { value, unit }` from
 `run`. Use a number for one measurement, a list for successive gaps, or `null` for an unavailable measurement. The
 engine assigns the Finding ID. The callback can propose patches. Only the engine can certify them as safe.
@@ -409,7 +409,7 @@ requires containment and zero duplicate segments. Device-specific thresholds req
 Report the effective Checks, thresholds, and any `relaxedFrom` override or disabled baseline check provenance with each
 run so silent threshold relaxation cannot hide a regression.
 
-Import the builders from `@roktas/sumi/audit`. Use `withinCanvas(box)` for ink clearance to a sheet box. It defaults to
+Import the builders from `@elifba/sumi/audit`. Use `withinCanvas(box)` for ink clearance to a sheet box. It defaults to
 `bleed`. Use `noFill()` for visible fills and `duplicateSegments(max)` for cuts. The default maximum is zero.
 `minStroke(mm)`, `maxStroke(mm)`, and `minMargin(mm)` use physical widths and the signed ink margin to trim.
 `maxTravel(mm)` limits pen-up travel. `noOverlap(a, b)` uses the Scene geometry predicate. Omit `b` to compare the
@@ -450,7 +450,7 @@ writes by selector and property. Identical writes to one input apply once. Diffe
 entire repair. For example, independent cells can set their own `width` to 60 and 90, but two parts cannot assign those
 values to the same shared `width`.
 
-Use `repair(initial, apply, shared)` from `@roktas/sumi/audit` to test suggestions. The initial review has `cells`,
+Use `repair(initial, apply, shared)` from `@elifba/sumi/audit` to test suggestions. The initial review has `cells`,
 `setFindings`, and `complete`. Each cell supplies its original `id`, active `checks`, `findings`, and `provenance`. Use
 an empty ID for a standalone Drawing. Set `shared` for an assembly. A whole-set suggestion can change shared Params
 across all parts. For local changes, its targets must identify one cell.
@@ -465,11 +465,11 @@ individually `safe` suggestions from the original review, and a `rejection` mess
 A `Lock` protects confirmed work against unintended drift. Both `SemanticDiff` and `verify` report a proven breach as
 `lock-violation`.
 
-Call `diff(a, b, { locks: ["#frame"] })` from `@roktas/sumi/audit` to check an element. Each side contains
+Call `diff(a, b, { locks: ["#frame"] })` from `@elifba/sumi/audit` to check an element. Each side contains
 `{ snapshot, provenance }`. Use `null` for unavailable Provenance. The library throws `MissingBaseline` if side A cannot
 establish a requested Lock. An unguarded comparison accepts two snapshots without Provenance.
 
-Use `checkLocks(a, b, targets)` from `@roktas/sumi/audit` to check only the protected targets. The result contains
+Use `checkLocks(a, b, targets)` from `@elifba/sumi/audit` to check only the protected targets. The result contains
 `lockViolations` and an `incomplete` flag. Missing measurements outside the protected subtrees do not affect this flag.
 
 The caller supplies `audit` with a `SceneSnapshot` and the corresponding `Provenance` as separate parts of the baseline.
@@ -504,7 +504,7 @@ Semantic comparison runs against side `A` as baseline in four modes:
    baseline takes precedence over this mode.
 
 Pass the mode in the optional third argument of `diff(a, b, { mode, locks })`. The defaults are `"baseline"` and an
-empty Lock list. Call `decodeDiff(value)` from `@roktas/sumi/audit` or `@roktas/sumi/wire` to validate a parsed result.
+empty Lock list. Call `decodeDiff(value)` from `@elifba/sumi/audit` or `@elifba/sumi/wire` to validate a parsed result.
 
 The `SemanticDiff` result provides:
 
@@ -591,7 +591,7 @@ of the saved SceneSnapshot.
   revision change or missing Handle. Preview updates share the starting revision until commit.
 
 On the host, resolve the source identity to a loaded Drawing or Matrix. Pass `{ drawing, revision }` or
-`{ matrix, variantId, revision }` to `solveHandle` from `@roktas/sumi/matrix`. Use a nonempty string for the revision.
+`{ matrix, variantId, revision }` to `solveHandle` from `@elifba/sumi/matrix`. Use a nonempty string for the revision.
 If the host selected a Profile, include `profile`. Supply all serialized Param values in `start.params`. The solver
 calls `solve` with these same values. A `vary` drag preserves the offset between the pointer and the grip.
 
@@ -602,7 +602,7 @@ result.
 
 ## FeedbackPacket
 
-Use `decodeFeedback(value)` from `@roktas/sumi/wire`. For a blank sheet, supply `canvas` and omit `target`. For a
+Use `decodeFeedback(value)` from `@elifba/sumi/wire`. For a blank sheet, supply `canvas` and omit `target`. For a
 Review, supply the active target. A nested Variant must identify that same Drawing or Matrix cell. If you supply
 `matrixScope` for a cell target, include that cell in `scopeVariants`. In a Diff, supply both targets in `diffIntent`. A
 nested attention update must match the revision, surface and target on the indicated side.
@@ -651,7 +651,7 @@ Version 1 patches support Params, Profile and selector properties. Named Style e
 resolution and Variant 2. A host must preserve named fields on replay and reject a `named` field in a version 1 overlay
 patch. Never translate named fields to selector overrides by guesswork.
 
-Use `decodeOverlay(value, active?)` from `@roktas/sumi/wire`. Supply the host's current
+Use `decodeOverlay(value, active?)` from `@elifba/sumi/wire`. Supply the host's current
 `{ surface, revision, target?, side? }` to reject stale or misdirected messages. Each primitive has a unique `id` within
 the packet. Use `[x, y]` for points and `{ x, y, w, h }` for `bboxMm`.
 

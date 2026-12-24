@@ -1,7 +1,7 @@
 import { project, union } from "#bounds"
 import { opacity } from "#paint"
-import type { Document, RenderOptions } from "@roktas/sumi/core"
-import { decodeScene, type Fingerprints, type Scene, type SceneSnapshot, type SnapshotNode } from "@roktas/sumi/scene"
+import type { Document, RenderOptions } from "@elifba/sumi/core"
+import { decodeScene, type Fingerprints, type Scene, type SceneSnapshot, type SnapshotNode } from "@elifba/sumi/scene"
 import type { Mount } from "./index.js"
 
 function combine(node: SnapshotNode, children: SnapshotNode[]): void {

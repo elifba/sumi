@@ -13,7 +13,7 @@ import {
   type Bezier,
   type Cubic,
   type Quadratic,
-} from "@roktas/sumi"
+} from "@elifba/sumi"
 
 function path(d: string) {
   const tree = renderSVG(

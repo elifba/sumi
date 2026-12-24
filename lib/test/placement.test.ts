@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, Tile, def, element, hashes, Scene, renderSVG } from "@roktas/sumi"
-import { evaluate, include } from "@roktas/sumi/derender"
+import { Canvas, SVG, Tile, def, element, hashes, Scene, renderSVG } from "@elifba/sumi"
+import { evaluate, include } from "@elifba/sumi/derender"
 
 const canvas = Canvas({ width: 210, height: 297 })
 function placements(id: string, width = 180) {

@@ -14,11 +14,11 @@ register hook. Library-only consumers can omit the CLI parser and transformer wi
 These commands install `sumi` and `svgx` on your PATH.
 
 ```sh
-git clone https://github.com/roktas/sumi.git
+git clone https://github.com/elifba/sumi.git
 cd sumi
 npm run setup
 npm run pack
-npm install --global .local/var/js/pkg/roktas-sumi-*.tgz
+npm install --global .local/var/js/pkg/elifba-sumi-*.tgz
 ```
 
 ## Try a drawing

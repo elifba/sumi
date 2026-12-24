@@ -6,11 +6,11 @@ const { join } = require("node:path")
 function invoke(document, action) {
   const cwd = vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath
   if (!cwd) throw new Error("Open the folder that contains the SVGX project.")
-  const tools = [".local/var/js/node_modules/@roktas/sumi", "node_modules/@roktas/sumi", ".local/var/js/build"]
+  const tools = [".local/var/js/node_modules/@elifba/sumi", "node_modules/@elifba/sumi", ".local/var/js/build"]
     .map((root) => join(cwd, root, "cli/tools.js"))
     .concat(join(__dirname, "..", "tools.js"))
     .find((file) => existsSync(file))
-  if (!tools) throw new Error("Build Sumi or install @roktas/sumi in this workspace.")
+  if (!tools) throw new Error("Build Sumi or install @elifba/sumi in this workspace.")
   return new Promise((resolve, reject) => {
     const child = execFile(
       "node",

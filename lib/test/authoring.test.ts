@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Scene as measure } from "@roktas/sumi/scene"
+import { Scene as measure } from "@elifba/sumi/scene"
 import {
   Align,
   Canvas,
@@ -17,7 +17,7 @@ import {
   Scene,
   place,
   solveHandle,
-} from "@roktas/sumi"
+} from "@elifba/sumi"
 
 test("Root dimensions and independent viewBox preserve physical coordinates", () => {
   const canvas = Canvas({ width: 100, height: 100, origin: "center" })
@@ -130,7 +130,7 @@ import {
   hashes,
   preRender,
   canvasOf,
-} from "@roktas/sumi"
+} from "@elifba/sumi"
 
 test("Handles accept placed points and keep methods out of the Scene", () => {
   const start = place({ x: 1, y: 1 }, 0, 0)

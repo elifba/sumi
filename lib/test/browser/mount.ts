@@ -1,8 +1,8 @@
-import { Comment, SVG, Style, XMLDecl, element, Scene } from "@roktas/sumi"
-import { enrichWithDOM, mountVNode } from "@roktas/sumi/dom"
-import { evaluate } from "@roktas/sumi/derender"
-import { decodeScene } from "@roktas/sumi/wire"
-import { exportPNG } from "@roktas/sumi/export"
+import { Comment, SVG, Style, XMLDecl, element, Scene } from "@elifba/sumi"
+import { enrichWithDOM, mountVNode } from "@elifba/sumi/dom"
+import { evaluate } from "@elifba/sumi/derender"
+import { decodeScene } from "@elifba/sumi/wire"
+import { exportPNG } from "@elifba/sumi/export"
 
 function host() {
   return document.body.appendChild(document.createElement("div"))

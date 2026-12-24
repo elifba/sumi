@@ -1,6 +1,6 @@
-import type { Document } from "@roktas/sumi/core"
+import type { Document } from "@elifba/sumi/core"
 import label from "./label.js"
-import { axis, matrix, param, type Axis, type ExpandedAxis } from "@roktas/sumi/matrix"
+import { axis, matrix, param, type Axis, type ExpandedAxis } from "@elifba/sumi/matrix"
 
 label({ position: "right", landscape: true, paper: "a4" })
 // @ts-expect-error The default must be one of the declared choices.
@@ -17,11 +17,11 @@ void marks
 // @ts-expect-error Numeric lengths cannot contain arbitrary strings.
 ;<rect width="wide" />
 
-import { SVG, mm, color, int, Style, percent, Tile, Path, Repeat, choice } from "@roktas/sumi"
-import * as G from "@roktas/sumi/geometry"
-import { steps } from "@roktas/sumi/math"
-import { Scene } from "@roktas/sumi/scene"
-import type { Proof } from "@roktas/sumi/export"
+import { SVG, mm, color, int, Style, percent, Tile, Path, Repeat, choice } from "@elifba/sumi"
+import * as G from "@elifba/sumi/geometry"
+import { steps } from "@elifba/sumi/math"
+import { Scene } from "@elifba/sumi/scene"
+import type { Proof } from "@elifba/sumi/export"
 void (undefined as Proof | undefined)
 
 const positions: Axis<"left" | "right"> = axis(["left"], { candidates: ["right"] })
