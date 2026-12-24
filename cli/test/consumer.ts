@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
-import { cpSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { test } from "node:test"
@@ -90,6 +90,16 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     return execFileSync(binary, args, { cwd: isolated, encoding: "utf8" })
   }
   cpSync(join(local, "@elifba/sumi/skills/sumi"), isolated, { recursive: true })
+  await t.test("Packaged editor adapters resolve bundled tools.js", () => {
+    for (const file of [
+      "etc/editors/neovim/init.lua",
+      "etc/editors/vscode/package.json",
+      "etc/editors/vscode/extension.cjs",
+    ])
+      assert.ok(existsSync(join(local, "@elifba/sumi", file)), file)
+    for (const editor of ["neovim", "vscode"])
+      assert.ok(existsSync(resolve(local, "@elifba/sumi/etc/editors", editor, "..", "..", "..", "cli", "tools.js")))
+  })
   await t.test("Skill examples run against the packaged CLI", () =>
     checkSkill(isolated, (...args) => check(cli, ...args)),
   )

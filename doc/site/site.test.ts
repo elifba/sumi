@@ -56,12 +56,12 @@ test("Agent documents publish the skill, guides and runnable example sources tog
   const skill = read("skills/sumi/SKILL.md")
   const index = read("llms.txt")
   const full = read("llms-full.txt")
-  const files = globSync("**/*.{md,svgx}", { cwd: "doc/skills/sumi" })
+  const files = globSync("**/*.{md,svgx}", { cwd: "etc/agents/skills/sumi" })
   const archive = join(build, "skills/sumi.tar.gz")
   assert.ok(read("docs/agents/index.html").includes('href="/skills/sumi.tar.gz"'))
   assert.ok(full.includes("## Sumi skill"))
   for (const file of files) {
-    const source = readFileSync(join("doc/skills/sumi", file), "utf8")
+    const source = readFileSync(join("etc/agents/skills/sumi", file), "utf8")
     assert.equal(read("skills/sumi/" + file), source, file)
     assert.equal(execFileSync("tar", ["-xOf", archive, "sumi/" + file], { encoding: "utf8" }), source, file)
     if (file === "SKILL.md") continue

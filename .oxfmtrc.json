@@ -1,7 +1,9 @@
 {
   "$schema": "./.local/var/js/node_modules/oxfmt/configuration_schema.json",
   "printWidth": 120,
-  "overrides": [{ "files": ["doc/**/examples/*.svgx.tsx"], "options": { "printWidth": 80 } }],
+  "overrides": [
+    { "files": ["doc/examples/*.svgx.tsx", "etc/agents/skills/*/examples/*.svgx.tsx"], "options": { "printWidth": 80 } }
+  ],
   "semi": false,
   "proseWrap": "always",
   "svelte": true,

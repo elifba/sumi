@@ -24,7 +24,7 @@
     {
       "files": [
         "cli/**/*.ts",
-        "cli/**/*.cjs",
+        "etc/**/*.cjs",
         "lib/src/export/png/node.ts",
         "lib/test/*.ts",
         "doc/site/*.ts",

@@ -17,8 +17,8 @@ try {
   for (const name of ["lib", "cli"]) cpSync(join(build, name), join(stage, name), { recursive: true })
   // register installs Node hooks on import and has no exported values.
   writeFileSync(join(stage, "cli/loader/register.d.ts"), "export {}\n")
-  cpSync("cli/editor", join(stage, "cli/editor"), { recursive: true })
-  cpSync("doc/skills/sumi", join(stage, "skills/sumi"), { recursive: true })
+  cpSync("etc/editors", join(stage, "etc/editors"), { recursive: true })
+  cpSync("etc/agents/skills/sumi", join(stage, "skills/sumi"), { recursive: true })
   for (const file of ["LICENSE", "README.md"]) copyFileSync(file, join(stage, file))
   writeFileSync(join(stage, "package.json"), JSON.stringify(manifest, relative, 2) + "\n")
   execFileSync("npm", ["pack", "--pack-destination", destination], { cwd: stage, stdio: "inherit" })

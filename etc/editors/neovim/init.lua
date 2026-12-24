@@ -1,7 +1,14 @@
 -- Load this file once and pass each trusted workspace to the returned function.
 vim.filetype.add({ extension = { svgx = "svgx" } })
 vim.treesitter.language.register("tsx", "svgx")
-local bundled = vim.fs.joinpath(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)), "..", "tools.js")
+local bundled = vim.fs.joinpath(
+	vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)),
+	"..",
+	"..",
+	"..",
+	"cli",
+	"tools.js"
+)
 local namespace = vim.api.nvim_create_namespace("svgx")
 
 return function(root)

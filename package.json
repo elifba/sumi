@@ -59,9 +59,9 @@
     "latency": "npm run build && node --import @elifba/sumi/register cli/test/interactive.ts",
     "benchmark": "npm run pack && node --test cli/test/consumer.ts",
     "test": "npm run build && .local/var/js/node_modules/typescript/bin/tsc --runExternalCode -p doc/examples && .local/var/js/node_modules/typescript/bin/tsc -p tsconfig.test.json && node --test lib/test/*.test.ts cli/test/*.test.ts",
-    "format": "node doc/site/setup.ts && NODE_PATH=.local/var/js/site/node_modules .local/var/js/node_modules/oxfmt/bin/oxfmt . && node .local/var/js/build/cli/tools.js format doc/examples doc/skills",
-    "format:check": "node doc/site/setup.ts && NODE_PATH=.local/var/js/site/node_modules .local/var/js/node_modules/oxfmt/bin/oxfmt --check . && node .local/var/js/build/cli/tools.js format --check doc/examples doc/skills",
-    "lint": ".local/var/js/node_modules/oxlint/bin/oxlint . && node .local/var/js/build/cli/tools.js lint doc/examples doc/skills"
+    "format": "node doc/site/setup.ts && NODE_PATH=.local/var/js/site/node_modules .local/var/js/node_modules/oxfmt/bin/oxfmt . && node .local/var/js/build/cli/tools.js format doc/examples etc/agents/skills",
+    "format:check": "node doc/site/setup.ts && NODE_PATH=.local/var/js/site/node_modules .local/var/js/node_modules/oxfmt/bin/oxfmt --check . && node .local/var/js/build/cli/tools.js format --check doc/examples etc/agents/skills",
+    "lint": ".local/var/js/node_modules/oxlint/bin/oxlint . && node .local/var/js/build/cli/tools.js lint doc/examples etc/agents/skills"
   },
   "dependencies": {
     "saxes": "^6.0.0"

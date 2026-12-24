@@ -8,7 +8,7 @@ function invoke(document, action) {
   if (!cwd) throw new Error("Open the folder that contains the SVGX project.")
   const tools = [".local/var/js/node_modules/@elifba/sumi", "node_modules/@elifba/sumi", ".local/var/js/build"]
     .map((root) => join(cwd, root, "cli/tools.js"))
-    .concat(join(__dirname, "..", "tools.js"))
+    .concat(join(__dirname, "..", "..", "..", "cli", "tools.js"))
     .find((file) => existsSync(file))
   if (!tools) throw new Error("Build Sumi or install @elifba/sumi in this workspace.")
   return new Promise((resolve, reject) => {

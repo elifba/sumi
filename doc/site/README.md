@@ -56,10 +56,10 @@ Math, Geometry, Variants, Inspect and Agents. Search uses the same names, API en
 [publisher](agents.ts) builds Markdown pages, `/llms.txt` and `/llms-full.txt`. The site build checks the API samples
 and their shared inputs against the packed Prelude.
 
-Edit the [Sumi skill](../skills/sumi/SKILL.md) and its task references under `doc/skills/sumi/`. Keep its runnable
-examples there so agents can use them offline. The site copies the packaged skill to `/skills/sumi/` and offers
-`/skills/sumi.tar.gz` for installation. The full text includes all references and example sources. Keep links in the
-skill relative so the same directory works in a checkout, in the package and on the site.
+Edit the [Sumi skill](../../etc/agents/skills/sumi/SKILL.md) and its task references under `etc/agents/skills/sumi/`.
+Keep its runnable examples there so agents can use them offline. The site copies the packaged skill to `/skills/sumi/`
+and offers `/skills/sumi.tar.gz` for installation. The full text includes all references and example sources. Keep links
+in the skill relative so the same directory works in a checkout, in the package and on the site.
 
 The [Geometry guide](src/routes/geometry/+page.svelte) uses the same editors for [Bearings](../examples/bearings.svgx)
 and [Bézier](../examples/bezier.svgx). Keep the instructions and the example parameters in sync. The

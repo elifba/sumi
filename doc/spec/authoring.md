@@ -513,13 +513,13 @@ Diagnostics refer to the original SVGX files.
 
 ### Neovim
 
-Use Neovim 0.11 or later with the TSX parser. Load the [Neovim adapter](../../cli/editor/svgx.lua) at startup. Pass the
-absolute path of each trusted project to the returned function. For example, in the Sumi checkout use the following
-configuration with your local path.
+Use Neovim 0.11 or later with the TSX parser. Load the [Neovim adapter](../../etc/editors/neovim/init.lua) at startup.
+Pass the absolute path of each trusted project to the returned function. For example, in the Sumi checkout use the
+following configuration with your local path.
 
 ```lua
 local root = vim.fn.expand("~/src/sumi")
-local setup = dofile(root .. "/cli/editor/svgx.lua")
+local setup = dofile(root .. "/etc/editors/neovim/init.lua")
 setup(root)
 ```
 
@@ -530,7 +530,7 @@ save.
 ### VS Code
 
 Install the [TypeScript 7 extension](https://marketplace.visualstudio.com/items?itemName=typescriptteam.native-preview)
-and enable `js/ts.experimental.useTsgo`. Open a trusted project with the [SVGX extension](../../cli/editor). From this
-checkout, run `code --extensionDevelopmentPath="$PWD/cli/editor" .`. Permit the Sumi content mapper when VS Code
-requests access. The extension selects TypeScript React syntax for SVGX and runs Oxlint on open and save. Use **Format
-Document With** and select **Sumi SVGX** to format the current file.
+and enable `js/ts.experimental.useTsgo`. Open a trusted project with the [SVGX extension](../../etc/editors/vscode).
+From this checkout, run `code --extensionDevelopmentPath="$PWD/etc/editors/vscode" .`. Permit the Sumi content mapper
+when VS Code requests access. The extension selects TypeScript React syntax for SVGX and runs Oxlint on open and save.
+Use **Format Document With** and select **Sumi SVGX** to format the current file.

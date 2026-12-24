@@ -1,8 +1,8 @@
 # Sumi Agent Instructions
 
 Sumi is a public Zero-React TypeScript and TSX engine for deterministic 2D parametric vector graphics. The engine
-(`lib/` and `cli/`) has no UI, HTTP server or embedded AI. The static documentation site in `doc/site/` consumes the
-packed engine.
+(`lib/` and `cli/`) has no UI, HTTP server or embedded AI. Editor adapters and agent skills are in `etc/`. The static
+documentation site in `doc/site/` consumes the packed engine.
 
 ## Before editing
 
@@ -98,10 +98,11 @@ UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `g
   `_`). Split variants into nested directories such as `core/jsx/{runtime,dev}.ts`, `cli/src/loader/{node,bun}.ts`, and
   `export/png/{node,browser}.ts`, keeping hyphens only in external tool root files (`package-lock.json`,
   `.node-version`), standard uppercase package root files (`README.md`, `LICENSE`, `DICT.md`, `AGENTS.md`), the agent
-  entry `doc/skills/sumi/SKILL.md`, SvelteKit route names under `doc/site/`, and `./jsx-runtime` / `./jsx-dev-runtime`
-  `exports` keys. Follow W3C DOM acronym casing (`<SVG>`, `<XMLDecl>`, `<CDATA>`, `exportSVG`, `enrichWithDOM`,
-  `exportPNG`, `exportPDF`, standalone lowercase `dom/` or `svg`, and `variantId` / `overlayId` / `questionId`). Name
-  every CLI command and flag with one lowercase ASCII word (zero hyphens, underscores, or short aliases).
+  entry `etc/agents/skills/sumi/SKILL.md`, SvelteKit route names under `doc/site/`, and `./jsx-runtime` /
+  `./jsx-dev-runtime` `exports` keys. Follow W3C DOM acronym casing (`<SVG>`, `<XMLDecl>`, `<CDATA>`, `exportSVG`,
+  `enrichWithDOM`, `exportPNG`, `exportPDF`, standalone lowercase `dom/` or `svg`, and `variantId` / `overlayId` /
+  `questionId`). Name every CLI command and flag with one lowercase ASCII word (zero hyphens, underscores, or short
+  aliases).
 - Route public SVG serialization (`exportSVG`), DOM mounting (`@elifba/sumi/dom`), and export entries
   (`@elifba/sumi/export`) through `PreRender` (`lib/src/core`) validation first. Keep `exportSVG` output canonical,
   human-readable pure W3C SVG formatted inside `core` with zero synthetic IDs and zero `data-sumi-*` attributes, and map

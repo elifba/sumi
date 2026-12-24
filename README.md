@@ -26,8 +26,8 @@ npm install --global .local/var/js/pkg/elifba-sumi-*.tgz
 The two arches share one input. Change their rise from 4 to 6 mm, then inspect the rotated copy with the same input.
 
 ```sh
-svgx doc/skills/sumi/examples/crown.svgx --set rise=6 > crown.svg
-sumi inspect doc/skills/sumi/examples/crown.svgx 'nodes(#copy)' --set rise=6
+svgx etc/agents/skills/sumi/examples/crown.svgx --set rise=6 > crown.svg
+sumi inspect etc/agents/skills/sumi/examples/crown.svgx 'nodes(#copy)' --set rise=6
 ```
 
 ## Install the agent skill
@@ -37,11 +37,11 @@ checkout in place so the link follows updates to the instructions, references an
 
 ```sh
 mkdir -p "$HOME/.agents/skills"
-ln -s "$PWD/doc/skills/sumi" "$HOME/.agents/skills/"
+ln -s "$PWD/etc/agents/skills/sumi" "$HOME/.agents/skills/"
 ```
 
-For other agents, copy `doc/skills/sumi` into the agent's skills directory. The npm package includes the same folder
-under `skills/sumi`. Agents can also read the [index](https://sumi.alef.tr/llms.txt) or the
+For other agents, copy `etc/agents/skills/sumi` into the agent's skills directory. The npm package includes the same
+folder under `skills/sumi`. Agents can also read the [index](https://sumi.alef.tr/llms.txt) or the
 [full guide](https://sumi.alef.tr/llms-full.txt).
 
 Try asking “In the Crown example, can you lower just the bottom tip by 2 mm? Show me what else would move before you
