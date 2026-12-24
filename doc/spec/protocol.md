@@ -59,7 +59,7 @@ without pixel reads on the headless path:
 
 1. **`analytic` / `needs-dom` (browserless):** `Scene(vnode)` computes analytical bounds in document millimeters (`trim`
    top-left origin) with `bboxKind.geometry: "analytic"` for pure vector shapes. It builds physical `inventory`,
-   evaluates `<Handle />` descriptors (`id`, `pos`, `label`, `guide`), publishes `scene.canvas` forward and inverse
+   evaluates `<Handle />` descriptors (`id`, `pointMm`, `label`, `guide`), publishes `scene.canvas` forward and inverse
    transforms, and runs spatial predicates. Distinguish missing font metrics that `dom` enrichment can resolve from
    unsupported effects (such as arbitrary filters) that remain `incomplete`. Mark only affected kinds `unknown`, and
    return `needs-dom` on dependent Checks.
@@ -102,10 +102,11 @@ can measure a `use` placement without identifying its individual painted descend
 
 Each node includes its `localToMm` transform and resolved `style`. The `pointsMm` list holds line endpoints, polygon or
 polyline vertices, rectangle corners, or the center and positive axis endpoints of a circle or ellipse. Rounded
-rectangles append both tangent points at the top left. Text and placements record their position. Path nodes use
-`segments` instead. Each segment has an uppercase `command`, a subpath `start` flag, and absolute `fromMm` and `toMm`
-points. A `bezier` stores the two cubic controls. An `arc` stores `centerMm`, the axis vectors `uMm` and `vMm`, and the
-`large` and `sweep` flags. Keep the original numeric precision through these transforms.
+rectangles append both tangent points at the top left. Text and placements record their position. SVG `path` elements
+use `segments` instead. Each segment has an uppercase `command`, a subpath `start` flag, and absolute `fromMm` and
+`toMm` points. In `sumi.scene/1`, `bezier` stores the two cubic controls for both degrees. For `Q` and `T`, compute the
+equivalent cubic controls before the transform. Keep the original command. An `arc` stores `centerMm`, the axis vectors
+`uMm` and `vMm`, and the `large` and `sweep` flags. Keep the original numeric precision through these transforms.
 
 Expand [placements](drawing.md#structural-ids-scope-and-stablekey) for measurement. Keep the definition link. Count each
 painted leaf once. Keep hidden geometry available for Locks but omit hidden and construction-only content from
@@ -122,10 +123,18 @@ coordinates or with `maskUnits="userSpaceOnUse"`. Keep the target geometry avail
 
 ### Placed paths
 
+Import `Scene` from `@roktas/sumi` or `@roktas/sumi/scene`. Both entries infer the Canvas from the SVG document or its
+PreRender. Pass a second argument to supply a Canvas explicitly.
+
 The Scene exposes one [editable path](drawing.md#editable-paths) per subpath of a resolved path occurrence.
 `scene.path(stableKey, { subpath: 0 })` returns its `G.Path` in trim-relative millimeters. The subpath index starts at
 zero in traversal order. Omit the options for a path with one subpath. Reject an unknown key, a non-path target or an
 ambiguous or missing subpath. Resolve the actual path inside a `use` placement, including the placement chain.
+
+For example, place `<path id="line" d="M1 1 H3" />` inside a group scaled by 2 on a centimeter canvas.
+`scene.bbox("#line").width` and `scene.path("#line", { space: "local" }).bounds().width` both give 2.
+`scene.path("#line").bounds().width` gives 40 mm. An edit preview reports the placed rectangles in `beforeBoundsMm` and
+`afterBoundsMm` and the edited edges in `edgesMm`.
 
 Use `space: "local"` to read the geometry before the occurrence transform. For a singular transform, allow only the
 local form. Work from full-precision commands in the live Scene. Retain the original quadratic control and resolve
@@ -552,10 +561,11 @@ type HandleProps<P> = {
 The second argument of `render` supplies a Handle component bound to its decoded Param type `P`. Only numeric builders
 qualify for `vary`. Literal numeric enums stay discrete. Enforce this rule at runtime too.
 
-Read `scene.handles` to draw the grips. Each entry has a resolved `id`, a position `pos` in document millimeters, and
-the optional `label` and `guide`. Supply the guide endpoints `from` and `to` in local coordinates. For a curve, add the
-cubic controls or the arc parameters in `curve`. The resolved guide uses the same `fromMm`, `toMm`, `bezier`, and `arc`
-fields as a [path segment](#scene-and-scenesnapshot). Keep these controls out of the saved SceneSnapshot.
+Read `scene.handles` to draw the grips. Each entry has a resolved `id`, a position `pointMm` in document millimeters,
+and the optional `label` and `guide`. Supply the guide endpoints `from` and `to` in local coordinates. For a curve, pass
+a [quadratic Bézier, cubic Bézier or arc](drawing.md#two-dimensional-geometry) in `curve`. The resolved guide uses the
+same `fromMm`, `toMm`, `bezier`, and `arc` fields as a [path segment](#scene-and-scenesnapshot). Keep these controls out
+of the saved SceneSnapshot.
 
 `<Handle />` resolves relative scope IDs (`./`, `../`), inherits enclosing `<g transform>` matrices so `at` and
 `DragEvent.ptr` stay in local coordinates, and fails `Validate` on duplicate handle IDs:

@@ -2,10 +2,11 @@ import { decimal } from "./number.js"
 
 type Point = { x: number; y: number }
 type Curve =
-  | { kind: "bezier"; first: Point; last: Point }
+  | { kind: "quadratic"; control: Point }
+  | { kind: "cubic"; first: Point; last: Point }
   | { kind: "arc"; rx: number; ry: number; angle: number; large: boolean; sweep: boolean }
 type Command = "L" | "H" | "V" | "C" | "S" | "Q" | "T" | "A" | "Z"
-type Segment = { command: Command; from: Point; to: Point; curve?: Curve; quadratic?: Point; start?: true }
+type Segment = { command: Command; from: Point; to: Point; curve?: Curve; start?: true }
 function drawingCommand(value: string): value is Command {
   return /^[LHVCSQTAZ]$/.test(value)
 }
@@ -79,9 +80,10 @@ export function parsePath(value: unknown, precision: number): PathData {
     if (kind === "C" || kind === "S") {
       const first = kind === "S" ? reflect(previousCubic) : point()
       cubic = point()
-      curve = { kind: "bezier", first, last: cubic }
+      curve = { kind: "cubic", first, last: cubic }
     } else if (kind === "Q" || kind === "T") {
       quadratic = kind === "T" ? reflect(previousQuadratic) : point()
+      curve = { kind: "quadratic", control: quadratic }
     } else if (kind === "A") {
       const rx = operand(),
         ry = operand(),
@@ -103,14 +105,10 @@ export function parsePath(value: unknown, precision: number): PathData {
       command = relative ? "l" : "L"
     } else {
       const to = { x: nextX, y: nextY }
-      if (quadratic) {
-        const { x: cx, y: cy } = quadratic
-        const control = (p: Point) => ({ x: p.x + ((cx - p.x) * 2) / 3, y: p.y + ((cy - p.y) * 2) / 3 })
-        curve = { kind: "bezier", first: control(from), last: control(to) }
-      }
       if (
-        curve?.kind === "bezier" &&
-        ![curve.first.x, curve.first.y, curve.last.x, curve.last.y].every(Number.isFinite)
+        (curve?.kind === "cubic" &&
+          ![curve.first.x, curve.first.y, curve.last.x, curve.last.y].every(Number.isFinite)) ||
+        (curve?.kind === "quadratic" && ![curve.control.x, curve.control.y].every(Number.isFinite))
       )
         throw new RangeError("Invalid curve coordinate.")
       if (curve?.kind !== "arc" || x !== nextX || y !== nextY) {
@@ -121,7 +119,6 @@ export function parsePath(value: unknown, precision: number): PathData {
           to,
           ...(start && { start }),
           ...(curve && { curve }),
-          ...(quadratic && { quadratic }),
         })
         start = false
       }

@@ -5,7 +5,7 @@ import { descend, type Viewport } from "./transform.js"
 
 export type HandleDescriptor = Readonly<{
   id: string
-  pos: Point
+  pointMm: Point
   label?: string
   guide?: ReturnType<typeof project>
 }>
@@ -18,9 +18,9 @@ export function locate(tree: PreRender, root: Viewport, id: string) {
     const frame = node !== tree.root && (node.tag === "svg" || node.tag === "symbol")
     view = descend(node, view, frame)
   }
-  const pos = apply(view.map, handle.data.at)
-  if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) throw new RangeError("Invalid Handle position.")
-  return { data: handle.data, map: view.map, pos }
+  const pointMm = apply(view.map, handle.data.at)
+  if (!Number.isFinite(pointMm.x) || !Number.isFinite(pointMm.y)) throw new RangeError("Invalid Handle position.")
+  return { data: handle.data, map: view.map, pointMm }
 }
 
 export function descriptors(tree: PreRender, root: Viewport): readonly HandleDescriptor[] {
@@ -30,10 +30,10 @@ export function descriptors(tree: PreRender, root: Viewport): readonly HandleDes
     if (!handle) continue
     const {
       data: { guide, label },
-      pos,
+      pointMm,
       map,
     } = handle
-    result.push({ id, pos, ...(label !== undefined && { label }), ...(guide && { guide: project(guide, map) }) })
+    result.push({ id, pointMm, ...(label !== undefined && { label }), ...(guide && { guide: project(guide, map) }) })
   }
   return result
 }

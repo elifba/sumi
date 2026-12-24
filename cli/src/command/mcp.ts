@@ -1,3 +1,4 @@
+import type { PathQuery } from "@roktas/sumi/scene"
 import { spawn } from "node:child_process"
 import { once } from "node:events"
 import { createInterface } from "node:readline"
@@ -23,21 +24,29 @@ const selection = {
 }
 const locks = { baseline: string, lock: list }
 const number = { type: "number" }
-const index = { type: "integer", minimum: 0 }
+const stableKey = { type: "string", pattern: "\\S" }
+const index = { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER }
+const positive = { type: "number", exclusiveMinimum: 0 }
 function fields(properties: Record<string, object>, required = Object.keys(properties)) {
   return { type: "object", properties, required, additionalProperties: false }
 }
 const point = fields({ x: number, y: number })
-const where = {
-  oneOf: [
-    { enum: ["top", "bottom", "left", "right"] },
-    fields({ t: number, edge: index }, ["t"]),
-    fields({ fraction: number }),
-    fields({ distanceMm: number }),
-  ],
+function position(interior = false) {
+  const ratio = interior
+    ? { type: "number", exclusiveMinimum: 0, exclusiveMaximum: 1 }
+    : { type: "number", minimum: 0, maximum: 1 }
+  return {
+    oneOf: [
+      { enum: ["top", "bottom", "left", "right"] },
+      fields({ t: ratio, edge: index }, ["t"]),
+      fields({ fraction: ratio }),
+      fields({ distanceMm: interior ? positive : { type: "number", minimum: 0 } }),
+    ],
+  }
 }
-function operation(op: string, required: Record<string, object>, optional: Record<string, object> = {}) {
-  return fields({ op: { const: op }, stableKey: string, subpath: index, ...required, ...optional }, [
+const where = position()
+function operation(op: PathQuery["op"], required: Record<string, object>, optional: Record<string, object> = {}) {
+  return fields({ op: { const: op }, stableKey, subpath: index, ...required, ...optional }, [
     "op",
     "stableKey",
     ...Object.keys(required),
@@ -46,12 +55,12 @@ function operation(op: string, required: Record<string, object>, optional: Recor
 const querySchema = {
   oneOf: [
     string,
-    operation("at", { where }, { other: string }),
+    operation("at", { where }, { other: stableKey }),
     operation("nearest", { pointMm: point }),
-    operation("ticks", { stepMm: number, lengthMm: number }),
-    operation("contact", { where, other: string }, { otherSubpath: index, offsetMm: point }),
+    operation("ticks", { stepMm: positive, lengthMm: positive }),
+    operation("contact", { where, other: stableKey }, { otherSubpath: index, offsetMm: point }),
     operation("move", { where, byMm: point }),
-    operation("pull", { where, byMm: point }),
+    operation("pull", { where: position(true), byMm: point }),
     operation(
       "control",
       { node: index, side: { enum: ["in", "out"] }, byMm: point },

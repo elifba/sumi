@@ -21,10 +21,7 @@ export function paths(placements: readonly Placement[]) {
     if (closed) segments.pop()
     const local = contour(
       move.point,
-      segments.map(({ to, curve, quadratic }) => ({
-        to,
-        curve: quadratic ? { kind: "quadratic", control: quadratic } : (curve ?? null),
-      })),
+      segments.map(({ to, curve }) => ({ to, curve: curve ?? null })),
       closed,
     )
     const { map } = placement.view

@@ -8,6 +8,7 @@ const arities: Record<string, number[]> = {
   skewY: [1],
   matrix: [6],
 }
+export type TransformMatrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number]
 export type Transform = Readonly<{ name: string; values: readonly number[] }>
 
 export function transforms(value: unknown, precision: number): { text: string; operations: Transform[] } {

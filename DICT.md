@@ -11,8 +11,11 @@ protocol. Use each term with one meaning across code, CLI flags, schemas, and co
 
 ## Terms
 
-**Axis** A variation dimension in a `Matrix`. An `Axis` is either selectable (`values`) or derived from code
-(`computed`). _Avoid_: Dimension, param axis
+**Axis** A variation dimension in a `Matrix`. The `axis` function pairs selected values with candidate hints. An
+`ExpandedAxis` reports the origin (`values` or `computed`) and the remaining candidates, if any. _Avoid_: Dimension,
+param axis
+
+**Bézier** A polynomial curve with two endpoints. A quadratic Bézier has one control point and a cubic Bézier has two.
 
 **Canvas** An immutable 2D sheet definition that combines `Paper`, `Margin`, `bleed`, `origin`, and `unit`. It exposes
 positioned `inner`, `trim`, and `bleed` boxes.

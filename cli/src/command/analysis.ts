@@ -2,7 +2,7 @@ import { isNumeric, Scene, parameters } from "@roktas/sumi"
 import { verify } from "@roktas/sumi/audit"
 import { detail, Failure } from "../error.js"
 import { numeric } from "../parse.js"
-import type { Prepared } from "./render.js"
+import type { Prepared } from "../prepare.js"
 
 type Sample = { param: string; value: number }
 const limit = 1000

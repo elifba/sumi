@@ -264,6 +264,17 @@ export function createElement(tag: string | Component<Inputs>, props: Inputs | n
   )
 }
 
+export function isPrologNode(value: unknown, index: number): value is Extract<VNode, { text: string }> {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    "kind" in value &&
+    "text" in value &&
+    typeof value.text === "string" &&
+    (value.kind === "comment" || (value.kind === "xml-decl" && index === 0))
+  )
+}
+
 export function Comment({ children }: { children: string }): VNode {
   return Object.freeze({ kind: "comment", text: children })
 }

@@ -1,4 +1,4 @@
-import { arcAxes } from "../geometry/curve.js"
+import { arcAxes, asCubic } from "../geometry/curve.js"
 import type { Occurrence } from "../core/index.js"
 import { apply, type Point, type Affine, type Line, type Arc, type Bezier } from "../geometry/index.js"
 import type { SceneNode } from "./measure.js"
@@ -20,8 +20,10 @@ export type Placement = {
 export function project({ from, to, curve }: Line & { curve?: Arc | Bezier }, map: Affine) {
   const edge = { fromMm: apply(map, from), toMm: apply(map, to) }
   if (!curve) return edge
-  if (curve.kind === "bezier")
-    return { ...edge, bezier: { firstMm: apply(map, curve.first), lastMm: apply(map, curve.last) } }
+  if (curve.kind !== "arc") {
+    const { first, last } = asCubic(from, to, curve)
+    return { ...edge, bezier: { firstMm: apply(map, first), lastMm: apply(map, last) } }
+  }
   const { center, u, v } = arcAxes(from, to, curve, map)
   return { ...edge, arc: { centerMm: center, uMm: u, vMm: v, large: curve.large, sweep: curve.sweep } }
 }

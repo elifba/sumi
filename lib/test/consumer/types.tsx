@@ -1,6 +1,6 @@
 import type { Document } from "@roktas/sumi/core"
 import label from "./label.js"
-import { param } from "@roktas/sumi/matrix"
+import { axis, matrix, param, type Axis, type ExpandedAxis } from "@roktas/sumi/matrix"
 
 label({ position: "right", landscape: true, paper: "a4" })
 // @ts-expect-error The default must be one of the declared choices.
@@ -20,6 +20,18 @@ void marks
 import { SVG, mm, color, int, Style, percent, Tile, Path, Repeat, choice } from "@roktas/sumi"
 import * as G from "@roktas/sumi/geometry"
 import { steps } from "@roktas/sumi/math"
+import { Scene } from "@roktas/sumi/scene"
+
+const positions: Axis<"left" | "right"> = axis(["left"], { candidates: ["right"] })
+const expanded: ExpandedAxis | undefined = matrix({ drawing: label, axes: { position: positions } }).expand().axes
+  .position
+void expanded?.origin
+const transform: G.Affine = G.translate(1, 2)
+void Scene(
+  <SVG size={10}>
+    <g transform={transform} />
+  </SVG>,
+)
 const arch: G.Path = G.path({ x: 0, y: 8 }).quadratic({ x: 5, y: 0 }, { x: 10, y: 8 })
 const { path, node } = arch.insert(arch.top(), { select: true })
 const contours: Document = <Path d={[arch, path.move(node, { x: 5, y: 2 })]} stroke="black" />

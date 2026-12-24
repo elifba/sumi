@@ -13,11 +13,11 @@ import {
   type CellInspection,
 } from "@roktas/sumi/audit"
 import { detail, Failure } from "../error.js"
-import { load, source as readSource, type Sources } from "../loader/resolve.js"
+import { load, source as readSource, type Sources } from "../loader/index.js"
 import { install, response } from "../output.js"
 import type { Options } from "../parse.js"
 import { rebase } from "../variant.js"
-import { prepare, type Prepared, type Selected } from "./render.js"
+import { prepare, type Prepared, type Selected } from "../prepare.js"
 import { guards } from "./lock.js"
 
 function invalid(error: unknown): never {

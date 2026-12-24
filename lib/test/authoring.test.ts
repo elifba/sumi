@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { Scene as measure } from "@roktas/sumi/scene"
 import {
   Align,
   Canvas,
@@ -108,6 +109,9 @@ import {
   color,
   bool,
   parameters,
+  matrix,
+  isDrawing,
+  isSVGDocument,
   isParametric,
   hashes,
   preRender,
@@ -123,7 +127,7 @@ test("Handles accept placed points and keep methods out of the Scene", () => {
       guide: {
         from: start,
         to: start.right(10),
-        curve: { kind: "bezier", first: start.down(2), last: start.right(10).down(2) },
+        curve: { kind: "cubic", first: start.down(2), last: start.right(10).down(2) },
       },
       vary: ["x"],
     }),
@@ -135,7 +139,60 @@ test("Handles accept placed points and keep methods out of the Scene", () => {
   assert.equal(preview.params.x, 7)
   const handle = Scene(drawing()).handles[0]
   assert.ok(handle)
-  assert.deepEqual(Reflect.ownKeys(handle.pos), ["x", "y"])
+  assert.deepEqual(Reflect.ownKeys(handle.pointMm), ["x", "y"])
+  assert.deepEqual(handle.guide, {
+    fromMm: { x: 1, y: 1 },
+    toMm: { x: 11, y: 1 },
+    bezier: { firstMm: { x: 1, y: 3 }, lastMm: { x: 11, y: 3 } },
+  })
+})
+
+test("A quadratic Handle guide projects its single control into the Scene", () => {
+  const drawing = SVG({ size: 20, params: { x: mm(6) } }, ({ x }, _, { Handle }) =>
+    Handle({
+      id: "tip",
+      at: { x, y: 0 },
+      guide: { from: { x: 0, y: 0 }, to: { x, y: 0 }, curve: { kind: "quadratic", control: { x: 3, y: 6 } } },
+      vary: ["x"],
+    }),
+  )
+  assert.deepEqual(Scene(drawing()).handles[0]?.guide, {
+    fromMm: { x: 0, y: 0 },
+    toMm: { x: 6, y: 0 },
+    bezier: { firstMm: { x: 2, y: 4 }, lastMm: { x: 4, y: 4 } },
+  })
+})
+
+test("A host can classify Drawing entries before invoking any author code", () => {
+  const entry = SVG({ size: 2, params: {} }, () => assert.fail("The guard executed the body."))
+  assert.ok(isDrawing(entry) && isParametric(entry))
+  assert.equal(isSVGDocument(entry), false)
+  const root = SVG({ size: 2 })
+  for (const document of [root, [XMLDecl({}), Comment({ children: "test" }), root]]) {
+    assert.ok(isDrawing(document) && isSVGDocument(document))
+    assert.equal(isParametric(document), false)
+  }
+  for (const value of [() => root, matrix({ drawing: entry }), [root, root], null])
+    assert.equal(isDrawing(value), false)
+})
+
+test("Both Scene entries distinguish source units and placed millimeters", () => {
+  const sheet = SVG({
+    size: [10, 4],
+    unit: "cm",
+    children: element("g", {
+      transform: "translate(1 0) scale(2)",
+      children: element("path", { id: "line", d: "M1 1 H3" }),
+    }),
+  })
+  const tree = preRender(sheet)
+  for (const scene of [Scene(sheet), measure(tree), measure(sheet, canvasOf(sheet))]) {
+    assert.equal(scene.bbox("#line").width, 2)
+    assert.equal(scene.size("#line").width, 2)
+    assert.equal(scene.path("#line", { space: "local" }).bounds().width, 2)
+    assert.deepEqual(scene.path("#line").bounds(), { x: 30, y: 20, width: 40, height: 0 })
+    assert.equal(scene.select("#line")[0]?.geometryBboxMm?.w, 40)
+  }
 })
 
 test("A prolog belongs to the serialized document only", () => {

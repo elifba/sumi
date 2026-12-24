@@ -11,9 +11,16 @@ type Row = Readonly<Record<string, Value | null>> & { readonly profile: string |
 type Params = Readonly<Record<string, Value>>
 type Patch = Decoded<typeof patch>
 export type Selection = Readonly<{ params: Params; profile: string | null; style: Profile; named?: Edits }>
-type Choices<T> = readonly T[] | Readonly<{ values: readonly T[]; candidates: readonly T[] }>
-export type Axis = Readonly<{ origin: "values" | "computed"; values: readonly Value[]; candidates?: readonly Value[] }>
-export function axis<const T extends Value>(values: readonly T[], { candidates }: { candidates: readonly T[] }) {
+export type Axis<T extends Value = Value> = Readonly<{ values: readonly T[]; candidates: readonly T[] }>
+export type ExpandedAxis = Readonly<{
+  origin: "values" | "computed"
+  values: readonly Value[]
+  candidates?: readonly Value[]
+}>
+export function axis<const T extends Value>(
+  values: readonly T[],
+  { candidates }: { candidates: readonly T[] },
+): Axis<T> {
   return Object.freeze({ values: Object.freeze([...values]), candidates: Object.freeze([...candidates]) })
 }
 
@@ -31,7 +38,7 @@ export function rule<R>(id: string, spec: Omit<Rule<R>, "id">): Rule<R> {
 
 type Options<R, D extends Params> = {
   policy?: Policy
-  axes?: Readonly<Record<string, Choices<Value>>>
+  axes?: Readonly<Record<string, readonly Value[] | Axis>>
   sharedSummary?: string
   derive?: (row: R) => D
   exclude?: ((row: R & D) => boolean) | readonly ((row: R & D) => boolean)[]
@@ -65,7 +72,7 @@ export type Cell = Readonly<{
 type Expansion = Readonly<{
   kind: Kind
   limit: number
-  axes: Readonly<Record<string, Axis>>
+  axes: Readonly<Record<string, ExpandedAxis>>
   sharedSummary?: string
   rules: readonly { id: string; title?: string; intent: string; targets: string[] }[]
   cells: readonly Cell[]
@@ -132,7 +139,7 @@ function expand<K extends Record<string, string>>(
   limit: number,
   identity: (key: string) => K,
 ): Expansion {
-  const axes: Record<string, Axis> = Object.create(null)
+  const axes: Record<string, ExpandedAxis> = Object.create(null)
   const keyName = kind === "assembly" ? "part" : "drawing"
   const reserved = ["drawing", "part", "profile"]
   if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError("Invalid cell limit.")

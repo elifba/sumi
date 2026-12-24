@@ -489,10 +489,10 @@ Use these operations for [path construction](#editable-paths) and repeated marks
 
 ## Two-dimensional geometry
 
-The `geometry` module provides `Point`, `Vec`, `Segment`, `Line`, `Rect`, `Parallelogram`, `Circle`, `Ellipse`, `Arc`,
-`Polygon`, `Polyline`, `Bezier`, `Equation` and `Sweep`. Use `inset`, `anchors` and `place` for layout. Angles use
-clockwise degrees in SVG y-down coordinates. `Line` is finite and directed, `Segment` carries length and angle, and
-`Equation` represents an infinite carrier.
+The `geometry` module provides `Point`, `Vec`, `Polar`, `Line`, `Rect`, `Parallelogram`, `Circle`, `Ellipse`, `Arc`,
+`Polygon`, `Polyline`, `Quadratic`, `Cubic`, `Bezier`, `Equation` and `Sweep`. Use `inset`, `anchors` and `place` for
+layout. Angles use clockwise degrees in SVG y-down coordinates. `Line` is finite and directed, `Polar` carries length
+and angle, and `Equation` represents an infinite carrier.
 
 Use `G.distance(a, b)`, `G.midpoint(a, b)` and `G.lerp(a, b, t)` for points. `G.round(p, digits)` rounds both
 coordinates. `G.snap(p, step, origin?)` accepts a uniform step or separate `{ x, y }` steps. The default origin is
@@ -508,15 +508,15 @@ and endpoints `p` and `q` after the optional transform. The curve algorithms use
 measure displacements from the first endpoint. Preserve the height of a nearly straight arc in its bounds, projections
 and clipped intervals even when the center is far from the chord.
 
-Use `vector({ length, angle })` for the Cartesian displacement and `line(from, { length, angle })` for a directed line.
-Recover the length and clockwise angle with `segment(line)`. A zero-length line has no direction. `equation(line)`
+Use `G.vector({ length, angle })` for the Cartesian displacement and `line(from, { length, angle })` for a directed
+line. Recover the length and clockwise angle with `G.polar(line)`. A zero-length line has no direction. `equation(line)`
 returns the origin and a unit direction. `intersect(a, b)` returns the intersection of two infinite carriers or `null`
 if there is no unique point. Treat directions as parallel when the absolute determinant of their unit vectors is at most
 `32 * Number.EPSILON`. Reject parallel sides in `parallelogram` with `RangeError`.
 
 `anchors(rect)` returns `topLeft`, `topRight`, `bottomRight`, `bottomLeft`, and `center`. For
-`parallelogram(origin, base, side)`, the origin is A. The base Segment runs from A to B and the side Segment runs from D
-to A. Use `edges(shape)` for the directed lines of a Polygon or an open Polyline (`closed: false`).
+`parallelogram(origin, base, side)`, the origin is A. The two `Polar` displacements run from A to B and from D to A. Use
+`edges(shape)` for the directed lines of a Polygon or an open Polyline (`closed: false`).
 
 `sweep(region, angle, step, origin?, limit = 1000)` returns a `Sweep`. Each row has a signed integer `index` and `spans`
 in line direction. The row at index zero passes through the origin. Visit parallel lines at signed multiples of a
@@ -551,13 +551,17 @@ inputs and results with `RangeError`.
 Both rectangles must have positive dimensions. The `points` attribute of `polygon` and `polyline` accepts the points of
 a geometry shape, a flat list or a string. Sumi keeps coordinate pairs in their original order.
 
-At the `PathData` boundary, `core` parses SVG path `d` syntax and rounds numeric operands for serialization while
-preserving arc flags. `geometry` evaluates curves, extrema, lengths, and bounds directly from full-precision numeric
-segments without a duplicate path parser. `scene` connects `core`'s parsed path segments to `geometry` evaluation. For a
-curved segment, pass its endpoints and its `Bezier` or `Arc` data to `curvePoint(from, to, curve, t)` with `0 ≤ t ≤ 1`.
-Use `curveLength(from, to, curve, tolerance, map)` for length after an affine transformation. The absolute tolerance
-defaults to 0.001 in the output unit. Divide a path's error allowance among its segments. A `null` result means the
-subdivision limit prevented a measurement within that allowance.
+`G.Bezier` is the union of `G.Quadratic` and `G.Cubic`. The two endpoints belong to the edge. Use
+`{ kind: "quadratic", control }` for one control and `{ kind: "cubic", first, last }` for two. `curvePoint`,
+`curveBounds` and `curveLength` accept both degrees and `G.Arc`.
+
+At the `PathData` boundary, `core` retains the degree of each Bézier. It parses SVG path `d` syntax and rounds numeric
+operands for serialization while preserving arc flags. `geometry` evaluates curves, extrema, lengths, and bounds
+directly from full-precision numeric segments without a duplicate path parser. `scene` connects `core`'s parsed path
+segments to `geometry` evaluation. For a curved segment, pass its endpoints and its `Bezier` or `Arc` data to
+`curvePoint(from, to, curve, t)` with `0 ≤ t ≤ 1`. Use `curveLength(from, to, curve, tolerance, map)` for length after
+an affine transformation. The absolute tolerance defaults to 0.001 in the output unit. Divide a path's error allowance
+among its segments. A `null` result means the subdivision limit prevented a measurement within that allowance.
 
 Heavy boolean and offset libraries (`kurbo` plus `i_overlay` Wasm, `cavalier-contours-js`, or `clipper2-js`) stay in
 Phase 2 until a concrete consumer case needs them.
@@ -580,7 +584,7 @@ a failed edit. Keep the path independent of SVG syntax, selection, history and t
 
 Use `G.Point` for positions, including controls. All coordinates are absolute in the path's space. Copy the input
 values. Accept the existing `G.Arc` descriptor or its fields without the redundant `kind`. Keep `G.arc` for measuring
-the ellipse frame. Keep `G.Segment` for length and angle.
+the ellipse frame.
 
 A new path has one node and no edges. An open path with `n` nodes has `n − 1` edges. A closed path has `n` edges. Read
 `path.closed` to distinguish a loop from an open path whose ends meet. If a path has edges and its endpoints match
@@ -638,8 +642,8 @@ advance. Operations that require a location raise `RangeError` if the work limit
 return a partial row of marks.
 
 Read `path.nodeCount`, `path.edgeCount` and `path.node(index)` in traversal order. Edge `i` starts at node `i`. Indices
-start at zero. `path.edge(index)` exposes `from`, `to` and `curve`. The curve is `null` for a line,
-`{ kind: "quadratic", control }` for a quadratic, `G.Bezier` for a cubic or `G.Arc` for an arc.
+start at zero. `path.edge(index)` exposes `from`, `to` and `curve`. The `G.PathCurve` value is `null` for a line,
+`G.Quadratic` for a quadratic Bézier, `G.Cubic` for a cubic Bézier or `G.Arc` for an arc.
 
 A `G.PathNode` exposes its `point` and the available `in` and `out` controls as read-only positions. Any operation that
 takes a node accepts its current index or a node reference. Use `next.node(ref)` to read the new position of a surviving

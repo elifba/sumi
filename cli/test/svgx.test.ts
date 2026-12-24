@@ -86,3 +86,11 @@ test("SVGX formatting and lint preserve source coordinates and the final JSX bou
   assert.equal(lint.status, 1)
   assert.match(lint.stdout, /drawing\.svgx:1:7: .*unused/)
 })
+
+test("One pitch edit changes only the two displaced dots", (t) => {
+  const { run, read, write } = setup(t)
+  write("pacman.tsx", read("pacman.tsx").replace("const pitch = 18", "const pitch = 20"))
+  const edited = run("svgx", "pacman.tsx")
+  assert.equal(edited.status, 0, edited.stderr)
+  assert.equal(edited.stdout, read("pacman.svg").replace('x="18"', 'x="20"').replace('x="36"', 'x="40"'))
+})

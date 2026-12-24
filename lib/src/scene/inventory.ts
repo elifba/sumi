@@ -1,7 +1,7 @@
 import { hypot } from "../math/finite.js"
 import type { Occurrence } from "../core/index.js"
-import { arcAxes, arcRadians, traceCurve } from "../geometry/curve.js"
-import { arcIntervals, clipArc, clipBezier } from "../geometry/clip.js"
+import { arcAxes, arcRadians, asCubic, traceCurve } from "../geometry/curve.js"
+import { arcIntervals, clipArc, clipCubic } from "../geometry/clip.js"
 import {
   apply,
   curveLength,
@@ -9,7 +9,7 @@ import {
   lerp,
   type Affine,
   type Arc,
-  type Bezier,
+  type Cubic,
   type Circle,
   type Ellipse,
   type Line,
@@ -81,7 +81,7 @@ function reversed({ from, to, curve }: Edge): Edge {
   return { from: to, to: from, curve: { ...curve, circle: { ...circle, span: -circle.span } } }
 }
 
-function key(edge: Edge, curve?: Bezier | Arc, map?: Affine): string {
+function key(edge: Edge, curve?: Cubic | Arc, map?: Affine): string {
   const { from, to, curve: part } = edge
   const reverse = backward(edge)
   const ends = reverse ? [to, from] : [from, to]
@@ -105,7 +105,7 @@ function key(edge: Edge, curve?: Bezier | Arc, map?: Affine): string {
   return JSON.stringify([...ends, ...controls])
 }
 
-function pieces(line: Line, id: string, box: Rect, sections: ReturnType<typeof clipBezier>): Edge[] {
+function pieces(line: Line, id: string, box: Rect, sections: ReturnType<typeof clipCubic>): Edge[] {
   const reverse = backward(line)
   return sections.map(({ from, to, visible, length: size, trace }, i) => ({
     from,
@@ -127,7 +127,7 @@ function runs({ path, map, shape, ellipse, scale, clip }: Mark): Run[] | undefin
     const error = 0.001 / path.segments.length
     let edges: Edge[] = []
     let tolerance = 0
-    for (const { from, to, curve, start, command } of path.segments) {
+    for (const { from, to, curve: source, start, command } of path.segments) {
       if (start && edges.length) {
         result.push({ edges, closed: false, tolerance })
         edges = []
@@ -135,7 +135,8 @@ function runs({ path, map, shape, ellipse, scale, clip }: Mark): Run[] | undefin
       }
       tolerance += error
       const line = { from: apply(map, from), to: apply(map, to) }
-      if (curve) {
+      if (source) {
+        const curve = source.kind === "quadratic" ? asCubic(from, to, source) : source
         const id = key(line, curve, map)
         if (curve.kind === "arc" && curve.rx === curve.ry && scale) {
           const { span, u, center } = arcAxes(from, to, curve, map)
@@ -152,9 +153,9 @@ function runs({ path, map, shape, ellipse, scale, clip }: Mark): Run[] | undefin
           const sections =
             curve.kind === "arc"
               ? clipArc(line, arcRadians(from, to, curve, map), clip, error)
-              : clipBezier(
+              : clipCubic(
                   line,
-                  { kind: "bezier", first: apply(map, curve.first), last: apply(map, curve.last) },
+                  { kind: "cubic", first: apply(map, curve.first), last: apply(map, curve.last) },
                   clip,
                   error,
                 )

@@ -49,8 +49,8 @@ export type PathResult = Readonly<{ stableKey: string; subpath: number }> &
     | {
         op: "move" | "pull" | "control"
         affected: readonly string[]
-        beforeMm: Rect
-        afterMm: Rect
+        beforeBoundsMm: Rect
+        afterBoundsMm: Rect
         closed: boolean
         edgesMm: readonly PathEdge[]
       }
@@ -135,8 +135,8 @@ export function inspectPath(
     ...scope,
     op,
     affected: placements.filter((p) => p.node === placement.node).map((p) => p.record.stableKey),
-    beforeMm: path.bounds(),
-    afterMm: preview.bounds(),
+    beforeBoundsMm: path.bounds(),
+    afterBoundsMm: preview.bounds(),
     closed: preview.closed,
     edgesMm: Array.from({ length: preview.edgeCount }, (_, i) => preview.edge(i)),
   }

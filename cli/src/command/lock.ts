@@ -1,10 +1,10 @@
 import { Scene, isMatrix, type Provenance, type Variant } from "@roktas/sumi"
 import { checkLocks, MissingBaseline, type Side } from "@roktas/sumi/audit"
 import { detail, Failure } from "../error.js"
-import { load, type Sources } from "../loader/resolve.js"
+import { load, type Sources } from "../loader/index.js"
 import type { Options } from "../parse.js"
 import { baseline, reference } from "./diff.js"
-import { prepare, select, type Selected } from "./render.js"
+import { prepare, select, type Selected } from "../prepare.js"
 
 type Guard = { baseline: Side; targets: readonly string[] }
 

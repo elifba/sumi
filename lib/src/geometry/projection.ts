@@ -1,4 +1,4 @@
-import { arcRadians, type Arc, type ArcFrame, type Bezier } from "./curve.js"
+import { arcRadians, asCubic, type Arc, type ArcFrame, type Bezier } from "./curve.js"
 import { apply, type Affine } from "./affine.js"
 import type { Ellipse, Point } from "./index.js"
 import { derivative, product, samples } from "../math/polynomial.js"
@@ -39,6 +39,7 @@ export function ellipsePieces({ center, rx, ry }: Ellipse, map: Affine): Piece[]
 
 export function curvePieces(from: Point, to: Point, curve: Bezier | Arc, map: Affine): Piece[] {
   if (curve.kind === "arc") return elliptic(arcRadians(from, to, curve, map))
+  curve = asCubic(from, to, curve)
   const a = apply(map, from),
     b = apply(map, curve.first),
     c = apply(map, curve.last),

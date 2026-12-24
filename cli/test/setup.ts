@@ -1,9 +1,12 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { resolve, join } from "node:path"
 import type { TestContext } from "node:test"
 import pkg from "#manifest" with { type: "json" }
+
+export const sha = (content: string) => createHash("sha256").update(content).digest("hex")
 
 export function setup(t: TestContext) {
   mkdirSync(".local/tmp", { recursive: true })

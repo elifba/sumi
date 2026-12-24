@@ -1,7 +1,7 @@
 ---
 state: active
 created: 2026-12-16
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Matrix specification
@@ -206,9 +206,12 @@ contains selector overrides. The wire patch has its own closed schema.
 of entry-relative slash paths to original byte SHA-256 digests. Omit `sources` when the graph is incomplete. A host owns
 access and the identity of the selected export.
 
-Each `Axis` represents one grouping or slice dimension of a `Matrix` (`nib`, `paper`, `profile`, `part`, `drawing`).
-Through `inspect INPUT matrix`, `sumi` exposes axis origin metadata so interactive clients and agents know how to handle
-each axis:
+Each `Axis` represents one grouping or slice dimension of a `Matrix` (`nib`, `paper`, `profile`, `part`, `drawing`). Use
+`axis(values, { candidates })` to create an `Axis<T>` with explicit candidate hints. For example,
+`axis([4, 8], { candidates: [4, 6, 8] })` selects 4 and 8. After expansion, `matrix.expand().axes` contains
+`ExpandedAxis` records. This example has `origin: "values"` and only 6 remains a candidate. Through
+`inspect INPUT matrix`, `sumi` exposes axis origin metadata so interactive clients and agents know how to handle each
+axis:
 
 - **`values` axis:** Backed by discrete enumerated choices (`nib: [3.0, 3.8, 4.5, 6.0]`, `paper: ["a4", "a5"]`).
   Optional unapplied candidates come from the underlying `Drawing` `Param` schema or explicit

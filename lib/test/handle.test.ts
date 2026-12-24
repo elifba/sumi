@@ -53,10 +53,10 @@ test("Handle positions and guides inherit scope and transforms without changing 
     ...[0, 1].map((i) => ({
       id: "frame_inner_row-" + i + "_tip",
       label: "Tip",
-      pos: { x: 40, y: 30 },
+      pointMm: { x: 40, y: 30 },
       guide: { fromMm: { x: 50, y: 10 }, toMm: { x: 40, y: 30 } },
     })),
-    { id: "frame_base", pos: { x: 50, y: 10 } },
+    { id: "frame_base", pointMm: { x: 50, y: 10 } },
   ])
 })
 

@@ -5,19 +5,20 @@ import {
   arcAxes,
   arcExtrema,
   arcRadians,
+  asCubic,
   measure,
   curvePoint,
   extrema,
   type Arc,
   type Bezier,
+  type Cubic,
   type Leaf,
 } from "./curve.js"
 import { distance, lerp, project, type Line, type Point } from "./linear.js"
 import { curvePieces, normals, velocity } from "./projection.js"
 import { product } from "../math/polynomial.js"
 
-export type Quadratic = Readonly<{ kind: "quadratic"; control: Point }>
-export type PathCurve = Bezier | Quadratic | Arc | null
+export type PathCurve = Bezier | Arc | null
 export type PathEdge = Line & { readonly curve: PathCurve }
 
 export function position({ x, y }: Point): Point {
@@ -32,8 +33,8 @@ export function same(a: Point, b: Point): boolean {
 export function copyCurve(curve: PathCurve): PathCurve {
   if (curve === null) return null
   switch (curve.kind) {
-    case "bezier":
-      return Object.freeze({ kind: "bezier", first: position(curve.first), last: position(curve.last) })
+    case "cubic":
+      return Object.freeze({ kind: "cubic", first: position(curve.first), last: position(curve.last) })
     case "quadratic":
       return Object.freeze({ kind: "quadratic", control: position(curve.control) })
     case "arc": {
@@ -53,15 +54,12 @@ export function copyCurve(curve: PathCurve): PathCurve {
   }
 }
 
-// Elevate only for measurement. Edits keep the original quadratic control.
-export function numeric({ from, to, curve }: PathEdge): Bezier | Arc | null {
-  return curve?.kind === "quadratic"
-    ? { kind: "bezier", first: lerp(from, curve.control, 2 / 3), last: lerp(to, curve.control, 2 / 3) }
-    : curve
+function measuredCurve({ from, to, curve }: PathEdge): Cubic | Arc | null {
+  return curve?.kind === "quadratic" ? asCubic(from, to, curve) : curve
 }
 
 export function pointAt(edge: PathEdge, t: number): Point {
-  const c = numeric(edge)
+  const c = edge.curve
   if (t === 0) return edge.from
   if (t === 1) return edge.to
   return position(c ? curvePoint(edge.from, edge.to, c, t) : lerp(edge.from, edge.to, t))
@@ -90,12 +88,11 @@ export function divide(edge: PathEdge, t: number): [PathCurve, Point, PathCurve]
     last = lerp(curve.last, to, t)
   const a = lerp(first, mid, t),
     b = lerp(mid, last, t)
-  return [{ kind: "bezier", first, last: a }, lerp(a, b, t), { kind: "bezier", first: b, last }]
+  return [{ kind: "cubic", first, last: a }, lerp(a, b, t), { kind: "cubic", first: b, last }]
 }
 
 export function edgeLength(edge: PathEdge, error: number, leaf?: Leaf): number | null {
-  const { from, to } = edge,
-    curve = numeric(edge)
+  const { from, to, curve } = edge
   if (!curve) return distance(from, to)
   if (curve.kind === "arc" && curve.rx === curve.ry) {
     const { span, u } = arcAxes(from, to, curve)
@@ -110,7 +107,7 @@ function delta(a: Point, b: Point) {
 
 export function direction(edge: PathEdge, t: number): Point {
   const { from, to } = edge
-  const c = numeric(edge)
+  const c = measuredCurve(edge)
   if (c?.kind === "arc") {
     const { start, span, u, v } = arcRadians(from, to, c)
     const a = start + t * span,
@@ -143,11 +140,11 @@ function boundary(t: number): number {
 
 export function extremes(edge: PathEdge, key: "x" | "y"): number[] | null {
   const { from, to } = edge,
-    c = numeric(edge)
+    c = measuredCurve(edge)
   const a = from[key],
     b = to[key]
   if (!c) return Math.abs(a - b) <= 32 * Number.EPSILON * distance(from, to) ? null : [0, 1]
-  if (c.kind === "bezier") {
+  if (c.kind === "cubic") {
     const scale = Math.max(distance(from, c.first), distance(from, c.last), distance(from, to))
     if (Math.max(Math.abs(a - b), Math.abs(a - c.first[key]), Math.abs(a - c.last[key])) <= 32 * Number.EPSILON * scale)
       return null
@@ -159,9 +156,9 @@ export function extremes(edge: PathEdge, key: "x" | "y"): number[] | null {
 export function projections(edge: PathEdge): number[] | null {
   const p = { x: 0, y: 0 }
   const { from, to } = edge,
-    c = numeric(edge)
+    c = measuredCurve(edge)
   if (!c) return same(from, to) ? null : [M.clamp(project(edge, p), 0, 1)]
-  if (c.kind === "bezier" && same(from, to) && same(from, c.first) && same(from, c.last)) return null
+  if (c.kind === "cubic" && same(from, to) && same(from, c.first) && same(from, c.last)) return null
   if (c.kind === "arc" && c.rx === c.ry) {
     const { center, u } = arcAxes(from, to, c)
     if (distance(center, p) <= 16 * Number.EPSILON * hypot(u.x, u.y)) return null
@@ -182,7 +179,7 @@ export function projections(edge: PathEdge): number[] | null {
 export function mapCurve(curve: PathCurve, map: Affine): PathCurve {
   if (!curve) return null
   if (curve.kind === "quadratic") return { kind: curve.kind, control: apply(map, curve.control) }
-  if (curve.kind === "bezier") return { kind: curve.kind, first: apply(map, curve.first), last: apply(map, curve.last) }
+  if (curve.kind === "cubic") return { kind: curve.kind, first: apply(map, curve.first), last: apply(map, curve.last) }
   const [a, b, c, d] = map,
     det = a * d - b * c
   if (!det) throw new RangeError("A singular transform cannot preserve an arc.")

@@ -26,7 +26,8 @@ const coordinates = object({ x: finite, y: finite })
 export function point(value: unknown, path: string): value is Point {
   return isPlaced(value) || coordinates(value, path)
 }
-const bezier = object({ kind: oneOf("bezier"), first: point, last: point })
+const quadratic = object({ kind: oneOf("quadratic"), control: point })
+const cubic = object({ kind: oneOf("cubic"), first: point, last: point })
 const arc = object({ kind: oneOf("arc"), rx: finite, ry: finite, angle: finite, large: flag, sweep: flag })
 
 function position(value: Point): Point {
@@ -36,11 +37,15 @@ function position(value: Point): Point {
 function guideOf({ from, to, curve }: NonNullable<HandleData["guide"]>) {
   const edge = { from: position(from), to: position(to) }
   if (curve === undefined) return Object.freeze(edge)
-  if (curve.kind === "bezier") {
-    const { first, last } = decode(bezier, curve)
+  if (curve.kind === "quadratic") {
+    const { control } = decode(quadratic, curve)
+    return Object.freeze({ ...edge, curve: Object.freeze({ kind: "quadratic" as const, control: position(control) }) })
+  }
+  if (curve.kind === "cubic") {
+    const { first, last } = decode(cubic, curve)
     return Object.freeze({
       ...edge,
-      curve: Object.freeze({ kind: "bezier" as const, first: position(first), last: position(last) }),
+      curve: Object.freeze({ kind: "cubic" as const, first: position(first), last: position(last) }),
     })
   }
   const value = decode(arc, curve)

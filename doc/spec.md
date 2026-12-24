@@ -104,11 +104,11 @@ the result satisfies it.
 CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) share one public package export map:
 
 - `@roktas/sumi`: Validated top-level authoring and render facade combining `core`, `math`, `geometry`, `canvas`,
-  `component`, `scene`, and `matrix`. The facade and Prelude expose `Scene(drawing)` for measurement, `M` for
-  [math](spec/drawing.md#math) and `G` for geometry. The facade re-exports parametric `SVG(...)` and `matrix(...)`,
-  validated `exportSVG` and `createElement`, and composes `scene` measurement with `Canvas.fit` when fitting a `VNode`
-  tree in one call. Both `@roktas/sumi/dom` and `@roktas/sumi/export` run the same resolution and `PreRender` validation
-  pass before consuming a tree.
+  `component`, `scene`, and `matrix`. The facade, Prelude and `@roktas/sumi/scene` use the same
+  `Scene(document, canvas?)` for measurement. The Prelude exposes `M` for [math](spec/drawing.md#math) and `G` for
+  geometry. The facade re-exports parametric `SVG(...)` and `matrix(...)`, validated `exportSVG` and `createElement`,
+  and composes `scene` measurement with `Canvas.fit` when fitting a `VNode` tree in one call. Both `@roktas/sumi/dom`
+  and `@roktas/sumi/export` run the same resolution and `PreRender` validation pass before consuming a tree.
 - `@roktas/sumi/jsx-runtime` and `@roktas/sumi/jsx-dev-runtime`: Automatic JSX runtimes (`lib/src/core/jsx/runtime.ts`
   and `lib/src/core/jsx/dev.ts`), `Fragment`, and the `JSX` namespace.
 - `@roktas/sumi/register`: Use `node --import @roktas/sumi/register app.ts` in a trusted Node application to import
@@ -147,14 +147,15 @@ CLI loaders, `bun --compile` hooks, Node 26+ hooks, and browser hosts (`iris`) s
 4. **W3C DOM acronym casing:** Keep true acronyms all-uppercase in PascalCase and non-leading camelCase identifiers
    (`<SVG>`, `<XMLDecl>`, `<CDATA>`, `exportSVG`, `enrichWithDOM`, `exportPNG`, `exportPDF`), and all-lowercase when
    standalone (`dom/`, `rdf()`, `xmp()`, `svg`). Keep `Id` casing for `"identifier"` suffixes matching W3C DOM
-   `getElementById` (`variantId`, `overlayId`, `questionId`).
+   `getElementById` (`variantId`, `overlayId`, `questionId`). Treat units as words in identifiers. Use `mm` on its own
+   and `Mm` in `pointMm`, `edgesMm` and `localToMm`. Name both the quantity and the unit, as in `beforeBoundsMm`.
 5. **File names versus SVG IDs:** File naming rules govern repository paths only. Authored SVG structural `id` values
    inside drawings keep the separate [Drawing ID rules](spec/drawing.md#structural-ids-scope-and-stablekey) (`-` inside
    local IDs and `_` for scope boundaries).
 6. **Single-word CLI commands and flags:** Name every CLI command and flag with one lowercase ASCII word (`[a-z0-9]+`).
-   Never use hyphens, underscores, or short aliases (for example `--keep ids` and `--embed variant` instead of
-   hyphenated flags).
-7. **Axis variants in the drawing DSL** use uppercase `.X` and `.Y` members of the operation. For example, name the
+   Use `--keep ids` for `derender` and `--format svg` for `render`. Omit hyphens and underscores inside the flag name
+   and omit short aliases.
+7. **Axis variants in the drawing API** use uppercase `.X` and `.Y` members of the operation. For example, name the
    horizontal and vertical variants of `Tile` as `Tile.X` and `Tile.Y`. Apply this rule to both TSX tags and function
    calls. Export only the family name and omit aliases such as `TileX` and `TileY`. Keep W3C names intact in SVG
    attributes and their values, including `transform="skewX(30)"`.

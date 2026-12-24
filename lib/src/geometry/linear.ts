@@ -3,8 +3,11 @@ import { finite, hypot } from "../math/finite.js"
 import { place, type Point } from "./point.js"
 export { place, type Point } from "./point.js"
 export type Vec = Readonly<{ x: number; y: number }>
-export type Segment = Readonly<{ length: number; angle: number }>
+/** Displacement in length units and clockwise degrees. */
+export type Polar = Readonly<{ length: number; angle: number }>
+/** Finite, directed line between two points. */
 export type Line = Readonly<{ from: Point; to: Point }>
+/** Infinite line through an origin in the given direction. */
 export type Equation = Readonly<{ origin: Point; direction: Vec }>
 export type Rect = Readonly<Point & { width: number; height: number }>
 export type Polygon = Readonly<{ points: readonly Point[]; closed: true }>
@@ -53,12 +56,13 @@ export function anchors(box: Rect) {
   }
 }
 
-export function vector({ length, angle: bearing }: Segment): Vec {
-  if (!Number.isFinite(length) || length < 0 || !Number.isFinite(bearing)) throw new RangeError("Invalid segment.")
+export function vector({ length, angle: bearing }: Polar): Vec {
+  if (!Number.isFinite(length) || length < 0 || !Number.isFinite(bearing))
+    throw new RangeError("Expected a nonnegative length and a finite angle.")
   return { x: M.cos(bearing) * length, y: M.sin(bearing) * length }
 }
 
-export function line(from: Point, span: Segment): Line {
+export function line(from: Point, span: Polar): Line {
   const { x, y } = vector(span)
   return { from, to: place(from, x, y) }
 }
@@ -74,7 +78,7 @@ export function equation({ from, to }: Line): Equation {
   return { origin: from, direction: { x, y } }
 }
 
-export function segment({ from, to }: Line): Segment {
+export function polar({ from, to }: Line): Polar {
   const { x, y, length } = direction({ x: to.x - from.x, y: to.y - from.y })
   return { length, angle: M.atan2(y, x) }
 }
@@ -123,7 +127,7 @@ export function intersect(a: Equation, b: Equation): Point | null {
   return place(a.origin, t * u.x, t * u.y)
 }
 
-export function parallelogram(origin: Point, base: Segment, side: Segment): Parallelogram {
+export function parallelogram(origin: Point, base: Polar, side: Polar): Parallelogram {
   const ab = vector(base),
     da = vector(side)
   if (Math.abs(cross(direction(ab), direction(da))) <= parallel) throw new RangeError("Expected two independent sides.")

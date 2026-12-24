@@ -1,7 +1,7 @@
-import { hash, hashes, Scene as measure } from "./scene/index.js"
-import type { Selection } from "./matrix/index.js"
+import { hash, hashes, Scene } from "./scene/index.js"
+import { isParametric, type Drawing, type Selection } from "./matrix/index.js"
 import { preRender, type Document, type PreRender } from "./core/index.js"
-import { canvasOf, type HostViewport } from "./component/index.js"
+import { canvasOf, isSVGDocument, type HostViewport } from "./component/index.js"
 import { Canvas, convertUnit, type FitOptions } from "./canvas/index.js"
 import { compose, type Affine } from "./geometry/index.js"
 
@@ -11,19 +11,23 @@ export * as M from "./math/index.js"
 export * as G from "./geometry/index.js"
 export * from "./matrix/index.js"
 export * from "./canvas/index.js"
-export { Layer, Path, Repeat, Tile, Hatch, canvasOf, isDrawing, type HostViewport } from "./component/index.js"
+export { Layer, Path, Repeat, Tile, Hatch, canvasOf, isSVGDocument, type HostViewport } from "./component/index.js"
 export { SVG } from "./svg.js"
-import { vector as polar, type Vec, type Segment } from "./geometry/index.js"
+import { vector as cartesian, type Vec, type Polar } from "./geometry/index.js"
 import { displacement } from "./matrix/param.js"
 type Measure = Parameters<typeof displacement>[0]
-export function vector(segment: Segment): Vec
+export function vector(polar: Polar): Vec
 export function vector(dx: Measure, dy: Measure): ReturnType<typeof displacement>
-export function vector(x: Segment | Measure, y?: Measure) {
-  if (typeof x === "object" && "angle" in x) return polar(x)
+export function vector(x: Polar | Measure, y?: Measure) {
+  if (typeof x === "object" && "angle" in x) return cartesian(x)
   if (y === undefined) throw new TypeError("Expected two vector components.")
   return displacement(x, y)
 }
 export * from "./scene/index.js"
+
+export function isDrawing(value: unknown): value is Document | Drawing {
+  return isSVGDocument(value) || isParametric(value)
+}
 
 export const prelude = Object.freeze([
   "color",
@@ -86,12 +90,6 @@ export const prelude = Object.freeze([
   "rule",
 ] as const satisfies readonly (keyof typeof import("./index.js"))[])
 
-export type Scene = ReturnType<typeof measure>
-export function Scene(input: Document | PreRender, canvas?: Canvas): Scene {
-  const tree = "root" in input ? input : preRender(input)
-  return measure(tree, canvas ?? canvasOf(tree.original))
-}
-
 type FitResult = { status: "ok"; canvas: Canvas; transform: Affine } | { status: "needs-dom" }
 
 export function fitCanvas(
@@ -105,7 +103,7 @@ export function fitCanvas(
   const tree = "root" in input ? input : preRender(input)
   const { width, height } = tree.root.attrs
   if (!viewport && (width?.endsWith("%") || height?.endsWith("%"))) return { status: "needs-dom" }
-  const scene = measure(tree, canvasOf(tree.original, viewport))
+  const scene = Scene(tree, canvasOf(tree.original, viewport))
   const root = scene.nodes[0]
   if (!root || root.bboxKind[basis] === "unknown") return { status: "needs-dom" }
   const bounds = basis === "ink" ? root.inkBboxMm : root.geometryBboxMm

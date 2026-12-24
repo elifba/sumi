@@ -181,7 +181,7 @@ const aligned = M.zero(gap, 0.001)`)}
     <dd>
       Find the closest point on a finite guide. <code>G.project</code> gives a parameter that can go past either end.
     </dd>
-    <dt><code>G.segment(line)</code></dt>
+    <dt><code>G.polar(line)</code></dt>
     <dd>Read the guide’s length and direction. <code>G.vector</code> converts a length and angle to a displacement.</dd>
     <dt><code>fitted.length(0.001)</code></dt>
     <dd>
@@ -222,7 +222,7 @@ const { distance, angle: mismatch, turn } = G.contact(a, b)`)}
 })
 if (preview.op === "move") {
   preview.affected  // ["#arch", "#copy/#arch"]
-  preview.afterMm.y // 10
+  preview.afterBoundsMm.y // 10
 }`)}
   <p>
     To run all seven snippets together, put them in order in an SVGX file and add

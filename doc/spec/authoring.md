@@ -86,6 +86,11 @@ The `@roktas/sumi` entry combines the static Component and the parametric factor
 `matrix`. Register the returned function itself. Use the same identity check for the loader, Matrix collections, and
 Handle solving. Never execute an arbitrary exported function to determine its type.
 
+Use `isDrawing(entry)` from `@roktas/sumi` to recognize either form of a Drawing. Within that branch,
+`isParametric(entry) ? entry() : entry` gives the document with default values. Use `isSVGDocument(entry)` when the
+caller accepts only an SVG document, including a document with a prolog. All three checks leave the body unevaluated. A
+Matrix requires a separate `isMatrix` check and cell selection.
+
 ## Canvas and coordinates
 
 Choose one source for the sheet dimensions. Reject conflicting sources.

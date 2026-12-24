@@ -4,6 +4,7 @@ import { once } from "node:events"
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
+import type { PathQuery } from "@roktas/sumi/scene"
 import { decodeDiff } from "@roktas/sumi/wire"
 
 export async function session(binary: string, cwd: string) {
@@ -68,6 +69,60 @@ export async function session(binary: string, cwd: string) {
       assert.equal(failure.diagnostics[0].code, "invalid-flag")
     }
     assert.deepEqual(await request("ping"), {})
+    const variants = tools.find((tool: { name: string }) => tool.name === "inspect").inputSchema.properties.query.oneOf
+    const input = "arch.svg",
+      stableKey = "#arch",
+      byMm = { x: 0, y: 1 }
+    writeFileSync(
+      join(cwd, input),
+      '<svg width="20mm" height="20mm" viewBox="0 0 20 20"><path id="arch" d="M1 9C1 1 9 1 9 9"/></svg>',
+    )
+    const samples = {
+      at: { op: "at", stableKey, where: { t: 0 } },
+      contact: { op: "contact", stableKey, where: { fraction: 1 }, other: stableKey },
+      ticks: { op: "ticks", stableKey, stepMm: 4, lengthMm: 1 },
+      nearest: { op: "nearest", stableKey, pointMm: byMm },
+      move: { op: "move", stableKey, where: { distanceMm: 0 }, byMm },
+      pull: { op: "pull", stableKey, where: { fraction: 0.5 }, byMm },
+      control: { op: "control", stableKey, node: 0, side: "out", byMm },
+    } satisfies Record<PathQuery["op"], PathQuery>
+    for (const query of Object.values(samples)) {
+      const schema = variants.find(
+        (v: { properties?: { op: { const: string } } }) => v.properties?.op.const === query.op,
+      )
+      assert.deepEqual(schema.required.toSorted(), Object.keys(query).toSorted())
+      const fields = schema.properties
+      if (query.op === "at" || query.op === "pull") {
+        const [, , fraction, distance] = fields.where.oneOf
+        const range =
+          query.op === "pull"
+            ? { type: "number", exclusiveMinimum: 0, exclusiveMaximum: 1 }
+            : { type: "number", minimum: 0, maximum: 1 }
+        assert.deepEqual(fields.where.oneOf[1].properties.t, range)
+        assert.deepEqual(fraction.properties.fraction, range)
+        assert.deepEqual(
+          distance.properties.distanceMm,
+          query.op === "pull" ? { type: "number", exclusiveMinimum: 0 } : { type: "number", minimum: 0 },
+        )
+      }
+      if (query.op === "ticks") {
+        assert.equal(fields.stepMm.exclusiveMinimum, 0)
+        assert.equal(fields.lengthMm.exclusiveMinimum, 0)
+      }
+      const result = await call("inspect", { input, query })
+      assert.equal(result.result?.op, query.op, JSON.stringify(result.diagnostics))
+    }
+    for (const query of [
+      { ...samples.at, where: { t: -1 } },
+      { ...samples.at, where: { fraction: 1.1 } },
+      { ...samples.at, where: { distanceMm: -1 } },
+      { ...samples.pull, where: { t: 1 } },
+      { ...samples.ticks, stepMm: 0 },
+      { ...samples.ticks, lengthMm: 0 },
+    ]) {
+      const failure = await call("inspect", { input, query })
+      assert.equal(failure.diagnostics[0].code, "invalid-query")
+    }
     const ticks = { op: "ticks", stableKey: "#ENTR", stepMm: 1, lengthMm: 2 }
     const marks = await call("inspect", { input: "sample.svg", query: ticks }, ["sample.svg", JSON.stringify(ticks)])
     assert.ok(marks.result.linesMm.length > 2)

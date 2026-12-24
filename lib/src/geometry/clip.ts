@@ -8,7 +8,7 @@ import {
   extrema,
   traceCurve,
   type ArcFrame,
-  type Bezier,
+  type Cubic,
 } from "./curve.js"
 import type { Line, Point, Rect } from "./linear.js"
 
@@ -61,7 +61,7 @@ function clip(at: (t: number) => Point, turning: (axis: "x" | "y") => number[], 
   return intervals(cuts, at, box)
 }
 
-export function clipBezier({ from, to }: Line, curve: Bezier, box: Rect, error: number) {
+export function clipCubic({ from, to }: Line, curve: Cubic, box: Rect, error: number) {
   const { first, last } = curve
   const at = (t: number) => curvePoint(from, to, curve, t)
   function control(p: Point, t: number, step: number): Point {
@@ -74,7 +74,7 @@ export function clipBezier({ from, to }: Line, curve: Bezier, box: Rect, error: 
   return spans.map(({ start, end, visible }) => {
     const a = at(start),
       b = at(end)
-    const piece: Bezier = { kind: "bezier", first: control(a, start, end - start), last: control(b, end, start - end) }
+    const piece: Cubic = { kind: "cubic", first: control(a, start, end - start), last: control(b, end, start - end) }
     return {
       from: a,
       to: b,

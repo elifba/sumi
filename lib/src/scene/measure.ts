@@ -1,20 +1,19 @@
 import { hypot } from "../math/finite.js"
 import { round, tan } from "../math/index.js"
-import { matches } from "./selector.js"
+import { canvasOf } from "./sheet.js"
+import { clearance, spatial, type Spatial } from "./spatial.js"
 import { paths } from "./path.js"
 import { inspectPath, type PathQuery, type PathResult } from "./query.js"
 import { documents, type ScopedDoc } from "./doc.js"
-import { convertUnit, type Canvas } from "../canvas/index.js"
+import type { Canvas } from "../canvas/index.js"
 import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js"
 import { coordinates, type SceneCanvas } from "../canvas/placement.js"
 import { clipBox, local, descend, intersect, viewport, type Viewport } from "./transform.js"
 import {
   apply,
   compose,
-  identity,
   translate,
   curveBounds,
-  pitch,
   type Affine,
   type Circle,
   type Ellipse,
@@ -27,26 +26,12 @@ import { appearance, inheritance, opacity, type Appearance } from "./paint.js"
 import { snapshot, type Placement } from "./snapshot.js"
 import { descriptors, type HandleDescriptor } from "./handle.js"
 import type { Fingerprints, SceneSnapshot } from "./schema.js"
-import {
-  clipInk,
-  contains,
-  containsCurve,
-  contours,
-  curveGap,
-  distance,
-  hasArea,
-  overlaps,
-  polygon,
-  ink,
-  type Shape,
-  type Projection,
-} from "./contact.js"
+import { clipInk, contours, hasArea, polygon, ink, type Shape, type Projection } from "./contact.js"
 import { bounds, union, type Box } from "./bounds.js"
-import { alignedGap } from "./nearest.js"
 import { curvePieces, ellipsePieces } from "../geometry/projection.js"
 
 type Stroke = Line & { width?: number }
-type Parts = {
+export type Parts = {
   order: number
   last: number
   opaque?: boolean
@@ -59,8 +44,6 @@ type Parts = {
   outset?: number
 }
 
-type Selection = string | readonly string[]
-type Pair<T> = { a: string; b: string } & T
 export type SceneNode = NodeMeta & {
   tag: string
   id?: string
@@ -71,42 +54,32 @@ export type SceneNode = NodeMeta & {
   inkBboxMm: Box | null
   bboxKind: Record<"geometry" | "stroke" | "ink", "analytic" | "unknown">
 }
-export type Scene = Readonly<{
-  isFor: (tree: PreRender) => boolean
-  canvas: SceneCanvas
-  handles: readonly HandleDescriptor[]
-  nodes: readonly SceneNode[]
-  path: ReturnType<typeof paths>
-  inspectPath: (query: PathQuery) => PathResult
-  doc: (stableKey?: string) => ScopedDoc[]
-  bbox: (selector: string, options?: { slant?: number }) => Readonly<Rect>
-  size: (
-    selector: string,
-    options?: { slant?: number; decimals?: number },
-  ) => Readonly<{ width: number; height: number }>
-  inventory: () => Inventory
-  ink: () => readonly Readonly<{
-    stableKey: string
-    filled: boolean
-    clipped: boolean
-    strokeWidthMm?: number | null
-  }>[]
-  snapshot: (fingerprints?: Fingerprints) => SceneSnapshot
-  select: (selector: Selection) => SceneNode[]
-  subtree: (selector: Selection) => SceneNode[]
-  distance: (a: string, b: string, basis?: "centerline" | "ink") => Pair<{ distanceMm: number | null | "needs-dom" }>[]
-  contains: (a: string, b: string) => Pair<{ contains: boolean | "needs-dom" }>[]
-  occluded: (a: string, b?: string) => Pair<{ occluded: boolean | "needs-dom" }>[]
-  overlaps: (a: string, b?: string) => Pair<{ overlaps: boolean | "needs-dom" }>[]
-  pitch: (selector: Selection, basis?: "centerline" | "ink") => number[]
-  aligned: (selector: string, axis: "x" | "y", tolerance?: number) => boolean | [] | "needs-dom"
-  spacing: (selector: Selection, axis: "x" | "y") => number[] | "needs-dom"
-  clearance: (
-    selector: Selection,
-    box?: "inner" | "trim" | "bleed",
-    basis?: "centerline" | "ink",
-  ) => (number | null | "needs-dom")[]
-}>
+export type Scene = Spatial &
+  Readonly<{
+    isFor: (tree: PreRender) => boolean
+    canvas: SceneCanvas
+    handles: readonly HandleDescriptor[]
+    nodes: readonly SceneNode[]
+    /** Read an occurrence in trim-relative millimeters. Use space "local" for the original path coordinates. */
+    path: ReturnType<typeof paths>
+    inspectPath: (query: PathQuery) => PathResult
+    doc: (stableKey?: string) => ScopedDoc[]
+    /** Measure a definition by ID in source units, before placement. */
+    bbox: (selector: string, options?: { slant?: number }) => Readonly<Rect>
+    /** Width and height of a definition in the same source units as bbox. */
+    size: (
+      selector: string,
+      options?: { slant?: number; decimals?: number },
+    ) => Readonly<{ width: number; height: number }>
+    inventory: () => Inventory
+    ink: () => readonly Readonly<{
+      stableKey: string
+      filled: boolean
+      clipped: boolean
+      strokeWidthMm?: number | null
+    }>[]
+    snapshot: (fingerprints?: Fingerprints) => SceneSnapshot
+  }>
 
 function ellipseBounds({ center, rx, ry }: Ellipse, map: Affine, p = apply(map, center)): Rect {
   const [a, b, c, d] = map
@@ -175,19 +148,6 @@ function circleDashes(
         include(i * quarter)
     }
   return box
-}
-
-function centers(nodes: SceneNode[], axis: "x" | "y"): number[] | "needs-dom" {
-  if (axis !== "x" && axis !== "y") throw new TypeError("Expected axis x or y.")
-  if (nodes.length === 1) throw new RangeError("Select at least two occurrences.")
-  const positions: number[] = []
-  for (const node of nodes) {
-    if (node.bboxKind.geometry === "unknown") return "needs-dom"
-    const box = node.geometryBboxMm
-    if (!box) throw new RangeError("An empty shape has no center.")
-    positions.push(axis === "x" ? box.x + box.w / 2 : box.y + box.h / 2)
-  }
-  return positions.toSorted((a, b) => a - b)
 }
 
 function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
@@ -556,91 +516,16 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport) {
   return { document, nodes, placements, parts, marks }
 }
 
-export function Scene(input: Document | PreRender, canvas: Canvas): Scene {
+/** Infer the sheet from the SVG document unless the host supplies a Canvas. */
+export function Scene(input: Document | PreRender, canvasOverride?: Canvas): Scene {
   const tree = "root" in input ? input : preRender(input)
+  const canvas = canvasOverride ?? canvasOf(tree.original)
   const root = viewport(tree.root, canvas)
   const sheet = coordinates(canvas, root.map)
   const { document, nodes, placements, parts, marks } = measureSubtree(tree, tree.root, root)
   const path = paths(placements)
   const boxes = new Map<string, Readonly<Rect>>()
   let docs: Scene["doc"] | undefined
-  const mm = convertUnit(1, canvas.unit, "mm") / canvas.scale
-  function clearance(extent: Box | null, frame: Rect): number | null {
-    if (!extent) return null
-    const left = (frame.x - canvas.trim.x) * mm,
-      top = (frame.y - canvas.trim.y) * mm
-    const right = left + frame.width * mm,
-      bottom = top + frame.height * mm
-    const { x, y, w, h } = extent
-    return Math.min(x - left, y - top, right - (x + w), bottom - (y + h))
-  }
-  function select(selector: Selection): SceneNode[] {
-    if (typeof selector === "string") return nodes.filter(matches(selector))
-    const keys = new Set(selector)
-    return nodes.filter((node) => keys.has(node.stableKey))
-  }
-  function pairs<T>(a: string, b: string, measure: (left: SceneNode, right: SceneNode) => T): Pair<T>[] {
-    const left = select(a),
-      right = a === b ? left : select(b)
-    const seen = new Set<SceneNode>(),
-      candidates = new Set(right)
-    const shared = left.filter((node) => candidates.has(node)).length
-    if (left.length * right.length - (shared * (shared + 1)) / 2 > 200000)
-      throw new RangeError("Spatial pair limit exceeded.")
-    const result: Pair<T>[] = []
-    for (const first of left) {
-      for (const second of right) {
-        if (first === second || (candidates.has(first) && seen.has(second))) continue
-        result.push({ a: first.stableKey, b: second.stableKey, ...measure(first, second) })
-      }
-      seen.add(first)
-    }
-    return result
-  }
-  function separation(first: SceneNode, second: SceneNode, key: "geometry" | "ink" | "overlap") {
-    const basis = key === "ink" ? "ink" : "geometry"
-    let min = Infinity,
-      unknown = false
-    function compare(a: Parts, b: Parts): void {
-      const left = a[basis],
-        right = b[basis]
-      if (min < 0 || left?.length === 0 || right?.length === 0) return
-      if (a.members) {
-        for (const child of a.members) compare(child, b)
-      } else if (b.members) {
-        for (const child of b.members) compare(a, child)
-      } else if (left && right) {
-        for (const x of left)
-          for (const y of right) {
-            if (key === "overlap") min = overlaps(x, y) ? -1 : Math.min(min, 0)
-            else min = Math.min(min, distance(x, y))
-          }
-      } else if (a.projection && b.projection) {
-        const gap = alignedGap(a.projection.pieces(identity), b.projection.pieces(identity))
-        if (gap === undefined) unknown = true
-        else if (key !== "ink") min = Math.min(min, gap)
-        else if (a.outset !== undefined && b.outset !== undefined) min = Math.min(min, gap - a.outset - b.outset)
-        else unknown = true
-      } else {
-        const curve = left ? b : a
-        const shapes = left ?? right
-        const outset = key === "ink" ? curve.outset : 0
-        if (!curve.projection || !shapes || outset === undefined) {
-          unknown = true
-          return
-        }
-        for (const shape of shapes) {
-          const gap = curveGap(curve.projection, shape)
-          if (gap === undefined) unknown = true
-          else min = Math.min(min, gap - outset)
-        }
-      }
-    }
-    const a = parts.get(first),
-      b = parts.get(second)
-    if (a && b) compare(a, b)
-    if (Number.isFinite(min) && (!unknown || min < 0 || (min === 0 && key !== "overlap"))) return min
-  }
   const bbox: Scene["bbox"] = (selector, { slant = 0 } = {}) => {
     if (!Number.isFinite(slant) || Math.abs(slant) >= 90)
       throw new RangeError("Slant must be between -90 and 90 degrees.")
@@ -678,22 +563,7 @@ export function Scene(input: Document | PreRender, canvas: Canvas): Scene {
     path,
     inspectPath: (query) => inspectPath(placements, path, query),
     nodes,
-    select,
-    subtree(selector) {
-      const result: SceneNode[] = []
-      let end = 0
-      for (const node of select(selector)) {
-        const part = parts.get(node)
-        if (!part || part.order <= end) continue
-        for (let i = part.order - 1; i < part.last; i++) {
-          const member = nodes[i]
-          if (member) result.push(member)
-        }
-        end = part.last
-      }
-      return result
-    },
-    inventory: () => inventory(marks, document, clearance(document.inkBboxMm, canvas.trim)),
+    inventory: () => inventory(marks, document, clearance(canvas, document.inkBboxMm, canvas.trim)),
     ink: () =>
       marks.map(({ stableKey, filled, inkClipped, width, scale, painted }) => ({
         stableKey,
@@ -702,156 +572,6 @@ export function Scene(input: Document | PreRender, canvas: Canvas): Scene {
         ...(painted &&
           width > 0 && { strokeWidthMm: scale === undefined || inkClipped || !Number.isFinite(width) ? null : width }),
       })),
-    distance(a, b, basis = "centerline") {
-      if (basis !== "centerline" && basis !== "ink") throw new TypeError("Expected centerline or ink.")
-      const key = basis === "ink" ? "ink" : "geometry"
-      return pairs(a, b, (first, second) => {
-        const left = parts.get(first)?.[key],
-          right = parts.get(second)?.[key]
-        if (left?.length === 0 || right?.length === 0) return { distanceMm: null }
-        if (!left || !right) {
-          const gap = separation(first, second, key)
-          return { distanceMm: gap === undefined ? ("needs-dom" as const) : Math.max(0, gap) }
-        }
-        let min = Infinity
-        for (const x of left) for (const y of right) min = Math.min(min, distance(x, y))
-        return { distanceMm: Number.isFinite(min) ? min : ("needs-dom" as const) }
-      })
-    },
-    contains(a, b) {
-      const groups = new Map<SceneNode, Shape | undefined>()
-      return pairs(a, b, (first, second) => {
-        const left = parts.get(first)?.geometry,
-          right = parts.get(second)?.geometry
-        if (left?.length === 0 || right?.length === 0) return { contains: false }
-        const outer = first.geometryBboxMm,
-          inner = second.geometryBboxMm
-        if (
-          outer &&
-          inner &&
-          (inner.x < outer.x ||
-            inner.y < outer.y ||
-            inner.x + inner.w > outer.x + outer.w ||
-            inner.y + inner.h > outer.y + outer.h)
-        )
-          return { contains: false }
-        if (!left || !right) {
-          const curve = parts.get(second)?.projection
-          const covered = left?.length === 1 && left[0] && curve ? containsCurve(left[0], curve) : undefined
-          return { contains: covered ?? ("needs-dom" as const) }
-        }
-        for (const y of right) {
-          if (left.some((x) => contains(x, y))) continue
-          if (left.length === 1) return { contains: false }
-          if (!groups.has(first)) groups.set(first, contours(left))
-          const group = groups.get(first)
-          if (!group) return { contains: left.every((x) => distance(x, y) > 0) ? false : ("needs-dom" as const) }
-          if (!contains(group, y)) return { contains: false }
-        }
-        return { contains: true }
-      })
-    },
-    occluded(a, b = a) {
-      return pairs(a, b, (first, second) => {
-        const target = parts.get(first),
-          cover = parts.get(second)
-        const unknown = { occluded: "needs-dom" as const }
-        if (!target || !cover) return unknown
-        if (
-          target.order >= cover.order ||
-          cover.layer > target.order ||
-          cover.opaque === false ||
-          target.ink?.length === 0 ||
-          cover.ink?.length === 0
-        )
-          return { occluded: false }
-        const inner = first.inkBboxMm,
-          outer = second.inkBboxMm
-        if (
-          inner &&
-          outer &&
-          (inner.x < outer.x ||
-            inner.y < outer.y ||
-            inner.x + inner.w > outer.x + outer.w ||
-            inner.y + inner.h > outer.y + outer.h)
-        )
-          return { occluded: false }
-        if (!target.ink || !cover.ink || cover.opaque === undefined || target.last >= cover.order) return unknown
-        const regions = cover.ink
-        for (const mark of target.ink) {
-          if (
-            regions.some(
-              (region) =>
-                contains(region, mark) &&
-                !(
-                  "center" in region &&
-                  region.inner &&
-                  overlaps({ center: region.center, radius: region.inner }, mark)
-                ),
-            )
-          )
-            continue
-          if (regions.length > 1 && regions.some((region) => overlaps(region, mark))) return unknown
-          return { occluded: false }
-        }
-        return { occluded: true }
-      })
-    },
-    overlaps(a, b = a) {
-      return pairs(a, b, (first, second) => {
-        const left = parts.get(first)?.geometry,
-          right = parts.get(second)?.geometry
-        if (left?.length === 0 || right?.length === 0) return { overlaps: false }
-        const one = first.geometryBboxMm,
-          two = second.geometryBboxMm
-        if (
-          one &&
-          two &&
-          (one.x + one.w < two.x || two.x + two.w < one.x || one.y + one.h < two.y || two.y + two.h < one.y)
-        )
-          return { overlaps: false }
-        if (!left || !right) {
-          const gap = separation(first, second, "overlap")
-          return { overlaps: gap === undefined ? ("needs-dom" as const) : gap < 0 }
-        }
-        return { overlaps: left.some((x) => right.some((y) => overlaps(x, y))) }
-      })
-    },
-    pitch(selector, basis = "centerline") {
-      const selected = select(selector)
-      const lines = selected.flatMap((node) => {
-        const segments = parts.get(node)?.lines ?? []
-        if (!segments.length) throw new RangeError("Select straight segments for pitch.")
-        return segments
-      })
-      return pitch(lines, basis)
-    },
-    aligned(selector, axis, tolerance = 0.01) {
-      if (!Number.isFinite(tolerance) || tolerance < 0) throw new RangeError("Expected a nonnegative tolerance.")
-      const positions = centers(select(selector), axis)
-      if (positions === "needs-dom") return positions
-      const first = positions[0],
-        last = positions.at(-1)
-      if (first === undefined || last === undefined) return []
-      return last <= first + tolerance
-    },
-    spacing(selector, axis) {
-      const positions = centers(select(selector), axis)
-      if (positions === "needs-dom") return positions
-      const gaps: number[] = []
-      let previous: number | undefined
-      for (const position of positions) {
-        if (previous !== undefined) gaps.push(position - previous)
-        previous = position
-      }
-      return gaps
-    },
-    clearance(selector, box = "trim", basis = "centerline") {
-      return select(selector).map((node) => {
-        if (node.bboxKind[basis === "ink" ? "ink" : "geometry"] === "unknown") return "needs-dom"
-        const extent = basis === "ink" ? node.inkBboxMm : node.geometryBboxMm
-        return clearance(extent, canvas[box])
-      })
-    },
+    ...spatial(canvas, nodes, parts),
   }
 }

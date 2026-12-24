@@ -219,7 +219,7 @@ export function nearest(path: Path, target: Point): readonly PathLocation[] | nu
     const { curve } = edge
     const ts = projections(edge)
     let scale = Math.max(distance(origin, edge.from), distance(origin, edge.to))
-    if (curve?.kind === "bezier") scale = Math.max(scale, distance(origin, curve.first), distance(origin, curve.last))
+    if (curve?.kind === "cubic") scale = Math.max(scale, distance(origin, curve.first), distance(origin, curve.last))
     if (curve?.kind === "quadratic") scale = Math.max(scale, distance(origin, curve.control))
     for (const t of ts ?? [0]) {
       const d = distance(origin, pointAt(edge, t))

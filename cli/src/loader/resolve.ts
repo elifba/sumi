@@ -64,33 +64,28 @@ function resolve(path: string): string {
   return ts
 }
 
-export async function load(input: string, files: Sources, root?: string): Promise<unknown> {
+export function resolveEntry(input: string, files: Sources, root?: string): string {
   const extension = extname(input).toLowerCase()
   if (input === "-" || (extension && ![".svgx", ".ts", ".tsx", ".js", ".mjs"].includes(extension)))
     throw new Failure("invalid-input", "Expected a Drawing module.")
-  try {
-    const entry = realpathSync(input)
-    if (root) {
-      inside(entry, root)
-      roots.set(entry, root)
-    }
-    if (/\.(svg|json)$/i.test(entry)) throw new Failure("invalid-input", "Expected a Drawing module.")
-    if (!extension && !/^#![^\r\n]*\bsvgx\b/.test(source(entry, files)))
-      throw new Failure("invalid-input", "Expected an svgx shebang.")
-    const loader = process.versions.bun ? await import("./bun.js") : await import("./node.js")
-    const definition = await loader.drawing(entry, files)
-    for (const [file, digest] of files) digests.set(file, digest)
-    const paths = new Set([entry])
-    for (const path of paths) {
-      for (const child of imports.get(path) ?? []) paths.add(child)
-      const file = realpathSync(path)
-      const digest = digests.get(file)
-      if (digest) files.set(file, digest)
-    }
-    return definition
-  } catch (error) {
-    if (error instanceof Failure) throw error
-    if (!existsSync(input)) throw new Failure("input-read-error", detail(error), 6)
-    throw new Failure("module-load-error", detail(error))
+  const entry = realpathSync(input)
+  if (root) {
+    inside(entry, root)
+    roots.set(entry, root)
+  }
+  if (/\.(svg|json)$/i.test(entry)) throw new Failure("invalid-input", "Expected a Drawing module.")
+  if (!extension && !/^#![^\r\n]*\bsvgx\b/.test(source(entry, files)))
+    throw new Failure("invalid-input", "Expected an svgx shebang.")
+  return entry
+}
+
+export function collect(entry: string, files: Sources): void {
+  for (const [file, digest] of files) digests.set(file, digest)
+  const paths = new Set([entry])
+  for (const path of paths) {
+    for (const child of imports.get(path) ?? []) paths.add(child)
+    const file = realpathSync(path)
+    const digest = digests.get(file)
+    if (digest) files.set(file, digest)
   }
 }

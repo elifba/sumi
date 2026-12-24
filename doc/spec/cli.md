@@ -302,7 +302,9 @@ Use the exact `stableKey` of a path from `nodes`. Include the zero-based `subpat
 displacements use `{ "x": 0, "y": 0 }` in document millimeters. Supply one `where` selector. Use `"top"`, `"bottom"`,
 `"left"` or `"right"` for a unique extreme, `{ "edge": 2, "t": 0.5 }` for a parameter, `{ "fraction": 0.5 }` for half
 the length or `{ "distanceMm": 5 }` for a fixed distance. Omit `edge` only for a single edge. Use `t` and `fraction` in
-the range 0 to 1.
+the range 0 to 1. Use a nonnegative distance. For `pull`, choose a point inside a Bézier edge. Its parameter and path
+fraction must be strictly between 0 and 1, and its distance must be positive. The MCP schema advertises these bounds.
+Geometry checks the selected edge and the total length.
 
 | `op`      | Additional fields                                        | Result                                                                                                                                                                                 |
 | --------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -318,9 +320,11 @@ The result includes `op`, `stableKey` and `subpath`. A location gives `edge`, `t
 `tangentMm` and `normalMm`. An undefined direction gives two null lines. A contact requires both directions. When an
 entire interval ties, `locations` or `contacts` is `null`.
 
-The last three operations return a preview with `affected` occurrence keys, `beforeMm` and `afterMm` bounds, `closed`
-and the resulting `edgesMm`. No operation changes the input or grants permission to edit it. Reject unknown fields,
-ambiguous selectors, invalid geometry and work above the limit with `invalid-query`.
+The last three operations return a preview with `affected` occurrence keys, `beforeBoundsMm` and `afterBoundsMm` bounds,
+`closed` and the resulting `edgesMm`. Each [edge](drawing.md#locations-and-nodes) retains its Bézier degree. Read
+`curve.kind` as `quadratic`, `cubic` or `arc`. A straight edge has `curve: null`. No operation changes the input or
+grants permission to edit it. Reject unknown fields, ambiguous selectors, invalid geometry and work above the limit with
+`invalid-query`.
 
 ### `verify`
 
@@ -624,8 +628,11 @@ The `cli/` directory follows the repository single-word naming rule:
 - `cli/src/parse.ts`: Strict flag and `inspect` query parser.
 - `cli/src/output.ts`: JSON, JSON Lines, stderr escaping, and atomic file installation.
 - `cli/src/error.ts`: Diagnostic codes and exit-code precedence.
-- `cli/src/command/`: One module per verb (`render.ts`, `inspect.ts`, `verify.ts`, `diff.ts`, `derender.ts`, `mcp.ts`).
-- `cli/src/loader/`: Host loaders and resolution (`node.ts`, `bun.ts`, `resolve.ts`, `git.ts`).
+- `cli/src/prepare.ts` resolves selections, saved inputs, overrides and provenance for commands and batches.
+- `cli/src/command/` contains the command implementations and their analysis, documentation and Lock queries. Keep
+  output encoding, cropping and Proof registration in `render.ts`.
+- `cli/src/loader/index.ts` selects `node.ts` or `bun.ts` on demand. Both hosts use `resolve.ts` for source resolution
+  and dependency tracking. `git.ts` reads historical baselines.
 - `cli/test/`: Integration, JSON Lines, MCP parity, and standalone smoke tests.
 
 Source imports such as `./parallel-pen.js` refer to the emitted module. In a source workspace, resolve an absent

@@ -9,7 +9,7 @@ import type { Sources } from "../loader/resolve.js"
 import { install, response } from "../output.js"
 import type { Options } from "../parse.js"
 import { readJSON, variant } from "../variant.js"
-import { prepare, type Selected } from "./render.js"
+import { prepare, type Selected } from "../prepare.js"
 
 type Current = { provenance: Provenance | null; saved?: Variant }
 function side({ tree, provenance, saved }: Current & { tree: PreRender }): Side & Current {

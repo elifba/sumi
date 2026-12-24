@@ -1,11 +1,27 @@
 import { hypot } from "../math/finite.js"
 import { distance, midpoint } from "./linear.js"
-import * as M from "../math/angle.js"
+import * as M from "../math/index.js"
 import { apply, identity, type Affine } from "./affine.js"
 import type { Point, Rect } from "./index.js"
 
-export type Bezier = Readonly<{ kind: "bezier"; first: Point; last: Point }>
+export type Quadratic = Readonly<{ kind: "quadratic"; control: Point }>
+export type Cubic = Readonly<{ kind: "cubic"; first: Point; last: Point }>
+export type Bezier = Quadratic | Cubic
 export type Arc = Readonly<{ kind: "arc"; rx: number; ry: number; angle: number; large: boolean; sweep: boolean }>
+
+function elevatedCoordinate(a: number, b: number): number {
+  // Keep Scene's rounding order unless the doubled displacement overflows.
+  const twice = (b - a) * 2
+  return Number.isFinite(twice) ? a + twice / 3 : M.lerp(a, b, 2 / 3)
+}
+
+// Elevate only for cubic algorithms and the two-control Scene representation.
+export function asCubic(from: Point, to: Point, curve: Bezier): Cubic {
+  if (curve.kind === "cubic") return curve
+  const { x, y } = curve.control
+  const control = (p: Point) => ({ x: elevatedCoordinate(p.x, x), y: elevatedCoordinate(p.y, y) })
+  return { kind: "cubic", first: control(from), last: control(to) }
+}
 
 function cubic(a: number, b: number, c: number, d: number, t: number): number {
   const u = 1 - t
@@ -118,6 +134,7 @@ function arcBounds(from: Point, to: Point, curve: Arc, map: Affine): Rect {
 
 export function curveBounds(from: Point, to: Point, curve: Bezier | Arc, map: Affine = identity): Rect {
   if (curve.kind === "arc") return arcBounds(from, to, curve, map)
+  curve = asCubic(from, to, curve)
   from = apply(map, from)
   to = apply(map, to)
   const first = apply(map, curve.first),
@@ -134,8 +151,8 @@ function finite(point: Point): boolean {
 
 export function curvePoint(from: Point, to: Point, curve: Bezier | Arc, t: number): Point {
   if (!Number.isFinite(t) || t < 0 || t > 1) throw new RangeError("Expected a curve parameter from 0 to 1.")
-  if (curve.kind === "bezier") {
-    const { first, last } = curve
+  if (curve.kind !== "arc") {
+    const { first, last } = asCubic(from, to, curve)
     if (![from, first, last, to].every(finite)) throw new RangeError("Invalid curve coordinate.")
     return { x: cubic(from.x, first.x, last.x, to.x, t), y: cubic(from.y, first.y, last.y, to.y, t) }
   }
@@ -235,7 +252,8 @@ export function measure(
 ): number | null {
   if (!Number.isFinite(tolerance) || tolerance <= 0) throw new RangeError("Expected a positive length tolerance.")
   if (!map.every(Number.isFinite)) throw new RangeError("Invalid transformation.")
-  if (curve.kind === "bezier") {
+  if (curve.kind !== "arc") {
+    curve = asCubic(from, to, curve)
     const linear: Affine = [map[0], map[1], map[2], map[3], 0, 0]
     const relative = (point: Point) => apply(linear, { x: point.x - from.x, y: point.y - from.y })
     if (![from, curve.first, curve.last, to].every(finite)) throw new RangeError("Invalid curve coordinate.")

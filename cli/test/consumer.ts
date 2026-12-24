@@ -57,6 +57,11 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
     { cwd },
   )
   const local = join(cwd, "node_modules")
+  // Copy only core so both compilers and the runtime must resolve it without the other subpaths.
+  const core = join(cwd, "standalone/core")
+  cpSync(join(local, "@roktas/sumi/lib/core"), core, { recursive: true })
+  const isolatedCore = await import(pathToFileURL(join(core, "index.js")).href)
+  assert.equal(isolatedCore.element("g", {}).tag, "g")
   const geometry = (runtime: string) =>
     execFileSync(
       runtime,
@@ -142,7 +147,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   const preview = { revision: "r1", status: "ok", params: { paper: "a6", landscape: false, position: "right" } }
   writeFileSync(
     join(cwd, "scope.ts"),
-    'import "@roktas/sumi";\n// @ts-expect-error The Prelude requires opt-in.\nvoid Canvas;',
+    'import "@roktas/sumi";\nimport "./standalone/core/index.js";\n// @ts-expect-error The Prelude requires opt-in.\nvoid Canvas;',
   )
   for (const jsx of ["react-jsx", "react-jsxdev"]) {
     writeFileSync(

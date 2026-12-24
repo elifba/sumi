@@ -94,7 +94,7 @@ test("The guide snippets run together as one SVGX drawing", async () => {
     [
       ...snippets,
       `if (!aligned || distance !== 144 || mismatch !== 0 || Math.abs(turn) !== 180 ||
-    preview.afterMm.y !== 10 || preview.affected.length !== 2) throw Error("Unexpected geometry")`,
+    preview.afterBoundsMm.y !== 10 || preview.affected.length !== 2) throw Error("Unexpected geometry")`,
       "sheet",
     ].join("\n"),
   )

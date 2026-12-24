@@ -11,6 +11,8 @@ import {
   renderSVG,
   type Arc,
   type Bezier,
+  type Cubic,
+  type Quadratic,
 } from "@roktas/sumi"
 
 function path(d: string) {
@@ -31,6 +33,34 @@ test("Cubic and quadratic smooth paths use reflected controls and full precision
   assert.equal(path("M0 0Q5 8.00001 10 0").box?.h, 4.000005)
 })
 
+test("Both Bézier degrees share the curve measurements and keep their original commands", () => {
+  const from = { x: 0, y: 0 },
+    to = { x: 6, y: 0 }
+  const quadratic: Quadratic = { kind: "quadratic", control: { x: 3, y: 6 } }
+  const cubic: Cubic = { kind: "cubic", first: { x: 2, y: 4 }, last: { x: 4, y: 4 } }
+  const curves: readonly Bezier[] = [quadratic, cubic]
+  const wide: Quadratic = { kind: "quadratic", control: { x: 1e308, y: 0 } }
+  assert.ok(Math.abs(curvePoint(from, to, wide, 0.5).x / 1e308 - 0.5) < 1e-15)
+  for (const curve of curves) {
+    assert.deepEqual(curvePoint(from, to, curve, 0.5), { x: 3, y: 3 })
+    assert.deepEqual(curveBounds(from, to, curve), { x: 0, y: 0, width: 6, height: 3 })
+    const length = curveLength(from, to, curve)
+    assert.ok(length !== null && Math.abs(length - 8.873657145) < 0.001)
+  }
+  const scene = Scene(
+    SVG({ size: 10, children: element("path", { id: "pair", d: "M0 0 Q3 6 6 0 M0 0 C2 4 4 4 6 0" }) }),
+  )
+  const segments = scene.snapshot().nodes.find((n) => n.stableKey === "#pair")?.segments
+  assert.deepEqual(
+    segments?.map((s) => s.command),
+    ["Q", "C"],
+  )
+  for (const [subpath, curve] of curves.entries()) {
+    assert.deepEqual(scene.path("#pair", { subpath }).edge(0).curve, curve)
+    assert.deepEqual(segments?.[subpath]?.bezier, { firstMm: cubic.first, lastMm: cubic.last })
+  }
+})
+
 test("A nearly quadratic cubic keeps its interior extremum in both directions", () => {
   for (const sign of [1, -1]) {
     const box = path(`M0 0 C1 ${sign} 2 ${sign} 3 ${sign}e-16`).box
@@ -43,7 +73,7 @@ test("A nearly quadratic cubic keeps its interior extremum in both directions", 
 test("Cubic point and length use the original controls and respect the requested error", () => {
   const from = { x: 0, y: 0 },
     to = { x: 1, y: 0 }
-  const curve: Bezier = { kind: "bezier", first: { x: 0, y: 1 }, last: { x: 1, y: 1 } }
+  const curve: Cubic = { kind: "cubic", first: { x: 0, y: 1 }, last: { x: 1, y: 1 } }
   assert.deepEqual(curvePoint(from, to, curve, 0.5), { x: 0.5, y: 0.75 })
   // The speed is 3(2t² - 2t + 1), so the unscaled length is exactly two.
   const length = curveLength(from, to, curve, 1e-6, [0, -3, 3, 0, 27, -2])

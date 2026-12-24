@@ -1,5 +1,6 @@
 import { SVG as root, sheet, type SVGProps, type Dimensions } from "./component/index.js"
 import { Fragment, geometric, type Child, type Document, type ElementNode } from "./core/index.js"
+import { isPrologNode } from "./core/vnode.js"
 import { Paper } from "./canvas/index.js"
 import { define, type Drawing } from "./matrix/drawing.js"
 import { type RenderContext } from "./matrix/handle.js"
@@ -38,8 +39,7 @@ function strokes(schema: Schema, values: Inputs<Schema>): Readonly<Record<string
 function document(prolog: Document | undefined, node: ElementNode): Document {
   if (prolog === undefined) return node
   const nodes = Fragment({ children: prolog })
-  if (nodes.some((child, i) => child.kind !== "comment" && (i !== 0 || child.kind !== "xml-decl")))
-    throw new TypeError("Invalid SVG prolog.")
+  if (!nodes.every(isPrologNode)) throw new TypeError("Invalid SVG prolog.")
   return Object.freeze([...nodes, node])
 }
 export function SVG(props: SVGProps): ElementNode

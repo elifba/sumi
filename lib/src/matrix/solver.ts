@@ -1,4 +1,4 @@
-import { sheets } from "../canvas/sheet.js"
+import { sheets } from "../scene/sheet.js"
 import { decode, dictionary, name } from "../core/codec.js"
 import { preRender, type Document } from "../core/index.js"
 import { authoredRoot } from "../core/style.js"
@@ -88,7 +88,7 @@ export function solveHandle(target: Target<Schema>, id: string, pointMm: Point, 
       patch = vary(schema, binding.vary, current, goal, (changes) => {
         const trial = find(binding.trial(changes), id)
         if (!trial) throw new RangeError("Missing trial Handle.")
-        return apply(map, trial.pos)
+        return apply(map, trial.pointMm)
       })
       if (!patch) return previous
     }

@@ -7,6 +7,7 @@ import { attribute, tagName, type Tag } from "./vocabulary.js"
 import {
   element,
   imported,
+  isPrologNode,
   sourceOf,
   scopeOf,
   type Document,
@@ -253,8 +254,7 @@ export function preRender(
   const original = nodes.at(-1)
   if (original?.kind !== "element" || original.tag !== "svg") throw new TypeError("Expected one SVG root.")
   const prolog = nodes.slice(0, -1).map((node, i) => {
-    if (node.kind !== "comment" && !(node.kind === "xml-decl" && i === 0))
-      throw new TypeError("Invalid document prolog.")
+    if (!isPrologNode(node, i)) throw new TypeError("Invalid document prolog.")
     return leaf(node)
   })
   const extensions = [...(original.extensions ?? []), ...extra]

@@ -1,6 +1,6 @@
 import { apply, translate, type Affine } from "./affine.js"
-import { copyCurve, divide, mapCurve, numeric, position, same, type PathCurve, type PathEdge } from "./edge.js"
-import { curveBounds, type Arc, type Bezier } from "./curve.js"
+import { copyCurve, divide, mapCurve, position, same, type PathCurve, type PathEdge } from "./edge.js"
+import { curveBounds, type Arc, type Cubic } from "./curve.js"
 import { distance, lerp, place, type Point, type Line, type Rect } from "./linear.js"
 import { along, extreme, lengths, locate, nearest, type PathLocation, type PathPosition } from "./location.js"
 
@@ -28,11 +28,11 @@ function fresh(v: Vertex): Vertex {
 
 function controlPoint(curve: PathCurve, side: Side): Point | undefined {
   if (curve?.kind === "quadratic") return curve.control
-  if (curve?.kind === "bezier") return side === "in" ? curve.last : curve.first
+  if (curve?.kind === "cubic") return side === "in" ? curve.last : curve.first
 }
 
 function reverseCurve(c: PathCurve): PathCurve {
-  if (c?.kind === "bezier") return copyCurve({ kind: c.kind, first: c.last, last: c.first })
+  if (c?.kind === "cubic") return copyCurve({ kind: c.kind, first: c.last, last: c.first })
   if (c?.kind === "arc") return copyCurve({ ...c, sweep: !c.sweep })
   return c
 }
@@ -132,7 +132,7 @@ export class Path {
     return this.#append(to, { kind: "quadratic", control })
   }
   cubic(first: Point, last: Point, to: Point): Path {
-    return this.#append(to, { kind: "bezier", first, last })
+    return this.#append(to, { kind: "cubic", first, last })
   }
   arc(to: Point, options: Arc | Omit<Arc, "kind">): Path {
     return this.#append(to, { ...options, kind: "arc" })
@@ -160,9 +160,8 @@ export class Path {
       right = x,
       bottom = y
     for (let i = 0; i < this.edgeCount; i++) {
-      const e = this.edge(i),
-        c = numeric(e)
-      const box = c ? curveBounds(e.from, e.to, c) : { ...e.to, width: 0, height: 0 }
+      const { from, to, curve } = this.edge(i)
+      const box = curve ? curveBounds(from, to, curve) : { ...to, width: 0, height: 0 }
       x = Math.min(x, box.x)
       y = Math.min(y, box.y)
       right = Math.max(right, box.x + box.width)
@@ -209,8 +208,8 @@ export class Path {
     const map = translate(target.x - v.point.x, target.y - v.point.y)
     const vertices = this.#vertices.with(i, { ...v, point: target })
     const previous = this.#vertex((i + this.nodeCount - 1) % this.nodeCount).curve
-    if (previous?.kind === "bezier") change(vertices, i, "in", apply(map, previous.last))
-    if (v.curve?.kind === "bezier") change(vertices, i, "out", apply(map, v.curve.first))
+    if (previous?.kind === "cubic") change(vertices, i, "in", apply(map, previous.last))
+    if (v.curve?.kind === "cubic") change(vertices, i, "out", apply(map, v.curve.first))
     return new Path(vertices, this.closed)
   }
 
@@ -223,7 +222,7 @@ export class Path {
       if (mode !== "smooth" && mode !== "symmetric") throw new TypeError("Invalid control mode.")
       const previous = this.#vertex((i + this.nodeCount - 1) % this.nodeCount).curve
       const { point, curve } = this.#vertex(i)
-      if (previous?.kind !== "bezier" || curve?.kind !== "bezier" || same(point, to))
+      if (previous?.kind !== "cubic" || curve?.kind !== "cubic" || same(point, to))
         throw new RangeError("Expected two cubic controls and a direction.")
       const radius =
         mode === "symmetric" ? 1 : distance(point, side === "in" ? curve.first : previous.last) / distance(point, to)
@@ -256,7 +255,7 @@ export class Path {
     const a = 3 * t * (1 - t) ** 2,
       b = 3 * t * t * (1 - t),
       sum = a * a + b * b
-    return this.replace(edge, { kind: "bezier", first: shift(curve.first, a / sum), last: shift(curve.last, b / sum) })
+    return this.replace(edge, { kind: "cubic", first: shift(curve.first, a / sum), last: shift(curve.last, b / sum) })
   }
 
   transform(map: Affine, { nodes }: { nodes?: readonly NodeRef[] } = {}): Path {
@@ -266,7 +265,7 @@ export class Path {
       const start = !selected || selected.has(i),
         end = !selected || selected.has((i + 1) % this.nodeCount)
       if (start && end) curve = mapCurve(curve, map)
-      else if (curve?.kind === "bezier") {
+      else if (curve?.kind === "cubic") {
         if (start) curve = { ...curve, first: apply(map, curve.first) }
         if (end) curve = { ...curve, last: apply(map, curve.last) }
       }
@@ -323,10 +322,10 @@ export class Path {
     const v = this.#vertex(previous),
       left = v.curve,
       right = this.#vertex(i).curve
-    let curve: Bezier | null = null
+    let curve: Cubic | null = null
     if (this.closed || (i > 0 && i < this.nodeCount - 1)) {
-      if (left?.kind === "bezier" && right?.kind === "bezier")
-        curve = { kind: "bezier", first: left.first, last: right.last }
+      if (left?.kind === "cubic" && right?.kind === "cubic")
+        curve = { kind: "cubic", first: left.first, last: right.last }
       else if (left || right) throw new RangeError("Connect two lines or two cubics before removal.")
     }
     const vertices = this.#vertices.with(previous, { ...v, curve: copyCurve(curve) })
