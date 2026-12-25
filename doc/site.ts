@@ -4,7 +4,7 @@ import { gallery } from "./site/src/lib/gallery.ts"
 import { publish } from "./site/agents.ts"
 import { context, reference } from "./site/src/lib/reference.ts"
 import { cwd, run } from "./site/setup.ts"
-import { cpSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { canvasOf, hashes, isParametric, prelude, renderSVG } from "@elifba/sumi"
 import manifest from "#manifest" with { type: "json" }
@@ -12,7 +12,8 @@ import manifest from "#manifest" with { type: "json" }
 for (const name of ["vite.config.js", "tsconfig.json", "src", "static"]) {
   const target = resolve(cwd, name)
   rmSync(target, { force: true, recursive: true })
-  cpSync(resolve("doc/site", name), target, { recursive: true })
+  const source = resolve("doc/site", name)
+  if (existsSync(source)) cpSync(source, target, { recursive: true })
 }
 const engine = resolve(cwd, "node_modules/@elifba/sumi")
 rmSync(engine, { force: true, recursive: true })
@@ -49,7 +50,7 @@ function encode(source: string, parser?: typeof xml): number[] {
   return ids
 }
 
-mkdirSync(resolve(cwd, "static/examples"))
+mkdirSync(resolve(cwd, "static/examples"), { recursive: true })
 for (const file of files) {
   cpSync(resolve("doc/examples", file), resolve(cwd, "static/examples", file))
   const name = file.slice(0, -5)
