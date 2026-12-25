@@ -42,7 +42,7 @@
           <p>
             Methods on a <a href="#G.path"><code>G.path</code></a> value. Edits return a new path.
           </p>
-          <pre><Code tokens={highlight("const path = G.path({ x: 0, y: 0 })\n  .line({ x: 12, y: 0 })")} /></pre>
+          <pre><Code tokens={highlight("const path = G.path({\n  x: 0, y: 0\n}).line({\n  x: 12, y: 0\n})")} /></pre>
         {:else}
           <p>{summary}</p>
         {/if}
