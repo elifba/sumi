@@ -43,7 +43,7 @@
       </section>
     {/each}
     <section>
-      <h2><a href="/api/">API Reference</a></h2>
+      <h2><a href="/api/">API</a></h2>
       <p>Find a function by name and try it in an editable example.</p>
     </section>
   </div>

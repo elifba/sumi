@@ -21,7 +21,7 @@
         <a href="/docs/math/">Math</a>
         <a href="/geometry/">Geometry</a>
         <a href="/docs/agents/">Agents</a>
-        <a href="/api/">API Reference</a>
+        <a href="/api/">API</a>
       </details>
     </div>
   </aside>
