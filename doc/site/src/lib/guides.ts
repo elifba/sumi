@@ -274,7 +274,7 @@ scene.path("#line").bounds().width                   // 40`,
       { name: "llms-full.txt", href: "/llms-full.txt", text: "Read the guides, API and example sources offline." },
     ],
     title: "Agents",
-    summary: "Start with the skill. Load the reference for the task and check the result against the drawing.",
+    summary: "Install the skill, connect via MCP and inspect a drawing.",
     sections: [
       {
         title: "Check a Shared Edit",

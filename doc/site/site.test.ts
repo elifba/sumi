@@ -494,6 +494,17 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
     const rosette = (await page.locator(".rosette").boundingBox())!
     assert(Math.abs(rosette.x + rosette.width / 2 - width / 2) < 1)
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    if (width === 1440) {
+      assert(
+        await page.locator(".features p").evaluateAll((items) =>
+          items.every((element) => {
+            const lines = document.createRange()
+            lines.selectNodeContents(element)
+            return lines.getClientRects().length === 1
+          }),
+        ),
+      )
+    }
   }
   await page.close()
 })
