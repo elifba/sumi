@@ -1,11 +1,5 @@
 @import "@elifba/alef-ui/landing.css" layer(landing);
 
-@font-face {
-  font-family: "EB Garamond";
-  src: url("/fonts/garamond.woff2") format("woff2");
-  font-weight: 400 800;
-  font-display: swap;
-}
 @layer base {
   * {
     box-sizing: border-box;
@@ -121,16 +115,6 @@
   }
 }
 @layer layouts {
-  .skip {
-    position: absolute;
-    inset-block-start: -10rem;
-    background: var(--paper);
-    padding: 1rem;
-    z-index: 1;
-  }
-  .skip:focus {
-    inset-block-start: 0;
-  }
   nav,
   .actions {
     display: flex;
@@ -152,46 +136,6 @@
   nav a:hover {
     color: var(--accent);
   }
-  .home .mark {
-    block-size: 44px;
-    inline-size: 44px;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .home[data-replay] .mark {
-      animation: logo-enter 1500ms var(--ease-out) both;
-    }
-    .home:hover .mark {
-      filter: drop-shadow(0 0 8px color-mix(in oklch, var(--accent) 25%, transparent));
-    }
-  }
-  @media (width <= 38rem) {
-    .home .mark {
-      block-size: 32px;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .overlay:disabled {
-      opacity: 1;
-      cursor: auto;
-    }
-  }
-  .button {
-    color: var(--on-accent);
-    background: var(--accent);
-  }
-  .secondary {
-    color: var(--ink);
-    background: var(--surface);
-  }
-  .button:hover {
-    background: var(--hover);
-    color: var(--on-accent);
-  }
-  footer {
-    border-block-start: 1px solid var(--divider);
-    background: var(--soft);
-    color: var(--muted);
-  }
   .gallery {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -203,22 +147,6 @@
     @media (orientation: portrait) and (width <= 68rem) {
       grid-template-columns: minmax(0, 1fr);
     }
-  }
-  .icon {
-    display: inline-grid;
-    place-items: center;
-    inline-size: 44px;
-    block-size: 44px;
-    color: var(--muted);
-    padding: 0;
-    background: transparent;
-    border: 0;
-    border-radius: var(--radius);
-  }
-  .icon:hover,
-  .icon:focus-visible {
-    color: var(--accent);
-    background: var(--tint);
   }
   fieldset {
     margin: 0;
@@ -232,23 +160,6 @@
   }
 }
 @layer layouts {
-  body:has(.intro) {
-    background: radial-gradient(ellipse 52rem 36rem at 50% 19rem, light-dark(#ffefb476, #57376640), transparent);
-  }
-  .overlay {
-    display: grid;
-    place-items: center;
-    inline-size: 100%;
-    min-inline-size: 0;
-    text-align: start;
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-  .overlay > * {
-    grid-area: 1/1;
-    min-inline-size: 0;
-  }
   .overlay .sample {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -268,9 +179,6 @@
     }
     .overlay .sample {
       animation: source 13s ease-in-out infinite;
-    }
-    .overlay[aria-pressed="true"] > * {
-      animation-play-state: paused;
     }
   }
   @keyframes shape {

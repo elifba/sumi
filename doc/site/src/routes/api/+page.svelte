@@ -1,7 +1,7 @@
 <script lang="ts">
   import { context, summaries, reference } from "#lib/reference.ts"
   import { title } from "#lib/title.ts"
-  import Icon from "#lib/icon.svelte"
+  import { Icon } from "@elifba/alef-ui"
   import Code from "#lib/code.svelte"
   import { highlight } from "#lib/highlight.ts"
   import Editor from "#lib/editor.svelte"
@@ -83,7 +83,7 @@
             aria-controls={"example-" + item.name}
             onclick={() => (expanded[item.name] = !expanded[item.name])}
           >
-            <Icon name="expand" />
+            <Icon name="chevron" />
           </button>
           <div class="example" id={"example-" + item.name} hidden={!expanded[item.name]}>
             {#if item.name in expanded}
@@ -92,7 +92,7 @@
           </div>
         {:else}
           <a class="icon" href={"/examples/" + item.example + "/"} aria-label={label} title={label}>
-            <Icon name="open" />
+            <Icon name="external" />
           </a>
         {/if}
       {/if}

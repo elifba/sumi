@@ -129,41 +129,4 @@
   .contents details[open] > summary::after {
     rotate: 90deg;
   }
-  .example-index summary {
-    color: var(--accent);
-  }
-  table {
-    inline-size: 100%;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    border-spacing: 0;
-    margin-block-end: var(--gutter);
-    text-align: start;
-    font-size: 0.9rem;
-  }
-  th,
-  td {
-    padding: 0.6rem 0.875rem;
-    vertical-align: top;
-    overflow-wrap: anywhere;
-  }
-  th {
-    text-align: start;
-    color: var(--muted);
-    background: var(--soft);
-    font-size: 0.8rem;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-  }
-  th:first-child,
-  td:first-child {
-    inline-size: 1%;
-    white-space: nowrap;
-    border-inline-end: 1px solid var(--border);
-    font-weight: 550;
-  }
-  td {
-    border-block-start: 1px solid var(--border);
-  }
 </style>

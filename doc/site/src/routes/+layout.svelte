@@ -1,12 +1,22 @@
 <script lang="ts">
-  import Search from "#lib/search.svelte"
-  import Icon from "#lib/icon.svelte"
-  import { Theme } from "@elifba/alef-ui"
+  import topics from "#lib/topics.json"
+  import { gallery } from "#lib/gallery.ts"
+  import { title } from "#lib/title.ts"
+  import { reference } from "#lib/reference.ts"
+  import { Footer, Icon, Search, Theme } from "@elifba/alef-ui"
   import { page } from "$app/state"
   import "@elifba/alef-ui/theme.css"
   import "#lib/site.css"
   import Logo, { setLogo } from "#lib/logo.svelte"
   import { goto } from "$app/navigation"
+
+  const searchItems = [
+    ...topics.map(({ title: name, href }) => ({ name, href, kind: "Guide" })),
+    ...reference.map(({ name }) => ({ name, href: "/api/#" + name, kind: "API" })),
+    ...topics.flatMap((topic) => topic.sections.map(({ title: name, href }) => ({ name, href, kind: topic.title }))),
+    ...Object.keys(gallery).map((name) => ({ name: title(name), href: "/examples/" + name + "/", kind: "Example" })),
+  ]
+
   let replay = $state(0)
   setLogo({
     get replay() {
@@ -20,16 +30,6 @@
     if (event.detail === 3) void goto("/examples/")
     else replay++
   }
-  function shortcut(event: KeyboardEvent) {
-    if (event.metaKey || event.ctrlKey || event.altKey || !(event.target instanceof HTMLElement)) return
-    if (event.key === "Escape" && event.target.matches("input[type=search]")) event.target.blur()
-    if (event.key !== "/" || event.target.matches("input,textarea,select") || event.target.isContentEditable) return
-    const search = document.querySelector<HTMLInputElement>("input[type=search]")
-    if (search?.offsetWidth) {
-      event.preventDefault()
-      search.focus()
-    }
-  }
   let { children } = $props()
 </script>
 
@@ -40,7 +40,6 @@
   {/if}
 </svelte:head>
 
-<svelte:window onkeydown={shortcut} />
 <a class="skip" href="#main">Skip to content</a>
 <header>
   <nav aria-label="Main">
@@ -54,7 +53,7 @@
     >
       {#key replay}<Logo />{/key}
     </a>
-    <Search />
+    <Search items={searchItems} label="Search guides, API and examples" />
     <a
       href="/docs/"
       aria-current={page.url.pathname.startsWith("/docs/") || page.url.pathname === "/geometry/"
@@ -75,7 +74,5 @@
   {@render children()}
 </main>
 {#if !page.params.name}
-  <footer>
-    <small>An <a href="https://alef.tr">ALEF</a> Project</small>
-  </footer>
+  <Footer />
 {/if}

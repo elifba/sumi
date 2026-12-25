@@ -7,7 +7,7 @@
   },
   "devDependencies": {
     "@babel/parser": "7.29.21",
-    "@elifba/alef-ui": "https://github.com/elifba/alef/releases/download/ui-v0.3.0/elifba-alef-ui-0.3.0.tgz",
+    "@elifba/alef-ui": "https://github.com/elifba/alef/releases/download/ui-v0.4.0/elifba-alef-ui-0.4.0.tgz",
     "@lezer/highlight": "1.2.5",
     "@lezer/javascript": "1.5.8",
     "@lezer/xml": "1.0.7",

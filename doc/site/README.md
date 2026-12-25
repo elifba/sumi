@@ -29,7 +29,7 @@ caches keep the versions separate.
 To try a local Alef UI archive, set `ALEF_UI` to its path. Only the staged package files change.
 
 ```sh
-ALEF_UI=../alef/.local/var/js/elifba-alef-ui-0.3.0.tgz npm run site
+ALEF_UI=../alef/.local/var/js/elifba-alef-ui-0.4.0.tgz npm run site
 ```
 
 ## Presentation
@@ -99,4 +99,4 @@ inside a sandboxed frame with an opaque origin. Its content security policy bloc
 five seconds. The page checks both SVGs before it offers either for download. It displays the result as an image. Keep
 executable example code and returned markup out of the page DOM.
 
-The site includes [EB Garamond](static/fonts/garamond.txt) under the SIL Open Font License.
+Alef UI bundles Public Sans and EB Garamond under the SIL Open Font License.

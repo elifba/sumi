@@ -12,6 +12,6 @@
   stroke-width="4"
   aria-hidden="true"
 >
-  <use href="/examples/logo.svg#curve" stroke="light-dark(#d3d3d3,#52525b)" transform="translate(60) scale(-1 1)" />
+  <use href="/examples/logo.svg#curve" stroke="var(--mark-passive)" transform="translate(60) scale(-1 1)" />
   <use href="/examples/logo.svg#curve" stroke="var(--accent)" />
 </svg>

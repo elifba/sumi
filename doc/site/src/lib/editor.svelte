@@ -1,12 +1,10 @@
 <script lang="ts">
-  import Preview from "./preview.svelte"
-  import { originals, theme, type Pair } from "./theme"
-  import Copy from "./copy.svelte"
+  import { Copy, Icon as AlefIcon, Picture, moveTab, theme } from "@elifba/alef-ui"
+  import { originals, type Pair } from "./theme"
   import Icon from "./icon.svelte"
   import Code from "./code.svelte"
   import { highlight } from "./highlight"
   import { title } from "./title"
-  import { move } from "./tabs"
   import { onMount, tick, untrack } from "svelte"
   type Example = (typeof import("./examples.json"))[number]
   let { example, compact = false }: { example: Example; compact?: boolean } = $props()
@@ -15,7 +13,7 @@
   const initial = originals(original.name)
   const modes = ["light", "dark"] as const
   let edits = $state<Record<string, string | boolean | number>>({})
-  let scheme = $derived($theme ?? "light")
+  let scheme = $derived(theme.current ?? "light")
   let panel = $state("SVGX")
   let offset = $state("")
   let source = $state(original.source)
@@ -114,24 +112,24 @@
       <section aria-label="Drawing">
         <div class="bar">
           Preview
-          {#each $theme ? [$theme] : modes as mode (mode)}
+          {#each theme.current ? [theme.current] : modes as mode (mode)}
             <a
-              class={["icon", !$theme && mode]}
+              class={["icon", !theme.current && mode]}
               href={preview[mode]}
               download={original.name + ".svg"}
               aria-label="Download SVG"
               title="Download SVG"
             >
-              <Icon name="download" />
+              <AlefIcon name="download" />
             </a>
           {/each}
         </div>
-        <div class="preview"><Preview alt={title(original.name) + " preview"} images={preview} /></div>
+        <div class="preview"><Picture {...preview} alt={title(original.name) + " preview"} /></div>
       </section>
       <section aria-label="Source">
         <div class="bar">
           <div role="tablist" aria-label="Editor">
-            {#each ["SVGX", "Parameters"] as view, i (view)}
+            {#each ["SVGX", "Parameters"] as view (view)}
               <button
                 type="button"
                 class="icon"
@@ -143,7 +141,7 @@
                 aria-selected={panel === view}
                 tabindex={panel === view ? 0 : -1}
                 onclick={() => (panel = view)}
-                onkeydown={(e) => move(e, i)}
+                onkeydown={moveTab}
               >
                 <Icon name={view === "SVGX" ? "source" : "parameters"} />
               </button>
@@ -151,8 +149,8 @@
           </div>
           <div class="actions">
             <button type="submit" class="icon run" title="Run" aria-label="Run"><Icon name="run" /></button>
-            <button type="reset" class="icon" title="Reset" aria-label="Reset"><Icon name="reset" /></button>
-            {#if panel === "SVGX"}<Copy {source} />{/if}
+            <button type="reset" class="icon" title="Reset" aria-label="Reset"><AlefIcon name="reset" /></button>
+            {#if panel === "SVGX"}<Copy value={source} />{/if}
           </div>
         </div>
         <div id={id + "-panel-SVGX"} role="tabpanel" aria-labelledby={id + "-tab-SVGX"} hidden={panel !== "SVGX"}>

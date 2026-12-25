@@ -1,13 +1,11 @@
 <script lang="ts">
-  import { Hero } from "@elifba/alef-ui"
+  import { Hero, Overlay } from "@elifba/alef-ui"
   import topics from "#lib/topics.json"
   import Gallery from "#lib/gallery.svelte"
   import Code from "#lib/code.svelte"
   import { listing } from "#lib/listing.ts"
   import { getLogo } from "#lib/logo.svelte"
-  import { prefersReducedMotion } from "svelte/motion"
   const logo = getLogo()
-  let paused = $state(false)
 </script>
 
 <svelte:head>
@@ -29,23 +27,12 @@
       <a class="button secondary" href="/docs/">Guides</a>
     {/snippet}
     {#snippet artwork()}
-      <button
-        class="overlay"
-        aria-label="Pause rosette animation"
-        aria-pressed={paused && !prefersReducedMotion.current}
-        disabled={prefersReducedMotion.current}
-        title="Click to pause or resume. Double-click to reset."
-        onclick={(event) => {
-          if (event.detail < 2) paused = !paused
-        }}
-        ondblclick={(event) => {
-          paused = true
-          for (const effect of event.currentTarget.getAnimations({ subtree: true })) effect.currentTime = 0
-        }}
-      >
-        <span class="rosette" aria-hidden="true"></span>
-        <span class="sample"><Code tokens={listing("rosette")} /></span>
-      </button>
+      <Overlay label="Pause rosette animation">
+        {#snippet artwork()}<span class="rosette" aria-hidden="true"></span>{/snippet}
+        {#snippet source()}
+          <span class="sample"><Code tokens={listing("rosette")} /></span>
+        {/snippet}
+      </Overlay>
     {/snippet}
   </Hero>
   <div class="features">

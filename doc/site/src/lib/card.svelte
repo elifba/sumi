@@ -1,16 +1,14 @@
 <script lang="ts">
-  import { move } from "./tabs"
+  import { Copy, Picture, moveTab, theme } from "@elifba/alef-ui"
   import { title } from "./title"
-  import Copy from "./copy.svelte"
   import Code from "./code.svelte"
-  import Preview from "./preview.svelte"
-  import { originals, theme } from "./theme"
+  import { originals } from "./theme"
   import { listing } from "./listing"
   let { name }: { name: string } = $props()
   const views = ["Preview", "SVGX", "SVG"]
   let mode = $state("Preview")
   let file = $derived("/examples/" + name)
-  let tokens = $derived(listing(name, mode === "SVG" ? ($theme ?? "light") : "svgx"))
+  let tokens = $derived(listing(name, mode === "SVG" ? (theme.current ?? "light") : "svgx"))
   let source = $derived(tokens.map((token) => token.text).join(""))
 </script>
 
@@ -18,7 +16,7 @@
   <div class="bar">
     <a href={file + "/"}>{title(name)}</a>
     <div role="tablist" aria-label={title(name) + " views"}>
-      {#each views as view, i (view)}
+      {#each views as view (view)}
         <button
           role="tab"
           aria-label={view}
@@ -26,7 +24,7 @@
           id={name + "-" + view}
           aria-controls={name + "-panel"}
           tabindex={mode === view ? 0 : -1}
-          onkeydown={(e) => move(e, i)}
+          onkeydown={moveTab}
           aria-selected={mode === view}
           onclick={() => (mode = view)}
         >
@@ -63,11 +61,11 @@
   </div>
   <div role="tabpanel" id={name + "-panel"} aria-labelledby={name + "-" + mode}>
     <a class="drawing" href={file + "/"} aria-label={"Edit " + title(name)} hidden={mode !== "Preview"}>
-      <Preview images={originals(name)} />
+      <Picture {...originals(name)} />
     </a>
     {#if mode !== "Preview"}
       <div class="source">
-        <Copy {source} />
+        <Copy value={source} />
         <pre><Code {tokens} /></pre>
       </div>
     {/if}
@@ -147,7 +145,7 @@
   .source {
     block-size: clamp(15.5rem, calc(52.6svb - 3.4rem), 23.5rem);
   }
-  @media (width<=40rem) {
+  @media (width <= 40rem) {
     .drawing,
     .source {
       block-size: 15.5rem;
