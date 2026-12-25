@@ -4,7 +4,7 @@ export const summaries = {
   "Repeat and Reuse": "Place copies of a shape or vary each item in a row or grid.",
   Math: "Work in degrees, map a range and compare measurements.",
   Geometry: "Construct a path, find a point or fit a shape.",
-  Paths: "Each call starts with the cubic in G.path. Edits return a new path.",
+  Paths: "Methods on a G.path value. Edits return a new path.",
   "Measure and Place": "Measure a drawing and position its elements.",
   "Define Parameters": "Choose units, set defaults and limit the values a drawing accepts.",
   "Generate Variants": "Combine parameter values and apply rules to a set of drawings.",

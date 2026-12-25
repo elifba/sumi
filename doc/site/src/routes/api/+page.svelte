@@ -38,7 +38,14 @@
     <section>
       <div>
         <h2 id={task === "Math" ? "M" : task === "Geometry" ? "G" : undefined}>{task}</h2>
-        <p>{summary}</p>
+        {#if task === "Paths"}
+          <p>
+            Methods on a <a href="#G.path"><code>G.path</code></a> value. Edits return a new path.
+          </p>
+          <pre><Code tokens={highlight("const path = G.path({ x: 0, y: 0 })\n  .line({ x: 12, y: 0 })")} /></pre>
+        {:else}
+          <p>{summary}</p>
+        {/if}
       </div>
       <div class="links">
         {#each entries as { name } (name)}
@@ -162,6 +169,13 @@
   .topics p {
     margin: 0;
     font-size: 0.9rem;
+  }
+  .topics pre {
+    margin-block-start: 0.65rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: 0.35rem;
+    font-size: 0.8rem;
+    line-height: 1.45;
   }
   .links {
     display: grid;
