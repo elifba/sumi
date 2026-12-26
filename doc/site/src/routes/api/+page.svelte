@@ -64,8 +64,7 @@
         <h2 id={task === "Math" ? "M" : task === "Geometry" ? "G" : undefined}>{task}</h2>
         {#if task === "Paths"}
           <p>
-            Methods and getters on a <a href="#G.path"><code>G.path</code></a> value. Prefix names with
-            <code>path.</code>.
+            Methods and getters on a <a href="#G.path"><code>G.path</code></a> value. {summary}
           </p>
         {:else}
           <p>{summary}</p>
@@ -75,8 +74,8 @@
         {/if}
       </div>
       <div class="links">
-        {#each entries as { name, label } (name)}
-          <a href={"#" + name} title={name}><code>{label}</code></a>
+        {#each entries as name (name)}
+          <a href={"#" + name}><code>{name}</code></a>
         {/each}
       </div>
     </section>
@@ -205,14 +204,12 @@
     display: flex;
     align-items: center;
     min-block-size: 44px;
-    padding: 0.35rem 0.6rem;
+    padding-block: 0.35rem;
+    padding-inline: clamp(0.25rem, (100% - 10rem) / 2, 0.6rem);
     border: 1px solid var(--divider);
     border-radius: 0.35rem;
     color: var(--muted);
     background: var(--soft);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .links code {
     font: 0.85rem/1.4 var(--font-mono);
@@ -226,7 +223,6 @@
   summary {
     cursor: pointer;
   }
-  .links a,
   h3 {
     overflow-wrap: anywhere;
   }

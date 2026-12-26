@@ -3,13 +3,13 @@ type Entry = [usage: string, description: string, example?: string]
 export const summaries = {
   "Set Up a Drawing": "Choose a canvas, set margins and organize layers and styles.",
   "Repeat and Reuse": "Place copies of a shape or vary each item in a row or grid.",
-  Math: "Work in degrees, map a range and compare measurements. Prefix names with M.",
-  Geometry: "Construct a path, find a point or fit a shape. Prefix names with G.",
-  Paths: "Methods and getters on a G.path value. Prefix names with path.",
+  Math: "Work in degrees, map a range and compare measurements.",
+  Geometry: "Construct a path, find a point or fit a shape.",
+  Paths: "Edits return a new path.",
   "Measure and Place": "Measure a drawing and position its elements.",
   "Define Parameters": "Choose units, set defaults and limit the values a drawing accepts.",
   "Generate Variants": "Combine parameter values and apply rules to a set of drawings.",
-  Scene: "Query placed geometry, spatial predicates, ink and handles. Prefix names with scene.",
+  Scene: "Query placed geometry, spatial predicates, ink and handles on a Scene.",
   Core: "Serialize, validate, resolve and guard drawings outside SVGX.",
   Derender: "Parse, sanitize, include and decompile external SVG under static SVG2 rules.",
   Audit: "Run Checks, Locks, Policies, repairs and SemanticDiff comparisons.",
@@ -19,25 +19,16 @@ export const summaries = {
   Wire: "Decode versioned wire packets strictly through the shared codec.",
 }
 
-export const groupPrefix: Partial<Record<keyof typeof summaries, string>> = {
-  Math: "M.",
-  Geometry: "G.",
-  Paths: "path.",
-  Scene: "scene.",
-}
-
 export const groupCode: Partial<Record<keyof typeof summaries, string>> = {
-  Math: 'import * as M from "@elifba/sumi/math"',
-  Geometry: 'import * as G from "@elifba/sumi/geometry"',
   Paths: "const path = G.path({\n  x: 0, y: 0\n}).line({\n  x: 12, y: 0\n})",
   Scene: "const scene = Scene(doc)",
-  Core: 'import {\n  exportSVG, fitCanvas, ...\n} from "@elifba/sumi"',
-  Derender: 'import {\n  parse, include, ...\n} from "@elifba/sumi/derender"',
-  Audit: 'import {\n  verify, policy, diff, ...\n} from "@elifba/sumi/audit"',
-  Export: 'import {\n  exportPNG, exportProof\n} from "@elifba/sumi/export"',
-  DOM: 'import {\n  mountSVG, enrichWithDOM\n} from "@elifba/sumi/dom"',
-  Extensions: 'import {\n  inkscape, rdf\n} from "@elifba/sumi/extension"',
-  Wire: 'import {\n  decodeScene, decodeVariant, ...\n} from "@elifba/sumi/wire"',
+  Core: 'import {\n  exportSVG,\n  fitCanvas\n} from "@elifba/sumi"',
+  Derender: 'import {\n  include,\n  parse\n} from "@elifba/sumi/derender"',
+  Audit: 'import {\n  diff,\n  policy,\n  verify\n} from "@elifba/sumi/audit"',
+  Export: 'import {\n  exportPNG,\n  exportProof\n} from "@elifba/sumi/export"',
+  DOM: 'import {\n  enrichWithDOM,\n  mountSVG\n} from "@elifba/sumi/dom"',
+  Extensions: 'import {\n  inkscape,\n  rdf\n} from "@elifba/sumi/extension"',
+  Wire: 'import {\n  decodeScene,\n  decodeVariant\n} from "@elifba/sumi/wire"',
 }
 
 export const preludeTasks = new Set<keyof typeof summaries>([

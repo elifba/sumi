@@ -519,44 +519,49 @@ test("Doc resource links emit valid HTML download attributes", () => {
   assert.match(html, /href="\/skills\/sumi\.tar\.gz"\s+download=""/)
 })
 
-test("API topic boxes use uniform fixed widths, monospace snippets and prefix-free labels", async () => {
+test("API topics show monospace snippets and full names on one line in equal-width boxes", async () => {
   const page = await open()
-  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/api/")
   const fonts = await page
     .locator(".topics pre code")
     .evaluateAll((items) => items.map((el) => getComputedStyle(el).fontFamily))
   assert.ok(fonts.length >= 9)
   for (const family of fonts) assert.match(family, /monospace/i, family)
-  const sections = await page.locator(".topics .links").evaluateAll((grids) =>
-    grids.map((grid) =>
-      Array.from(grid.querySelectorAll("a")).map((a) => {
-        const code = a.querySelector("code")!
+  const links = page.locator(".topics .links")
+  for (const [width, columns] of [
+    [1440, 5],
+    [1050, 4],
+    [360, 1],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    const boxes = await links.locator("a").evaluateAll((anchors) =>
+      anchors.map((a) => {
+        const box = a.getBoundingClientRect()
         const range = document.createRange()
-        range.selectNodeContents(code)
+        range.selectNodeContents(a.querySelector("code") ?? a)
         return {
-          text: code.textContent ?? "",
-          href: a.getAttribute("href") ?? "",
-          width: a.getBoundingClientRect().width,
+          text: a.textContent,
+          href: a.getAttribute("href"),
+          top: box.top,
+          width: box.width,
           lines: range.getClientRects().length,
+          fits: range.getBoundingClientRect().right <= box.right - parseFloat(getComputedStyle(a).paddingInlineEnd),
         }
       }),
-    ),
-  )
-  for (const items of sections) {
-    assert.ok(items.length > 0)
-    const width = items[0]!.width
-    for (const item of items) {
-      assert.equal(item.lines, 1, item.href + " wrapped: " + item.text)
-      assert.ok(Math.abs(item.width - width) < 1, item.href + " mismatched width: " + item.width + " vs " + width)
+    )
+    const [first] = boxes
+    assert.ok(first)
+    assert.equal(boxes.filter((box) => box.top === first.top).length, columns)
+    for (const box of boxes) {
+      assert.equal(box.href, "#" + box.text)
+      assert.equal(box.lines, 1, box.text + " wrapped at " + width)
+      assert.ok(box.fits, box.text + " overflowed at " + width)
+      assert.ok(Math.abs(box.width - first.width) < 1, box.text + " changed width at " + width)
     }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
-  const aligned = page.locator('.topics .links a[href="#scene.aligned"]')
-  assert.equal(await aligned.textContent(), "aligned")
-  await aligned.click()
+  await links.getByRole("link", { name: "scene.aligned", exact: true }).click()
   await page.waitForURL("**/api/#scene.aligned")
-  await page.setViewportSize({ width: 360, height: 800 })
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.close()
 })
 
