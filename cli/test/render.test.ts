@@ -3,7 +3,7 @@ import { linkSync, readdirSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
 import { decompile } from "@elifba/sumi/derender"
 import { test } from "node:test"
-import { setup, sha } from "./setup.ts"
+import { setup, sha } from "./harness.ts"
 
 test("CLI Params use the Drawing schema and fingerprint serialized Paper values", (t) => {
   const { run } = setup(t)

@@ -36,15 +36,21 @@ export function cos(angle: number): number {
 }
 
 export function tan(angle: number): number {
-  const reduced = finite(angle) % 180
-  if (Math.abs(reduced) === 90) throw new RangeError("Undefined tangent.")
-  return reduced === 0 ? 0 : Math.tan(radians(reduced))
+  const raw = finite(angle) % 180
+  if (Math.abs(raw) === 90) throw new RangeError("Undefined tangent.")
+  const reduced = raw > 90 ? raw - 180 : raw < -90 ? raw + 180 : raw
+  if (reduced === 0) return 0
+  if (Math.abs(reduced) === 45) return Math.sign(reduced)
+  return Math.sign(reduced) * Math.tan(radians(Math.abs(reduced)))
 }
 
 export function cot(angle: number): number {
-  const reduced = finite(angle) % 180
-  if (reduced === 0) throw new RangeError("Undefined cotangent.")
-  return Math.abs(reduced) === 90 ? 0 : finite(1 / Math.tan(radians(reduced)))
+  const raw = finite(angle) % 180
+  if (raw === 0) throw new RangeError("Undefined cotangent.")
+  if (Math.abs(raw) === 90) return 0
+  const reduced = raw > 90 ? raw - 180 : raw < -90 ? raw + 180 : raw
+  if (Math.abs(reduced) === 45) return Math.sign(reduced)
+  return finite(Math.sign(reduced) / Math.tan(radians(Math.abs(reduced))))
 }
 
 export function asin(value: number): number {
@@ -75,8 +81,8 @@ export function wrap(value: number, period = 360): number {
   return rest === 0 ? 0 : rest
 }
 
-export function turn(from: number, to: number): number {
-  return shortest(from, to, 360)
+export function turn(from: number, to: number, { period = 360 } = {}): number {
+  return shortest(from, to, period)
 }
 
 function shortest(from: number, to: number, period: number): number {

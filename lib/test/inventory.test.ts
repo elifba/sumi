@@ -29,11 +29,11 @@ test("Travel uses physical millimeters in all five units and counts only visible
     assert.equal(plotter.passes, 2)
     assert.equal(plotter.penLifts, 1)
     for (const [actual, expected] of [
-      [plotter.penDownMm, 10],
-      [plotter.penUpMm, 5],
-      [laser.cutLengthMm, 10],
-      [print.minStrokeMm, 0.5],
-      [print.minMarginMm, 1.8],
+      [plotter.penDown, 10],
+      [plotter.penUp, 5],
+      [laser.cutLength, 10],
+      [print.minStroke, 0.5],
+      [print.minMargin, 1.8],
     ] as const) {
       assert.ok(
         typeof actual === "number" && Math.abs(actual - expected) < 1e-10,
@@ -43,7 +43,7 @@ test("Travel uses physical millimeters in all five units and counts only visible
     assert.equal(laser.openCount, 2)
     assert.equal(laser.duplicateSegments, 0)
     assert.deepEqual(print.swatches, ["navy"])
-    assert.deepEqual(scene.inventory(), { plotter, laser, print })
+    assert.deepEqual(scene.inventory(), { unit: "mm", plotter, laser, print })
     print.swatches.push("red")
     assert.deepEqual(scene.inventory().print.swatches, ["navy"])
   }
@@ -60,8 +60,8 @@ test("A closing command contributes length, and repeated segments count in eithe
       }),
     }),
   ).inventory()
-  assert.deepEqual(plotter, { penDownMm: 22, penUpMm: 5, passes: 3, penLifts: 2 })
-  assert.deepEqual(laser, { closedCount: 1, openCount: 2, cutLengthMm: 22, duplicateSegments: 2, nearClosedCount: 0 })
+  assert.deepEqual(plotter, { penDown: 22, penUp: 5, passes: 3, penLifts: 2 })
+  assert.deepEqual(laser, { closedCount: 1, openCount: 2, cutLength: 22, duplicateSegments: 2, nearClosedCount: 0 })
 })
 
 test("Near closure uses unrounded endpoints and includes exactly 0.01 mm", () => {
@@ -86,11 +86,11 @@ test("A fractional dash period ends in a gap without an extra pass or ink at the
     }),
   )
   const { plotter, laser, print } = scene.inventory()
-  assert.deepEqual(plotter, { penDownMm: 0.5, penUpMm: 0.4, passes: 5, penLifts: 4 })
-  assert.equal(laser.cutLengthMm, 2)
+  assert.deepEqual(plotter, { penDown: 0.5, penUp: 0.4, passes: 5, penLifts: 4 })
+  assert.equal(laser.cutLength, 2)
   assert.deepEqual(print.swatches, ["green"])
-  assert.deepEqual(print.inkBoundsMm, { x: 0, y: -0.5, w: 0.9, h: 1 })
-  assert.equal(scene.distance("#dash", "#empty", "ink")[0]?.distanceMm, null)
+  assert.deepEqual(print.inkBounds, { x: 0, y: -0.5, width: 0.9, height: 1 })
+  assert.equal(scene.distance("#dash", "#empty", "ink")[0]?.distance, null)
 })
 
 test("Dash measurements use the winning full-precision pattern even at zero SVG precision", () => {
@@ -103,15 +103,15 @@ test("Dash measurements use the winning full-precision pattern even at zero SVG 
       children: element("line", { id: "mark", x2: 1 }),
     }),
   })
-  const styled = withStyles(drawing, { "#group": { dash: [0.375, 2] } })
-  const solid = withStyles(styled, { "#mark": { dash: "solid" } })
+  const styled = withStyles(drawing, { rules: { "#group": { dash: [0.375, 2] } } })
+  const solid = withStyles(styled, { rules: { "#mark": { dash: "solid" } } })
   for (const [input, length] of [
     [drawing, 0.125],
     [styled, 0.375],
     [solid, 1],
   ] as const) {
     const tree = renderSVG(input, { precision: 0 })
-    assert.equal(Scene(tree).inventory().plotter.penDownMm, length)
+    assert.equal(Scene(tree).inventory().plotter.penDown, length)
     assert.match(tree.svg, /stroke-dasharray="0 2"/)
   }
 })
@@ -132,11 +132,11 @@ test("A dashed circle follows the arc with the pen down and the chord with the p
   ).inventory()
   assert.equal(plotter.passes, 13)
   assert.equal(plotter.penLifts, 12)
-  assert.equal(plotter.penDownMm, 13)
-  assert.ok(typeof plotter.penUpMm === "number" && Math.abs(plotter.penUpMm - 12 * 8 * Math.sin(1 / 8)) < 1e-10)
+  assert.equal(plotter.penDown, 13)
+  assert.ok(typeof plotter.penUp === "number" && Math.abs(plotter.penUp - 12 * 8 * Math.sin(1 / 8)) < 1e-10)
   assert.equal(laser.closedCount, 1)
-  assert.equal(laser.cutLengthMm, 8 * Math.PI)
-  assert.notEqual(print.inkBoundsMm, "incomplete")
+  assert.equal(laser.cutLength, 8 * Math.PI)
+  assert.notEqual(print.inkBounds, "incomplete")
 })
 
 test("A reflected quarter circle uses the ends of the painted sector for print clearance", () => {
@@ -158,9 +158,9 @@ test("A reflected quarter circle uses the ends of the painted sector for print c
     }),
   )
   const [rim] = scene.select("#rim")
-  assert.deepEqual(rim?.inkBboxMm, { x: 5, y: 10, w: 5, h: 5 })
+  assert.deepEqual(rim?.inkBounds, { x: 5, y: 10, width: 5, height: 5 })
   assert.deepEqual(scene.clearance("#rim", "trim", "ink"), [5])
-  assert.equal(scene.distance("#rim", "#dot", "ink")[0]?.distanceMm, "needs-dom")
+  assert.equal(scene.distance("#rim", "#dot", "ink")[0]?.distance, "needs-dom")
 })
 
 test("Dashes preserve arc length, transformed endpoints and phase across a following line", () => {
@@ -179,8 +179,8 @@ test("Dashes preserve arc length, transformed endpoints and phase across a follo
   assert.equal(plotter.passes, 6)
   assert.equal(plotter.penLifts, 5)
   assert.equal(laser.openCount, 1)
-  assert.equal(laser.cutLengthMm, 10 * Math.PI + 10)
-  assert.equal(plotter.penDownMm, 10 * Math.PI - 10)
+  assert.equal(laser.cutLength, 10 * Math.PI + 10)
+  assert.equal(plotter.penDown, 10 * Math.PI - 10)
 })
 
 test("Bézier and elliptical dashes share a bounded error allowance with the cuts", () => {
@@ -195,8 +195,8 @@ test("Bézier and elliptical dashes share a bounded error allowance with the cut
     }),
   ).inventory()
   assert.equal(plotter.passes, 2)
-  assert.ok(typeof plotter.penDownMm === "number" && Math.abs(plotter.penDownMm - 1.2) < 0.001)
-  assert.ok(typeof laser.cutLengthMm === "number" && Math.abs(laser.cutLengthMm - 2) < 0.001)
+  assert.ok(typeof plotter.penDown === "number" && Math.abs(plotter.penDown - 1.2) < 0.001)
+  assert.ok(typeof laser.cutLength === "number" && Math.abs(laser.cutLength - 2) < 0.001)
   const oval = Scene(
     SVG({
       canvas,
@@ -209,7 +209,7 @@ test("Bézier and elliptical dashes share a bounded error allowance with the cut
     }),
   ).inventory()
   assert.equal(oval.plotter.passes, 10)
-  assert.ok(typeof oval.plotter.penDownMm === "number" && Math.abs(oval.plotter.penDownMm - 20) < 0.001)
+  assert.ok(typeof oval.plotter.penDown === "number" && Math.abs(oval.plotter.penDown - 20) < 0.001)
   const uncertain = Scene(
     SVG({
       canvas,
@@ -221,7 +221,7 @@ test("Bézier and elliptical dashes share a bounded error allowance with the cut
     }),
   ).inventory()
   assert.equal(uncertain.plotter.passes, "incomplete")
-  assert.ok(typeof uncertain.plotter.penDownMm === "number" && Math.abs(uncertain.plotter.penDownMm - 1) < 0.001)
+  assert.ok(typeof uncertain.plotter.penDown === "number" && Math.abs(uncertain.plotter.penDown - 1) < 0.001)
   assert.equal(uncertain.laser.openCount, 1)
 })
 
@@ -236,13 +236,13 @@ test("A clipped cubic preserves the hidden dash phase and its original direction
   // The forward pass paints 0.6 mm. Only the last 0.4 mm of the reverse pass is visible.
   assert.equal(laser.openCount, 2)
   assert.equal(laser.duplicateSegments, 1)
-  assert.ok(typeof laser.cutLengthMm === "number" && Math.abs(laser.cutLengthMm - 2) <= 0.001)
+  assert.ok(typeof laser.cutLength === "number" && Math.abs(laser.cutLength - 2) <= 0.001)
   assert.equal(plotter.passes, 2)
-  assert.ok(typeof plotter.penDownMm === "number" && Math.abs(plotter.penDownMm - 1) <= 0.001)
+  assert.ok(typeof plotter.penDown === "number" && Math.abs(plotter.penDown - 1) <= 0.001)
   const boundary = element("path", { ...style, d: "M1 0C1 1 0 1 0 0", "stroke-dasharray": [1, 10] })
   const uncertain = Scene(SVG({ canvas, children: [crop, boundary] })).inventory()
   assert.equal(uncertain.plotter.passes, "incomplete")
-  assert.ok(typeof uncertain.plotter.penDownMm === "number" && uncertain.plotter.penDownMm < 0.001)
+  assert.ok(typeof uncertain.plotter.penDown === "number" && uncertain.plotter.penDown < 0.001)
   assert.equal(uncertain.laser.openCount, 1)
 })
 
@@ -270,15 +270,15 @@ test("A strip through an ellipse preserves two arcs and omits an isolated tangen
   assert.equal(laser.openCount, 2)
   assert.equal(laser.duplicateSegments, 0)
   assert.equal(plotter.passes, 2)
-  assert.equal(plotter.penDownMm, laser.cutLengthMm)
-  assert.ok(typeof plotter.penUpMm === "number" && Math.abs(plotter.penUpMm - 3 * Math.sqrt(3)) < 1e-10)
+  assert.equal(plotter.penDown, laser.cutLength)
+  assert.ok(typeof plotter.penUp === "number" && Math.abs(plotter.penUp - 3 * Math.sqrt(3)) < 1e-10)
   const step = Math.PI / (3 * 10000)
   let length = 0
   for (let i = 0; i < 10000; i++) {
     const t = Math.PI / 3 + (i + 0.5) * step
     length += 2 * step * Math.hypot(6 * Math.sin(t), 3 * Math.cos(t))
   }
-  assert.ok(typeof laser.cutLengthMm === "number" && Math.abs(laser.cutLengthMm - length) <= 0.001)
+  assert.ok(typeof laser.cutLength === "number" && Math.abs(laser.cutLength - length) <= 0.001)
 })
 
 test("Plotting keeps the dash phase through corners, resets at moves and clips after dashing", () => {
@@ -300,8 +300,8 @@ test("Plotting keeps the dash phase through corners, resets at moves and clips a
   })
   const { plotter, laser } = Scene(tree).inventory()
   // The clipped runs are (1,1)-(2,1)-(2,2), (2,4)-(2,5), (1,8)-(3,8) and (5,8)-(8,8), before scaling.
-  assert.deepEqual(plotter, { passes: 4, penLifts: 3, penDownMm: 16, penUpMm: 2 * (4 + Math.sqrt(10)) })
-  assert.equal(laser.cutLengthMm, 26)
+  assert.deepEqual(plotter, { passes: 4, penLifts: 3, penDown: 16, penUp: 2 * (4 + Math.sqrt(10)) })
+  assert.equal(laser.cutLength, 26)
   assert.equal(laser.openCount, 2)
 })
 
@@ -331,15 +331,15 @@ test("Nested crops intersect visible ink and cut paths in millimeters", () => {
       ],
     }),
   )
-  assert.deepEqual(scene.select("#triangle")[0]?.inkBboxMm, { x: 5, y: 3, w: 6, h: 6 })
-  assert.equal(scene.distance("#triangle", "#bar", "ink")[0]?.distanceMm, 0.5)
-  assert.equal(scene.distance("#gone", "#bar", "ink")[0]?.distanceMm, null)
+  assert.deepEqual(scene.select("#triangle")[0]?.inkBounds, { x: 5, y: 3, width: 6, height: 6 })
+  assert.equal(scene.distance("#triangle", "#bar", "ink")[0]?.distance, 0.5)
+  assert.equal(scene.distance("#gone", "#bar", "ink")[0]?.distance, null)
   const { plotter, laser, print } = scene.inventory()
-  assert.equal(plotter.penDownMm, 6)
-  assert.equal(laser.cutLengthMm, 6)
-  assert.equal(print.minMarginMm, 3)
+  assert.equal(plotter.penDown, 6)
+  assert.equal(laser.cutLength, 6)
+  assert.equal(print.minMargin, 3)
   assert.deepEqual(print.swatches, ["navy", "black"])
-  assert.deepEqual(print.inkBoundsMm, { x: 5, y: 3, w: 6, h: 7.5 })
+  assert.deepEqual(print.inkBounds, { x: 5, y: 3, width: 6, height: 7.5 })
 })
 
 test("A rectangular crop tests the centerline and the ink extent independently", () => {
@@ -364,25 +364,25 @@ test("A rectangular crop tests the centerline and the ink extent independently",
       }),
     )
   const inside = drawing(10).inventory()
-  assert.equal(inside.plotter.penDownMm, 8 * Math.PI)
-  assert.equal(inside.print.minStrokeMm, 2)
-  assert.deepEqual(inside.print.inkBoundsMm, { x: 5, y: 5, w: 10, h: 10 })
+  assert.equal(inside.plotter.penDown, 8 * Math.PI)
+  assert.equal(inside.print.minStroke, 2)
+  assert.deepEqual(inside.print.inkBounds, { x: 5, y: 5, width: 10, height: 10 })
   const partial = drawing(15.5).inventory()
-  assert.equal(partial.laser.cutLengthMm, 8 * Math.PI)
-  assert.equal(partial.print.minStrokeMm, "incomplete")
+  assert.equal(partial.laser.cutLength, 8 * Math.PI)
+  assert.equal(partial.print.minStroke, "incomplete")
   const crossing = drawing(18).inventory()
   assert.ok(
-    typeof crossing.plotter.penDownMm === "number" && Math.abs(crossing.plotter.penDownMm - (16 * Math.PI) / 3) < 1e-12,
+    typeof crossing.plotter.penDown === "number" && Math.abs(crossing.plotter.penDown - (16 * Math.PI) / 3) < 1e-12,
   )
-  assert.equal(crossing.laser.cutLengthMm, crossing.plotter.penDownMm)
+  assert.equal(crossing.laser.cutLength, crossing.plotter.penDown)
   assert.equal(crossing.laser.openCount, 1)
-  assert.deepEqual(crossing.print.inkBoundsMm, { x: 13, y: 5, w: 7, h: 10 })
+  assert.deepEqual(crossing.print.inkBounds, { x: 13, y: 5, width: 7, height: 10 })
   const edge = drawing(23).inventory()
-  assert.deepEqual(edge.print.inkBoundsMm, { x: 18, y: 6, w: 2, h: 8 })
+  assert.deepEqual(edge.print.inkBounds, { x: 18, y: 6, width: 2, height: 8 })
   assert.deepEqual(edge.print.swatches, ["navy"])
   const outside = drawing(30)
   assert.deepEqual(outside.clearance("#ring", "trim", "ink"), [null])
-  assert.equal(outside.inventory().laser.cutLengthMm, 0)
+  assert.equal(outside.inventory().laser.cutLength, 0)
   assert.deepEqual(outside.inventory().print.swatches, [])
 })
 
@@ -409,7 +409,7 @@ test("A crop inside a ring keeps only the underlying fill", () => {
       }),
     ).inventory().print
   assert.deepEqual(paint("red").swatches, ["red"])
-  assert.equal(paint("none").inkBoundsMm, null)
+  assert.equal(paint("none").inkBounds, null)
 })
 
 test("A narrow crop keeps six millimeters of a nearly straight arc", () => {
@@ -425,7 +425,7 @@ test("A narrow crop keeps six millimeters of a nearly straight arc", () => {
         "clip-path": "url(#crop)",
       })
       const inventory = Scene(SVG({ canvas, children: [crop, path] })).inventory()
-      for (const length of [inventory.laser.cutLengthMm, inventory.plotter.penDownMm])
+      for (const length of [inventory.laser.cutLength, inventory.plotter.penDown])
         assert.ok(typeof length === "number" && Math.abs(length - 6) < 1e-10)
     }
 })
@@ -442,11 +442,11 @@ test("A crop splits circular runs at the boundary after placing dashes in traver
     }),
   ).inventory()
   assert.equal(circle.laser.openCount, 1)
-  assert.equal(circle.laser.cutLengthMm, 4 * Math.PI)
+  assert.equal(circle.laser.cutLength, 4 * Math.PI)
   assert.equal(circle.plotter.passes, 2)
-  assert.ok(typeof circle.plotter.penDownMm === "number" && Math.abs(circle.plotter.penDownMm - 2 * Math.PI) < 1e-12)
+  assert.ok(typeof circle.plotter.penDown === "number" && Math.abs(circle.plotter.penDown - 2 * Math.PI) < 1e-12)
   assert.ok(
-    typeof circle.plotter.penUpMm === "number" && Math.abs(circle.plotter.penUpMm - 8 * Math.sin(Math.PI / 8)) < 1e-12,
+    typeof circle.plotter.penUp === "number" && Math.abs(circle.plotter.penUp - 8 * Math.sin(Math.PI / 8)) < 1e-12,
   )
   const arc = Scene(
     SVG({
@@ -464,8 +464,8 @@ test("A crop splits circular runs at the boundary after placing dashes in traver
       ],
     }),
   ).inventory()
-  assert.equal(arc.laser.cutLengthMm, 2 * Math.PI)
-  assert.ok(typeof arc.plotter.penDownMm === "number" && Math.abs(arc.plotter.penDownMm - Math.PI) < 1e-12)
+  assert.equal(arc.laser.cutLength, 2 * Math.PI)
+  assert.ok(typeof arc.plotter.penDown === "number" && Math.abs(arc.plotter.penDown - Math.PI) < 1e-12)
   assert.equal(arc.plotter.passes, 1)
 })
 
@@ -490,8 +490,8 @@ test("A narrow strip exposes two separate circular arcs and a tangent exposes no
   assert.equal(laser.openCount, 2)
   assert.equal(laser.duplicateSegments, 0)
   assert.equal(plotter.passes, 2)
-  assert.ok(typeof plotter.penDownMm === "number" && Math.abs(plotter.penDownMm - (8 * Math.PI) / 3) < 1e-12)
-  assert.ok(typeof plotter.penUpMm === "number" && Math.abs(plotter.penUpMm - 4 * Math.sqrt(3)) < 1e-12)
+  assert.ok(typeof plotter.penDown === "number" && Math.abs(plotter.penDown - (8 * Math.PI) / 3) < 1e-12)
+  assert.ok(typeof plotter.penUp === "number" && Math.abs(plotter.penUp - 4 * Math.sqrt(3)) < 1e-12)
 })
 
 test("Opposite traversals of a clipped arc count as duplicate cuts with no travel between them", () => {
@@ -512,7 +512,7 @@ test("Opposite traversals of a clipped arc count as duplicate cuts with no trave
     }),
   ).inventory()
   assert.equal(laser.duplicateSegments, 1)
-  assert.equal(plotter.penUpMm, 0)
+  assert.equal(plotter.penUp, 0)
 })
 
 test("Luminance masks restrict plotter, laser and print without painting the mask itself", () => {
@@ -541,12 +541,12 @@ test("Luminance masks restrict plotter, laser and print without painting the mas
       }),
     )
     const { print, plotter, laser } = scene.inventory()
-    assert.equal(plotter.penDownMm, expected)
-    assert.equal(laser.cutLengthMm, expected)
+    assert.equal(plotter.penDown, expected)
+    assert.equal(laser.cutLength, expected)
     assert.deepEqual(print.swatches, expected === "incomplete" ? expected : expected ? ["navy"] : [])
     assert.deepEqual(
-      print.inkBoundsMm,
-      expected === "incomplete" ? expected : expected ? { x: 4, y: 4, w: 6, h: 2 } : null,
+      print.inkBounds,
+      expected === "incomplete" ? expected : expected ? { x: 4, y: 4, width: 6, height: 2 } : null,
     )
   }
 })
@@ -575,10 +575,10 @@ test("Mask layers add white paint and remove black paint in order", () => {
       }),
     ).inventory()
   const { plotter, laser, print } = cut(17)
-  assert.equal(plotter.penDownMm, 14)
-  assert.equal(laser.cutLengthMm, 14)
-  assert.deepEqual(print.inkBoundsMm, { x: 3, y: 4, w: 14, h: 2 })
-  assert.equal(cut(9).print.inkBoundsMm, "incomplete")
+  assert.equal(plotter.penDown, 14)
+  assert.equal(laser.cutLength, 14)
+  assert.deepEqual(print.inkBounds, { x: 3, y: 4, width: 14, height: 2 })
+  assert.equal(cut(9).print.inkBounds, "incomplete")
 })
 
 test("A change of Profile updates print paint and ink without changing the solid cutting paths", () => {
@@ -587,18 +587,18 @@ test("A change of Profile updates print paint and ink without changing the solid
     children: element("rect", { class: "box", x: 2, y: 3, width: 8, height: 4, fill: "none", stroke: "blue" }),
   })
   const before = Scene(drawing).inventory()
-  const after = Scene(withStyles(drawing, undefined, { ".box": { strokeWidth: 2, fill: "red" } })).inventory()
+  const after = Scene(withStyles(drawing, { paint: { ".box": { strokeWidth: 2, fill: "red" } } })).inventory()
   assert.deepEqual(after.laser, before.laser)
   assert.equal(after.laser.closedCount, 1)
-  assert.equal(after.laser.cutLengthMm, 24)
+  assert.equal(after.laser.cutLength, 24)
   assert.deepEqual(after.plotter, before.plotter)
-  assert.equal(before.print.minMarginMm, 1.5)
+  assert.equal(before.print.minMargin, 1.5)
   assert.deepEqual(before.print.swatches, ["blue"])
   assert.deepEqual(after.print, {
-    minMarginMm: 1,
-    minStrokeMm: 2,
+    minMargin: 1,
+    minStroke: 2,
     swatches: ["red", "blue"],
-    inkBoundsMm: { x: 1, y: 2, w: 10, h: 6 },
+    inkBounds: { x: 1, y: 2, width: 10, height: 6 },
   })
 })
 
@@ -612,21 +612,21 @@ test("Curves use the path length budget and unresolved print bounds leave travel
     ],
   })
   const { laser, plotter, print } = Scene(doc).inventory()
-  assert.ok(typeof laser.cutLengthMm === "number" && Math.abs(laser.cutLengthMm - 12 - 4 * Math.PI) <= 0.001)
+  assert.ok(typeof laser.cutLength === "number" && Math.abs(laser.cutLength - 12 - 4 * Math.PI) <= 0.001)
   assert.equal(laser.duplicateSegments, 1)
-  assert.equal(plotter.penDownMm, laser.cutLengthMm)
-  assert.equal(plotter.penUpMm, 12)
+  assert.equal(plotter.penDown, laser.cutLength)
+  assert.equal(plotter.penUp, 12)
   assert.equal(plotter.passes, 3)
-  assert.equal(print.inkBoundsMm, "incomplete")
-  assert.equal(print.minMarginMm, "incomplete")
-  assert.equal(print.minStrokeMm, 1)
+  assert.equal(print.inkBounds, "incomplete")
+  assert.equal(print.minMargin, "incomplete")
+  assert.equal(print.minStroke, 1)
 })
 
 test("A blank sheet has no ink, travel, cuts or lifts", () => {
   const { print, plotter, laser } = Scene(SVG({ canvas })).inventory()
-  assert.deepEqual(print, { minMarginMm: null, minStrokeMm: null, inkBoundsMm: null, swatches: [] })
-  assert.deepEqual(plotter, { penDownMm: 0, penUpMm: 0, passes: 0, penLifts: 0 })
-  assert.deepEqual(laser, { cutLengthMm: 0, openCount: 0, closedCount: 0, nearClosedCount: 0, duplicateSegments: 0 })
+  assert.deepEqual(print, { minMargin: null, minStroke: null, inkBounds: null, swatches: [] })
+  assert.deepEqual(plotter, { penDown: 0, penUp: 0, passes: 0, penLifts: 0 })
+  assert.deepEqual(laser, { cutLength: 0, openCount: 0, closedCount: 0, nearClosedCount: 0, duplicateSegments: 0 })
 })
 
 test("Independent subpaths have butt caps and no connecting fill or join", () => {
@@ -642,7 +642,7 @@ test("Independent subpaths have butt caps and no connecting fill or join", () =>
   ).inventory()
   assert.equal(plotter.passes, 2)
   assert.deepEqual(print.swatches, ["green"])
-  assert.deepEqual(print.inkBoundsMm, { x: 5, y: 4, w: 5, h: 7 })
+  assert.deepEqual(print.inkBounds, { x: 5, y: 4, width: 5, height: 7 })
 })
 
 test("A curve beyond the length error budget keeps its known endpoints and counts", () => {
@@ -656,9 +656,9 @@ test("A curve beyond the length error budget keeps its known endpoints and count
       }),
     }),
   ).inventory()
-  assert.equal(laser.cutLengthMm, "incomplete")
+  assert.equal(laser.cutLength, "incomplete")
   assert.equal(laser.openCount, 1)
-  assert.deepEqual(plotter, { penDownMm: "incomplete", penUpMm: 0, passes: 1, penLifts: 0 })
+  assert.deepEqual(plotter, { penDown: "incomplete", penUp: 0, passes: 1, penLifts: 0 })
 })
 
 test("Zero-length closing commands do not report duplicate segments on touching squares", () => {

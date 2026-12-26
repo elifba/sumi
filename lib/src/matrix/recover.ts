@@ -6,68 +6,67 @@ import type { SceneCheck } from "./check.js"
 import { param, type Schema, type Values } from "./param.js"
 
 type Direction = "x" | "y"
-type Source = { scene: Scene; selector: string } | { spanMm: number; spanPx: number; centersPx: readonly number[] }
+type Input = { scene: Scene; selector: string } | { spanMm: number; spanPx: number; centersPx: readonly number[] }
 const limit = 10000
 
 function measure(scene: Scene, selector: string, axis: Direction) {
   const size = trimSize(scene.canvas)
-  const spanMm = axis === "x" ? size.width : size.height
+  const span = axis === "x" ? size.width : size.height
   const nodes = scene.select(selector)
-  const members = nodes.map(({ stableKey, geometryBboxMm: box }) => ({
+  const members = nodes.map(({ stableKey, geometryBounds: box }) => ({
     stableKey,
-    centerMm: box && (axis === "x" ? box.x + box.w / 2 : box.y + box.h / 2),
+    center: box && (axis === "x" ? box.x + box.width / 2 : box.y + box.height / 2),
   }))
-  return { spanMm, members, empty: nodes.some((node) => !node.geometryBboxMm && node.bboxKind.geometry !== "unknown") }
+  return { span, members, empty: nodes.some((node) => !node.geometryBounds && node.boundsKind.geometry !== "unknown") }
 }
 
-function raster({ spanMm, spanPx, centersPx }: Exclude<Source, { scene: Scene }>) {
+function raster({ spanMm, spanPx, centersPx }: Exclude<Input, { scene: Scene }>) {
   if (!Number.isFinite(spanPx) || spanPx <= 0) throw new RangeError("Expected a calibrated pixel span.")
   if (!Array.isArray(centersPx) || centersPx.length > limit) throw new RangeError("Expected up to 10000 centers.")
   const members = decode(list(finite), centersPx).map((pixel, index) => ({
     index,
-    centerMm: (pixel / spanPx) * spanMm,
+    center: (pixel / spanPx) * spanMm,
   }))
-  return { spanMm, members }
+  return { span: spanMm, members }
 }
 
-export function recoverSpacing(source: Source, axis: Direction) {
+export function recoverSpacing(source: Input, axis: Direction) {
   if (axis !== "x" && axis !== "y") throw new TypeError("Expected axis x or y.")
-  const { spanMm, members } = "scene" in source ? measure(source.scene, source.selector, axis) : raster(source)
-  if (!Number.isFinite(spanMm) || spanMm <= 0 || members.length < 3 || members.length > limit)
+  const { span, members } = "scene" in source ? measure(source.scene, source.selector, axis) : raster(source)
+  if (!Number.isFinite(span) || span <= 0 || members.length < 3 || members.length > limit)
     throw new RangeError("Select 3 to 10000 centers on a positive span.")
   const sorted = members
     .map((member) => {
-      const { centerMm } = member
-      if (centerMm === null) throw new RangeError("Unknown center position.")
-      if (!Number.isFinite(centerMm) || centerMm < 0 || centerMm > spanMm)
-        throw new RangeError("Center outside the sheet.")
-      return { ...member, centerMm }
+      const { center } = member
+      if (center === null) throw new RangeError("Unknown center position.")
+      if (!Number.isFinite(center) || center < 0 || center > span) throw new RangeError("Center outside the sheet.")
+      return { ...member, center }
     })
-    .toSorted((a, b) => a.centerMm - b.centerMm)
-  const first = sorted[0]?.centerMm,
-    last = sorted.at(-1)?.centerMm
-  if (first === undefined || last === undefined || sorted.some((item, i) => item.centerMm === sorted[i - 1]?.centerMm))
+    .toSorted((a, b) => a.center - b.center)
+  const first = sorted[0]?.center,
+    last = sorted.at(-1)?.center
+  if (first === undefined || last === undefined || sorted.some((item, i) => item.center === sorted[i - 1]?.center))
     throw new RangeError("Use distinct centers.")
   const start = first
   const count = sorted.length
-  const pitchMm = (last - first) / (count - 1)
-  const margins = first + (spanMm - last)
+  const pitch = (last - first) / (count - 1)
+  const margins = first + (span - last)
   const observations = Object.freeze(
-    sorted.map((member, i) => Object.freeze({ ...member, residualMm: member.centerMm - (first + i * pitchMm) })),
+    sorted.map((member, i) => Object.freeze({ ...member, residual: member.center - (first + i * pitch) })),
   )
 
   function proposal<S extends Schema & { span: ReturnType<typeof param.mm> }>(
     fixed: "count" | "pitch",
     selector: string,
-    toleranceMm: number,
+    tolerance: number,
     params: S,
     layout: (values: Values<S>) => number[],
   ) {
     matches(selector)
     if (
-      !Number.isFinite(toleranceMm) ||
-      toleranceMm < 0 ||
-      observations.some((item) => Math.abs(item.residualMm) > toleranceMm)
+      !Number.isFinite(tolerance) ||
+      tolerance < 0 ||
+      observations.some((item) => Math.abs(item.residual) > tolerance)
     )
       throw new RangeError("The centers do not fit the requested tolerance.")
 
@@ -75,7 +74,7 @@ export function recoverSpacing(source: Source, axis: Direction) {
       id: "spacing",
       scope: "scene",
       title: "Preserve the selected spacing rule",
-      thresholds: { axis, selector, fixed, toleranceMm },
+      thresholds: { axis, selector, fixed, tolerance },
       run({ scene, params: values }) {
         const actual = measure(scene, selector, axis)
         const targets = actual.members.map((item) => item.stableKey)
@@ -91,17 +90,17 @@ export function recoverSpacing(source: Source, axis: Direction) {
           return { status: "fail", targets, measured, detail: "Unexpected mark count." }
         if (actual.empty) return { status: "fail", targets, measured, detail: "Empty mark." }
         const positions: number[] = []
-        for (const { centerMm } of actual.members) {
-          if (centerMm === null) return { status: "needs-dom", targets, measured, detail: "Unknown center position." }
-          positions.push(centerMm)
+        for (const { center } of actual.members) {
+          if (center === null) return { status: "needs-dom", targets, measured, detail: "Unknown center position." }
+          positions.push(center)
         }
         positions.sort((a, b) => a - b)
         const error = expected.reduce(
           (max, x, i) => Math.max(max, Math.abs((positions[i] ?? Infinity) - x)),
-          Math.abs(actual.spanMm - values.span),
+          Math.abs(actual.span - values.span),
         )
         return {
-          status: error <= toleranceMm ? "pass" : "fail",
+          status: error <= tolerance ? "pass" : "fail",
           targets,
           measured: { value: error, unit: "mm" },
           detail: "Maximum span or center error.",
@@ -110,37 +109,42 @@ export function recoverSpacing(source: Source, axis: Direction) {
     }
     return { params, centers: layout, checks: [check] }
   }
-  function row(span: number, n: number, pitch: number, toleranceMm: number) {
+  function row(targetSpan: number, n: number, step: number, tolerance: number) {
     if (
-      !Number.isFinite(span) ||
-      span <= margins ||
-      !(pitch > 0) ||
+      !Number.isFinite(targetSpan) ||
+      targetSpan <= margins ||
+      !(step > 0) ||
       !Number.isSafeInteger(n) ||
       n < 2 ||
       n > limit ||
-      Math.abs((n - 1) * pitch - (span - margins)) > toleranceMm
+      Math.abs((n - 1) * step - (targetSpan - margins)) > tolerance
     )
       throw new RangeError("The row must fit both end margins.")
-    return Array.from({ length: n }, (_, i) => start + i * pitch)
+    return Array.from({ length: n }, (_, i) => start + i * step)
   }
-  const span = param.mm(spanMm)
+  const spanParam = param.mm(span)
   return {
+    unit: "mm" as const,
     axis,
-    spanMm,
-    pitchMm,
+    span,
+    pitch,
     members: observations,
-    fixedCount(selector: string, toleranceMm = 0.01) {
+    fixedCount(selector: string, tolerance = 0.01) {
       return proposal(
         "count",
         selector,
-        toleranceMm,
-        { span, count: param.int(count, [2, limit]) },
-        ({ span: width, count: n }) => row(width, n, (width - margins) / (n - 1), toleranceMm),
+        tolerance,
+        { span: spanParam, count: param.int(count, [2, limit]) },
+        ({ span: width, count: n }) => row(width, n, (width - margins) / (n - 1), tolerance),
       )
     },
-    fixedPitch(selector: string, toleranceMm = 0.01) {
-      return proposal("pitch", selector, toleranceMm, { span, pitch: param.mm(pitchMm) }, ({ span: width, pitch }) =>
-        row(width, Math.round((width - margins) / pitch) + 1, pitch, toleranceMm),
+    fixedPitch(selector: string, tolerance = 0.01) {
+      return proposal(
+        "pitch",
+        selector,
+        tolerance,
+        { span: spanParam, pitch: param.mm(pitch) },
+        ({ span: width, pitch: step }) => row(width, Math.round((width - margins) / step) + 1, step, tolerance),
       )
     },
   }

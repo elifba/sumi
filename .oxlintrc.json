@@ -9,7 +9,7 @@
       "files": [
         "lib/src/dom/**/*.ts",
         "lib/src/derender/browser.ts",
-        "lib/src/export/png/browser.ts",
+        "lib/src/export/browser.ts",
         "lib/test/browser/**/*.ts",
         "doc/site/src/**/*.{ts,svelte}"
       ],
@@ -25,11 +25,10 @@
       "files": [
         "cli/**/*.ts",
         "etc/**/*.cjs",
-        "lib/src/export/png/node.ts",
+        "lib/src/export/node.ts",
         "lib/test/*.ts",
         "doc/site/*.ts",
-        "doc/site.ts",
-        "lib/prelude.ts"
+        "script/*.ts"
       ],
       "env": {
         "node": true

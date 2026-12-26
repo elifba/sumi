@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process"
 import { mkdirSync } from "node:fs"
 import { relative, resolve } from "node:path"
 import { test } from "node:test"
-import { setup } from "./setup.ts"
+import { setup } from "./harness.ts"
 
 test("SVGX shares implicit, named and explicit exports across the loader, mapper and CLI", (t) => {
   const { cwd, run, read, write } = setup(t)
@@ -17,8 +17,8 @@ test("SVGX shares implicit, named and explicit exports across the loader, mapper
   write("entry.svgx", 'import sheet from "./sheet.svgx"\nexport default sheet')
   write("bare.svgx", "<SVG size={10}><circle r={4} /></SVG>")
   const nodes = JSON.parse(run("inspect", "bare.svgx", "nodes").stdout).result
-  assert.equal(nodes[0].source.columnNumber, 1)
-  assert.equal(nodes[1].source.columnNumber, 16)
+  assert.equal(nodes[0].source.column, 1)
+  assert.equal(nodes[1].source.column, 16)
   const result = run("svgx", "entry.svgx")
   assert.equal(result.status, 0, result.stderr)
   assert.match(result.stdout, /<circle r="4"/)
@@ -71,7 +71,7 @@ test("The mapper keeps frame boundaries after a bad request", () => {
     .map((request) => JSON.stringify({ jsonrpc: "2.0", ...request }))
     .map((body) => "Content-Length: " + Buffer.byteLength(body) + "\r\n\r\n" + body)
     .join("")
-  const result = spawnSync(process.execPath, [resolve(".local/var/js/build/cli/mapper.js")], {
+  const result = spawnSync(process.execPath, [resolve(".local/var/js/build/cli/svgx/mapper.js")], {
     input,
     encoding: "utf8",
   })
@@ -101,7 +101,7 @@ test("SVGX formatting and lint preserve source coordinates and the final JSX bou
   const { cwd, run, read, write } = setup(t)
   const file = resolve(cwd, "drawing.svgx")
   const tools = (...args: string[]) =>
-    spawnSync(process.execPath, [resolve(".local/var/js/build/cli/tools.js"), ...args, file], { encoding: "utf8" })
+    spawnSync(process.execPath, [resolve(".local/var/js/build/cli/svgx/tools.js"), ...args, file], { encoding: "utf8" })
   write("drawing.svgx", "const unused=1\nconst n=4 // radius\n\n<SVG size={10}><circle r={n}/></SVG>")
   const before = run("svgx", "drawing.svgx")
   assert.equal(before.status, 0, before.stderr)

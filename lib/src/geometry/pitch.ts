@@ -3,7 +3,10 @@ import { atan2 } from "../math/angle.js"
 import type { Line } from "./index.js"
 
 type Stroke = Line & { width?: number }
-export class UnknownWidth extends RangeError {}
+export class UnknownWidthError extends RangeError {
+  readonly code = "unknown-width"
+  override readonly name = "UnknownWidthError"
+}
 export function pitch(lines: readonly Stroke[], basis: "centerline" | "ink" = "centerline"): number[] {
   if (!lines.length) return []
   let length = 0,
@@ -54,7 +57,7 @@ export function pitch(lines: readonly Stroke[], basis: "centerline" | "ink" = "c
   }
   if (distinct.length < 2) throw new RangeError("Select at least two distinct lines for pitch.")
   if (basis === "ink" && lines.some(({ width }) => width === undefined || !Number.isFinite(width) || width < 0))
-    throw new UnknownWidth("Unknown stroke width.")
+    throw new UnknownWidthError("Unknown stroke width.")
   const gaps: number[] = []
   let previous = distinct[0]
   for (const current of distinct.slice(1)) {

@@ -3,7 +3,7 @@
   import topics from "#lib/topics.json"
   import Gallery from "#lib/gallery.svelte"
   import Code from "#lib/code.svelte"
-  import { listing } from "#lib/listing.ts"
+  import rosette from "#lib/rosette.json"
   import { getLogo } from "#lib/logo.svelte"
   const logo = getLogo()
 </script>
@@ -23,14 +23,14 @@
     summary="Write SVG elements directly in SVGX. Use geometry helpers and parameters to vary a drawing."
   >
     {#snippet actions()}
-      <a class="button" href="/docs/draw/">Get Started</a>
+      <a class="button" href="/docs/drawing/">Get Started</a>
       <a class="button secondary" href="/docs/">Guides</a>
     {/snippet}
     {#snippet artwork()}
       <Overlay label="Pause rosette animation">
         {#snippet artwork()}<span class="rosette" aria-hidden="true"></span>{/snippet}
         {#snippet source()}
-          <span class="sample"><Code tokens={listing("rosette")} /></span>
+          <span class="sample"><Code tokens={rosette} /></span>
         {/snippet}
       </Overlay>
     {/snippet}

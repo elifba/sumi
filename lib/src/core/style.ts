@@ -1,7 +1,7 @@
 import { decode, dictionary } from "./codec.js"
 import { colors } from "./color.js"
 import { tagName } from "./vocabulary.js"
-import { resolve, type Slot } from "./reference.js"
+import { resolve, type Slot } from "./slot.js"
 import { decimal, list } from "./number.js"
 import { authoredRoot, roots, revise, type Document, type VNode } from "./vnode.js"
 
@@ -36,19 +36,20 @@ type Layout = {
   textAnchor: "start" | "middle" | "end"
   overflow: "visible" | "hidden" | "scroll" | "auto"
 }
-export type Profile = Readonly<Record<string, Partial<Paint>>>
-export type Rules = Readonly<Record<string, Partial<Paint & Layout>>>
+export type PaintRules = Readonly<Record<string, Partial<Paint>>>
+export type StyleRules = Readonly<Record<string, Partial<Paint & Layout>>>
 
-export function withStyles(document: Document, style?: Rules, profile?: Profile): Document {
-  if (!style && !profile) return document
+export function withStyles(document: Document, options: { rules?: StyleRules; paint?: PaintRules } = {}): Document {
+  const { rules, paint: paintRules } = options
+  if (!rules && !paintRules) return document
   const nodes = "kind" in document ? [document] : document
   const root = nodes.at(-1)
   if (root?.kind !== "element" || root.tag !== "svg") throw new TypeError("Expected a Drawing root.")
-  if (profile) validateProfile(profile)
+  if (paintRules) decodePaintRules(paintRules)
   const children = [
-    ...(style ? [Style({ rules: style })] : []),
+    ...(rules ? [Style({ rules })] : []),
     ...root.children,
-    ...(profile ? [Style({ rules: profile })] : []),
+    ...(paintRules ? [Style({ rules: paintRules })] : []),
   ]
   const copy = revise(root, { children })
   roots.set(copy, authoredRoot(root))
@@ -104,10 +105,10 @@ export function absoluteSelector(selector: string): boolean {
   )
 }
 
-function readRules(value: unknown, profile: boolean): asserts value is Rules {
+function readRules(value: unknown, paintOnly: boolean): asserts value is StyleRules {
   const blocks = decode(dictionary(dictionary((v): v is unknown => v !== undefined)), value)
   for (const [selector, block] of Object.entries(blocks)) {
-    if (profile && selector === "*") throw new TypeError("A Profile cannot use a universal selector.")
+    if (paintOnly && selector === "*") throw new TypeError("PaintRules cannot use a universal selector.")
     if (
       selector !== "*" &&
       !absoluteSelector(selector) &&
@@ -115,11 +116,11 @@ function readRules(value: unknown, profile: boolean): asserts value is Rules {
     )
       throw new TypeError("Unsupported selector " + selector + ".")
     for (const [name, v] of Object.entries(block)) {
-      if (profile && !Object.hasOwn(appearance, name))
-        throw new TypeError(`Invalid Profile property ${name} at ${selector}.`)
+      if (paintOnly && !Object.hasOwn(appearance, name))
+        throw new TypeError(`Invalid paint property ${name} at ${selector}.`)
       if (!Object.hasOwn(properties, name)) throw new TypeError(`Unknown style property ${name} at ${selector}.`)
       try {
-        css(name, v, 100, undefined, !profile)
+        css(name, v, 100, undefined, !paintOnly)
       } catch (error) {
         throw new TypeError(`Invalid ${name} value at ${selector}.`, { cause: error })
       }
@@ -127,17 +128,18 @@ function readRules(value: unknown, profile: boolean): asserts value is Rules {
   }
 }
 
-export function validateProfile(profile: unknown): asserts profile is Profile {
-  readRules(profile, true)
+export function decodePaintRules(rules: unknown): PaintRules {
+  readRules(rules, true)
+  return rules
 }
 
-export function decodeRules(input: unknown): Rules {
+export function decodeRules(input: unknown): StyleRules {
   readRules(input, false)
   return input
 }
 
 /** Emit screened CSS for an imported editor group. */
-export function scopedCSS(scope: string, rules: Rules): string {
+export function scopedCSS(scope: string, rules: StyleRules): string {
   if (!scope.startsWith("#") || !resolvedId.test(scope.slice(1))) throw new TypeError("Expected a group ID.")
   const groups: { selectors: string[]; body: string }[] = []
   for (const [selector, block] of Object.entries(decodeRules(rules))) {
@@ -153,8 +155,8 @@ export function scopedCSS(scope: string, rules: Rules): string {
   return groups.map(({ selectors, body }) => selectors.join(", ") + " { " + body + " }").join("\n")
 }
 
-export function mergeRules(...layers: readonly Rules[]): Rules {
-  const result: Record<string, Rules[string]> = Object.create(null)
+export function mergeRules(...layers: readonly StyleRules[]): StyleRules {
+  const result: Record<string, StyleRules[string]> = Object.create(null)
   for (const layer of layers)
     for (const [selector, block] of Object.entries(layer)) result[selector] = { ...result[selector], ...block }
   return result

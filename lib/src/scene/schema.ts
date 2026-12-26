@@ -14,16 +14,16 @@ import {
   type Decoded,
   type Guard,
 } from "../core/codec.js"
-import { styleProperties } from "../core/vocabulary.js"
+import { styleProperties } from "#vocabulary"
 import type { Affine } from "../geometry/index.js"
 
 const point = object({ x: finite, y: finite })
 const positive: Guard<number> = (value, path): value is number => finite(value, path) && value > 0
 export const size: Guard<number> = (value, path): value is number => finite(value, path) && value >= 0
-const rect = object({ x: finite, y: finite, width: positive, height: positive })
-export const bounds = object({ x: finite, y: finite, w: size, h: size })
-export const box = nullable(bounds)
-export const source = object({ fileName: name, lineNumber: index, columnNumber: index })
+export const rect = object({ x: finite, y: finite, width: size, height: size })
+export const bounds = rect
+export const box = nullable(rect)
+export const source = object({ file: name, line: index, column: index })
 const kind = oneOf("analytic", "dom", "unknown")
 const six = list(finite, 6)
 const affine: Guard<Affine> = (value, path): value is Affine => six(value, path)
@@ -33,14 +33,15 @@ const origin: Guard<Decoded<typeof originName> | readonly [number, number]> = (
   value,
   path,
 ): value is Decoded<typeof originName> | readonly [number, number] => originName(value, path) || pair(value, path)
+const canvasRect = object({ x: finite, y: finite, width: positive, height: positive })
 const canvas = object(
   {
     unit: oneOf("px", "mm", "cm", "in", "pt"),
     origin,
     margin: list(size, 4),
-    trim: rect,
-    inner: rect,
-    bleed: rect,
+    trim: canvasRect,
+    inner: canvasRect,
+    bleed: canvasRect,
     localToMm: affine,
     mmToLocal: affine,
     mmToPDF: affine,
@@ -52,13 +53,13 @@ const canvas = object(
 const segment = object(
   {
     command: oneOf("L", "H", "V", "Z", "C", "S", "Q", "T", "A"),
-    fromMm: point,
-    toMm: point,
+    from: point,
+    to: point,
     start: flag,
   },
   {
-    bezier: object({ firstMm: point, lastMm: point }),
-    arc: object({ centerMm: point, uMm: point, vMm: point, large: flag, sweep: flag }),
+    bezier: object({ first: point, last: point }),
+    arc: object({ center: point, u: point, v: point, large: flag, sweep: flag }),
   },
 )
 const style = object({}, Object.fromEntries(Array.from(styleProperties, (key) => [key, text])))
@@ -69,12 +70,12 @@ const node = object(
     parent: nullable(name),
     tag: name,
     origin: oneOf("authored", "derendered"),
-    geometryBboxMm: box,
-    strokeBboxMm: box,
-    inkBboxMm: box,
-    bboxKind: object({ geometry: kind, stroke: kind, ink: kind }),
+    geometryBounds: box,
+    strokeBounds: box,
+    inkBounds: box,
+    boundsKind: object({ geometry: kind, stroke: kind, ink: kind }),
     localToMm: affine,
-    pointsMm: list(point),
+    points: list(point),
     style,
   },
   {
@@ -87,7 +88,7 @@ const node = object(
     source,
     segments: list(segment),
     text,
-    strokeWidthMm: size,
+    strokeWidth: size,
     conservative: oneOf(true),
   },
 )
@@ -97,7 +98,7 @@ const png: Guard<string> = (value, path): value is string =>
   value.length >= 60 &&
   /^iVBORw0KGgoAAAANSUhEUg[A-Za-z0-9+/]+={0,2}$/.test(value)
 const snapshot = object(
-  { schemaVersion: oneOf("sumi.scene/1"), canvas, nodes: list(node) },
+  { schemaVersion: oneOf("sumi.scene/1"), unit: oneOf("mm"), canvas, nodes: list(node) },
   {
     sourceSha256: digest,
     inputsSha256: digest,
@@ -124,7 +125,7 @@ export function decodeScene(value: unknown): SceneSnapshot {
     if (parents.has(item.stableKey)) throw new TypeError("Duplicate occurrence " + item.stableKey + ".")
     parents.add(item.stableKey)
     for (const key of ["geometry", "stroke", "ink"] as const) {
-      if (item.bboxKind[key] === "unknown" && item[`${key}BboxMm`] !== null)
+      if (item.boundsKind[key] === "unknown" && item[`${key}Bounds`] !== null)
         throw new TypeError("Unexpected unknown bound for " + item.stableKey + ".")
     }
     if ((item.tag === "path") !== (item.segments !== undefined))
@@ -132,12 +133,12 @@ export function decodeScene(value: unknown): SceneSnapshot {
     let previous: Decoded<typeof point> | undefined
     let start: Decoded<typeof point> | undefined
     for (const edge of item.segments ?? []) {
-      if (edge.start) start = edge.fromMm
-      else if (!previous || edge.fromMm.x !== previous.x || edge.fromMm.y !== previous.y)
+      if (edge.start) start = edge.from
+      else if (!previous || edge.from.x !== previous.x || edge.from.y !== previous.y)
         throw new TypeError("Disconnected segment for " + item.stableKey + ".")
-      if (edge.command === "Z" && (!start || edge.toMm.x !== start.x || edge.toMm.y !== start.y))
+      if (edge.command === "Z" && (!start || edge.to.x !== start.x || edge.to.y !== start.y))
         throw new TypeError("Invalid closing segment for " + item.stableKey + ".")
-      previous = edge.command === "Z" ? undefined : edge.toMm
+      previous = edge.command === "Z" ? undefined : edge.to
       if ("CSQT".includes(edge.command) !== !!edge.bezier || (edge.arc && edge.command !== "A"))
         throw new TypeError("Invalid curve for " + item.stableKey + ".")
     }

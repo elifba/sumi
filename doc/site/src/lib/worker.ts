@@ -1,13 +1,35 @@
 import * as sumi from "@elifba/sumi"
+import * as core from "@elifba/sumi/core"
+import * as math from "@elifba/sumi/math"
+import * as geometry from "@elifba/sumi/geometry"
+import * as canvas from "@elifba/sumi/canvas"
+import * as component from "@elifba/sumi/component"
+import * as scene from "@elifba/sumi/scene"
+import * as matrix from "@elifba/sumi/matrix"
+import * as extension from "@elifba/sumi/extension"
+import * as audit from "@elifba/sumi/audit"
+import * as derender from "@elifba/sumi/derender"
+import * as wire from "@elifba/sumi/wire"
 import * as jsx from "@elifba/sumi/jsx-runtime"
+import * as jsxDev from "@elifba/sumi/jsx-dev-runtime"
 import { transform } from "sucrase"
-import { script } from "./script.js"
+import { script } from "./svgx.js"
 
 const libraries = new Map<string, unknown>([
   ["@elifba/sumi", sumi],
+  ["@elifba/sumi/core", core],
+  ["@elifba/sumi/math", math],
+  ["@elifba/sumi/geometry", geometry],
+  ["@elifba/sumi/canvas", canvas],
+  ["@elifba/sumi/component", component],
+  ["@elifba/sumi/scene", scene],
+  ["@elifba/sumi/matrix", matrix],
+  ["@elifba/sumi/extension", extension],
+  ["@elifba/sumi/audit", audit],
+  ["@elifba/sumi/derender", derender],
+  ["@elifba/sumi/wire", wire],
   ["@elifba/sumi/jsx-runtime", jsx],
-  ["@elifba/sumi/math", sumi.M],
-  ["@elifba/sumi/geometry", sumi.G],
+  ["@elifba/sumi/jsx-dev-runtime", jsxDev],
 ])
 
 // Keep Prelude names outside module scope so local declarations can shadow them.

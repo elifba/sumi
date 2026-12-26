@@ -13,13 +13,13 @@ import {
   hashes,
 } from "@elifba/sumi"
 import {
-  Derender,
-  SVG as Markup,
+  Imported,
+  Raw,
   decompile,
-  evaluate,
+  parse,
   extract,
   include,
-  insert,
+  replaceChildren,
   preserve,
   sanitize,
 } from "@elifba/sumi/derender"
@@ -34,8 +34,8 @@ test("The static SVG filter checks markup, expanded references and styles before
     '<rect id="a"/><circle style="fill:url(#a)"/>',
     '<svg preserveAspectRatio="bogus"/>',
   ])
-    assert.throws(() => evaluate("<svg>" + body + "</svg>"), body)
-  for (const input of unsafe) assert.throws(() => evaluate(input), input)
+    assert.throws(() => parse("<svg>" + body + "</svg>"), body)
+  for (const input of unsafe) assert.throws(() => parse(input), input)
   assert.throws(() => sanitize(element("svg", { children: element("script", {}) })))
   assert.throws(
     () => exportSVG(SVG({ canvas: Canvas({ width: 1, height: 1 }), children: element("g", { id: "a.b" }) })),
@@ -45,7 +45,7 @@ test("The static SVG filter checks markup, expanded references and styles before
 
 function gradientHashes(fill: string) {
   const tree = preRender(
-    evaluate(
+    parse(
       '<svg width="20" height="20"><defs><linearGradient id="ink"><stop offset="0" stop-color="' +
         fill +
         '"/></linearGradient></defs><rect width="10" height="10" style="fill:url(#ink)"/></svg>',
@@ -62,15 +62,15 @@ test("A gradient selected through CSS changes only the Style digest", async () =
 })
 
 test("A document can mention a doctype inside a comment", () => {
-  assert.match(exportSVG(evaluate("<svg><!-- <!DOCTYPE svg> --></svg>")), /<!DOCTYPE svg>/)
-  assert.match(exportSVG(evaluate("<svg><text><![CDATA[<!DOCTYPE svg>]]></text></svg>")), /<!DOCTYPE svg>/)
-  assert.throws(() => evaluate('<?xml version="1.0"?>\n<!--first-->\n<!--second--> <!DOCTYPE svg><svg/>'), /DTD/)
-  assert.throws(() => evaluate("<!-- DTD --><!DOCTYPE svg><svg/>"), /DTD/)
+  assert.match(exportSVG(parse("<svg><!-- <!DOCTYPE svg> --></svg>")), /<!DOCTYPE svg>/)
+  assert.match(exportSVG(parse("<svg><text><![CDATA[<!DOCTYPE svg>]]></text></svg>")), /<!DOCTYPE svg>/)
+  assert.throws(() => parse('<?xml version="1.0"?>\n<!--first-->\n<!--second--> <!DOCTYPE svg><svg/>'), /DTD/)
+  assert.throws(() => parse("<!-- DTD --><!DOCTYPE svg><svg/>"), /DTD/)
 })
 
 test("Scene snapshots retain imported CSS and empty path evidence", () => {
   const xml = '<svg width="100" height="100"><path id="empty" style="stroke-miterlimit:4;font-style:italic"/></svg>'
-  const path = Scene(evaluate(xml))
+  const path = Scene(parse(xml))
     .snapshot()
     .nodes.find((node) => node.id === "empty")
   assert.deepEqual(path?.segments, [])
@@ -79,7 +79,7 @@ test("Scene snapshots retain imported CSS and empty path evidence", () => {
 })
 
 test("Imported SVG preserves private strings, mixed text, declarations and the external cascade", () => {
-  const drawing = evaluate(sample)
+  const drawing = parse(sample)
   const tree = preRender(drawing)
   assert.equal(canvasOf(tree.original).unit, "mm")
   assert.equal(tree.ids.get("ZIGZ.first")?.meta.origin, "derendered")
@@ -89,13 +89,13 @@ test("Imported SVG preserves private strings, mixed text, declarations and the e
   assert.match(svg, /A &amp; B <tspan> <!\[CDATA\[<&>\]\]> <\/tspan> C/)
   assert.match(svg, /_:width="21.010"\s+sodipodi:nodetypes="cc"/)
   assert.equal(roundtrip(svg), svg)
-  assert.equal(canvasOf(preRender(evaluate('<svg width="180" height="90"/>')).original).unit, "px")
+  assert.equal(canvasOf(preRender(parse('<svg width="180" height="90"/>')).original).unit, "px")
   assert.equal(Scene(tree).select("#ENTR").length, 7)
 })
 
 test("Definition bounds use local geometry, including curve extrema and transformed references", () => {
   const scene = Scene(
-    evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 20 10">
+    parse(`<svg width="200mm" height="100mm" viewBox="0 0 20 10">
     <defs>
       <path id="curve" d="M0 0 Q0 10 10 0" stroke="red" stroke-width="8"/>
       <g transform="scale(4)" display="none">
@@ -108,20 +108,20 @@ test("Definition bounds use local geometry, including curve extrema and transfor
   </svg>`),
   )
   const before = scene.snapshot()
-  assert.deepEqual(scene.bbox("#pair"), { x: 2, y: 1, width: 20, height: 5 })
-  const box = scene.bbox("#pair", { slant: 45 })
+  assert.deepEqual(scene.localBounds("#pair"), { x: 2, y: 1, width: 20, height: 5 })
+  const box = scene.localBounds("#pair", { slant: 45 })
   assert.ok(Math.abs(box.width - 20) < 1e-10)
-  assert.equal(scene.bbox("#pair", { slant: 45 }), box)
-  assert.ok(scene.bbox("#line", { slant: 45 }).width < 1e-10)
-  assert.equal(scene.bbox("#line").width, 10)
-  for (const id of ["pair", "#missing", "#empty", "#label"]) assert.throws(() => scene.bbox(id), RangeError)
-  for (const slant of [-90, 90, NaN]) assert.throws(() => scene.bbox("#pair", { slant }), RangeError)
+  assert.equal(scene.localBounds("#pair", { slant: 45 }), box)
+  assert.ok(scene.localBounds("#line", { slant: 45 }).width < 1e-10)
+  assert.equal(scene.localBounds("#line").width, 10)
+  for (const id of ["pair", "#missing", "#empty", "#label"]) assert.throws(() => scene.localBounds(id), RangeError)
+  for (const slant of [-90, 90, NaN]) assert.throws(() => scene.localBounds("#pair", { slant }), RangeError)
   assert.deepEqual(scene.snapshot(), before)
 })
 
 test("A definition size rounds projected extents in source units before placement", () => {
   const scene = Scene(
-    evaluate(`<svg width="200mm" height="100mm" viewBox="0 0 20 10">
+    parse(`<svg width="200mm" height="100mm" viewBox="0 0 20 10">
     <defs>
       <rect id="unit" x="0.0004" width="1.2345" height="3.0002"/>
       <line id="diagonal" x1="10" y1="0" x2="0" y2="10"/>
@@ -129,24 +129,24 @@ test("A definition size rounds projected extents in source units before placemen
     <use href="#unit" transform="scale(2)"/>
   </svg>`),
   )
-  const box = scene.bbox("#unit")
-  assert.deepEqual(scene.size("#unit", { decimals: 3 }), { width: 1.235, height: 3 })
-  assert.deepEqual(scene.size("#unit"), { width: box.width, height: box.height })
-  assert.equal(scene.bbox("#unit"), box)
-  assert.deepEqual(scene.size("#diagonal", { slant: 45, decimals: 0 }), { width: 0, height: 10 })
-  assert.throws(() => scene.size("#missing"), RangeError)
-  for (const decimals of [-1, 0.1, 101, NaN]) assert.throws(() => scene.size("#unit", { decimals }), RangeError)
+  const box = scene.localBounds("#unit")
+  assert.deepEqual(scene.localSize("#unit", { precision: 3 }), { width: 1.235, height: 3 })
+  assert.deepEqual(scene.localSize("#unit"), { width: box.width, height: box.height })
+  assert.equal(scene.localBounds("#unit"), box)
+  assert.deepEqual(scene.localSize("#diagonal", { slant: 45, precision: 0 }), { width: 0, height: 10 })
+  assert.throws(() => scene.localSize("#missing"), RangeError)
+  for (const precision of [-1, 0.1, 101, NaN]) assert.throws(() => scene.localSize("#unit", { precision }), RangeError)
 })
 
 test("Descriptive RDF is inert and namespace-bound", () => {
   const data =
     '<svg xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><rdf:RDF><rdf:Description rdf:about="https://example.test/"><dc:title>Ink</dc:title></rdf:Description></rdf:RDF></metadata></svg>'
   assert.match(roundtrip(data), /<dc:title>Ink<\/dc:title>/)
-  assert.throws(() => evaluate(data.replace("dc:title", "script")))
+  assert.throws(() => parse(data.replace("dc:title", "script")))
 })
 
 test("Extraction retains one shared shape, literal IDs and the target's own visibility", () => {
-  const selected = extract(evaluate(sample), "#ZIGZ")
+  const selected = extract(parse(sample), "#ZIGZ")
   const tree = preRender(selected)
   assert.equal(tree.ids.get("ZIGS")?.children.length, 2)
   assert.equal(Scene(tree).select("#ENTR").length, 4)
@@ -155,7 +155,7 @@ test("Extraction retains one shared shape, literal IDs and the target's own visi
   assert.doesNotMatch(exportSVG(selected), /display:none/)
   assert.equal(preRender(include(sample, "#Draw")).ids.get("Draw")?.css.display, "none")
   assert.equal(preRender(include(sample, "#ZIGZ.first")).ids.size, 3)
-  assert.throws(() => extract(evaluate(sample), "#missing"), /Unknown/)
+  assert.throws(() => extract(parse(sample), "#missing"), /Unknown/)
   const piece = include(sample, "#ZIGZ")
   assert.throws(
     () => exportSVG(SVG({ canvas: Canvas({ width: 10, height: 10 }), children: [piece, piece] })),
@@ -182,7 +182,7 @@ test("TSX keeps reachable editor IDs and screens constructed nodes again", () =>
   assert.doesNotMatch(source, /path3/)
   assert.match(decompile(svg, { keep: "ids" }), /path3/)
   assert.match(decompile(svg, { target: "#path3" }), /path3/)
-  assert.throws(() => Derender({ children: Markup.svg({ onload: "alert(1)" }) }), /Event/)
+  assert.throws(() => Imported({ children: Raw.svg({ onload: "alert(1)" }) }), /Event/)
   assert.throws(() => decompile("<svg><script/></svg>"))
 })
 
@@ -197,9 +197,9 @@ test("Inkscape page metadata and typography survive static SVG import", () => {
   assert.match(svg, /<inkscape:page/)
   assert.match(svg, /font-stretch:normal/)
   assert.equal(roundtrip(svg), svg)
-  assert.throws(() => evaluate(input.replace("width=", 'href="outside.svg" width=')))
-  assert.throws(() => evaluate(input.replace("font-style:normal", "font-style:url(outside)")))
-  assert.throws(() => evaluate(input.replace("inkscape:page", "script")))
+  assert.throws(() => parse(input.replace("width=", 'href="outside.svg" width=')))
+  assert.throws(() => parse(input.replace("font-style:normal", "font-style:url(outside)")))
+  assert.throws(() => parse(input.replace("inkscape:page", "script")))
 })
 
 test("Included drawings can share source IDs without sharing selectors", () => {
@@ -221,7 +221,7 @@ test("Included drawings can share source IDs without sharing selectors", () => {
 
 test("Typed profiles can override imported styles without changing the source", () => {
   const original = include('<svg><style>.ink {stroke:red}</style><path id="line" class="ink" d="M0 0L1 0"/></svg>')
-  const styled = sanitize(withStyles(original, undefined, { ".ink": { stroke: "blue", strokeWidth: 2 } }))
+  const styled = sanitize(withStyles(original, { paint: { ".ink": { stroke: "blue", strokeWidth: 2 } } }))
   assert.equal(preRender(styled).ids.get("line")?.css.stroke, "blue")
   assert.equal(preRender(original).ids.get("line")?.css.stroke, "red")
   assert.equal(roundtrip(exportSVG(styled)), exportSVG(styled))
@@ -229,7 +229,7 @@ test("Typed profiles can override imported styles without changing the source", 
 
 test("Compound class selectors match a single ancestor and retain specificity", () => {
   const tree = preRender(
-    evaluate(`<svg><style>
+    parse(`<svg><style>
  .picture.label .text {fill:blue;word-spacing:-0.5px}
  .label .text {fill:red}
  </style>
@@ -284,7 +284,7 @@ test("Derender keeps documentation inert, including the detached ancestors of de
     <g _:doc="Shapes"><path id="curve" d="M0 0L1 1" _:doc="Keep &amp; reuse"/></g>
     <g _:doc="Outer"><g _:doc="Inner"><use id="copy" href="#curve" _:doc="@define pwidth Part width"/></g></g>
   </svg>`
-  const input = evaluate(xml)
+  const input = parse(xml)
   const docs = Scene(input).doc("#copy")
   assert.deepEqual(
     docs.map(({ text }) => text),
@@ -294,7 +294,7 @@ test("Derender keeps documentation inert, including the detached ancestors of de
   const part = extract(input, "#copy")
   const source = exportSVG(part)
   assert.match(source, /_:doc="Outer&#10;Inner&#10;@define pwidth Part width"/)
-  const restored = Scene(evaluate(source)).doc("#copy")
+  const restored = Scene(parse(source)).doc("#copy")
   assert.deepEqual(
     restored.flatMap(({ text }) => text.split("\n")),
     docs.map(({ text }) => text),
@@ -313,7 +313,7 @@ test("Accessible names can refer to the sheet or a containing group without dupl
   const xml = `<svg id="sheet" aria-label="Page">
     <g id="chart"><title>Chart</title><path id="bar" aria-labelledby="sheet chart"/><path id="other"/></g>
   </svg>`
-  const part = extract(evaluate(xml), "#bar")
+  const part = extract(parse(xml), "#bar")
   assert.deepEqual([...preRender(part).ids.keys()].toSorted(), ["bar", "chart", "sheet"])
   assert.match(exportSVG(part), /<title>Chart<\/title>/)
   assert.match(exportSVG(part), /aria-labelledby="sheet chart"/)
@@ -323,7 +323,7 @@ test("Extract bounds the size of inherited documentation across dependencies", (
   const ids = Array.from({ length: 65 }, (_, i) => "d" + i)
   const shapes = ids.map((id) => `<g id="${id}"/>`).join("")
   const uses = ids.map((id) => `<use href="#${id}"/>`).join("")
-  const input = evaluate(
+  const input = parse(
     `<svg xmlns:_="urn:test"><defs _:doc="${"a".repeat(65536)}">${shapes}</defs><g id="row">${uses}</g></svg>`,
   )
   assert.throws(() => extract(input, "#row"), /SVG work limit/)
@@ -380,9 +380,9 @@ test("Selected motifs retain ancestors, shared dependencies and source evidence"
   assert.throws(() => include(xml, { target: "#Draw", keep: ["#unit"] }), /outside/)
   assert.throws(() => include(xml, { target: "#Draw", keep: ["#missing"] }), /Unknown/)
   const host = include('<svg width="40" height="40"><g id="slot"/></svg>')
-  assert.throws(() => insert(host, "#oops", group.children), /destination/)
+  assert.throws(() => replaceChildren(host, "#oops", group.children), /destination/)
   assert.match(
-    exportSVG(insert(host, "#slot", include('<svg width="4" height="4"><circle r="4"/></svg>').children)),
+    exportSVG(replaceChildren(host, "#slot", include('<svg width="4" height="4"><circle r="4"/></svg>').children)),
     /<circle/,
   )
 })
@@ -395,7 +395,10 @@ test("Sanitize enforces stylesheet target types, namespace prefixes, and comment
       ),
     /mask/,
   )
-  assert.throws(() => include('<svg xmlns="http://www.w3.org/2000/svg" xmlns:a.b="urn:test"/>'), /namespace/)
+  assert.match(
+    exportSVG(include('<svg xmlns="http://www.w3.org/2000/svg" xmlns:a.b="urn:test"/>')),
+    /xmlns:a\.b="urn:test"/,
+  )
   assert.throws(() => include(`<!--${"x".repeat(4_194_305)}--><svg xmlns="http://www.w3.org/2000/svg"/>`), /limit/)
   assert.throws(
     () => include(`<svg xmlns="http://www.w3.org/2000/svg"><style>${"a{}".repeat(1_500_000)}</style></svg>`),

@@ -7,8 +7,8 @@ function invoke(document, action) {
   const cwd = vscode.workspace.getWorkspaceFolder(document.uri)?.uri.fsPath
   if (!cwd) throw new Error("Open the folder that contains the SVGX project.")
   const tools = [".local/var/js/node_modules/@elifba/sumi", "node_modules/@elifba/sumi", ".local/var/js/build"]
-    .map((root) => join(cwd, root, "cli/tools.js"))
-    .concat(join(__dirname, "..", "..", "..", "cli", "tools.js"))
+    .map((root) => join(cwd, root, "cli/svgx/tools.js"))
+    .concat(join(__dirname, "..", "..", "..", "cli", "svgx", "tools.js"))
     .find((file) => existsSync(file))
   if (!tools) throw new Error("Build Sumi or install @elifba/sumi in this workspace.")
   return new Promise((resolve, reject) => {
@@ -36,7 +36,7 @@ exports.activate = function (context) {
       const output = await invoke(document, "lint")
       if (document.isClosed || version !== document.version) return
       const items = []
-      for (const line of output.split("\n")) {
+      for (const line of output.split(/\r?\n/)) {
         if (!line.startsWith(document.fileName + ":")) continue
         const match = /^:(\d+):(\d+): (.*) \[(\w+)\//.exec(line.slice(document.fileName.length))
         if (!match) continue

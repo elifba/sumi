@@ -19,7 +19,7 @@ export type Mount = Readonly<{
 
 const mounted = new WeakMap<HTMLElement, SVGSVGElement>()
 
-export function mountVNode(input: Document, host: HTMLElement, options?: RenderOptions): Mount {
+export function mountSVG(input: Document, host: HTMLElement, options?: RenderOptions): Mount {
   const tree = preRender(input, options)
   const document = host.ownerDocument
   const view = document.defaultView

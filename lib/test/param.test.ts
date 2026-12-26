@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Paper, parameters, param, range, cm, mm } from "@elifba/sumi"
+import { Paper, resolveParams as parameters, param, range, cm, mm } from "@elifba/sumi"
 
 test("A range compares physical endpoints in the same unit", () => {
   assert.deepEqual(range(mm(20), cm(5)).default, [20, 5])

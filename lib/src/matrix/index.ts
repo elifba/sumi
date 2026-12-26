@@ -1,6 +1,5 @@
-export { edits as styleEdits, type References } from "./appearance.js"
-export { color } from "./color.js"
-export { drawing, isParametric, withOverrides, type Drawing } from "./drawing.js"
+export { color, resolveStyle, type StyleRefs, type StyleSchema, type StyleEdits } from "./style.js"
+export { SVG, isParametric, withOverrides, type ParametricDrawing, type Dimensions, type SVGProps } from "./drawing.js"
 export {
   mm,
   cm,
@@ -19,22 +18,22 @@ export {
   text,
   font,
   point,
-  displacement as vector,
+  vector,
   size,
   rect,
   ratio,
   range,
   margin,
-  numbers as list,
-  isNumeric,
+  numbers,
+  isNumericParam,
   param,
-  parameters,
+  resolveParams,
   type Param,
 } from "./param.js"
-export type { HandleProps, DragEvent } from "./handle.js"
+export type { HandleProps, DragEvent } from "./handle/index.js"
 export { inputCheck } from "./check.js"
 export type { Check, SceneCheck, Finding, Policy, Inspection, CellInspection } from "./check.js"
-export { solveHandle } from "./solver.js"
+export { solveHandle } from "./handle/solve.js"
 export { decodeVariant, decodeProvenance, type Variant, type Provenance } from "./schema.js"
 export {
   axis,
@@ -47,5 +46,6 @@ export {
   type ExpandedAxis,
   type Rule,
   type Cell,
+  type Render,
 } from "./expand.js"
 export { recoverSpacing } from "./recover.js"

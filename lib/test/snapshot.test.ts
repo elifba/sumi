@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { Canvas, SVG, element, geometric, Scene, renderSVG } from "@elifba/sumi"
 import { decodeScene } from "@elifba/sumi/wire"
-import { evaluate } from "@elifba/sumi/derender"
+import { parse } from "@elifba/sumi/derender"
 
 const canvas = Canvas({ width: 100, height: 50 })
 function drawing(x: number) {
@@ -26,13 +26,13 @@ test("A snapshot retains sub-precision motion and locked width before SVG serial
   assert.equal(a.svg, b.svg)
   const scene = Scene(b)
   const snapshot = scene.snapshot({ sourceSha256: "a".repeat(64), inputsSha256: "0".repeat(64) })
-  const first = Scene(a).snapshot().nodes[1]?.segments?.[0]?.fromMm
+  const first = Scene(a).snapshot().nodes[1]?.segments?.[0]?.from
   const second = snapshot.nodes[1]
   assert.ok(first && second)
   assert.equal(first.x, 10)
-  const start = second.segments?.[0]?.fromMm
+  const start = second.segments?.[0]?.from
   assert.ok(start && Math.abs(start.x - first.x - 0.04) < 1e-12)
-  assert.equal(second.strokeWidthMm, 1)
+  assert.equal(second.strokeWidth, 1)
   assert.equal(second.strokeWidthParam, "weight")
   assert.deepEqual(snapshot.canvas.viewBox, [0, 0, 100, 50])
   const json = JSON.stringify(snapshot)
@@ -46,7 +46,7 @@ test("A snapshot retains sub-precision motion and locked width before SVG serial
 
 test("Repeated placements inherit paint independently and keep their own coordinates", () => {
   const { nodes } = Scene(
-    evaluate(`<svg width="20mm" height="10mm" viewBox="0 0 20 10">
+    parse(`<svg width="20mm" height="10mm" viewBox="0 0 20 10">
       <defs><g id="unit"><circle r="1" cx="2" cy="3"/></g></defs>
       <g fill="red" opacity="0.5">
         <use href="#unit"/><use href="#unit" x="4"/>
@@ -60,7 +60,7 @@ test("Repeated placements inherit paint independently and keep their own coordin
     ["red", "red", "blue", "red"],
   )
   assert.deepEqual(
-    dots.map((node) => node.geometryBboxMm?.x),
+    dots.map((node) => node.geometryBounds?.x),
     [1, 5, 9, 13],
   )
   assert.ok(dots.every((node) => node.style.opacity === undefined))
@@ -68,7 +68,7 @@ test("Repeated placements inherit paint independently and keep their own coordin
 
 test("Reusable paths keep document-space control points, arc axes, subpaths and inherited paint", () => {
   const scene = Scene(
-    evaluate(`<svg width="20mm" height="10mm" viewBox="0 0 10 5">
+    parse(`<svg width="20mm" height="10mm" viewBox="0 0 10 5">
     <defs><path id="shape" d="M1 0 C2 0 2 3 1 3 Z M1 0 A1 1 0 0 1 0 1"/></defs>
     <g fill="red"><use id="first" href="#shape"/><use id="second" href="#shape" x="4" fill="blue"/></g>
   </svg>`),
@@ -92,12 +92,12 @@ test("Reusable paths keep document-space control points, arc axes, subpaths and 
       ["A", true],
     ],
   )
-  assert.deepEqual(edges[0]?.bezier, { firstMm: { x: 12, y: 0 }, lastMm: { x: 12, y: 6 } })
+  assert.deepEqual(edges[0]?.bezier, { first: { x: 12, y: 0 }, last: { x: 12, y: 6 } })
   const arc = edges[2]?.arc
   assert.ok(arc && arc.sweep && !arc.large)
-  assert.ok(Math.hypot(arc.centerMm.x - 8, arc.centerMm.y) < 1e-12)
-  assert.deepEqual(arc.uMm, { x: 2, y: 0 })
-  assert.deepEqual(arc.vMm, { x: 0, y: 2 })
+  assert.ok(Math.hypot(arc.center.x - 8, arc.center.y) < 1e-12)
+  assert.deepEqual(arc.u, { x: 2, y: 0 })
+  assert.deepEqual(arc.v, { x: 0, y: 2 })
   assert.equal(result.nodes[0]?.origin, "derendered")
 })
 
@@ -109,13 +109,13 @@ test("Equal bounds cannot conceal a diagonal reversal", () => {
     }),
   )
   const [, a, b] = scene.snapshot().nodes
-  assert.deepEqual(a?.geometryBboxMm, b?.geometryBboxMm)
-  assert.notDeepEqual(a?.pointsMm, b?.pointsMm)
+  assert.deepEqual(a?.geometryBounds, b?.geometryBounds)
+  assert.notDeepEqual(a?.points, b?.points)
 })
 
 test("Text spans keep their own style and parent when font metrics are unavailable", () => {
   const scene = Scene(
-    evaluate(
+    parse(
       '<svg width="30mm" height="10mm"><text id="line" fill="navy">A<tspan id="word" font-size="12">B</tspan></text></svg>',
     ),
   )
@@ -125,7 +125,7 @@ test("Text spans keep their own style and parent when font metrics are unavailab
   assert.equal(word?.parent, "#line")
   assert.equal(word?.style.fill, "navy")
   assert.equal(word?.style["font-size"], "12")
-  assert.equal(word?.bboxKind.geometry, "unknown")
+  assert.equal(word?.boundsKind.geometry, "unknown")
 })
 
 test("The thin decoder rejects malformed evidence at each schema boundary", () => {
@@ -144,15 +144,15 @@ test("The thin decoder rejects malformed evidence at each schema boundary", () =
     ...[
       { ...item, parent: "#missing" },
       { ...item, stableKey: root.stableKey },
-      { ...item, geometryBboxMm: { ...item.geometryBboxMm, w: -1 } },
+      { ...item, geometryBounds: { ...item.geometryBounds, w: -1 } },
       { ...item, style: { stroke: "black", other: 1 } },
       { ...item, segments: [{ ...item.segments?.[0], command: "C" }] },
       { ...item, segments: [{ ...item.segments?.[0], start: false }] },
       { ...item, segments: [{ ...item.segments?.[0], command: "Z" }] },
-      { ...item, segments: [{ ...item.segments?.[0], toMm: { x: NaN, y: 0 } }] },
-      { ...item, pointsMm: Array(1) },
+      { ...item, segments: [{ ...item.segments?.[0], to: { x: NaN, y: 0 } }] },
+      { ...item, points: Array(1) },
       { ...item, strokeWidthParam: null },
-      { ...item, bboxKind: { ...item.bboxKind, geometry: "unknown" } },
+      { ...item, boundsKind: { ...item.boundsKind, geometry: "unknown" } },
     ].map((node) => ({ ...valid, nodes: [root, node] })),
   ]
   for (const input of bad) assert.throws(() => decodeScene(input), TypeError)

@@ -13,7 +13,7 @@ const options = { subpath: index }
 const side = oneOf("top", "bottom", "left", "right")
 const parameter = object({ t: finite }, { edge: index })
 const fraction = object({ fraction: finite })
-const distance = object({ distanceMm: finite })
+const distance = object({ distance: finite })
 type Where = Decoded<typeof side> | Decoded<typeof parameter> | Decoded<typeof fraction> | Decoded<typeof distance>
 const where: Guard<Where> = (value, key): value is Where => {
   if (typeof value === "string") return side(value, key)
@@ -23,50 +23,50 @@ const where: Guard<Where> = (value, key): value is Where => {
   return distance(value, key)
 }
 const query = tagged("op", {
-  ticks: object({ ...target, op: oneOf("ticks"), stepMm: finite, lengthMm: finite }, options),
-  nearest: object({ ...target, op: oneOf("nearest"), pointMm: point }, options),
+  ticks: object({ ...target, op: oneOf("ticks"), step: finite, length: finite }, options),
+  nearest: object({ ...target, op: oneOf("nearest"), point }, options),
   at: object({ ...target, op: oneOf("at"), where }, { ...options, other: name }),
   contact: object(
     { ...target, op: oneOf("contact"), where, other: name },
-    { ...options, otherSubpath: index, offsetMm: point },
+    { ...options, otherSubpath: index, offset: point },
   ),
-  move: object({ ...target, op: oneOf("move"), where, byMm: point }, options),
-  pull: object({ ...target, op: oneOf("pull"), where, byMm: point }, options),
+  move: object({ ...target, op: oneOf("move"), where, by: point }, options),
+  pull: object({ ...target, op: oneOf("pull"), where, by: point }, options),
   control: object(
-    { ...target, op: oneOf("control"), node: index, side: oneOf("in", "out"), byMm: point },
+    { ...target, op: oneOf("control"), node: index, side: oneOf("in", "out"), by: point },
     { ...options, mode: oneOf("cusp", "smooth", "symmetric") },
   ),
 })
 export type PathQuery = Decoded<typeof query>
-type Location = Readonly<{ edge: number; t: number; pointMm: Point; tangentMm: Line | null; normalMm: Line | null }>
-type Contact = Location & Readonly<{ distanceMm: number; angle: number; turn: number }>
-export type PathResult = Readonly<{ stableKey: string; subpath: number }> &
+type Location = Readonly<{ edge: number; t: number; point: Point; tangent: Line | null; normal: Line | null }>
+type Contact = Location & Readonly<{ distance: number; angle: number; turn: number }>
+export type PathResult = Readonly<{ stableKey: string; subpath: number; unit: "mm" }> &
   (
-    | { op: "ticks"; linesMm: readonly Line[] }
+    | { op: "ticks"; lines: readonly Line[] }
     | { op: "nearest"; locations: readonly Location[] | null }
     | { op: "at"; location: Location; other?: string; corresponding?: Location }
     | { op: "contact"; location: Location; other: string; otherSubpath: number; contacts: readonly Contact[] | null }
     | {
         op: "move" | "pull" | "control"
         affected: readonly string[]
-        beforeBoundsMm: Rect
-        afterBoundsMm: Rect
+        beforeBounds: Rect
+        afterBounds: Rect
         closed: boolean
-        edgesMm: readonly PathEdge[]
+        edges: readonly PathEdge[]
       }
   )
 
 function locate(path: Path, at: Where) {
   if (typeof at === "string") return path[at]()
-  return path.at("distanceMm" in at ? { distance: at.distanceMm } : at)
+  return path.at(at)
 }
-function describe({ point: pointMm, edge, t, tangent, normal }: PathLocation): Location {
-  const pin = { edge, t, pointMm }
+function describe({ point: at, edge, t, tangent, normal }: PathLocation): Location {
+  const pin = { edge, t, point: at }
   try {
-    return { ...pin, tangentMm: tangent(1), normalMm: normal(1) }
+    return { ...pin, tangent: tangent(1), normal: normal(1) }
   } catch (error) {
     if (!(error instanceof RangeError)) throw error
-    return { ...pin, tangentMm: null, normalMm: null }
+    return { ...pin, tangent: null, normal: null }
   }
 }
 
@@ -80,9 +80,9 @@ export function inspectPath(
   const { op, stableKey, subpath } = request
   const opts = subpath === undefined ? {} : { subpath }
   const path = read(stableKey, opts)
-  const scope = { stableKey, subpath: subpath ?? 0 }
-  if (op === "ticks") return { ...scope, op, linesMm: path.ticks({ step: request.stepMm, length: request.lengthMm }) }
-  if (op === "nearest") return { ...scope, op, locations: path.nearest(request.pointMm)?.map(describe) ?? null }
+  const scope = { stableKey, subpath: subpath ?? 0, unit: "mm" as const }
+  if (op === "ticks") return { ...scope, op, lines: path.ticks({ step: request.step, length: request.length }) }
+  if (op === "nearest") return { ...scope, op, locations: path.nearest(request.point)?.map(describe) ?? null }
   if (op === "at") {
     const pin = locate(path, request.where)
     const result = { ...scope, op, location: describe(pin) } as const
@@ -93,7 +93,7 @@ export function inspectPath(
   if (op === "contact") {
     const pin = locate(path, request.where)
     const other = read(request.other, request.otherSubpath === undefined ? {} : { subpath: request.otherSubpath })
-    const offset = request.offsetMm
+    const offset = request.offset
     const next = offset ? other.transform(translate(offset.x, offset.y)) : other
     const hits = next.nearest(pin.point)
     return {
@@ -104,8 +104,8 @@ export function inspectPath(
       otherSubpath: request.otherSubpath ?? 0,
       contacts:
         hits?.map((hit) => {
-          const { distance: distanceMm, angle, turn } = contact(pin, hit)
-          return { ...describe(hit), distanceMm, angle, turn }
+          const { distance: gap, angle, turn } = contact(pin, hit)
+          return { ...describe(hit), distance: gap, angle, turn }
         }) ?? null,
     }
   }
@@ -115,7 +115,7 @@ export function inspectPath(
   const { map } = placement.view,
     back = inverse(map)
   const local = read(stableKey, { ...opts, space: "local" })
-  const { x, y } = request.byMm
+  const { x, y } = request.by
   let next: Path
   if (op === "control") {
     const tip = path.node(request.node)[request.side]
@@ -136,9 +136,9 @@ export function inspectPath(
     ...scope,
     op,
     affected: placements.filter((p) => p.node === placement.node).map((p) => p.record.stableKey),
-    beforeBoundsMm: path.bounds(),
-    afterBoundsMm: preview.bounds(),
+    beforeBounds: path.bounds(),
+    afterBounds: preview.bounds(),
     closed: preview.closed,
-    edgesMm: Array.from({ length: preview.edgeCount }, (_, i) => preview.edge(i)),
+    edges: Array.from({ length: preview.edgeCount }, (_, i) => preview.edge(i)),
   }
 }

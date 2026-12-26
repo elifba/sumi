@@ -11,29 +11,28 @@ import {
   SVG,
   Style,
   Tile,
-  drawing,
   exportSVG,
   geometric,
   hashes,
-  hatch,
   inset,
   Scene,
   param,
-  pitch,
   preRender,
-  sweep,
-  type Polygon,
 } from "@elifba/sumi"
 import { jsx } from "@elifba/sumi/jsx-runtime"
 import {
   anchors,
   edges,
   equation,
+  hatch,
   intersect,
   line,
   parallelogram,
+  pitch,
   polar,
-  vector,
+  sweep,
+  vec,
+  type Polygon,
   type Polyline,
 } from "@elifba/sumi/geometry"
 
@@ -46,7 +45,7 @@ test("Directed lines preserve clockwise angles while carriers extend beyond both
   const origin = { x: 4, y: 3 }
   const down = line(origin, { length: 2, angle: 90 })
   assert.deepEqual(polar(down), { length: 2, angle: 90 })
-  assert.deepEqual(vector(polar({ from: down.to, to: origin })), { x: 0, y: -2 })
+  assert.deepEqual(vec(polar({ from: down.to, to: origin })), { x: 0, y: -2 })
   const across = line({ x: 10, y: 15 }, { length: 4, angle: 0 })
   const vertical = equation(down)
   assert.deepEqual(intersect(vertical, equation(across)), { x: 4, y: 15 })
@@ -256,7 +255,7 @@ test("Clipped fragments on the same carrier count once in either direction", () 
 test("Offset tiles keep direct placements and restart row and column classes", () => {
   const tiles = Tile({ href: "#arch", x: -1, y: 60, ny: 2, nx: 2, d: [29.734, 30] })
   assert.deepEqual(
-    tiles.map(({ attrs }) => [attrs.x, attrs.y]),
+    tiles.map((node) => node.kind === "element" && [node.attrs.x, node.attrs.y]),
     [
       [-1, 60],
       [28.734, 60],
@@ -265,7 +264,7 @@ test("Offset tiles keep direct placements and restart row and column classes", (
     ],
   )
   assert.throws(() => Tile({ href: "#arch", nx: 65536, ny: 65536, d: 1 }), RangeError)
-  assert.ok(Object.isFrozen(tiles[0]?.attrs.class))
+  assert.ok(tiles[0]?.kind === "element" && Object.isFrozen(tiles[0].attrs.class))
   const dash = [1, 2]
   const painted = Tile.X({
     href: "#arch",
@@ -275,10 +274,15 @@ test("Offset tiles keep direct placements and restart row and column classes", (
     fill: ({ col }) => (col === 1 ? "red" : undefined),
   })
   dash[0] = 4
-  assert.deepEqual(painted[0]?.attrs["stroke-dasharray"], [1, 2])
-  assert.equal(painted[0]?.attrs.fill, "red")
-  assert.equal(Object.hasOwn(painted[1]?.attrs ?? {}, "fill"), false)
-  assert.deepEqual(tiles[0]?.attrs.class, ["tile-row-1", "tile-row-first", "tile-col-1", "tile-col-first"])
+  assert.deepEqual(painted[0]?.kind === "element" && painted[0].attrs["stroke-dasharray"], [1, 2])
+  assert.equal(painted[0]?.kind === "element" && painted[0].attrs.fill, "red")
+  assert.equal(painted[1]?.kind === "element" && Object.hasOwn(painted[1].attrs, "fill"), false)
+  assert.deepEqual(tiles[0]?.kind === "element" && tiles[0].attrs.class, [
+    "tile-row-1",
+    "tile-row-first",
+    "tile-col-1",
+    "tile-col-first",
+  ])
   assert.throws(() => Tile.X({ href: "#arch", n: 1, d: 1, y: Infinity }), RangeError)
 })
 
@@ -289,7 +293,7 @@ test("Placement keys, coordinates and pitch use full precision in millimeters", 
     canvas: sheet,
     children: [
       jsx("defs", { children: jsx("g", { id: "pair", children: path }) }),
-      Tile.Y({ href: "#pair", n: 2, d: 1, id: (row) => "row-" + row }),
+      Tile.Y({ href: "#pair", n: 2, d: 1, id: ({ row }) => "row-" + row }),
     ],
   })
   const tree = preRender(doc, { precision: 1 })
@@ -297,8 +301,8 @@ test("Placement keys, coordinates and pitch use full precision in millimeters", 
   assert.equal(scene.select("#row-*").length, 2)
   const key = "#row-2/#pair/path"
   const [instance] = scene.select(key)
-  assert.equal(instance?.geometryBboxMm?.y, 30)
-  assert.equal(instance?.geometryBboxMm?.x, 30)
+  assert.equal(instance?.geometryBounds?.y, 30)
+  assert.equal(instance?.geometryBounds?.x, 30)
   assert.equal(scene.pitch("#row-2").length, 1)
   for (const gap of scene.pitch(key)) close(gap, 6.1234)
   for (const gap of scene.pitch(key, "ink")) close(gap, 5.7234)
@@ -346,25 +350,23 @@ test("Repeat applies key scopes without wrappers or changes to the shared child"
 })
 
 test("Geometric widths propagate and reject CSS or Profile changes before export", async () => {
-  const draw = drawing({
-    params: { weight: param.mm(0.6, [0.1, 1]) },
-    profiles: { red: { ".guide": { stroke: "red" } }, bad: { ".guide": { strokeWidth: 1 } } },
-    render({ weight }) {
-      return SVG({
-        canvas,
-        children: [
-          jsx("defs", {
-            children: jsx("g", {
-              id: "rib",
-              "stroke-width": geometric(weight, "weight"),
-              children: jsx("rect", { id: "inner", class: "guide", width: 2, height: 2 }),
-            }),
-          }),
-          jsx("use", { id: "copy", href: "#rib" }),
-        ],
-      })
+  const draw = SVG(
+    {
+      params: { weight: param.mm(0.6, [0.1, 1]) },
+      profiles: { red: { ".guide": { stroke: "red" } }, bad: { ".guide": { strokeWidth: 1 } } },
+      canvas,
     },
-  })
+    ({ weight }) => [
+      jsx("defs", {
+        children: jsx("g", {
+          id: "rib",
+          "stroke-width": geometric(weight, "weight"),
+          children: jsx("rect", { id: "inner", class: "guide", width: 2, height: 2 }),
+        }),
+      }),
+      jsx("use", { id: "copy", href: "#rib" }),
+    ],
+  )
   const a = preRender(draw())
   assert.equal(a.ids.get("copy")?.meta.strokeWidthParam, "weight")
   assert.equal(a.ids.get("inner")?.meta.strokeWidthLocked, true)

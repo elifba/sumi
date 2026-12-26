@@ -7,7 +7,7 @@ const children = (i: number) => element("circle", { r: i })
 const led = { def: "led", children: dot }
 
 test("A span counts starts before the edge and preserves cropped Tile placements", () => {
-  const pattern = { href: "#arch", y: 3, id: (r: number, c: number) => `row-${r}-${c}` }
+  const pattern = { href: "#arch", y: 3, id: ({ row, col }: { row: number; col: number }) => `row-${row}-${col}` }
   assert.deepEqual(
     Tile({ ...pattern, width: 180, ny: 8, d: [29.734, 30] }),
     Tile({ ...pattern, nx: 7, ny: 8, d: [29.734, 30] }),
@@ -80,7 +80,7 @@ test("Automatic Tiles can refer to an inline definition before or after its plac
 })
 
 test("Forward references resolve in each Drawing and preserve transformed geometry and placement classes", () => {
-  const tiles = Tile.Y({ href: "#dot", span: 21, size: "auto", gap: 1, id: (row) => "spot-" + row })
+  const tiles = Tile.Y({ href: "#dot", span: 21, size: "auto", gap: 1, id: ({ row }) => "spot-" + row })
   for (const r of [2, 1]) {
     const target = element("g", { id: "dot", transform: "scale(2)", children: element("circle", { r }) })
     const svg = exportSVG(

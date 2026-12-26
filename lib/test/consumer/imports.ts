@@ -1,4 +1,4 @@
-import { evaluate } from "@elifba/sumi/derender"
+import { parse } from "@elifba/sumi/derender"
 import { exportSVG } from "@elifba/sumi/core"
 
 export const sample = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
@@ -43,12 +43,12 @@ export const unsafe = [
     "</svg>",
 ]
 export function roundtrip(input: string): string {
-  return exportSVG(evaluate(input))
+  return exportSVG(parse(input))
 }
 export function rejected(): boolean[] {
   return unsafe.map((input) => {
     try {
-      evaluate(input)
+      parse(input)
       return false
     } catch {
       return true

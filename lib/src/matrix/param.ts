@@ -6,7 +6,7 @@ import { customPaper } from "./schema.js"
 
 type PaperValue = keyof typeof Paper | Readonly<Decoded<typeof customPaper>>
 type Range = readonly [number, number]
-export type Length = "mm" | "cm" | "inch" | "pt" | "px"
+export type Length = "mm" | "cm" | "in" | "pt" | "px"
 type Kind = Length | "deg" | "rad" | "percent" | "int" | "num"
 export type Numeric<K extends Kind = Kind> = Readonly<{
   kind: K
@@ -19,7 +19,9 @@ type Choice<T extends string> = Readonly<{ kind: "enum"; default: T; choices: re
 type PaperParam = Readonly<{ kind: "paper"; default: PaperValue; choices?: readonly PaperValue[] }>
 type Text = Readonly<{ kind: "text" | "font"; default: string; bounds?: Range }>
 type Multiple<T extends string> = Readonly<{ kind: "choices"; choices: readonly T[]; default: readonly T[] }>
-type TupleKind = "point" | "vector" | "size" | "rect" | "range" | "margin" | "ratio" | "list"
+type Numbers = Readonly<{ kind: "numbers"; default: readonly number[] }>
+type MarginParam = Readonly<{ kind: "margin"; default: readonly number[]; fields: readonly Numeric[] }>
+type TupleKind = "point" | "vector" | "size" | "rect" | "range" | "ratio"
 type Tuple<K extends TupleKind = TupleKind> = Readonly<{
   kind: K
   default: readonly number[]
@@ -28,6 +30,8 @@ type Tuple<K extends TupleKind = TupleKind> = Readonly<{
 export type Param =
   | Text
   | Multiple<string>
+  | Numbers
+  | MarginParam
   | Tuple
   | Numeric
   | Choice<string>
@@ -43,7 +47,7 @@ type Input<T extends Param> = T extends PaperParam
       ? readonly [number, number]
       : T extends Tuple<"rect">
         ? { readonly x: number; readonly y: number; readonly width: number; readonly height: number }
-        : T extends Tuple<"margin">
+        : T extends MarginParam
           ? Margin
           : T extends Tuple<"ratio">
             ? number
@@ -70,15 +74,36 @@ function same(a: PaperValue, b: PaperValue): boolean {
   return a.width === b.width && a.height === b.height && a.unit === b.unit && a.name === b.name
 }
 
+function unitFamily(kind: Kind): "length" | "angle" | "scalar" {
+  if (kind === "mm" || kind === "cm" || kind === "in" || kind === "pt" || kind === "px") return "length"
+  if (kind === "deg" || kind === "rad") return "angle"
+  return "scalar"
+}
+
 function accepts(field: Param, value: unknown, path: string): boolean {
+  if (field.kind === "numbers") return list(finite)(value, path)
+  if (field.kind === "margin") {
+    if (!list(finite)(value, path) || value.length < 1 || value.length > 4) return false
+    return value.every((n) => n >= 0)
+  }
   if ("fields" in field) {
-    if (!list(finite, field.kind === "list" ? undefined : field.fields.length)(value, path)) return false
+    if (!list(finite, field.fields.length)(value, path)) return false
     if (field.kind === "ratio" && (!value[1] || !Number.isFinite(Number(value[0]) / value[1]))) return false
-    if (field.kind === "margin" && value.some((n) => n < 0)) return false
     if ((field.kind === "size" || field.kind === "rect") && value.slice(-2).some((n) => n <= 0)) return false
     if (field.kind === "range") {
       const [start, end] = field.fields
-      if (!start || !end || convert(start, Number(value[0]), "mm") > convert(end, Number(value[1]), "mm")) return false
+      if (!start || !end) return false
+      if (unitFamily(start.kind) !== unitFamily(end.kind)) return false
+      if (
+        unitFamily(start.kind) === "scalar" &&
+        start.kind !== end.kind &&
+        !(start.kind === "num" && end.kind === "int") &&
+        !(start.kind === "int" && end.kind === "num")
+      )
+        return false
+      const a = convert(start, Number(value[0]), "mm")
+      const b = convert(end, Number(value[1]), "mm")
+      if (a > b) return false
     }
     return value.every((n, i) => {
       const item = field.fields[i]
@@ -138,7 +163,7 @@ export function snap(value: number, field: Numeric): number {
   return clamp(base + M.count(hi - base, step) * step, field)
 }
 
-export function isNumeric(field: Param | undefined): field is Numeric {
+export function isNumericParam(field: Param | undefined): field is Numeric {
   return typeof field?.default === "number"
 }
 
@@ -160,7 +185,7 @@ function numeric<K extends Kind>(kind: K): (value: number, range?: Range, step?:
 export const param = Object.freeze({
   discrete<K extends Kind>(field: Numeric<K>, values: readonly number[]) {
     if (
-      !isNumeric(field) ||
+      !isNumericParam(field) ||
       field.step !== undefined ||
       field.choices ||
       !list(finite)(values, "choices") ||
@@ -172,7 +197,7 @@ export const param = Object.freeze({
   },
   mm: numeric("mm"),
   cm: numeric("cm"),
-  inch: numeric("inch"),
+  inch: numeric("in"),
   pt: numeric("pt"),
   px: numeric("px"),
   percent: numeric("percent"),
@@ -197,10 +222,22 @@ export const param = Object.freeze({
       throw new TypeError("Expected distinct Paper choices.")
     return checked({ kind: "paper", default: serialize(value), ...(sheets && { choices: Object.freeze(sheets) }) })
   },
+  choice,
+  choices,
+  text,
+  font,
+  point: (x: Measure, y: Measure) => tuple("point", [x, y]),
+  vector: (x: Measure, y: Measure) => tuple("vector", [x, y]),
+  size: (width: Measure, height = width) => tuple("size", [width, height]),
+  rect: (x: Measure, y: Measure, width: Measure, height: Measure) => tuple("rect", [x, y, width, height]),
+  ratio: (numerator: number, denominator: number) => tuple("ratio", [numerator, denominator]),
+  range: (start: number | Numeric, end: number | Numeric) => tuple("range", [start, end]),
+  margin,
+  numbers,
 })
 
-export function parameters<S extends Schema>(schema: S, overrides?: unknown): Values<S>
-export function parameters(schema: Schema, overrides: unknown = {}): Values<Schema> {
+export function resolveParams<S extends Schema>(schema: S, overrides?: unknown): Values<S>
+export function resolveParams(schema: Schema, overrides: unknown = {}): Values<Schema> {
   const entries = Object.entries(schema)
   const fields = entries.map(([key, field]) => {
     const guard: Guard<Param["default"]> = (value, path): value is Param["default"] => accepts(field, value, path)
@@ -253,28 +290,30 @@ type Measure = number | Numeric<Length>
 function tuple<K extends TupleKind>(kind: K, values: readonly (number | Numeric)[]): Tuple<K> {
   if (
     !Array.isArray(values) ||
-    values.some((v) => typeof v !== "number" && (!v || !isNumeric(v) || (kind !== "range" && !isLength(v))))
+    values.some((v) => typeof v !== "number" && (!v || !isNumericParam(v) || (kind !== "range" && !isLength(v))))
   )
     throw new TypeError("Invalid compound Param.")
   const fields = Object.freeze(values.map((v) => (typeof v === "number" ? num(v) : v)))
   return checked({ kind, fields, default: Object.freeze(fields.map((f) => f.default)) })
 }
-export const point = (x: Measure, y: Measure) => tuple("point", [x, y])
-export const displacement = (x: Measure, y: Measure) => tuple("vector", [x, y])
-export const size = (width: Measure, height = width) => tuple("size", [width, height])
-export const rect = (x: Measure, y: Measure, width: Measure, height: Measure) => tuple("rect", [x, y, width, height])
-export const ratio = (numerator: number, denominator: number) => tuple("ratio", [numerator, denominator])
-export const range = (start: number | Numeric, end: number | Numeric) => tuple("range", [start, end])
-export function margin(...sides: Measure[]): Tuple<"margin"> {
+export const { point, vector, size, rect, ratio, range } = param
+export function margin(...sides: Measure[]): MarginParam {
   if (!sides.length || sides.length > 4) throw new RangeError("Expected one to four sides.")
-  return tuple("margin", sides)
+  if (sides.some((v) => typeof v !== "number" && (!v || !isNumericParam(v) || !isLength(v))))
+    throw new TypeError("Invalid compound Param.")
+  const fields = Object.freeze(sides.map((v) => (typeof v === "number" ? num(v) : v)))
+  return checked({ kind: "margin", fields, default: Object.freeze(fields.map((f) => f.default)) })
 }
-export const numbers = (values: readonly number[]) => tuple("list", values)
+export function numbers(values: readonly number[]): Numbers {
+  if (!Array.isArray(values) || !values.every((v) => typeof v === "number" && Number.isFinite(v)))
+    throw new TypeError("Invalid numeric list Param.")
+  return checked({ kind: "numbers", default: Object.freeze([...values]) })
+}
 export function isLength(field: Param): field is Numeric<Length> {
-  return ["mm", "cm", "inch", "pt", "px"].includes(field.kind)
+  return ["mm", "cm", "in", "pt", "px"].includes(field.kind)
 }
 export function convert(field: Numeric, value: number, unit: Unit): number {
-  if (isLength(field)) return convertUnit(value, field.kind === "inch" ? "in" : field.kind, unit)
+  if (isLength(field)) return convertUnit(value, field.kind, unit)
   if (field.kind === "rad") return M.degrees(value)
   return field.kind === "percent" ? value / 100 : value
 }
@@ -290,7 +329,14 @@ export function hydrate(schema: Schema, values: Values<Schema>, unit: Unit = "mm
           if (typeof value === "object" && "width" in value) return [key, Paper(value)]
           throw new TypeError("Invalid Paper.")
         }
-        if (isNumeric(field) && typeof value === "number") return [key, convert(field, value, unit)]
+        if (isNumericParam(field) && typeof value === "number") return [key, convert(field, value, unit)]
+        if (field.kind === "margin" && Array.isArray(value)) {
+          const items = value.map((n: number, i: number) => {
+            const part = field.fields[i] ?? field.fields[0]
+            return part && isLength(part) ? convert(part, n, unit) : n
+          })
+          return [key, Margin(items)]
+        }
         if ("fields" in field && Array.isArray(value)) {
           const items = value.map((n: number, i: number) => {
             const part = field.fields[i]
@@ -305,8 +351,6 @@ export function hydrate(schema: Schema, values: Values<Schema>, unit: Unit = "mm
               return [key, Object.freeze({ x, y, width, height })]
             case "ratio":
               return [key, x / y]
-            case "margin":
-              return [key, Margin(items)]
             default:
               return [key, Object.freeze(items)]
           }

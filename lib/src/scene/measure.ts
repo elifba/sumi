@@ -1,13 +1,13 @@
 import { hypot } from "../math/finite.js"
 import { round, tan } from "../math/index.js"
-import { canvasOf } from "./sheet.js"
+import { canvasOf } from "./canvas.js"
 import { clearance, spatial, type Spatial } from "./spatial.js"
 import { paths } from "./path.js"
 import { inspectPath, type PathQuery, type PathResult } from "./query.js"
 import { documents, type ScopedDoc } from "./doc.js"
 import type { Canvas } from "../canvas/index.js"
 import { preRender, type NodeMeta, type Occurrence, type PreRender, type Document } from "../core/index.js"
-import { coordinates, type SceneCanvas } from "../canvas/placement.js"
+import { coordinates, type SceneCanvas } from "../canvas/coordinates.js"
 import { clipBox, local, descend, intersect, viewport, type Viewport } from "./transform.js"
 import {
   apply,
@@ -15,6 +15,7 @@ import {
   translate,
   curveBounds,
   type Affine,
+  type Arc,
   type Circle,
   type Ellipse,
   type Line,
@@ -22,13 +23,50 @@ import {
   type Rect,
 } from "../geometry/index.js"
 import { dashed, inventory, type Mark, type Inventory } from "./inventory.js"
-import { appearance, inheritance, opacity, type Appearance } from "./paint.js"
-import { snapshot, type Placement } from "./snapshot.js"
+import { appearance, inheritance, opacity, type ComputedPaint } from "./paint.js"
+import { occurrence, snapshot, type Placement } from "./snapshot.js"
 import { descriptors, type HandleDescriptor } from "./handle.js"
 import type { Fingerprints, SceneSnapshot } from "./schema.js"
-import { clipInk, contours, hasArea, polygon, ink, type Shape, type Projection } from "./contact.js"
-import { bounds, union, type Box } from "./bounds.js"
+import { clipInk, contours, hasArea, polygon, ink, type Shape, type Projection } from "./shape.js"
+import { bounds, union } from "./bounds.js"
 import { curvePieces, ellipsePieces } from "../geometry/projection.js"
+
+const nonRendered = new Set([
+  "title",
+  "desc",
+  "metadata",
+  "style",
+  "symbol",
+  "mask",
+  "clipPath",
+  "defs",
+  "pattern",
+  "linearGradient",
+  "radialGradient",
+])
+const trees = new WeakMap<Scene, PreRender>()
+const tracers = new WeakMap<
+  Scene,
+  (stableKey: string) =>
+    | {
+        node: ReturnType<typeof occurrence>
+        ancestors: {
+          stableKey: string
+          tag: string
+          href?: string | undefined
+          localToMm: readonly number[]
+          source?: NodeMeta["source"]
+        }[]
+      }
+    | undefined
+>()
+export function isSceneFor(scene: Scene, tree: PreRender): boolean {
+  const own = trees.get(scene)
+  return !!own && own.root.original === tree.root.original && own.precision === tree.precision
+}
+export function traceOccurrence(scene: Scene, stableKey: string) {
+  return tracers.get(scene)?.(stableKey)
+}
 
 type Stroke = Line & { width?: number }
 export type Parts = {
@@ -49,14 +87,14 @@ export type SceneNode = NodeMeta & {
   id?: string
   class?: string
   href?: string
-  geometryBboxMm: Box | null
-  strokeBboxMm: Box | null
-  inkBboxMm: Box | null
-  bboxKind: Record<"geometry" | "stroke" | "ink", "analytic" | "unknown">
+  geometryBounds: Rect | null
+  strokeBounds: Rect | null
+  inkBounds: Rect | null
+  boundsKind: Record<"geometry" | "stroke" | "ink", "analytic" | "unknown">
 }
 export type Scene = Spatial &
   Readonly<{
-    isFor: (tree: PreRender) => boolean
+    unit: "mm"
     canvas: SceneCanvas
     handles: readonly HandleDescriptor[]
     nodes: readonly SceneNode[]
@@ -65,18 +103,18 @@ export type Scene = Spatial &
     inspectPath: (query: PathQuery) => PathResult
     doc: (stableKey?: string) => ScopedDoc[]
     /** Measure a definition by ID in source units, before placement. */
-    bbox: (selector: string, options?: { slant?: number }) => Readonly<Rect>
-    /** Width and height of a definition in the same source units as bbox. */
-    size: (
+    localBounds: (selector: string, options?: { slant?: number }) => Readonly<Rect>
+    /** Width and height of a definition in the same source units as localBounds. */
+    localSize: (
       selector: string,
-      options?: { slant?: number; decimals?: number },
+      options?: { slant?: number; precision?: number },
     ) => Readonly<{ width: number; height: number }>
     inventory: () => Inventory
     ink: () => readonly Readonly<{
       stableKey: string
       filled: boolean
       clipped: boolean
-      strokeWidthMm?: number | null
+      strokeWidth?: number | null
     }>[]
     snapshot: (fingerprints?: Fingerprints) => SceneSnapshot
   }>
@@ -92,22 +130,22 @@ function radial(value: unknown, view: Viewport): number {
   return typeof value === "number" ? value : local(value, hypot(view.width, view.height) / Math.SQRT2)
 }
 
-function effectiveClip(clip: Rect | boolean, box: Box | null): Rect | boolean {
+function effectiveClip(clip: Rect | boolean, box: Rect | null): Rect | boolean {
   if (typeof clip === "boolean" || !box) return clip
   const right = clip.x + clip.width,
     bottom = clip.y + clip.height
-  if (box.x >= clip.x && box.y >= clip.y && box.x + box.w <= right && box.y + box.h <= bottom) return false
-  if (box.x > right || box.y > bottom || box.x + box.w < clip.x || box.y + box.h < clip.y)
+  if (box.x >= clip.x && box.y >= clip.y && box.x + box.width <= right && box.y + box.height <= bottom) return false
+  if (box.x > right || box.y > bottom || box.x + box.width < clip.x || box.y + box.height < clip.y)
     return { x: 0, y: 0, width: 0, height: 0 }
   return clip
 }
 
-function strokeBounds({ from, to }: Line, width: number): Box {
+function strokeBounds({ from, to }: Line, width: number): Rect {
   const box = bounds(from.x, from.y, to.x, to.y)
-  const scale = width / (2 * hypot(box.w, box.h))
-  const dx = box.h * scale,
-    dy = box.w * scale
-  return { x: box.x - dx, y: box.y - dy, w: box.w + 2 * dx, h: box.h + 2 * dy }
+  const scale = width / (2 * hypot(box.width, box.height))
+  const dx = box.height * scale,
+    dy = box.width * scale
+  return { x: box.x - dx, y: box.y - dy, width: box.width + 2 * dx, height: box.height + 2 * dy }
 }
 
 function circleDashes(
@@ -117,7 +155,7 @@ function circleDashes(
   pattern: readonly number[],
   scale: number,
   budget: { remaining: number },
-): Box | null | undefined {
+): Rect | null | undefined {
   if (width > 2 * radius) return
   const [a, b, c, d] = map
   const turn = 2 * Math.PI
@@ -126,7 +164,7 @@ function circleDashes(
   if (!strokes) return
   const start = Math.atan2(b, a)
   const direction = a * d - b * c < 0 ? -1 : 1
-  let box: Box | null = null
+  let box: Rect | null = null
   function include(angle: number) {
     const dx = Math.cos(angle),
       dy = Math.sin(angle)
@@ -155,10 +193,10 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
   const placements: Placement[] = []
   const parts = new Map<SceneNode, Parts>()
   const marks: Mark[] = []
-  let inherited: Map<Occurrence, Appearance> | undefined
+  let inherited: Map<Occurrence, ComputedPaint> | undefined
   const dashBudget = { remaining: 200000 }
-  const styles = new Map<Occurrence, { parent: Appearance; paint: Appearance }>()
-  function resolvePaint(node: Occurrence, parent: Appearance, instance: boolean) {
+  const styles = new Map<Occurrence, { parent: ComputedPaint; paint: ComputedPaint }>()
+  function resolvePaint(node: Occurrence, parent: ComputedPaint, instance: boolean) {
     const cached = instance && styles.get(node)
     if (cached && cached.parent === parent) return cached.paint
     let paint = appearance(node, parent)
@@ -173,7 +211,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
     prefix: string,
     parentKey: string | null,
     parentView: Viewport,
-    parent: Appearance,
+    parent: ComputedPaint,
     hidden = false,
     clipped: boolean | Rect = false,
     use?: Occurrence,
@@ -192,7 +230,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
     const mask = node.css.mask ?? attrs.mask,
       clip = node.css["clip-path"] ?? attrs["clip-path"]
     if (view.window && paint.overflow !== "visible") clipped = intersect(clipped, view.window)
-    function restrict(box: Box | null): void {
+    function restrict(box: Rect | null): void {
       for (const ref of [clip, mask]) {
         if (!ref || ref === "none" || clipped === true) continue
         const target = tree.ids.get(ref.slice(5, -1))
@@ -216,10 +254,10 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
       ...(attrs.id && { id: attrs.id }),
       ...(attrs.class && { class: attrs.class }),
       ...(href && { href }),
-      geometryBboxMm: null,
-      strokeBboxMm: null,
-      inkBboxMm: null,
-      bboxKind: { geometry: "analytic", stroke: "analytic", ink: "analytic" },
+      geometryBounds: null,
+      strokeBounds: null,
+      inkBounds: null,
+      boundsKind: { geometry: "analytic", stroke: "analytic", ink: "analytic" },
     }
     nodes.push(record)
     const lines: Stroke[] = []
@@ -242,17 +280,17 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
       parent: parentKey,
       view,
       style: paint,
-      strokeWidthMm: uniform && (outlined || record.strokeWidthLocked) ? weight : undefined,
+      strokeWidth: uniform && (outlined || record.strokeWidthLocked) ? weight : undefined,
     })
     function segment(start: Point, end: Point): void {
       if (start.x === end.x && start.y === end.y) return
       const line = { from: start, to: end, ...(uniform && { width }) }
       lines.push(line)
       const box = bounds(start.x, start.y, end.x, end.y)
-      record.geometryBboxMm = union(record.geometryBboxMm, box)
-      if (width > 0) record.strokeBboxMm = union(record.strokeBboxMm, strokeBounds(line, width))
+      record.geometryBounds = union(record.geometryBounds, box)
+      if (width > 0) record.strokeBounds = union(record.strokeBounds, strokeBounds(line, width))
     }
-    function include(child: SceneNode): void {
+    function include(child: SceneNode, singleChild: boolean): void {
       const source = parts.get(child)
       if (!source) throw new Error("Missing child measurement.")
       part.members ??= []
@@ -262,8 +300,8 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
         part.opaque = source.opaque
         part.layer = source.layer
       } else delete part.opaque
-      // A single child supplies the complete shape set. A text node can add its own outline.
-      if (tag === "use" || ((tag === "g" || tag === "svg" || tag === "symbol") && node.children.length === 1)) {
+      // A single rendered child supplies the complete shape set. A text node can add its own outline.
+      if (tag === "use" || singleChild) {
         part.lines = source.lines
         part.geometry = source.geometry
         part.ink = source.ink
@@ -277,38 +315,26 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
           else for (const shape of shapes) part[key]?.push(shape)
         }
       }
-      record.geometryBboxMm = union(record.geometryBboxMm, child.geometryBboxMm)
-      record.strokeBboxMm = union(record.strokeBboxMm, child.strokeBboxMm)
-      record.inkBboxMm = union(record.inkBboxMm, child.inkBboxMm)
+      record.geometryBounds = union(record.geometryBounds, child.geometryBounds)
+      record.strokeBounds = union(record.strokeBounds, child.strokeBounds)
+      record.inkBounds = union(record.inkBounds, child.inkBounds)
       for (const key of ["geometry", "stroke", "ink"] as const)
-        if (child.bboxKind[key] === "unknown") record.bboxKind[key] = "unknown"
+        if (child.boundsKind[key] === "unknown") record.boundsKind[key] = "unknown"
     }
     if (tag === "use" || tag === "text" || tag === "tspan") points.push(apply(map, { x: x("x"), y: y("y") }))
     if (tag === "use" && href) {
       const target = tree.ids.get(href.slice(1))
       if (target) {
         const placement = { ...view, map: compose(map, translate(x("x"), y("y"))) }
-        include(visit(target, stableKey + "/", stableKey, placement, paint, hidden, clipped, node, layer))
+        include(visit(target, stableKey + "/", stableKey, placement, paint, hidden, clipped, node, layer), true)
       }
     } else if (tag === "svg" || tag === "g" || tag === "symbol") {
-      for (const child of node.children)
-        if (
-          child.kind === "element" &&
-          ![
-            "title",
-            "desc",
-            "metadata",
-            "style",
-            "symbol",
-            "mask",
-            "clipPath",
-            "defs",
-            "pattern",
-            "linearGradient",
-            "radialGradient",
-          ].includes(child.tag)
-        )
-          include(visit(child, prefix, stableKey, view, paint, hidden, clipped, undefined, layer))
+      const renderedChildren = node.children.filter(
+        (child): child is Occurrence => child.kind === "element" && !nonRendered.has(child.tag),
+      )
+      const single = renderedChildren.length === 1
+      for (const child of renderedChildren)
+        include(visit(child, prefix, stableKey, view, paint, hidden, clipped, undefined, layer), single)
     } else {
       let shape: Shape | undefined
       let ellipse: Ellipse | undefined
@@ -316,7 +342,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
       if (tag === "path" && node.path) {
         for (const [index, { from, to, curve, start }] of node.path.segments.entries()) {
           if (index && start) compound = true
-          if (index && !start && outlined) record.bboxKind.stroke = "unknown"
+          if (index && !start && outlined) record.boundsKind.stroke = "unknown"
           if (!curve) segment(apply(map, from), apply(map, to))
           else {
             if (node.path.segments.length === 1)
@@ -324,9 +350,8 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
                 bounds: (axes) => curveBounds(from, to, curve, compose(axes, map)),
                 pieces: (axes) => curvePieces(from, to, curve, compose(axes, map)),
               }
-            const { x: left, y: top, width: w, height: h } = curveBounds(from, to, curve, map)
-            record.geometryBboxMm = union(record.geometryBboxMm, { x: left, y: top, w, h })
-            if (outlined) record.bboxKind.stroke = "unknown"
+            record.geometryBounds = union(record.geometryBounds, curveBounds(from, to, curve, map))
+            if (outlined) record.boundsKind.stroke = "unknown"
           }
         }
       } else if (tag === "polygon" || tag === "polyline") {
@@ -343,7 +368,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
           previous = point
         }
         if (tag === "polygon" && first && previous) segment(previous, first)
-        if (outlined && lines.length > 1) record.bboxKind.stroke = "unknown"
+        if (outlined && lines.length > 1) record.boundsKind.stroke = "unknown"
       } else if (tag === "line") {
         const start = apply(map, { x: x("x1"), y: y("y1") }),
           end = apply(map, { x: x("x2"), y: y("y2") })
@@ -362,19 +387,45 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
             { x: left, y: bottom },
           ].map((p) => apply(map, p))
           points.push(...corners)
-          const rx = attrs.rx === undefined ? y("ry") : x("rx"),
-            ry = attrs.ry === undefined ? rx : y("ry")
-          const rounded = rx > 0 && ry > 0
+          const rxRaw = attrs.rx === undefined ? y("ry") : x("rx"),
+            ryRaw = attrs.ry === undefined ? rxRaw : y("ry")
+          const crx = Math.min(Math.max(0, rxRaw), (right - left) / 2),
+            cry = Math.min(Math.max(0, ryRaw), (bottom - top) / 2)
+          const rounded = crx > 0 && cry > 0
           if (rounded) {
-            points.push(
-              apply(map, { x: left + Math.min(rx, (right - left) / 2), y: top }),
-              apply(map, { x: left, y: top + Math.min(ry, (bottom - top) / 2) }),
-            )
+            points.push(apply(map, { x: left + crx, y: top }), apply(map, { x: left, y: top + cry }))
           }
           if (!(right > left && bottom > top)) return record
-          for (const p of corners) record.geometryBboxMm = union(record.geometryBboxMm, { ...p, w: 0, h: 0 })
-          if (!rounded && a * d !== b * c) shape = polygon(corners)
-          if ((a * b || c * d) && rounded) record.bboxKind.geometry = "unknown"
+          if ((a * b || c * d) && rounded) {
+            const arc: Arc = { kind: "arc", rx: crx, ry: cry, angle: 0, large: false, sweep: true }
+            const r = right - crx,
+              l = left + crx,
+              t = top + cry,
+              bt = bottom - cry
+            const arcs: [Point, Point][] = [
+              [
+                { x: r, y: top },
+                { x: right, y: t },
+              ],
+              [
+                { x: right, y: bt },
+                { x: r, y: bottom },
+              ],
+              [
+                { x: l, y: bottom },
+                { x: left, y: bt },
+              ],
+              [
+                { x: left, y: t },
+                { x: l, y: top },
+              ],
+            ]
+            for (const [from, to] of arcs)
+              record.geometryBounds = union(record.geometryBounds, curveBounds(from, to, arc, map))
+          } else {
+            for (const p of corners) record.geometryBounds = union(record.geometryBounds, { ...p, width: 0, height: 0 })
+            if (!rounded && a * d !== b * c) shape = polygon(corners)
+          }
         } else {
           const radius = radial(original.attrs.r ?? 0, view)
           const rx = tag === "circle" ? radius : x("rx"),
@@ -390,7 +441,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
           const oval = { center: localCenter, rx, ry }
           ellipse = oval
           const box = ellipseBounds(oval, map, center)
-          record.geometryBboxMm = { x: box.x, y: box.y, w: box.width, h: box.height }
+          record.geometryBounds = box
           if (uniform && rx === ry && box.width > 0) shape = { center, radius: box.width / 2 }
           else
             part.projection = {
@@ -403,22 +454,27 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
               },
             }
         }
-        const box = record.geometryBboxMm
+        const box = record.geometryBounds
         if (box && outlined && width > 0) {
           let outset = width / 2
           if (tag === "rect" && (a * b || c * d)) {
             // Project the outer corner onto either axis of a uniformly scaled rotation.
             if (shape && miter && uniform) outset *= (Math.abs(a) + Math.abs(c)) / scale
-            else record.bboxKind.stroke = "unknown"
+            else record.boundsKind.stroke = "unknown"
           }
-          record.strokeBboxMm = { x: box.x - outset, y: box.y - outset, w: box.w + 2 * outset, h: box.h + 2 * outset }
+          record.strokeBounds = {
+            x: box.x - outset,
+            y: box.y - outset,
+            width: box.width + 2 * outset,
+            height: box.height + 2 * outset,
+          }
         }
       } else {
-        record.bboxKind.geometry = "unknown"
+        record.boundsKind.geometry = "unknown"
         if (tag === "text" || tag === "tspan") {
           for (const child of node.children)
             if (child.kind === "element" && child.tag === "tspan")
-              include(visit(child, prefix, stableKey, view, paint, hidden, clipped, undefined, layer))
+              include(visit(child, prefix, stableKey, view, paint, hidden, clipped, undefined, layer), false)
         }
       }
       if (!geometryOnly) {
@@ -429,7 +485,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
         const painted =
           !butt || !pattern.length || pattern.length % 2 === 1 || pattern.some((n, i) => i % 2 === 0 && n > 0)
         if ((outlined && !uniform) || !Number.isFinite(width) || (width > 0 && lines.length && !butt))
-          record.bboxKind.stroke = "unknown"
+          record.boundsKind.stroke = "unknown"
         if (lines.length && !node.path?.segments.some((edge) => edge.curve)) {
           const closed = tag === "polygon" || !!node.path?.closed
           const evenodd = paint["fill-rule"] === "evenodd"
@@ -437,29 +493,29 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
           else if (!compound || !node.path?.segments.some((edge) => edge.command === "Z"))
             shape = { edges: lines, closed, evenodd }
         }
-        if (record.geometryBboxMm) part.geometry = shape ? [shape] : undefined
+        if (record.geometryBounds) part.geometry = shape ? [shape] : undefined
         let stroke: Shape | undefined
         if (!painted) {
-          record.strokeBboxMm = null
-          record.bboxKind.stroke = "analytic"
-        } else if (pattern.length && shape && "center" in shape && butt && record.bboxKind.stroke === "analytic") {
+          record.strokeBounds = null
+          record.boundsKind.stroke = "analytic"
+        } else if (pattern.length && shape && "center" in shape && butt && record.boundsKind.stroke === "analytic") {
           const box = circleDashes(shape, map, width, pattern, scale, dashBudget)
-          if (box === undefined) record.bboxKind.stroke = "unknown"
-          else record.strokeBboxMm = box
-        } else if (pattern.length && record.bboxKind.stroke === "analytic") {
+          if (box === undefined) record.boundsKind.stroke = "unknown"
+          else record.strokeBounds = box
+        } else if (pattern.length && record.boundsKind.stroke === "analytic") {
           const runs =
             lines.length === 1 ? dashed({ edges: lines, closed: false }, pattern, scale, dashBudget)?.runs : undefined
-          if (!runs) record.bboxKind.stroke = "unknown"
+          if (!runs) record.boundsKind.stroke = "unknown"
           else {
             const edges = runs.flatMap((run) => run.edges)
-            record.strokeBboxMm = null
-            for (const edge of edges) record.strokeBboxMm = union(record.strokeBboxMm, strokeBounds(edge, width))
+            record.strokeBounds = null
+            for (const edge of edges) record.strokeBounds = union(record.strokeBounds, strokeBounds(edge, width))
             stroke = { edges, closed: false }
           }
         }
         hidden ||= paint.visibility === "hidden"
         if (!container && (clip || mask))
-          restrict(record.bboxKind.geometry === "analytic" ? record.geometryBboxMm : null)
+          restrict(record.boundsKind.geometry === "analytic" ? record.geometryBounds : null)
         if (typeof clipped !== "boolean" && (!clipped.width || !clipped.height)) hidden = true
         if (hidden || !painted || width === 0) for (const line of lines) line.width = 0
         if (!hidden) {
@@ -470,8 +526,8 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
           if (painted && width > 0) channels.push(strokeOpacity)
           if (channels.every((value) => value !== undefined && value < 1)) part.opaque = false
           else if (channels.every((value) => value === 1)) part.opaque = true
-          record.inkBboxMm = union(record.strokeBboxMm, filled ? record.geometryBboxMm : null)
-          if (record.inkBboxMm && record.bboxKind.stroke === "analytic") {
+          record.inkBounds = union(record.strokeBounds, filled ? record.geometryBounds : null)
+          if (record.inkBounds && record.boundsKind.stroke === "analytic") {
             part.ink = stroke
               ? ink(stroke, false, width, false)
               : shape &&
@@ -481,16 +537,16 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
                 ? ink(shape, filled, painted ? width : 0, tag === "rect")
                 : undefined
           }
-          const known = record.bboxKind.geometry === "analytic" && record.bboxKind.stroke === "analytic"
-          const inkClip = effectiveClip(clipped, known ? record.inkBboxMm : null)
+          const known = record.boundsKind.geometry === "analytic" && record.boundsKind.stroke === "analytic"
+          const inkClip = effectiveClip(clipped, known ? record.inkBounds : null)
           const crop =
             typeof inkClip === "object" && known ? clipInk(part.ink, inkClip, filled, painted ? width : 0) : undefined
           if (known && !inkClip && filled && !pattern.length && part.projection?.inside) part.outset = width / 2
           if (crop) {
-            record.inkBboxMm = crop.box
+            record.inkBounds = crop.box
             part.ink = crop.visible
-          } else if (inkClip && record.inkBboxMm) record.bboxKind.ink = "unknown"
-          if ((filled || width > 0) && (record.geometryBboxMm || record.bboxKind.geometry === "unknown"))
+          } else if (inkClip && record.inkBounds) record.boundsKind.ink = "unknown"
+          if ((filled || width > 0) && (record.geometryBounds || record.boundsKind.geometry === "unknown"))
             marks.push({
               stableKey,
               path: node.path,
@@ -503,30 +559,33 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
               inkClipped: !!inkClip,
               pattern,
               filled: crop?.fill ?? filled,
-              clip: effectiveClip(clipped, record.bboxKind.geometry === "analytic" ? record.geometryBboxMm : null),
+              clip: effectiveClip(clipped, record.boundsKind.geometry === "analytic" ? record.geometryBounds : null),
               shape,
               ellipse,
             })
         }
       }
     }
-    const box = record.geometryBboxMm
-    if (box && !(Number.isFinite(box.x) && Number.isFinite(box.y) && Number.isFinite(box.w) && Number.isFinite(box.h)))
-      record.bboxKind.geometry = "unknown"
-    if (record.bboxKind.geometry === "unknown") {
+    const box = record.geometryBounds
+    if (
+      box &&
+      !(Number.isFinite(box.x) && Number.isFinite(box.y) && Number.isFinite(box.width) && Number.isFinite(box.height))
+    )
+      record.boundsKind.geometry = "unknown"
+    if (record.boundsKind.geometry === "unknown") {
       delete part.projection
       part.geometry = undefined
-      record.geometryBboxMm = null
-      record.bboxKind.stroke = "unknown"
+      record.geometryBounds = null
+      record.boundsKind.stroke = "unknown"
     }
-    if (record.bboxKind.stroke === "unknown") {
-      record.strokeBboxMm = null
-      record.bboxKind.ink = "unknown"
+    if (record.boundsKind.stroke === "unknown") {
+      record.strokeBounds = null
+      record.boundsKind.ink = "unknown"
     }
-    if (hidden) record.bboxKind.ink = "analytic"
+    if (hidden) record.boundsKind.ink = "analytic"
     if (mask && mask !== "none") delete part.opaque
-    if (record.bboxKind.ink === "unknown") {
-      record.inkBboxMm = null
+    if (record.boundsKind.ink === "unknown") {
+      record.inkBounds = null
       part.ink = undefined
     }
     return record
@@ -541,17 +600,32 @@ export function Scene(input: Document | PreRender, canvasOverride?: Canvas): Sce
   const canvas = canvasOverride ?? canvasOf(tree.original)
   const root = viewport(tree.root, canvas)
   const sheet = coordinates(canvas, root.map)
-  const { document, nodes, placements, parts, marks } = measureSubtree(tree, tree.root, root)
+  let measured: ReturnType<typeof measureSubtree> | undefined
   let index: Map<string, Placement> | undefined
-  function lookup(key: string) {
-    index ??= new Map(placements.map((p) => [p.record.stableKey, p]))
-    return index.get(key)
-  }
-  const path = paths(lookup)
+  let pathApi: ReturnType<typeof paths> | undefined
+  let spatialApi: Spatial | undefined
+  let handleList: readonly HandleDescriptor[] | undefined
   let totals: Inventory | undefined
   const boxes = new Map<string, Readonly<Rect>>()
   let docs: Scene["doc"] | undefined
-  const bbox: Scene["bbox"] = (selector, { slant = 0 } = {}) => {
+  function full() {
+    measured ??= measureSubtree(tree, tree.root, root)
+    return measured
+  }
+  function lookup(key: string) {
+    index ??= new Map(full().placements.map((p) => [p.record.stableKey, p]))
+    return index.get(key)
+  }
+  function getSpatial() {
+    const data = full()
+    spatialApi ??= spatial(canvas, data.nodes, data.parts)
+    return spatialApi
+  }
+  const path: ReturnType<typeof paths> = (stableKey, options) => {
+    pathApi ??= paths(lookup)
+    return pathApi(stableKey, options)
+  }
+  const localBounds: Scene["localBounds"] = (selector, { slant = 0 } = {}) => {
     if (!Number.isFinite(slant) || Math.abs(slant) >= 90)
       throw new RangeError("Slant must be between -90 and 90 degrees.")
     const subject = selector.startsWith("#") && tree.ids.get(selector.slice(1))
@@ -561,60 +635,91 @@ export function Scene(input: Document | PreRender, canvasOverride?: Canvas): Sce
     if (cached) return cached
     // Shear the curves before finding extrema. Shearing their enclosing box overestimates the width.
     const map: Affine = [1, 0, tan(slant), 1, 0, 0]
-    const { geometryBboxMm } = measureSubtree(
+    const { geometryBounds } = measureSubtree(
       tree,
       subject,
       { width: root.width, height: root.height, map },
       true,
     ).document
-    if (!geometryBboxMm) throw new RangeError(`No analytic geometry for ${selector}`)
-    const { x, y, w: width, h: height } = geometryBboxMm
-    const box = Object.freeze({ x, y, width, height })
+    if (!geometryBounds) throw new RangeError(`No analytic geometry for ${selector}`)
+    const box = Object.freeze({ ...geometryBounds })
     boxes.set(key, box)
     return box
   }
-  return {
+  const result: Scene = {
+    unit: "mm",
     canvas: sheet,
     doc(key) {
-      docs ??= documents(tree, placements)
+      docs ??= documents(tree, full().placements)
       return docs(key)
     },
-    bbox,
-    size(selector, { slant = 0, decimals } = {}) {
-      if (decimals !== undefined && (!Number.isInteger(decimals) || decimals < 0 || decimals > 100))
+    localBounds,
+    localSize(selector, { slant = 0, precision } = {}) {
+      if (precision !== undefined && (!Number.isInteger(precision) || precision < 0 || precision > 100))
         throw new RangeError("Expected 0 to 100 decimal places.")
-      const { width, height } = bbox(selector, { slant })
-      if (decimals === undefined) return { width, height }
-      return { width: round(width, decimals), height: round(height, decimals) }
+      const { width, height } = localBounds(selector, { slant })
+      if (precision === undefined) return { width, height }
+      return { width: round(width, precision), height: round(height, precision) }
     },
-    handles: descriptors(tree, root),
-    isFor: (other) => tree.root.original === other.root.original && tree.precision === other.precision,
-    snapshot: (fingerprints = {}) => snapshot(tree, sheet, placements, fingerprints),
+    get handles() {
+      return (handleList ??= descriptors(tree, root))
+    },
+    snapshot: (fingerprints = {}) => snapshot(tree, sheet, full().placements, fingerprints),
     path,
-    inspectPath: (query) => inspectPath(placements, lookup, path, query),
-    nodes,
+    inspectPath: (query) => inspectPath(full().placements, lookup, path, query),
+    get nodes() {
+      return full().nodes
+    },
     inventory() {
-      totals ??= inventory(marks, document, clearance(canvas, document.inkBboxMm, canvas.trim))
+      const data = full()
+      totals ??= inventory(data.marks, data.document, clearance(canvas, data.document.inkBounds, canvas.trim))
       const { plotter, laser, print } = totals
-      const { swatches, inkBoundsMm } = print
+      const { swatches, inkBounds } = print
       return {
+        unit: "mm",
         plotter: { ...plotter },
         laser: { ...laser },
         print: {
           ...print,
           swatches: Array.isArray(swatches) ? [...swatches] : swatches,
-          inkBoundsMm: inkBoundsMm && inkBoundsMm !== "incomplete" ? { ...inkBoundsMm } : inkBoundsMm,
+          inkBounds: inkBounds && inkBounds !== "incomplete" ? { ...inkBounds } : inkBounds,
         },
       }
     },
     ink: () =>
-      marks.map(({ stableKey, filled, inkClipped, width, scale, painted }) => ({
+      full().marks.map(({ stableKey, filled, inkClipped, width, scale, painted }) => ({
         stableKey,
         filled,
         clipped: inkClipped,
         ...(painted &&
-          width > 0 && { strokeWidthMm: scale === undefined || inkClipped || !Number.isFinite(width) ? null : width }),
+          width > 0 && { strokeWidth: scale === undefined || inkClipped || !Number.isFinite(width) ? null : width }),
       })),
-    ...spatial(canvas, nodes, parts),
+    select: (selector) => getSpatial().select(selector),
+    subtree: (selector) => getSpatial().subtree(selector),
+    distance: (a, b, basis) => getSpatial().distance(a, b, basis),
+    contains: (a, b) => getSpatial().contains(a, b),
+    occluded: (a, b) => getSpatial().occluded(a, b),
+    overlaps: (a, b) => getSpatial().overlaps(a, b),
+    pitch: (selector, basis) => getSpatial().pitch(selector, basis),
+    aligned: (selector, axis, tolerance) => getSpatial().aligned(selector, axis, tolerance),
+    spacing: (selector, axis) => getSpatial().spacing(selector, axis),
+    clearance: (selector, box, basis) => getSpatial().clearance(selector, box, basis),
   }
+  trees.set(result, tree)
+  tracers.set(result, (stableKey) => {
+    const byKey = new Map(full().placements.map((item) => [item.record.stableKey, item]))
+    const target = byKey.get(stableKey)
+    if (!target) return undefined
+    const ancestors = []
+    let current = target.parent
+    while (current) {
+      const parent = byKey.get(current)
+      if (!parent) throw new RangeError("Missing parent occurrence.")
+      const { stableKey: key, tag, href, source } = parent.record
+      ancestors.push({ stableKey: key, tag, href, localToMm: [...parent.view.map], source })
+      current = parent.parent
+    }
+    return { node: occurrence(target), ancestors: ancestors.toReversed() }
+  })
+  return result
 }

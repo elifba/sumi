@@ -41,5 +41,5 @@ svgx examples/rows.svgx --set span=46
 ```
 
 Count the `use` placements. The circle in `defs` contributes no extra dot. With a slanted pen stroke, use
-`Scene(sample()).size("#arch", { slant })` for the source dimensions before choosing the pitch. Keep the author's gap
-and practice pattern explicit. Verify the last visible ink against the intended box.
+`Scene(sample()).localSize("#arch", { slant })` for the source dimensions before choosing the pitch. Keep the author's
+gap and practice pattern explicit. Verify the last visible ink against the intended box.

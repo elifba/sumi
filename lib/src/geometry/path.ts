@@ -140,6 +140,7 @@ export class Path {
 
   close(): Path {
     if (this.closed) return this
+    if (this.nodeCount < 2) throw new RangeError("Cannot close a path with fewer than two nodes.")
     const merge = this.edgeCount > 0 && same(this.#vertex(0).point, this.#vertex(this.nodeCount - 1).point)
     return new Path(merge ? this.#vertices.slice(0, -1) : this.#vertices, true)
   }

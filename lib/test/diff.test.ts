@@ -1,7 +1,19 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, Scene, renderSVG, G, Path, Style, hashes, evidence, type Child } from "@elifba/sumi"
-import { checkLocks, diff, MissingBaseline, type Side } from "@elifba/sumi/audit"
+import {
+  Canvas,
+  SVG,
+  element,
+  Scene,
+  renderSVG,
+  G,
+  Path,
+  Style,
+  hashes,
+  provenanceDigests,
+  type Child,
+} from "@elifba/sumi"
+import { checkLocks, diff, MissingBaselineError, type Side } from "@elifba/sumi/audit"
 import { decodeScene, decodeDiff, type Provenance } from "@elifba/sumi/wire"
 
 const canvas = Canvas({ width: 100, height: 50 })
@@ -30,14 +42,14 @@ const locks = ["#cut", "front#frame"]
 
 test("Evidence sorts source paths and Locks agree with the corresponding diff", async () => {
   const tree = renderSVG(SVG({ canvas, children: element("circle", { r: 3 }) }))
-  const selection = { params: {}, profile: null, style: {} }
+  const selection = { params: {}, profile: null, style: {}, rules: {} }
   const sources = new Map([
     ["z", "1".repeat(64)],
     ["a", "2".repeat(64)],
   ])
-  const first = await evidence(tree, selection, { sources })
-  assert.deepEqual(first, await evidence(tree, selection, { sources: new Map([...sources].toReversed()) }))
-  await assert.rejects(evidence(tree, selection, { sources: new Map([["a", "invalid"]]) }), TypeError)
+  const first = await provenanceDigests(tree, selection, { sources })
+  assert.deepEqual(first, await provenanceDigests(tree, selection, { sources: new Map([...sources].toReversed()) }))
+  await assert.rejects(provenanceDigests(tree, selection, { sources: new Map([["a", "invalid"]]) }), TypeError)
   assert.deepEqual(checkLocks(line(), line(), locks), { incomplete: false, lockViolations: [] })
   const moved = checkLocks(line(), line(3), locks)
   assert.ok(moved.lockViolations.length)
@@ -99,7 +111,7 @@ test("Element Locks compare descendant motion in millimeters, independently of p
   const result = diff(a, diagonal, { locks })
   const cut = result.geometryChanged.find((d) => d.stableKey === "#cut")
   assert.ok(cut)
-  assert.deepEqual(cut.prevBboxMm, cut.nextBboxMm)
+  assert.deepEqual(cut.beforeBounds, cut.afterBounds)
   assert.deepEqual(result.lockViolations, [
     { target: "#cut", reason: "geometry-changed" },
     { target: "front#frame", reason: "removed" },
@@ -110,7 +122,7 @@ function path(d: string) {
   return renderSVG(SVG({ canvas, children: element("path", { id: "p", transform: "scale(1000)", d }) }))
 }
 
-test("Path evidence compares topology, arc flags and control points before rounding", () => {
+test("Path provenanceDigests compares topology, arc flags and control points before rounding", () => {
   const arch = G.path({ x: 0, y: 20 }).cubic({ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 20 })
   const original = side(Path({ id: "p", d: arch }))
   const divided = side(Path({ id: "p", d: arch.insert(arch.top()) }))
@@ -135,9 +147,9 @@ test("Path evidence compares topology, arc flags and control points before round
 test("Scoped Locks require the reference cell and use both full digests for a Variant", () => {
   const a = line()
   const options = { locks: ["front"] }
-  assert.throws(() => diff(a, a, { locks: ["back#cut"] }), MissingBaseline)
-  assert.throws(() => diff(a, a, { locks: ["#absent"] }), MissingBaseline)
-  assert.throws(() => diff({ ...a, provenance: null }, a, { locks }), MissingBaseline)
+  assert.throws(() => diff(a, a, { locks: ["back#cut"] }), MissingBaselineError)
+  assert.throws(() => diff(a, a, { locks: ["#absent"] }), MissingBaselineError)
+  assert.throws(() => diff({ ...a, provenance: null }, a, { locks }), MissingBaselineError)
   assert.throws(() => diff(a, { ...a, provenance: { ...provenance, variantId: "back" } }, options), /same Matrix cell/)
   assert.equal(diff(a, { ...a, provenance: null }, options).verdict, "incomplete")
   const reordered = { ...a, provenance: { ...provenance, renderOrderIndex: 2 } }
@@ -160,11 +172,11 @@ test("Unresolved metrics and ambiguous anonymous keys take precedence over equal
   assert.equal(unknown.verdict, "incomplete")
   assert.equal(unknown.unresolved.length, 2)
   assert.ok(!("sameGeometry" in unknown))
-  assert.throws(() => diff(text, text, { locks: ["#label"] }), MissingBaseline)
+  assert.throws(() => diff(text, text, { locks: ["#label"] }), MissingBaselineError)
   const missing = line()
   const node = missing.snapshot.nodes.at(-1)
   assert.ok(node)
-  node.pointsMm = []
+  node.points = []
   assert.equal(diff(line(), missing, { locks }).verdict, "incomplete")
   const dots = (...positions: number[]) => side(positions.map((cx) => element("circle", { cx, cy: 5, r: 1 })))
   const target = "/svg/circle[0]"
@@ -180,13 +192,13 @@ test("A missing descendant measurement prevents a Lock even when the candidate r
   const original = line()
   const child = original.snapshot.nodes.at(-1)
   assert.ok(child)
-  child.pointsMm = []
+  child.points = []
   for (const candidate of [side([]), side(element("g", { id: "frame" }))]) {
-    assert.throws(() => diff(original, candidate, { locks: ["#frame"] }), MissingBaseline)
+    assert.throws(() => diff(original, candidate, { locks: ["#frame"] }), MissingBaselineError)
   }
 })
 
-test("A proven descendant breach survives missing evidence elsewhere in the group", () => {
+test("A proven descendant breach survives missing provenanceDigests elsewhere in the group", () => {
   const fixed = element("circle", { id: "second", cx: 10, cy: 5, r: 1 })
   const pair = (x: number) =>
     side(
@@ -198,7 +210,7 @@ test("A proven descendant breach survives missing evidence elsewhere in the grou
   const b = pair(3)
   const second = b.snapshot.nodes.at(-1)
   assert.ok(second)
-  second.pointsMm = []
+  second.points = []
   const report = diff(pair(2), b, { locks: ["#frame"] })
   assert.equal(report.verdict, "lock-violation")
   assert.equal(report.lockViolations[0]?.target, "#frame")
@@ -228,7 +240,7 @@ const grad = (color: string) =>
     children: element("radialGradient", { id: "g", children: element("stop", { offset: 0, "stop-color": color }) }),
   })
 
-test("Missing paint server evidence reports unresolved when hashes drift or are absent", () => {
+test("Missing paint server provenanceDigests reports unresolved when hashes drift or are absent", () => {
   const a = side([grad("red"), element("rect", { id: "r", width: 5, height: 5, fill: "url(#g)" })])
   const b = side([grad("blue"), element("rect", { id: "r", width: 5, height: 5, fill: "url(#g)" })])
   const strippedA = { ...a, snapshot: { ...a.snapshot } }

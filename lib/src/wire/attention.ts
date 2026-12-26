@@ -4,18 +4,19 @@ import { location, point, region, scope, validateScope, type Scope } from "./sco
 const selection = tagged("kind", {
   pick: object({ kind: oneOf("pick"), stableKey: name }),
   region: object({ kind: oneOf("region"), ...region }),
-  measure: object({ kind: oneOf("measure"), fromMm: point, toMm: point }),
+  measure: object({ kind: oneOf("measure"), from: point, to: point }),
   lock: object({ kind: oneOf("lock"), target: name }),
 })
 const schema = object(
   {
     schemaVersion: oneOf("sumi.attention/1"),
+    unit: oneOf("mm"),
     ...scope,
   },
   {
     ...location,
-    cursorMm: point,
-    penHoverMm: point,
+    cursor: point,
+    penHover: point,
     hoveredStableKey: name,
     cycle: object({ index, hits: list(name) }),
     selections: list(selection),

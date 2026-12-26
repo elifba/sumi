@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { decompile } from "@elifba/sumi/derender"
 import { sample } from "../../lib/test/consumer/imports.ts"
 import { test } from "node:test"
-import { setup } from "./setup.ts"
+import { setup } from "./harness.ts"
 
 test("derender preserves library bytes on stdout and disk and never replaces an input", (t) => {
   const { run, read, write } = setup(t)

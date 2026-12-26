@@ -34,15 +34,15 @@ live in the [Matrix specification](matrix.md).
    `OverlayPacket`, `LiveAttention`, and `Variant`) carries `schemaVersion`, shares `core`'s strict runtime JSON
    `codec`, and reports omitted-versus-empty fields and version mismatches explicitly. Internally, `core` keeps JSX,
    XML, `Style`, scope resolution, W3C tables, and the JSON `codec` separated. Each producer module owns its own
-   lightweight schema module (`matrix` for `sumi.variant/1` and `sumi.variant/2`, `scene` for `sumi.scene/1`, `audit`
-   for `sumi.diff/1`, and `wire` for `sumi.feedback/1`, `sumi.overlay/1`, and `sumi.attention/1`). `wire` imports and
-   re-exports each decoder directly from its owner's schema module so a thin client decoding a packet never initializes
-   the renderer, handle solver, or an encoder, while browser DOM types stay confined to `@elifba/sumi/dom`. Reject
-   unsupported versions before applying updates. Omission supplies no information. An empty list explicitly reports no
-   entries. Only documented nullable fields accept `null`. Decode Variants with the
-   [Matrix schema](matrix.md#variant-and-provenance). Two additional strict file-exchange records share the same codec
-   outside `@elifba/sumi/wire`: `sumi.checks/1` (owned by `audit` for persisted data-only Checks) and `sumi.baseline/1`
-   (owned by `cli` to pair a `SceneSnapshot` with its separate `Provenance`).
+   lightweight schema module (`matrix` for `sumi.variant/1`, `scene` for `sumi.scene/1`, `audit` for `sumi.diff/1`, and
+   `wire` for `sumi.feedback/1`, `sumi.overlay/1`, and `sumi.attention/1`). `wire` imports and re-exports each decoder
+   directly from its owner's schema module so a thin client decoding a packet never initializes the renderer, handle
+   solver, or an encoder, while browser DOM types stay confined to `@elifba/sumi/dom`. Reject unsupported versions
+   before applying updates. Omission supplies no information. An empty list explicitly reports no entries. Only
+   documented nullable fields accept `null`. Decode Variants with the [Matrix schema](matrix.md#variant-and-provenance).
+   Two additional strict file-exchange records share the same codec outside `@elifba/sumi/wire`: `sumi.checks/1` (owned
+   by `audit` for persisted data-only Checks) and `sumi.baseline/1` (owned by `cli` to pair a `SceneSnapshot` with its
+   separate `Provenance`).
 
 A host assigns an opaque `revision` to the active state. Change it on source, input, resource, or baseline changes.
 Scope targets by revision and one source identity: `{ drawing }`, `{ matrix, variantId }`, `{ matrix }`, or `{ svg }`
@@ -58,8 +58,8 @@ Every rendered `Drawing` or ingested SVG yields a structured inspection graph ac
 without pixel reads on the headless path:
 
 1. **`analytic` / `needs-dom` (browserless):** `Scene(vnode)` computes analytical bounds in document millimeters (`trim`
-   top-left origin) with `bboxKind.geometry: "analytic"` for pure vector shapes. It builds physical `inventory`,
-   evaluates `<Handle />` descriptors (`id`, `pointMm`, `label`, `guide`), publishes `scene.canvas` forward and inverse
+   top-left origin) with `boundsKind.geometry: "analytic"` for pure vector shapes. It builds physical `inventory`,
+   evaluates `<Handle />` descriptors (`id`, `point`, `label`, `guide`), publishes `scene.canvas` forward and inverse
    transforms, and runs spatial predicates. Distinguish missing font metrics that `dom` enrichment can resolve from
    unsupported effects (such as arbitrary filters) that remain `incomplete`. Mark only affected kinds `unknown`, and
    return `needs-dom` on dependent Checks.
@@ -75,8 +75,8 @@ without pixel reads on the headless path:
    same `Finding` schema.
 
 Each occurrence records `stableKey` and available source and editing metadata (`fillable`, `strokeWidthLocked`, and
-`strokeWidthParam` when explicitly bound). Report `geometryBboxMm`, `strokeBboxMm`, and `inkBboxMm` as `{ x, y, w, h }`
-or `null`. The corresponding `bboxKind` record has `geometry`, `stroke`, and `ink` entries, each `analytic`, `dom`, or
+`strokeWidthParam` when explicitly bound). Report `geometryBounds`, `strokeBounds`, and `inkBounds` as `{ x, y, w, h }`
+or `null`. The corresponding `boundsKind` record has `geometry`, `stroke`, and `ink` entries, each `analytic`, `dom`, or
 `unknown`. Include available [input fingerprints](matrix.md#input-fingerprints) in `SceneSnapshot`. Distinguish an empty
 known bound from an unknown one by kind. Mark conservative bounds explicitly. Never certify a result from an
 approximation that can change the decision.
@@ -107,9 +107,9 @@ either snapshot lacks this evidence, a digest change alone cannot identify the a
 Each node includes its `localToMm` transform and resolved `style`. The `pointsMm` list holds line endpoints, polygon or
 polyline vertices, rectangle corners, or the center and positive axis endpoints of a circle or ellipse. Rounded
 rectangles append both tangent points at the top left. Text and placements record their position. SVG `path` elements
-use `segments` instead. Each segment has an uppercase `command`, a subpath `start` flag, and absolute `fromMm` and
-`toMm` points. In `sumi.scene/1`, `bezier` stores the two cubic controls for both degrees. For `Q` and `T`, compute the
-equivalent cubic controls before the transform. Keep the original command. An `arc` stores `centerMm`, the axis vectors
+use `segments` instead. Each segment has an uppercase `command`, a subpath `start` flag, and absolute `from` and `to`
+points. In `sumi.scene/1`, `bezier` stores the two cubic controls for both degrees. For `Q` and `T`, compute the
+equivalent cubic controls before the transform. Keep the original command. An `arc` stores `center`, the axis vectors
 `uMm` and `vMm`, and the `large` and `sweep` flags. Keep the original numeric precision through these transforms.
 
 Expand [placements](drawing.md#structural-ids-scope-and-stablekey) for measurement. Keep the definition link. Count each
@@ -136,7 +136,7 @@ zero in traversal order. Omit the options for a path with one subpath. Reject an
 ambiguous or missing subpath. Resolve the actual path inside a `use` placement, including the placement chain.
 
 For example, place `<path id="line" d="M1 1 H3" />` inside a group scaled by 2 on a centimeter canvas.
-`scene.bbox("#line").width` and `scene.path("#line", { space: "local" }).bounds().width` both give 2.
+`scene.localBounds("#line").width` and `scene.path("#line", { space: "local" }).bounds().width` both give 2.
 `scene.path("#line").bounds().width` gives 40 mm. An edit preview reports the placed rectangles in `beforeBoundsMm` and
 `afterBoundsMm` and the edited edges in `edgesMm`.
 
@@ -208,7 +208,7 @@ Each pair record identifies the occurrences by their `stableKey` values in `a` a
 document order and then the second selector in document order for each match. Skip self-pairs and keep the first
 occurrence of each unordered pair. Reject queries that produce more than 200,000 pairs.
 
-- `distance` returns `distanceMm`. Use the region inside a closed shape and the segments of an open shape. For `"ink"`,
+- `distance` returns `distance`. Use the region inside a closed shape and the segments of an open shape. For `"ink"`,
   use the painted region. Return `null` if either region is empty.
 - `contains` returns `contains`. It is true if the first shape covers all of the second shape, including its boundary.
 - `overlaps` returns `overlaps`. It is true if the interiors intersect. For two segments, a crossing or a shared span
@@ -249,7 +249,7 @@ Checks default to `"ink"` basis.
 `"needs-dom"` if geometry is unknown. `clearance` returns one result per occurrence in document order. Each result is a
 signed distance in millimeters, `null` for a known empty bound, or `"needs-dom"` for an unknown bound.
 
-Use `scene.bbox("#id", { slant: 35 })` to measure a definition in source user units. The result is a read-only
+Use `scene.localBounds("#id", { slant: 35 })` to measure a definition in source user units. The result is a read-only
 `{ x, y, width, height }` rectangle. The query includes the element's transform, its children and referenced geometry.
 It excludes ancestor transforms, placement outside the definition, stroke thickness and clipping. The root viewport
 resolves percentages. The optional slant in degrees must be strictly between −90 and 90. The default is zero. The query
@@ -257,20 +257,21 @@ measures the transformed curves in coordinates `(x + y * tan(slant), y)`. The wi
 parallel lines at the given slant from vertical. A missing ID, empty subtree or unknown geometry raises `RangeError`.
 The Scene caches the result by ID and slant on demand. The query does not add occurrences to snapshots.
 
-Use `scene.size("#id", { slant: 35, decimals: 3 })` for the width and height in source units. It uses the same geometry,
-slant and cache as `bbox`. By default, it returns both extents at full precision. Set `decimals` to an integer from 0
-through 100 to round each extent once with the [numeric precision rule](drawing.md#tsx-runtime-and-vnode-tree). This
-leaves the cached bounds and the output precision unchanged. Apply spacing factors and placement scales to the result.
-See [Measure a definition](authoring.md#measure-a-definition) for examples with and without slant.
+Use `scene.localSize("#id", { slant: 35, precision: 3 })` for the width and height in source units. It uses the same
+geometry, slant and cache as `localBounds`. By default, it returns both extents at full precision. Set `precision` to an
+integer from 0 through 100 to round each extent once with the
+[numeric precision rule](drawing.md#tsx-runtime-and-vnode-tree). This leaves the cached bounds and the output precision
+unchanged. Apply spacing factors and placement scales to the result. See
+[Measure a definition](authoring.md#measure-a-definition) for examples with and without slant.
 
 `scene.inventory()` converts all five `Canvas` units to physical millimeters and reports three profiles: plotter
-centerlines (`penDownMm`, `penUpMm`, `penLifts`, `passes`), laser cuts (`closedCount`, `openCount`, `cutLengthMm`,
-`duplicateSegments`, `nearClosedCount`), and print appearance (`minStrokeMm`, `minMarginMm`, `swatches`, `inkBoundsMm`).
-When `Profile` changes, `inventory()` refreshes even with an unchanged `geometryHash`.
+centerlines (`penDown`, `penUp`, `penLifts`, `passes`), laser cuts (`closedCount`, `openCount`, `cutLength`,
+`duplicateSegments`, `nearClosedCount`), and print appearance (`minStroke`, `minMargin`, `swatches`, `inkBounds`). When
+`Profile` changes, `inventory()` refreshes even with an unchanged `geometryHash`.
 
 The result has three fields, `plotter`, `laser`, and `print`. Both `plotter` and `laser` follow visible strokes. Fill
 alone contributes only to `print`. List distinct paint values in `swatches` in order of first use, with fill before
-stroke. Measure `minMarginMm` from the ink bounds to trim. A negative margin indicates overflow. Use `null` for the
+stroke. Measure `minMargin` from the ink bounds to trim. A negative margin indicates overflow. Use `null` for the
 minimum stroke width when there are no strokes, and for the margin and bounds when there is no ink. Set each measurement
 that cannot be determined to `"incomplete"`. Keep independent measurements available.
 
@@ -290,13 +291,13 @@ remaining error can change the pass count at a clip boundary or the end of a sub
 lifts, and pen-up travel. Retain the pen-down length when it meets the tolerance.
 
 To respect agent context windows, `inspect` supports three token-budgeted tiers: concise `brief` (~300 tokens default,
-reporting canvas boxes, revision, node and anchor counts, `bboxKind` summary, unresolved counts and Check counts),
+reporting canvas boxes, revision, node and anchor counts, `boundsKind` summary, unresolved counts and Check counts),
 `anchors` (summarizing numbered keys), and `nodes` (expanding the queried subtree with full `stableKey`, `fillable`,
-`strokeWidthLocked`, optional `strokeWidthParam`, boxes, and `bboxKind`). `scene.subtree(selector)` uses the occurrence
-hierarchy, including placements. The [trace query](cli.md#inspect) follows the parent chain and reports a binding only
-when the author supplied it. `scene` exposes resolved `<Handle />` positions and guides for parametric renders while
-solver callbacks stay in `matrix`. The CLI and root facade route `inspect INPUT matrix` directly to `matrix` so static
-SVG inspection stays independent of parametric execution.
+`strokeWidthLocked`, optional `strokeWidthParam`, boxes, and `boundsKind`). `scene.subtree(selector)` uses the
+occurrence hierarchy, including placements. The [trace query](cli.md#inspect) follows the parent chain and reports a
+binding only when the author supplied it. `scene` exposes resolved `<Handle />` positions and guides for parametric
+renders while solver callbacks stay in `matrix`. The CLI and root facade route `inspect INPUT matrix` directly to
+`matrix` so static SVG inspection stays independent of parametric execution.
 
 ## Policy, Check, and Finding
 
@@ -343,17 +344,17 @@ validation:
 
   Each relation accepts only its own fields.
 
-  - `perpendicularPitch` requires `basis` (`"centerline"` or `"ink"`), finite `nominalMm > 0`, and finite
-    `toleranceMm >= 0`. Reject `axis`, `box`, and `minMm`. Fail if the selected segments do not form a parallel family
-    with at least two distinct lines. Report each successive `pitch` gap. Every gap must satisfy
-    `abs(gap - nominalMm) <= toleranceMm` at full precision.
-  - `equalSpacing` requires `axis` (`"x"` or `"y"`) and finite `toleranceMm >= 0`. Reject `basis`, `box`, `nominalMm`,
-    and `minMm`. Use `spacing(a, axis)` to obtain at least two successive gaps. Report the largest gap minus the
-    smallest gap in millimeters in `Finding.measured`. Compare at full precision. The Check passes if this range is at
-    most `toleranceMm`. For gaps of 10 and 10.015 mm, the range is 0.015 mm, which fails at 0.01 mm.
-  - `minInkClearance` requires `basis` equal to `"ink"`, `box` (`"inner"`, `"trim"`, or `"bleed"`), and finite `minMm`.
-    Reject `axis`, `nominalMm`, and `toleranceMm`. Report the smallest signed ink clearance across the selection. Pass
-    if it is at least `minMm` at full precision.
+  - `perpendicularPitch` requires `basis` (`"centerline"` or `"ink"`), finite `nominal > 0`, and finite
+    `tolerance >= 0`. Reject `axis`, `box`, and `min`. Fail if the selected segments do not form a parallel family with
+    at least two distinct lines. Report each successive `pitch` gap. Every gap must satisfy
+    `abs(gap - nominal) <= tolerance` at full precision.
+  - `equalSpacing` requires `axis` (`"x"` or `"y"`) and finite `tolerance >= 0`. Reject `basis`, `box`, `nominal`, and
+    `min`. Use `spacing(a, axis)` to obtain at least two successive gaps. Report the largest gap minus the smallest gap
+    in millimeters in `Finding.measured`. Compare at full precision. The Check passes if this range is at most
+    `tolerance`. For gaps of 10 and 10.015 mm, the range is 0.015 mm, which fails at 0.01 mm.
+  - `minInkClearance` requires `basis` equal to `"ink"`, `box` (`"inner"`, `"trim"`, or `"bleed"`), and finite `min`.
+    Reject `axis`, `nominal`, and `tolerance`. Report the smallest signed ink clearance across the selection. Pass if it
+    is at least `min` at full precision.
 
   Every saved Check runs per scene (including on every cell under `--matrix`) and emits `pass`, `fail`, or `needs-dom`.
   Reject duplicate `id` values within one file, across repeated `--checks` files, or colliding with any active `Policy`
@@ -369,8 +370,8 @@ validation:
         "relation": "perpendicularPitch",
         "targets": { "kind": "group", "selector": ".angle", "minCount": 2 },
         "basis": "centerline",
-        "nominalMm": 6,
-        "toleranceMm": 0.01
+        "nominal": 6,
+        "tolerance": 0.01
       },
       {
         "id": "dot-spacing",
@@ -378,7 +379,7 @@ validation:
         "relation": "equalSpacing",
         "targets": { "kind": "fixed", "keys": ["#dot-1", "#dot-2", "#dot-3"] },
         "axis": "x",
-        "toleranceMm": 0.01
+        "tolerance": 0.01
       },
       {
         "id": "frame-margin",
@@ -387,7 +388,7 @@ validation:
         "targets": { "kind": "fixed", "keys": ["#frame"] },
         "basis": "ink",
         "box": "trim",
-        "minMm": 2
+        "min": 2
       }
     ]
   }
@@ -466,8 +467,8 @@ A `Lock` protects confirmed work against unintended drift. Both `SemanticDiff` a
 `lock-violation`.
 
 Call `diff(a, b, { locks: ["#frame"] })` from `@elifba/sumi/audit` to check an element. Each side contains
-`{ snapshot, provenance }`. Use `null` for unavailable Provenance. The library throws `MissingBaseline` if side A cannot
-establish a requested Lock. An unguarded comparison accepts two snapshots without Provenance.
+`{ snapshot, provenance }`. Use `null` for unavailable Provenance. The library throws `MissingBaselineError` if side A
+cannot establish a requested Lock. An unguarded comparison accepts two snapshots without Provenance.
 
 Use `checkLocks(a, b, targets)` from `@elifba/sumi/audit` to check only the protected targets. The result contains
 `lockViolations` and an `incomplete` flag. Missing measurements outside the protected subtrees do not affect this flag.
@@ -519,8 +520,8 @@ The `SemanticDiff` result provides:
   `geometryChanged` (`dw`, `dh`, `detail`), `styleOnlyChanged` (before and after stroke, fill, and width), `added`,
   `removed`, `unchanged`) plus a seventh `unresolved` list for targets lacking verifiable geometry, baseline data, or
   unambiguous key correspondence.
-- `prevBboxMm` and `nextBboxMm` (`x`, `y`, `w`, `h`, or `null` when absent or `unknown`) on each delta record (`removed`
-  has a null next box and `added` has a null previous box).
+- `beforeBounds` and `afterBounds` (`x`, `y`, `w`, `h`, or `null` when absent or `unknown`) on each delta record
+  (`removed` has a null next box and `added` has a null previous box).
 
 Each delta list contains records with a `stableKey`. A key occurs in only one list. Keep side A document order for
 matched and removed records and side B order for additions. Use millimeters for `dx`, `dy`, `dw`, and `dh`. Each
@@ -567,11 +568,11 @@ type HandleProps<P> = {
 The second argument of `render` supplies a Handle component bound to its decoded Param type `P`. Only numeric builders
 qualify for `vary`. Literal numeric enums stay discrete. Enforce this rule at runtime too.
 
-Read `scene.handles` to draw the grips. Each entry has a resolved `id`, a position `pointMm` in document millimeters,
-and the optional `label` and `guide`. Supply the guide endpoints `from` and `to` in local coordinates. For a curve, pass
-a [quadratic Bézier, cubic Bézier or arc](drawing.md#two-dimensional-geometry) in `curve`. The resolved guide uses the
-same `fromMm`, `toMm`, `bezier`, and `arc` fields as a [path segment](#scene-and-scenesnapshot). Keep these controls out
-of the saved SceneSnapshot.
+Read `scene.handles` to draw the grips. Each entry has a resolved `id`, a position `point` in document millimeters, and
+the optional `label` and `guide`. Supply the guide endpoints `from` and `to` in local coordinates. For a curve, pass a
+[quadratic Bézier, cubic Bézier or arc](drawing.md#two-dimensional-geometry) in `curve`. The resolved guide uses the
+same `from`, `to`, `bezier`, and `arc` fields as a [path segment](#scene-and-scenesnapshot). Keep these controls out of
+the saved SceneSnapshot.
 
 `<Handle />` resolves relative scope IDs (`./`, `../`), inherits enclosing `<g transform>` matrices so `at` and
 `DragEvent.ptr` stay in local coordinates, and fails `Validate` on duplicate handle IDs:
@@ -584,8 +585,8 @@ of the saved SceneSnapshot.
   constraints or locked ratios.
 - **Safety and thin clients:** `solveHandle` lives in `matrix` alongside `<Handle />`. Sumi validates runtime patches
   and clamps interactive results to `min`, `max`, `step`, and `int`. On singular transforms, non-finite results, or
-  non-convergence, it keeps the last valid state. Thin clients call `solveHandle(target, id, pointMm, start)`. The
-  target includes the source identity and revision. Send the same `start: { ptrMm, params }` on each request. The host
+  non-convergence, it keeps the last valid state. Thin clients call `solveHandle(target, id, point, start)`. The target
+  includes the source identity and revision. Send the same `start: { pointer, params }` on each request. The host
   freezes the initial local-to-document transform and maps both pointers through its inverse. Local `delta` equals
   current minus initial pointer. The host retains solver functions. Ignore stale responses and cancel the gesture on
   revision change or missing Handle. Preview updates share the starting revision until commit.
@@ -604,7 +605,7 @@ result.
 
 Use `decodeFeedback(value)` from `@elifba/sumi/wire`. For a blank sheet, supply `canvas` and omit `target`. For a
 Review, supply the active target. A nested Variant must identify that same Drawing or Matrix cell. If you supply
-`matrixScope` for a cell target, include that cell in `scopeVariants`. In a Diff, supply both targets in `diffIntent`. A
+`matrixScope` for a cell target, include that cell in `variantIds`. In a Diff, supply both targets in `diffIntent`. A
 nested attention update must match the revision, surface and target on the indicated side.
 
 `FeedbackPacket` is the transport-agnostic payload emitted by `iris` workbenches, tablet inputs, and live file watchers
@@ -613,13 +614,13 @@ nested attention update must match the revision, surface and target on the indic
 | Field                           | Surface source                              | Contents                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `target` / `canvas` / `variant` | Active scope                                | Source identity, sheet dimensions and active unit, optional effective Variant with Provenance                                                                                                                                                                                                                                                                                        |
-| `draft`                         | Single `Draft`                              | Smoothed freehand strokes (semantic inks `guide`, `angle`, `fill`, optional `pressure` and `tiltDeg`), grid-snapped seed shapes, and `underlay` calibration (`translateMm`, `scale`, `rotationDeg`, point pairs, or 4-corner homography, `dpiHint`, `multiply`, `cleanScan`)                                                                                                         |
+| `draft`                         | Single `Draft`                              | Smoothed freehand strokes (semantic inks `guide`, `angle`, `fill`, optional `pressure` and `tilt`), grid-snapped seed shapes, and `underlay` calibration (`translate`, `scale`, `rotation`, point pairs, or 4-corner homography, `dpiHint`, `multiply`, `cleanScan`)                                                                                                                 |
 | `review`                        | Single `Review`                             | Freehand marks, rectified `Proof` captures, or imported vector strokes (`.rm`), box regions with `SceneSnapshot` hits, stateful `open` or `resolved` pins (`stableKey`, `bboxMm`, `source`), `Name #id` suggestions, `<use>` candidate disambiguation context, and draft or confirmed data-only spatial constraint intents (`perpendicularPitch`, `equalSpacing`, `minInkClearance`) |
-| `measurements`                  | Any tool                                    | Caliper segments (`fromMm`, `toMm`, `distanceMm`, `angleDeg`), optional `basis` (`centerline` or `ink`), `kind` (`segment` or `pitch`), and linked `checkProposal`                                                                                                                                                                                                                   |
-| `matrixScope`                   | Matrix cockpit (`Pick`, `+Vary`, `+Rule`)   | Selected `scopeVariants[]`, proposed `Axis` sweeps, and `Rule` text changes with word diffs                                                                                                                                                                                                                                                                                          |
-| `diffIntent`                    | Diff cockpit (`Pick Δ`, `Region`, `Decide`) | `a` and `b` target identities, `keys[]` (`side`, `stableKey`), `regions[]` (`side`, `xMm`, `yMm`, `wMm`, `hMm` in trim-relative document millimeters), and `intent` (`style-only`, `revert-delta`, `keep-a`, `accept-b`)                                                                                                                                                             |
+| `measurements`                  | Any tool                                    | Caliper segments (`from`, `to`, `distance`, `angle`), optional `basis` (`centerline` or `ink`), `kind` (`segment` or `pitch`), and linked `check`                                                                                                                                                                                                                                    |
+| `matrixScope`                   | Matrix cockpit (`Pick`, `+Vary`, `+Rule`)   | Selected `variantIds[]`, proposed `Axis` sweeps, and `Rule` text changes with word diffs                                                                                                                                                                                                                                                                                             |
+| `diffIntent`                    | Diff cockpit (`Pick Δ`, `Region`, `Decide`) | `a` and `b` target identities, `keys[]` (`side`, `stableKey`), `regions[]` (`side`, `x`, `y`, `width`, `height` in trim-relative document millimeters), and `intent` (`style-only`, `revert-delta`, `keep-a`, `accept-b`)                                                                                                                                                            |
 | `locks`                         | Matrix / Diff / Single                      | Active `Lock` entries (`<stableKey>`, `<variantId>`, or `<variantId><stableKey>`, such as `#frame`, `front`, or `front#cut_outline`)                                                                                                                                                                                                                                                 |
-| `liveAttention`                 | Live pointer and selection                  | Latest `LiveAttention` snapshot (`surface`, `cursorMm`, `penHoverMm`, `hoveredStableKey`, active selections, open `questionPin` reply context, and optional `deskStream`)                                                                                                                                                                                                            |
+| `liveAttention`                 | Live pointer and selection                  | Latest `LiveAttention` snapshot (`surface`, `cursor`, `penHover`, `hoveredStableKey`, active selections, open `questionPin` reply context, and optional `deskStream`)                                                                                                                                                                                                                |
 | `directives`                    | Prompt & attachments                        | User directives, voice transcripts, and pinned `Param`, scene, `Finding`, `Variant`, or presentation-frame items                                                                                                                                                                                                                                                                     |
 
 Feedback carries `surface` and `revision`. Use `target` for the active source identity (`{ drawing }`,
@@ -636,11 +637,11 @@ instead of inline image blobs, and offline packets mark unavailable image refere
 
 Use the following forms for optional entries. The exported `FeedbackPacket` type lists their fields.
 
-- A stroke contains `points` and an optional `intent`. A sample has `xMm`, `yMm`, optional `pressure` from 0 to 1, and
-  optional `tiltDeg`. Each Draft shape has `kind` set to `line`, `rect`, or `circle`. For Underlay calibration, use
-  `pairs` of `{ sourcePx, targetMm }` or a row-major nine-number `homography`.
+- A stroke contains `points` and an optional `intent`. A sample has `x`, `y`, optional `pressure` from 0 to 1, and
+  optional `tilt`. Each Draft shape has `kind` set to `line`, `rect`, or `circle`. For Underlay calibration, use `pairs`
+  of `{ sourcePx, targetMm }` or a row-major nine-number `homography`.
 - A Review can contain `strokes`, `captures` with `{ ref, tag }`, `regions` with optional `hits`, `pins`, and
-  `constraints` with `{ status, check }`. Use the saved Check format for each `check` and measurement `checkProposal`.
+  `constraints` with `{ status, check }`. Use the saved Check format for each `check` and measurement `check`.
 - A Matrix scope can include `axes` with `{ name, values }` and `rules` with `{ id, before, after }`. Optional `words`
   entries carry `text` and a `kind` of `same`, `add`, or `remove`.
 - Each directive carries `kind`. Use `prompt` or `voice` with `text`, or `pin` with `item` and `ref`.
@@ -680,8 +681,8 @@ to improve or clear. For a design alternative without a Finding, require the oth
 edits source. Hosts expose `iris.overlay` operations to push, update, toggle, or clear an entry by ID.
 
 Use `approvalKey(packet, candidateId, active)` to bind a host decision to one editable ghost. Add the current `preview`
-identifier to the active scope. For a Matrix, also supply `matrix: { kind, variantIds, scopeVariants }` from the host.
-Include every cell ID in `variantIds` and only approved IDs in `scopeVariants`. The function checks the affected cells,
+identifier to the active scope. For a Matrix, also supply `matrix: { kind, variantIds, variantIds }` from the host.
+Include every cell ID in `variantIds` and only approved IDs in `variantIds`. The function checks the affected cells,
 including shared assembly Params. A saved Check for the whole Matrix requires at least one cell and approval for every
 cell. To limit a Check to one cell, include its `variantId` in the target. The function returns a canonical comparison
 string. Store it only on explicit approval. Before Apply, recompute it and require an exact match. The host still runs
@@ -697,7 +698,7 @@ When a voice or computer-use agent assists the user live, companion workbenches 
 context (`LiveAttention`) without screenshots. Updates scope to the active `surface`, `revision`, and target:
 
 - Active surface (`single`, `matrix`, `diff`, or `pinboard`) and active `Drawing`, `Matrix`, or external `.svg` target
-- Live `cursorMm`, decoupled `penHoverMm`, `hoveredStableKey`, and any active `<use>` candidate cycle index and hits
+- Live `cursor`, decoupled `penHover`, `hoveredStableKey`, and any active `<use>` candidate cycle index and hits
 - Ordered `Pick`, `Region`, `Measure`, and `Lock` targets so directional references resolve without ambiguity
 - Optional `reply` (`{ overlayId, questionId, text }`) when answering an active `questionPin`, supplying context only
   without changing source or `Variant` state
@@ -714,20 +715,21 @@ points. Missing assets retain their calibration.
 ```json
 {
   "schemaVersion": "sumi.feedback/1",
+  "unit": "mm",
   "surface": "single",
   "revision": "r1",
-  "canvas": { "unit": "mm", "widthMm": 210, "heightMm": 297 },
+  "canvas": { "authoredUnit": "mm", "width": 210, "height": 297 },
   "draft": {
     "strokes": [
       {
         "intent": "guide",
         "points": [
-          { "xMm": 10, "yMm": 20, "pressure": 0.4 },
-          { "xMm": 30, "yMm": 20 }
+          { "x": 10, "y": 20, "pressure": 0.4 },
+          { "x": 30, "y": 20 }
         ]
       }
     ],
-    "underlay": { "available": false, "translateMm": [10, 20], "scale": 0.1, "rotationDeg": 0 }
+    "underlay": { "available": false, "translate": { "x": 10, "y": 20 }, "scale": 0.1, "rotation": 0 }
   }
 }
 ```
@@ -735,10 +737,11 @@ points. Missing assets retain their calibration.
 ```json
 {
   "schemaVersion": "sumi.feedback/1",
+  "unit": "mm",
   "surface": "single",
   "revision": "r2",
   "target": { "matrix": "laser-box.matrix.tsx", "variantId": "front" },
-  "matrixScope": { "scopeVariants": ["front"] },
+  "matrixScope": { "variantIds": ["front"] },
   "locks": ["front#cut_outline"],
   "review": { "pins": [{ "stableKey": "#old", "status": "open", "detached": true, "text": "Keep this gap." }] }
 }
@@ -747,6 +750,7 @@ points. Missing assets retain their calibration.
 ```json
 {
   "schemaVersion": "sumi.feedback/1",
+  "unit": "mm",
   "surface": "diff",
   "revision": "r3",
   "diffIntent": {
@@ -754,7 +758,7 @@ points. Missing assets retain their calibration.
     "b": { "matrix": "laser-box.matrix.tsx", "variantId": "left" },
     "intent": "keep-a",
     "keys": [{ "side": "A", "stableKey": "#cut_outline" }],
-    "regions": [{ "side": "A", "xMm": 10, "yMm": 8, "wMm": 15, "hMm": 12 }]
+    "regions": [{ "side": "A", "x": 10, "y": 8, "width": 15, "height": 12 }]
   }
 }
 ```
@@ -762,6 +766,7 @@ points. Missing assets retain their calibration.
 ```json
 {
   "schemaVersion": "sumi.overlay/1",
+  "unit": "mm",
   "id": "o2",
   "surface": "matrix",
   "revision": "r3b",
@@ -782,6 +787,7 @@ points. Missing assets retain their calibration.
 ```json
 {
   "schemaVersion": "sumi.overlay/1",
+  "unit": "mm",
   "id": "o1",
   "surface": "single",
   "revision": "r4",
@@ -791,7 +797,7 @@ points. Missing assets retain their calibration.
     {
       "kind": "questionPin",
       "id": "q1",
-      "atMm": [20, 15],
+      "point": { "x": 20, "y": 15 },
       "text": "Use the steeper slant?",
       "options": ["Show A", "Keep 55 deg"]
     }
@@ -802,10 +808,11 @@ points. Missing assets retain their calibration.
 ```json
 {
   "schemaVersion": "sumi.attention/1",
+  "unit": "mm",
   "surface": "single",
   "revision": "r4",
   "target": { "drawing": "copperplate.tsx" },
-  "cursorMm": [20, 15],
+  "cursor": { "x": 20, "y": 15 },
   "reply": { "overlayId": "o1", "questionId": "q1", "text": "Show A" }
 }
 ```

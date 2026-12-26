@@ -1,13 +1,18 @@
 import {
+  CDATA,
   revise,
   element,
   preRender,
-  presentation,
+  scopedCSS,
+  withStyles,
   type Document,
   type ElementNode,
   type Occurrence,
+  type PaintRules,
+  type StyleRules,
   type VNode,
 } from "../core/index.js"
+import { presentation } from "#vocabulary"
 import { imported, origins } from "../core/vnode.js"
 import { maxSize, sanitize } from "./sanitize.js"
 
@@ -241,28 +246,90 @@ export function extract(document: Document, selection: string | Selection): Docu
   return sanitize([...prolog, element("svg", { ...attrs, children })])
 }
 
-type Fragment = string | ((Selection | { target?: never }) & { prefix?: string; resource?: string })
+type ViewportOption = Readonly<{
+  x?: number
+  y?: number
+  width?: number
+  height?: number
+  viewBox?: string | readonly [number, number, number, number]
+}>
+type CropRect = Readonly<{ x: number; y: number; width: number; height: number }>
+type Fragment =
+  | string
+  | ((Selection | { target?: never }) & {
+      prefix?: string
+      resource?: string
+      viewport?: ViewportOption
+      crop?: CropRect
+      stripClasses?: boolean
+      rules?: PaintRules
+    })
+
+function stripClassesFrom(node: VNode): VNode {
+  if (node.kind !== "element") return node
+  const { class: _class, ...attrs } = node.attrs
+  return revise(node, { attrs, children: node.children.map(stripClassesFrom) })
+}
+
+export function scopedStyle(scope: string, rules: StyleRules | PaintRules, options: { id?: string } = {}): ElementNode {
+  const css = scopedCSS(scope, rules)
+  return element("style", {
+    ...(options.id !== undefined && { id: options.id }),
+    type: "text/css",
+    children: CDATA({ children: css }),
+  })
+}
 
 export function fragment(document: Document, options?: Fragment): ElementNode {
   if (
     typeof options === "object" &&
     options.target === undefined &&
     options.prefix === undefined &&
-    options.resource === undefined
+    options.resource === undefined &&
+    options.viewport === undefined &&
+    options.crop === undefined &&
+    options.stripClasses === undefined &&
+    options.rules === undefined
   )
     throw new TypeError("Expected a target or prefix.")
   let result =
     options === undefined || (typeof options === "object" && options.target === undefined)
       ? document
       : extract(document, options)
-  if (typeof options === "object" && options.prefix !== undefined) {
-    if (
-      typeof options.prefix !== "string" ||
-      !/^[A-Za-z][A-Za-z0-9-]*$/.test(options.prefix) ||
-      options.prefix.length > 128
-    )
-      throw new TypeError("Invalid SVG ID prefix.")
-    result = sanitize(copy(preRender(result).root, {}, options.prefix + "-"))
+  if (typeof options === "object") {
+    if (options.stripClasses)
+      result = sanitize("kind" in result ? stripClassesFrom(result) : result.map(stripClassesFrom))
+    if (options.rules) result = sanitize(withStyles(result, { paint: options.rules }))
+    if (options.viewport || options.crop) {
+      const rootNode = "kind" in result ? result : result.at(-1)
+      if (rootNode?.kind !== "element") throw new TypeError("Expected an SVG document.")
+      const patch: Record<string, string> = {}
+      if (options.crop) {
+        const { x, y, width, height } = options.crop
+        if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0)
+          throw new RangeError("Invalid crop rectangle.")
+        patch.viewBox = `${x} ${y} ${width} ${height}`
+      }
+      if (options.viewport) {
+        const { x, y, width, height, viewBox } = options.viewport
+        if (x !== undefined) patch.x = String(x)
+        if (y !== undefined) patch.y = String(y)
+        if (width !== undefined) patch.width = String(width)
+        if (height !== undefined) patch.height = String(height)
+        if (viewBox !== undefined) patch.viewBox = Array.isArray(viewBox) ? viewBox.join(" ") : String(viewBox)
+      }
+      const updated = revise(rootNode, { attrs: { ...rootNode.attrs, ...patch } })
+      result = sanitize("kind" in result ? updated : [...result.slice(0, -1), updated])
+    }
+    if (options.prefix !== undefined) {
+      if (
+        typeof options.prefix !== "string" ||
+        !/^[A-Za-z][A-Za-z0-9-]*$/.test(options.prefix) ||
+        options.prefix.length > 128
+      )
+        throw new TypeError("Invalid SVG ID prefix.")
+      result = sanitize(copy(preRender(result).root, {}, options.prefix + "-"))
+    }
   }
   const root = "kind" in result ? result : result.at(-1)
   if (root?.kind !== "element") throw new TypeError("Expected an SVG document.")
@@ -270,7 +337,7 @@ export function fragment(document: Document, options?: Fragment): ElementNode {
 }
 
 /** Replace the children of one required element and validate the composed SVG. */
-export function insert(root: ElementNode, target: string, children: readonly VNode[]): ElementNode {
+export function replaceChildren(root: ElementNode, target: string, children: readonly VNode[]): ElementNode {
   const original = preRender(root).ids.get(target.slice(1))?.original
   if (!target.startsWith("#") || !original) throw new TypeError("Unknown SVG destination " + target + ".")
   function replace(node: VNode): VNode {

@@ -1,7 +1,14 @@
+export const doc = "Compass bearing dial with a draggable needle Handle."
+
 const pivot = { x: 70, y: 70 }
 const heading = (t: number) => M.lerpAngle(300, 60, t)
 const tip = (t: number, length: number) =>
   G.line(pivot, { length, angle: heading(t) - 90 }).to
+const needle = G.path({ x: 70, y: 18 })
+  .line({ x: 73, y: 70 })
+  .line({ x: 70, y: 75 })
+  .line({ x: 67, y: 70 })
+  .close()
 
 SVG(
   {
@@ -15,8 +22,32 @@ SVG(
     profiles: {
       dark: { ink: "#ebd6ff", guide: "#aabdd4", needle: "#ffa477" },
     },
+    checks: [
+      {
+        id: "dial-bounds",
+        scope: "scene",
+        title: "Keep the dial inside the sheet",
+        run({ scene }) {
+          const gap = scene.clearance("#needle", "trim")
+          const ok = gap.every(
+            (value) => typeof value === "number" && value >= 0,
+          )
+          return {
+            status: ok ? "pass" : "fail",
+            targets: ["#needle"],
+            measured: {
+              value: Math.min(
+                ...gap.filter((v): v is number => typeof v === "number"),
+              ),
+              unit: "mm",
+            },
+            detail: "Minimum needle clearance to trim.",
+          }
+        },
+      },
+    ],
   },
-  ({ fraction }, s) => {
+  ({ fraction }, s, { Handle }) => {
     const rim = G.path(tip(0, 54)).arc(tip(1, 54), {
       rx: 54,
       ry: 54,
@@ -47,9 +78,15 @@ SVG(
           )
         })}
         <g transform={Rotate(heading(fraction), pivot)}>
-          <path d="M70 18 L73 70 L70 75 L67 70 Z" fill={s.needle} />
+          <Path id="needle" d={needle} fill={s.needle} />
           <circle cx={70} cy={70} r={1.4} fill={s.ink} />
         </g>
+        <Handle
+          id="heading"
+          at={tip(fraction, 54)}
+          vary={["fraction"]}
+          label="Needle heading"
+        />
         <text x={70} y={84} fill={s.ink} font-size={7}>
           {M.round(heading(fraction), 2)}°
         </text>

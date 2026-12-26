@@ -74,9 +74,13 @@ test("Canvas uses positioned trim, inner and bleed boxes", () => {
 })
 
 test("Reused authored nodes keep independent IDs, anchors and source locations", () => {
-  const source = { fileName: "shape.tsx", lineNumber: 2, columnNumber: 3 }
+  const source = { file: "shape.tsx", line: 2, column: 3 }
   const classes = ["mark"]
-  const shared = jsxDEV("circle", { id: "./rib", class: classes }, undefined, false, source)
+  const shared = jsxDEV("circle", { id: "./rib", class: classes }, undefined, false, {
+    fileName: source.file,
+    lineNumber: source.line,
+    columnNumber: source.column,
+  })
   classes.push("extra")
   const groups = ["left", "right"].map((id) => jsx("g", { id, children: [shared, jsx("use", { href: "#./rib" })] }))
   const root = drawing(groups)
@@ -106,11 +110,13 @@ test("A placement can refer to a scoped ID and inherits its geometric width befo
 })
 
 test("Repeat preserves intrinsic and component locations through revisions", () => {
-  const inner = { fileName: "mark.tsx", lineNumber: 8, columnNumber: 12 }
-  const outer = { ...inner, lineNumber: 14 }
-  const mark = jsxDEV("circle", { id: "./mark", r: 1 }, undefined, false, inner)
-  const shared = jsxDEV(() => mark, {}, undefined, false, outer)
-  const label = jsxDEV(() => element("text", { id: "./label" }), {}, undefined, false, outer)
+  const inner = { file: "mark.tsx", line: 8, column: 12 }
+  const outer = { ...inner, line: 14 }
+  const rawInner = { fileName: inner.file, lineNumber: inner.line, columnNumber: inner.column }
+  const rawOuter = { fileName: outer.file, lineNumber: outer.line, columnNumber: outer.column }
+  const mark = jsxDEV("circle", { id: "./mark", r: 1 }, undefined, false, rawInner)
+  const shared = jsxDEV(() => mark, {}, undefined, false, rawOuter)
+  const label = jsxDEV(() => element("text", { id: "./label" }), {}, undefined, false, rawOuter)
   const copies = Repeat({ id: "row", n: 2, children: [shared, label] })
   const revised = copies.map((node) => (node.kind === "element" ? revise(node, {}) : node))
   const { ids } = preRender(drawing(revised))
@@ -120,14 +126,14 @@ test("Repeat preserves intrinsic and component locations through revisions", () 
   assert.ok(Object.isFrozen(ids.get("row-0_mark")?.meta.source))
   assert.ok(preRender(drawing(shared)).ids.has("mark"))
   const saved = element("circle", { r: 1 })
-  const occurrences = [inner, outer].map((source) => jsxDEV(() => saved, {}, undefined, false, source))
+  const occurrences = [rawInner, rawOuter].map((source) => jsxDEV(() => saved, {}, undefined, false, source))
   const children = preRender(drawing([...occurrences, saved])).root.children
   assert.deepEqual(
     children.map((child) => child.kind === "element" && child.meta.source),
     [inner, outer, undefined],
   )
   const root = SVG({ canvas })
-  assert.equal(Scene(jsxDEV(() => root, {}, undefined, false, inner)).canvas.unit, canvas.unit)
+  assert.equal(Scene(jsxDEV(() => root, {}, undefined, false, rawInner)).canvas.unit, canvas.unit)
 })
 
 test("Reference checks count anonymous descendants and repeated expansions", () => {
@@ -143,7 +149,7 @@ test("Reference checks count anonymous descendants and repeated expansions", () 
 })
 
 test("Mixed XML content, zero, namespaces, scoped selectors and ordered styles", () => {
-  const source = { fileName: "draw.tsx", lineNumber: 1, columnNumber: 2 }
+  const source = { file: "draw.tsx", line: 1, column: 2 }
   const root = SVG({
     canvas,
     "xmlns:xlink": "http://www.w3.org/1999/xlink",
@@ -155,7 +161,7 @@ test("Mixed XML content, zero, namespaces, scoped selectors and ordered styles",
           jsx("circle", { id: "./dot" }),
           createElement("use", {
             key: "ignore",
-            __source: source,
+            __source: { fileName: source.file, lineNumber: source.line, columnNumber: source.column },
             __self: {},
             class: ["first", false, "last"],
             "xlink:href": "#./dot",
@@ -445,9 +451,9 @@ test("Scoped Style paint refs, reference checks, ancestor locks, warnings, and f
     ]),
   )
   const rotNode = rounded.nodes.find((n) => n.id === "rotRounded")
-  assert.equal(rotNode?.bboxKind.geometry, "unknown")
-  assert.equal(rotNode?.geometryBboxMm, null)
-  assert.throws(() => rounded.bbox("#rotRounded"), /No analytic geometry/)
+  assert.equal(rotNode?.boundsKind.geometry, "analytic")
+  assert.ok(rotNode?.geometryBounds)
+  assert.ok(rounded.localBounds("#rotRounded").width > 10)
   assert.throws(() => rounded.select("#bad!"), /Invalid selector/)
   assert.equal(
     Scene(

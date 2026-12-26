@@ -1,14 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { setup } from "./setup.ts"
+import { setup } from "./harness.ts"
 
 test("Verification checks only the protected geometry and keeps Lock failures ahead of Policy failures", (t) => {
   const { run, read, write } = setup(t)
   write(
     "card.tsx",
-    `export default drawing({params:{x:param.mm(5)},render({x}){return <SVG canvas={Canvas(Paper.a6)}>
-    <rect id="tab" x={x} y={5} width={4} height={3}/><text>Label</text>
-  </SVG>}});`,
+    `export default SVG({params:{x:param.mm(5)},canvas:Canvas(Paper.a6)},({x})=>(
+    <><rect id="tab" x={x} y={5} width={4} height={3}/><text>Label</text></>
+  ));`,
   )
   assert.equal(run("inspect", "card.tsx", "snapshot", "--output=a.json").status, 0)
   const args = ["verify", "card.tsx", "--baseline=a.json", "--lock=#tab"]
@@ -111,13 +111,12 @@ test("Verification combines local Checks, file Policies and strictly decoded sav
   const { run, read, write } = setup(t)
   write(
     "local.tsx",
-    `export default drawing({
-    params:{x:param.mm(4)},checks:[{
+    `export default SVG({
+    params:{x:param.mm(4)},canvas:Canvas(Paper.a6),checks:[{
       id:"local",scope:"scene",title:"Position",
       run({params}){return {status:params.x>2?"pass":"fail",targets:["#mark"],measured:{value:params.x,unit:"mm"},detail:"Minimum position."}}
-    }],
-    render({x}){return <SVG canvas={Canvas(Paper.a6)}><circle id="mark" cx={x} cy={5} r={1}/></SVG>}
-  });`,
+    }]
+  },({x})=><circle id="mark" cx={x} cy={5} r={1}/>);`,
   )
   write(
     "press.ts",
@@ -130,7 +129,7 @@ test("Verification combines local Checks, file Policies and strictly decoded sav
     relation: "minInkClearance",
     basis: "ink",
     box: "trim",
-    minMm: 3,
+    min: 3,
   }
   const save = (id: string) =>
     write("edge.json", JSON.stringify({ schemaVersion: "sumi.checks/1", checks: [{ ...check, id }] }))

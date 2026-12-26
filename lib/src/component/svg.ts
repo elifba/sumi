@@ -1,10 +1,10 @@
 import type { RenderOptions } from "../core/extension.js"
 import { Canvas, Paper } from "../canvas/index.js"
-import { sheets } from "../canvas/placement.js"
+import { sheets } from "../canvas/coordinates.js"
 import { element, type ElementNode } from "../core/vnode.js"
 import type { Props } from "../core/vocabulary.js"
 import { list } from "../core/number.js"
-import { layout as resolveLayout } from "./auto.js"
+import { layout as resolveLayout } from "./layout.js"
 
 export type Dimensions = number | readonly [number, number]
 type Box = string | readonly [number, number, number, number]

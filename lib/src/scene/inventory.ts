@@ -16,25 +16,26 @@ import {
   type Point,
   type Rect,
 } from "../geometry/index.js"
-import type { Shape } from "./contact.js"
-import type { Appearance } from "./paint.js"
+import type { Shape } from "./shape.js"
+import type { ComputedPaint } from "./paint.js"
 import type { SceneNode } from "./measure.js"
 
 type Metric<T = number> = T | "incomplete"
 export type Inventory = Readonly<{
-  plotter: { penDownMm: Metric; penUpMm: Metric; penLifts: Metric; passes: Metric }
+  unit: "mm"
+  plotter: { penDown: Metric; penUp: Metric; penLifts: Metric; passes: Metric }
   laser: {
     closedCount: Metric
     openCount: Metric
-    cutLengthMm: Metric
+    cutLength: Metric
     duplicateSegments: Metric
     nearClosedCount: Metric
   }
   print: {
-    minStrokeMm: Metric<number | null>
-    minMarginMm: Metric<number | null>
+    minStroke: Metric<number | null>
+    minMargin: Metric<number | null>
     swatches: Metric<string[]>
-    inkBoundsMm: Metric<SceneNode["inkBboxMm"]>
+    inkBounds: Metric<SceneNode["inkBounds"]>
   }
 }>
 
@@ -45,7 +46,7 @@ export type Mark = {
   scale: number | undefined
   shape: Shape | undefined
   ellipse: Ellipse | undefined
-  paint: Appearance
+  paint: ComputedPaint
   filled: boolean
   width: number
   clip: boolean | Rect
@@ -89,7 +90,11 @@ function key(edge: Edge, curve?: Cubic | Arc, map?: Affine): string {
     const sweep = part.circle.span > 0
     return JSON.stringify([...ends, part.circle.center, sweep !== reverse])
   }
-  if (!curve || !map) return JSON.stringify(ends)
+  if (!curve || !map) {
+    const [a, b] = ends
+    if (a && b) return `${a.x},${a.y}|${b.x},${b.y}`
+    return ""
+  }
   if (curve.kind === "arc")
     return JSON.stringify([
       ...ends,
@@ -501,26 +506,27 @@ export function inventory(marks: readonly Mark[], root: SceneNode, margin: numbe
       }
     }
   }
-  const boundsKnown = root.bboxKind.ink !== "unknown"
+  const boundsKnown = root.boundsKind.ink !== "unknown"
   return {
+    unit: "mm",
     plotter: {
-      penDownMm: metric(plot, down),
-      penUpMm: metric(plot && knownPasses, up),
+      penDown: metric(plot, down),
+      penUp: metric(plot && knownPasses, up),
       penLifts: metric(plot && knownPasses, Math.max(0, passes - 1)),
       passes: metric(plot && knownPasses, passes),
     },
     laser: {
       closedCount: metric(laser, closed),
       openCount: metric(laser, open),
-      cutLengthMm: metric(laser, cut),
+      cutLength: metric(laser, cut),
       duplicateSegments: metric(laser, duplicates),
       nearClosedCount: metric(laser, near),
     },
     print: {
-      minStrokeMm: !knownWidth ? "incomplete" : min === Infinity ? null : min,
-      minMarginMm: boundsKnown ? margin : "incomplete",
+      minStroke: !knownWidth ? "incomplete" : min === Infinity ? null : min,
+      minMargin: boundsKnown ? margin : "incomplete",
       swatches: knownColors ? [...colors] : "incomplete",
-      inkBoundsMm: boundsKnown ? root.inkBboxMm : "incomplete",
+      inkBounds: boundsKnown ? root.inkBounds : "incomplete",
     },
   }
 }

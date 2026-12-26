@@ -116,8 +116,9 @@ function format(tag: Tag, key: string, value: unknown, scope: string[], precisio
   if (typeof value !== "string" || kind === "number") throw new TypeError(`Invalid ${key} value.`)
   if ((key === "fill" || key === "stroke") && value.startsWith("url(#") && value.endsWith(")"))
     return "url(#" + referenceId(value.slice(5, -1), scope) + ")"
-  if (key === "filter" && !/^drop-shadow\(-?[0-9.]+px -?[0-9.]+px [0-9.]+px rgba\([0-9., ]+\)\)$/.test(value))
-    throw new TypeError("Expected a drop shadow.")
+  const dropShadow =
+    /^drop-shadow\(-?(?:\d+(?:\.\d+)?|\.\d+)px -?(?:\d+(?:\.\d+)?|\.\d+)px (?:\d+(?:\.\d+)?|\.\d+)px rgba\((?:\d+(?:\.\d+)?|\.\d+),\s*(?:\d+(?:\.\d+)?|\.\d+),\s*(?:\d+(?:\.\d+)?|\.\d+),\s*(?:\d+(?:\.\d+)?|\.\d+)\)\)$/
+  if (key === "filter" && !dropShadow.test(value)) throw new TypeError("Expected a drop shadow.")
   if (kind === "paint") return paint(value)
   if (key === "id") return resolve(value, scope)
   if (key === "href" || key === "xlink:href") {
@@ -140,7 +141,7 @@ function format(tag: Tag, key: string, value: unknown, scope: string[], precisio
 function accepts(tag: string, child: string): boolean {
   if (tag === "title" || tag === "desc") return false
   if (child === "title" || child === "desc") return true
-  if (tag === "radialGradient") return child === "stop"
+  if (tag === "linearGradient" || tag === "radialGradient") return child === "stop"
   if (child === "stop") return false
   if (child === "textPath") return tag === "text"
   if (tag === "text" || tag === "tspan" || tag === "textPath") return child === "tspan"
@@ -251,6 +252,7 @@ function inheritLock(node: Occurrence, parent: NodeMeta): void {
 function cascade(root: Occurrence, rules: Rule[]): void {
   const groups = Map.groupBy(rules, (rule) => rule.selector)
   const order = new Map(rules.map((rule, i) => [rule, i]))
+  const hasClassRules = rules.some((rule) => rule.selector.startsWith("."))
   function visit(node: Occurrence): void {
     function apply(matches?: Rule[]) {
       if (!matches) return
@@ -263,7 +265,7 @@ function cascade(root: Occurrence, rules: Rule[]): void {
     }
     apply(groups.get("*"))
     apply(groups.get(node.tag))
-    const classes = node.attrs.class
+    const classes = hasClassRules ? node.attrs.class : undefined
     if (classes) {
       const matches = classes.split(/\s+/).flatMap((key) => groups.get("." + key) ?? [])
       apply(matches.toSorted((a, b) => order.get(a)! - order.get(b)!))
@@ -367,7 +369,7 @@ function normalize(
   const ids = new Map<string, Occurrence>()
   const handles = new Map<string, { data: HandleData; ancestors: readonly Occurrence[] }>()
   const ancestors: Occurrence[] = []
-  const definitions = new Map<string, { node: Occurrence; rules: Rule[] }>()
+  const definitions = new Map<string, string>()
   const collected: Occurrence[] = []
   const rules: Rule[] = []
   const xlink = original.attrs["xmlns:xlink"]
@@ -494,14 +496,11 @@ function normalize(
         const key = item.attrs.id
         if (!key) throw new TypeError("Missing definition ID.")
         const existing = definitions.get(key)
-        if (existing) {
-          if (
-            JSON.stringify([signature(item), rules.splice(start)]) !==
-            JSON.stringify([signature(existing.node), existing.rules])
-          )
-            throw new TypeError(`Conflicting definition ${key}.`)
+        const digest = JSON.stringify([signature(item), existing ? rules.splice(start) : rules.slice(start)])
+        if (existing !== undefined) {
+          if (digest !== existing) throw new TypeError(`Conflicting definition ${key}.`)
         } else {
-          definitions.set(key, { node: item, rules: rules.slice(start) })
+          definitions.set(key, digest)
           collected.splice(position, 0, item)
         }
       } else if (child.kind === "style") {

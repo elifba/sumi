@@ -5,6 +5,6 @@
     "rootDir": "lib/src/export",
     "outDir": ".local/var/js/build/lib/export"
   },
-  "include": ["lib/src/export/png/browser.ts"],
+  "include": ["lib/src/export/browser.ts"],
   "exclude": []
 }

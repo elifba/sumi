@@ -25,12 +25,16 @@ export function combine(ids: readonly string[], edits: readonly Edit[], shared: 
       merged.profile = patch.profile
     }
     if (patch.style) {
-      const style = { ...previous?.style }
-      for (const [selector, block] of Object.entries(patch.style)) {
-        for (const [property, value] of Object.entries(block)) put(["style", selector, property], canonical(value))
-        style[selector] = { ...style[selector], ...block }
+      for (const [key, value] of Object.entries(patch.style)) put(["style", key], canonical(value))
+      merged.style = { ...previous?.style, ...patch.style }
+    }
+    if (patch.rules) {
+      const rules = { ...previous?.rules }
+      for (const [selector, block] of Object.entries(patch.rules)) {
+        for (const [property, value] of Object.entries(block)) put(["rules", selector, property], canonical(value))
+        rules[selector] = { ...rules[selector], ...block }
       }
-      merged.style = style
+      merged.rules = rules
     }
     patches.set(id, merged)
   }

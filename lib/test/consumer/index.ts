@@ -3,8 +3,7 @@ import sheet from "./copperplate.js"
 import label from "./label.js"
 import { solveHandle } from "@elifba/sumi/matrix"
 import { exportSVG, preRender } from "@elifba/sumi/core"
-import { canvasOf } from "@elifba/sumi/component"
-import { hashes, Scene } from "@elifba/sumi/scene"
+import { canvasOf, hashes, Scene } from "@elifba/sumi/scene"
 import { diff } from "@elifba/sumi/audit"
 import { decodeScene, decodeDiff, type SceneSnapshot, type SemanticDiff } from "@elifba/sumi/wire"
 
@@ -20,7 +19,7 @@ export const preview = solveHandle(
   { drawing: label, revision: "r1" },
   "side",
   { x: 100, y: 5 },
-  { ptrMm: { x: 5, y: 5 }, params: { paper: "a6", landscape: false, position: "left" } },
+  { pointer: { x: 5, y: 5 }, params: { paper: "a6", landscape: false, position: "left" } },
 )
 const document = sheet()
 const guide = preRender(document)

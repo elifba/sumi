@@ -18,7 +18,7 @@ import { install, response } from "../output.js"
 import type { Options } from "../parse.js"
 import { rebase } from "../variant.js"
 import { prepare, type Prepared, type Selected } from "../prepare.js"
-import { guards } from "./lock.js"
+import { guards } from "../lock.js"
 
 function invalid(error: unknown): never {
   if (error instanceof Failure) throw error
@@ -44,8 +44,8 @@ async function requested(path: string | undefined, files: Sources): Promise<Poli
 async function singleSource(options: Options, version: string) {
   return /\.svg$/i.test(options.input)
     ? {
-        ...(await (await import("./derender.js")).reopen(options)),
-        selection: { params: {}, style: {}, profile: null },
+        ...(await (await import("../prepare.js")).reopen(options)),
+        selection: { params: {}, style: {}, rules: {}, profile: null },
         checks: [],
         policy: undefined,
       }
@@ -86,12 +86,12 @@ export async function verification(options: Options, version: string, batch?: re
   }
 
   function assess(source: Awaited<ReturnType<typeof singleSource>>, selected?: Selected) {
-    const { params, style, profile } = source.selection
+    const { params, style, rules, profile } = source.selection
     try {
       const scene = Scene(source.tree)
       const evidence = locks.evaluate(scene, source.provenance, selected)
       const { uncertifiedChecks, ...report } = verify(
-        { params, scene, style },
+        { params, scene, style, rules },
         { policy, checks: [...source.checks, ...checks] },
       )
 
@@ -115,7 +115,7 @@ export async function verification(options: Options, version: string, batch?: re
       }
 
       const variantId = source.provenance && "matrix" in source.provenance ? source.provenance.variantId : ""
-      const inspection = { variantId, params, style, profile, scene }
+      const inspection = { variantId, params, style, rules, profile, scene }
       const complete = !incomplete && !evidence?.incomplete && !evidence?.lockViolations.length
       return { payload, failure, inspection, complete }
     } catch (error) {

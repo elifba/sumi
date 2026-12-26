@@ -1,14 +1,17 @@
-import { realpathSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { createReadStream, realpathSync } from "node:fs"
 import { dirname, resolve } from "node:path"
+import { TextDecoder } from "node:util"
 import {
   isSVGDocument,
   isMatrix,
   isParametric,
-  parameters,
-  styleEdits,
+  preRender,
+  resolveParams,
+  resolveStyle,
   renderSVG,
   withOverrides,
-  evidence,
+  provenanceDigests,
   type PreRender,
   type Cell,
   type Param,
@@ -22,11 +25,50 @@ import { load, type Sources } from "./loader/index.js"
 import { compareReplay, local, readJSON, variant } from "./variant.js"
 import { numeric, type Options } from "./parse.js"
 
-function parseValue(
-  field: Param | Cell["appearance"][string] | undefined,
-  text: string,
-  json = false,
-): Param["default"] {
+export async function readSVG(input: string, files: Sources): Promise<string> {
+  let bytes: Buffer
+  try {
+    const path = input === "-" ? undefined : realpathSync(input)
+    const stream = path ? createReadStream(path) : process.stdin
+    const chunks: Buffer[] = []
+    let size = 0
+    for await (const chunk of stream) {
+      if (!Buffer.isBuffer(chunk) || (size += chunk.length) > 4_194_304)
+        throw new Failure("invalid-input", "SVG input limit exceeded.")
+      chunks.push(chunk)
+    }
+    bytes = Buffer.concat(chunks)
+    if (path) files.set(path, createHash("sha256").update(bytes).digest("hex"))
+  } catch (error) {
+    if (error instanceof Failure) throw error
+    throw new Failure("input-read-error", detail(error), 6)
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+  } catch {
+    throw new Failure("invalid-input", "Expected UTF-8 SVG input.")
+  }
+}
+
+export async function reopen({
+  input,
+  params,
+  style,
+  profile,
+}: Options): Promise<{ tree: PreRender; provenance: null; files: Sources }> {
+  if (style || Object.keys(params).length || profile !== undefined)
+    throw new Failure("invalid-input", "An SVG has no Params or Profiles.")
+  const files: Sources = new Map()
+  const xml = await readSVG(input, files)
+  try {
+    const { parse } = await import("@elifba/sumi/derender")
+    return { tree: preRender(parse(xml)), provenance: null, files }
+  } catch (error) {
+    throw new Failure("invalid-input", detail(error))
+  }
+}
+
+function parseValue(field: Param | Cell["style"][string] | undefined, text: string, json = false): Param["default"] {
   if (json) return JSON.parse(text)
   switch (field?.kind) {
     case "color":
@@ -37,7 +79,7 @@ function parseValue(
     case "ratio":
       if (text.includes(":")) return text.split(":").map((part) => numeric(part.trim()))
       return JSON.parse(text)
-    case "list":
+    case "numbers":
     case "choices":
     case "margin":
     case "point":
@@ -47,7 +89,9 @@ function parseValue(
     case "size":
       return JSON.parse(text)
     case "paper":
-      return text.trimStart().startsWith("{") ? parameters({ paper: field }, { paper: JSON.parse(text) }).paper : text
+      return text.trimStart().startsWith("{")
+        ? resolveParams({ paper: field }, { paper: JSON.parse(text) }).paper
+        : text
     case "bool":
       return text === "true" || text === "false" ? text === "true" : text
     default: {
@@ -60,28 +104,28 @@ function parseValue(
 type Selection = ReturnType<Cell["resolve"]>
 export type Selected = { cell: Cell; files: Sources; signal: AbortSignal; selection: Selection }
 
-function changes(schema: Cell["schema"], overrides: Options["params"], json = false) {
+function changes(schema: Cell["params"], overrides: Options["params"], json = false) {
   return Object.fromEntries(
     Object.entries(overrides).map(([key, text]) => [key, parseValue(schema[key], text, json)] as const),
   )
 }
 
-function namedEdits(fields: Cell["appearance"], options?: Options, previous?: Selection["named"]) {
+function styleEdits(fields: Cell["style"], options?: Options, previous?: Selection["style"]) {
   const updates = Object.entries(options?.style ?? {}).map(([key, value]) => [
     key,
     parseValue(fields[key], value, options?.jsonEdits),
   ])
   if (!previous && !updates.length) return undefined
-  return styleEdits(fields, { ...previous, ...Object.fromEntries(updates) })
+  return resolveStyle(fields, { ...previous, ...Object.fromEntries(updates) })
 }
 
 export function select(cell: Cell, edits?: Options, saved?: Selection): Selection {
-  const params = changes(cell.schema, edits?.params ?? {}, edits?.jsonEdits)
-  const named = namedEdits(cell.appearance, edits)
+  const params = changes(cell.params, edits?.params ?? {}, edits?.jsonEdits)
+  const style = styleEdits(cell.style, edits)
   return cell.resolve(
     {
       params,
-      ...(named && { named }),
+      ...(style && { style }),
       ...(edits?.profile !== undefined && !edits.proof && { profile: edits.profile }),
     },
     saved,
@@ -93,7 +137,7 @@ export type Prepared = {
   provenance: Provenance
   files: Sources
   selection: Selection
-  schema: Cell["schema"]
+  schema: Cell["params"]
   checks: Cell["checks"]
   policy: Cell["policy"]
   saved?: Variant
@@ -144,8 +188,8 @@ export async function prepare(
   async function build(edits?: Options, repair?: { before: Selection; patch: Patch }): Promise<Prepared> {
     const precision = edits?.precision ?? saved?.precision ?? 4
     let profile = edits?.profile ?? saved?.profile ?? null
-    let style = saved?.style ?? {}
-    let named: Selection["named"] = repair?.before.named ?? (saved && "named" in saved ? saved.named : undefined)
+    let rules = saved?.rules ?? {}
+    let style: Selection["style"] = repair?.before.style ?? saved?.style ?? {}
     const overrides = edits?.params ?? {}
     let drawing: unknown = definition
     let params: Readonly<Record<string, Param["default"]>> = {}
@@ -155,36 +199,41 @@ export async function prepare(
           params: saved.params,
           profile: saved.profile,
           style: saved.style,
-          ...(named && { named }),
+          rules: saved.rules,
         }
         const selection = repair
           ? cell.resolve(repair.patch, repair.before)
           : (selected?.selection ?? select(cell, edits, previous))
-        ;({ params, profile, style } = selection)
-        named = selection.named
+        ;({ params, profile, style, rules } = selection)
         drawing = cell.render(selection)
       } else {
         if (repair) {
           const { before, patch } = repair
           profile = patch.profile === undefined ? before.profile : patch.profile
-          const merged = { ...before.style }
-          for (const [selector, block] of Object.entries(patch.style ?? {}))
+          const merged = { ...before.rules }
+          for (const [selector, block] of Object.entries(patch.rules ?? {}))
             merged[selector] = { ...merged[selector], ...block }
-          style = merged
+          rules = merged
+          if (patch.style) style = { ...style, ...patch.style }
         }
         if (isParametric(definition)) {
           if (saved && Object.keys(saved.params).length !== Object.keys(definition.params).length)
             throw new TypeError("Expected all saved Params.")
-          params = parameters(
+          params = resolveParams(
             definition.params,
             repair
               ? { ...repair.before.params, ...repair.patch.params }
               : { ...saved?.params, ...changes(definition.params, overrides, edits?.jsonEdits) },
           )
-          named = namedEdits(definition.style, edits, named)
-          drawing = definition(params, { ...(profile !== null && { profile }), ...(named && { style: named }) })
+          style = repair
+            ? resolveStyle(definition.style, style)
+            : (styleEdits(definition.style, edits, Object.keys(style).length ? style : undefined) ?? {})
+          drawing = definition(params, {
+            ...(profile !== null && { profile }),
+            ...(Object.keys(style).length && { style }),
+          })
         } else if (
-          named ||
+          Object.keys(style).length ||
           edits?.style ||
           profile !== null ||
           Object.keys(overrides).length ||
@@ -192,7 +241,7 @@ export async function prepare(
           Object.keys(repair?.patch.params ?? {}).length
         )
           throw new TypeError("This Drawing has no Params or Profiles.")
-        if (isSVGDocument(drawing)) drawing = withOverrides(drawing, style)
+        if (isSVGDocument(drawing)) drawing = withOverrides(drawing, rules)
       }
     } catch (error) {
       throw new Failure("invalid-input", detail(error))
@@ -201,20 +250,18 @@ export async function prepare(
     try {
       const tree = renderSVG(drawing, { precision })
       const sources = new Map(Array.from(files, ([file, digest]) => [local(dirname(entry), file), digest]))
-      const selection = { params, profile, style, ...(named && { named }) }
+      const selection = { params, profile, style, rules }
       const provenance = {
         ...(cell
           ? { matrix: local(base, entry), variantId: cell.variantId, renderOrderIndex: cell.renderOrderIndex }
           : { drawing: local(base, entry) }),
-        ...(await evidence(tree, selection, { sources, ...(cell && { variantId: cell.variantId }) })),
+        ...(await provenanceDigests(tree, selection, { sources, ...(cell && { variantId: cell.variantId }) })),
         sumiVersion,
       }
       const repaired =
         repair &&
         decodeVariant({
-          ...(named || Object.values(params).some((v) => Array.isArray(v) || (typeof v === "string" && !v.trim()))
-            ? { schemaVersion: "sumi.variant/2", named: named ?? {} }
-            : { schemaVersion: "sumi.variant/1" }),
+          schemaVersion: "sumi.variant/1",
           precision,
           ...selection,
           provenance,
@@ -229,7 +276,7 @@ export async function prepare(
         ...(saved && { saved }),
         files: saved ? new Map([...files, ...records]) : files,
         selection,
-        schema: cell?.schema ?? (isParametric(definition) ? definition.params : {}),
+        schema: cell?.params ?? (isParametric(definition) ? definition.params : {}),
         revise: (patch) => build(edits, { before: selection, patch }),
         policy: cell?.policy,
         checks: cell?.checks ?? (isParametric(definition) ? definition.checks : []),

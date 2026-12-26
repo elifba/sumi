@@ -1,16 +1,18 @@
-import { edits as styleEdits, type Appearance, type Edits } from "./appearance.js"
+import { resolveStyle, type StyleSchema, type StyleEdits } from "./style.js"
 import { canonical, decode, dictionary, list, name, type Decoded } from "../core/codec.js"
-import type { Document, Profile } from "../core/index.js"
-import { drawing, isParametric, withOverrides, type Drawing, type Render } from "./drawing.js"
-import { isNumeric, parameters, type Schema, type Values } from "./param.js"
-import { localPatch, parameter, patch, validateStyle, variantId } from "./schema.js"
+import type { Document, PaintRules } from "../core/index.js"
+import { define, isParametric, withOverrides, type ParametricDrawing } from "./drawing.js"
+import { isNumericParam, resolveParams, type Inputs, type Schema, type Values } from "./param.js"
+import { parameter, patch, validatePaintRules, variantId } from "./schema.js"
 import type { Policy, SceneCheck } from "./check.js"
+import type { RenderContext } from "./handle/index.js"
 
 type Value = Decoded<typeof parameter>
 type Row = Readonly<Record<string, Value | null>> & { readonly profile: string | null }
 type Params = Readonly<Record<string, Value>>
 type Patch = Decoded<typeof patch>
-export type Selection = Readonly<{ params: Params; profile: string | null; style: Profile; named?: Edits }>
+export type Render<S extends Schema> = (values: Inputs<S>, context: RenderContext<S>) => Document
+export type Selection = Readonly<{ params: Params; profile: string | null; style: StyleEdits; rules: PaintRules }>
 export type Axis<T extends Value = Value> = Readonly<{ values: readonly T[]; candidates: readonly T[] }>
 export type ExpandedAxis = Readonly<{
   origin: "values" | "computed"
@@ -47,12 +49,20 @@ type Options<R, D extends Params> = {
     | readonly Rule<R & D>[]
     | ((rule: (id: string, spec: Omit<Rule<R & D>, "id">) => Rule<R & D>) => readonly Rule<R & D>[])
 }
-type Single<S extends Schema> = { kind?: "cartesian"; drawings?: never } & (
-  | { drawing: Drawing<S>; params?: never; render?: never }
+type CollectionDrawing = ((params?: never, options?: never) => Document) &
+  Readonly<{
+    style: StyleSchema
+    params: Schema
+    exclude?(values: never): boolean
+    checks: readonly SceneCheck<never>[]
+    profiles: Readonly<Record<string, PaintRules | Readonly<Record<string, unknown>>>>
+  }>
+type Single<S extends Schema, A extends StyleSchema = StyleSchema> = { kind?: "cartesian"; drawings?: never } & (
+  | { drawing: ParametricDrawing<S, A>; params?: never; render?: never }
   | { drawing?: never; params: S; render: Render<S> }
 )
 type Group<S extends Schema> = { drawing?: never; render?: never } & (
-  | { kind?: "collection"; params?: never; drawings: Record<string, Drawing> }
+  | { kind?: "collection"; params?: never; drawings: Record<string, CollectionDrawing> }
   | { kind: "assembly"; params: S; drawings: Record<string, Render<S>> }
 )
 type ChoicesRow<S extends Schema> = Values<S> & { readonly profile: string | null }
@@ -61,11 +71,11 @@ export type Cell = Readonly<{
   variantId: string
   renderOrderIndex: number
   row: Row
-  schema: Schema
-  appearance: Appearance
+  params: Schema
+  style: StyleSchema
   checks: readonly SceneCheck[]
   policy?: Policy
-  resolve: (edits?: Patch & { named?: Edits }, saved?: Selection) => Selection
+  resolve: (edits?: Patch, saved?: Selection) => Selection
   effectiveRow: (selection: Selection) => Row
   render: (selection: Selection) => Document
 }>
@@ -84,8 +94,8 @@ export function isMatrix(value: unknown): value is Matrix {
   return typeof value === "object" && value !== null && matrices.has(value)
 }
 
-export function matrix<S extends Schema, D extends Params = {}>(
-  config: Single<S> & Options<ChoicesRow<NoInfer<S>>, D>,
+export function matrix<S extends Schema, A extends StyleSchema = StyleSchema, D extends Params = {}>(
+  config: Single<S, A> & Options<ChoicesRow<NoInfer<S>>, D>,
 ): Matrix
 export function matrix<S extends Schema, D extends Params = {}>(
   config: Group<S> & { kind: "assembly" } & Options<ChoicesRow<NoInfer<S>> & { readonly part: string }, D>,
@@ -95,7 +105,7 @@ export function matrix<D extends Params = {}>(
 ): Matrix
 export function matrix(
   config:
-    | (Single<Schema> & Options<Row, {}>)
+    | (Single<Schema, StyleSchema> & Options<Row, {}>)
     | (Group<Schema> & { kind: "assembly" } & Options<Row & { readonly part: string }, {}>)
     | (Group<Schema> & { kind?: "collection" } & Options<Row & { readonly drawing: string }, {}>),
 ): Matrix {
@@ -103,16 +113,17 @@ export function matrix(
     throw new TypeError("Expected one Matrix source.")
   const kind = config.kind ?? (config.drawings ? "collection" : "cartesian")
   if (config.drawings ? kind === "cartesian" : kind !== "cartesian") throw new TypeError("Invalid Matrix kind.")
-  const sources: [string | null, Drawing][] = []
+  const sources: [string | null, ParametricDrawing][] = []
   if (config.drawings) {
     for (const [key, value] of Object.entries(config.drawings)) {
       if (!name(key, "key")) throw new TypeError("Expected a drawing or part key.")
       if (config.kind === "assembly" && typeof value === "function")
-        sources.push([key, drawing({ params: config.params, render: value })])
+        sources.push([key, define(config.params, {}, [], {}, "mm", (p, _, tools) => value(p, tools))])
       else if (kind === "collection" && isParametric(value)) sources.push([key, value])
       else throw new TypeError("Invalid Matrix drawing.")
     }
-  } else if (config.render) sources.push([null, drawing({ params: config.params, render: config.render })])
+  } else if (config.render)
+    sources.push([null, define(config.params, {}, [], {}, "mm", (p, _, tools) => config.render(p, tools))])
   else if (isParametric(config.drawing)) sources.push([null, config.drawing])
   if (!sources.length) throw new TypeError("Expected at least one Drawing.")
   const result: Matrix = Object.freeze({
@@ -134,7 +145,7 @@ function unique(values: readonly Value[]): Value[] {
 
 function expand<K extends Record<string, string>>(
   kind: Kind,
-  sources: [string | null, Drawing][],
+  sources: [string | null, ParametricDrawing][],
   config: Options<Row & K, {}>,
   limit: number,
   identity: (key: string) => K,
@@ -160,7 +171,7 @@ function expand<K extends Record<string, string>>(
     function sharedChoices() {
       const domains = sources.map(([, item]) => {
         const field = item.params[key]
-        return field?.kind === "enum" || field?.kind === "paper" || isNumeric(field) ? field.choices : undefined
+        return field?.kind === "enum" || field?.kind === "paper" || isNumericParam(field) ? field.choices : undefined
       })
       const rest = domains.slice(1).map((domain) => new Set(domain?.map(canonical)))
       return (domains[0] ?? []).filter((value) => rest.every((domain) => domain.has(canonical(value))))
@@ -173,7 +184,7 @@ function expand<K extends Record<string, string>>(
         if (key === "profile") {
           if (typeof value !== "string" || !Object.hasOwn(item.profiles, value))
             throw new TypeError("Invalid Matrix Profile.")
-        } else parameters(item.params, { [key]: value })
+        } else resolveParams(item.params, { [key]: value })
       }
     }
     axes[key] = { origin: "values", values, ...(extra.length && { candidates: extra }) }
@@ -214,7 +225,7 @@ function expand<K extends Record<string, string>>(
       })
       const { profile = null, ...selected } = Object.fromEntries(pairs)
       if (profile !== null && typeof profile !== "string") throw new TypeError("Invalid Profile.")
-      const params = parameters(item.params, selected)
+      const params = resolveParams(item.params, selected)
       const row = derive(params, profile)
       if (item.exclude?.(params) || excluded(row)) continue
       const id = config.variantId
@@ -249,54 +260,51 @@ function expand<K extends Record<string, string>>(
         variantId: id,
         renderOrderIndex: cells.length,
         row,
-        schema: item.params,
-        appearance: item.style,
+        params: item.params,
+        style: item.style,
         checks: item.checks,
         ...(config.policy && { policy: config.policy }),
         effectiveRow(selection) {
-          const values = parameters(item.params, selection.params)
+          const values = resolveParams(item.params, selection.params)
           const current = derive(values, selection.profile)
           if (item.exclude?.(values) || excluded(current)) throw new TypeError("Excluded Matrix cell.")
           return current
         },
         resolve(edits, saved) {
           let current = row
-          let effective: Selection = { params, profile, style: {} }
+          let effective: Selection = { params, profile, style: {}, rules: {} }
           function apply(change: Patch) {
             decode(patch, change)
-            const style = { ...effective.style }
-            if (change.style) {
-              validateStyle(change.style, 100)
-              for (const [selector, block] of Object.entries(change.style))
-                style[selector] = { ...style[selector], ...block }
+            const nextRules = { ...effective.rules }
+            if (change.rules) {
+              validatePaintRules(change.rules, 100)
+              for (const [selector, block] of Object.entries(change.rules))
+                nextRules[selector] = { ...nextRules[selector], ...block }
             }
-            const values = parameters(item.params, { ...effective.params, ...change.params })
+            const style = change.style
+              ? { ...effective.style, ...resolveStyle(item.style, change.style) }
+              : effective.style
+            const values = resolveParams(item.params, { ...effective.params, ...change.params })
             const next = change.profile === undefined ? effective.profile : change.profile
             current = derive(values, next)
-            effective = { params: values, profile: next, style }
+            effective = { params: values, profile: next, style, rules: nextRules }
           }
           if (saved) {
             if (Object.keys(saved.params).length !== Object.keys(params).length)
               throw new TypeError("Expected all saved Params.")
-            apply({ params: saved.params, style: saved.style, profile: saved.profile })
+            apply({ params: saved.params, style: saved.style, rules: saved.rules, profile: saved.profile })
           } else for (const entry of matches) apply(entry.apply(current))
-          if (edits) {
-            const { named: _, ...change } = decode(localPatch, edits)
-            apply(change)
-          }
+          if (edits) apply(edits)
           if (item.exclude?.(effective.params) || excluded(current)) throw new TypeError("Excluded Matrix cell.")
-          if (saved?.named === undefined && edits?.named === undefined) return effective
-          const previous = saved?.named === undefined ? {} : styleEdits(item.style, saved.named)
-          const changes = edits?.named === undefined ? {} : styleEdits(item.style, edits.named)
-          return { ...effective, named: { ...previous, ...changes } }
+          return effective
         },
-        render({ params: values, profile: selectedProfile, style, named }) {
+        render({ params: values, profile: selectedProfile, style, rules: cellRules }) {
           return withOverrides(
             item(values, {
               ...(selectedProfile !== null && { profile: selectedProfile }),
-              ...(named && { style: named }),
+              ...(Object.keys(style).length && { style }),
             }),
-            style,
+            cellRules,
           )
         },
       })

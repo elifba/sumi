@@ -35,7 +35,7 @@
 
 <svelte:head>
   <link rel="describedby" href="/llms.txt" />
-  {#if page.url.pathname.startsWith("/docs/") || ["/geometry/", "/api/"].includes(page.url.pathname)}
+  {#if page.url.pathname.startsWith("/docs/") || page.url.pathname === "/api/"}
     <link rel="alternate" type="text/markdown" href={page.url.pathname + "index.md"} />
   {/if}
 </svelte:head>
@@ -54,14 +54,7 @@
       {#key replay}<Logo />{/key}
     </a>
     <Search items={searchItems} label="Search guides, API and examples" />
-    <a
-      href="/docs/"
-      aria-current={page.url.pathname.startsWith("/docs/") || page.url.pathname === "/geometry/"
-        ? "location"
-        : undefined}
-    >
-      Docs
-    </a>
+    <a href="/docs/" aria-current={page.url.pathname.startsWith("/docs/") ? "location" : undefined}>Docs</a>
     <a href="/examples/" aria-current={page.url.pathname.startsWith("/examples/") ? "location" : undefined}>Examples</a>
     <a href="/api/" aria-current={page.url.pathname === "/api/" ? "page" : undefined}>API</a>
     <a class="icon" href="https://github.com/elifba/sumi" aria-label="Sumi on GitHub" title="Sumi on GitHub">

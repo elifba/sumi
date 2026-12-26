@@ -1,4 +1,4 @@
-import { script } from "./script.js"
+import { script } from "./svgx.js"
 import { isBuiltin } from "node:module"
 import { dirname, extname, resolve as absolute } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"

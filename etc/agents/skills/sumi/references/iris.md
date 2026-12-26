@@ -16,13 +16,13 @@ overlays, approval, history and source writes.
    the chosen edge and `t`. If two hits are still plausible, show both and ask which one. A `questionPin` reply resolves
    a selection. It grants no edit permission.
 
-| Intent                         | Good                                                                                                        | Bad                                                |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| “Mark every 5 mm on this bend” | Request `ticks` with `stepMm: 5` and the requested `lengthMm`. Preview the returned lines as constructions. | Write sampled points back into the Drawing         |
-| “Only this copy”               | Check `affected` and use a placement-local binding if one exists                                            | Edit a shared definition and hide the other change |
-| “Do these strokes join?”       | Report `distanceMm`, tangent `angle` and signed `turn` from `contact`                                       | Infer tangency from a small gap                    |
-| “Drag the grip”                | Resolve `solveHandle` from the start state for each preview                                                 | Accumulate rounded pointer deltas                  |
-| “Undo”                         | Let the host restore values and selection under a new revision                                              | Reapply an old inverse patch to a changed Source   |
+| Intent                         | Good                                                                                                    | Bad                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| “Mark every 5 mm on this bend” | Request `ticks` with `step: 5` and the requested `length`. Preview the returned lines as constructions. | Write sampled points back into the Drawing         |
+| “Only this copy”               | Check `affected` and use a placement-local binding if one exists                                        | Edit a shared definition and hide the other change |
+| “Do these strokes join?”       | Report `distance`, tangent `angle` and signed `turn` from `contact`                                     | Infer tangency from a small gap                    |
+| “Drag the grip”                | Resolve `solveHandle` from the start state for each preview                                             | Accumulate rounded pointer deltas                  |
+| “Undo”                         | Let the host restore values and selection under a new revision                                          | Reapply an old inverse patch to a changed Source   |
 
 ## A shared crown
 
@@ -32,11 +32,12 @@ selected arch by 2 mm?” Here is the host's attention packet.
 ```json
 {
   "schemaVersion": "sumi.attention/1",
+  "unit": "mm",
   "surface": "single",
   "revision": "r4",
   "target": { "drawing": "examples/crown.svgx" },
   "selections": [{ "kind": "pick", "stableKey": "#copy/#arch" }],
-  "cursorMm": [30, 6],
+  "cursor": { "x": 30, "y": 6 },
   "hoveredStableKey": "#arch"
 }
 ```
@@ -52,14 +53,14 @@ to locate the selected tip and the corresponding point on the upper stroke.
 }
 ```
 
-Read `result.location.pointMm` at (30, 58) and `result.corresponding.pointMm` at (30, 6). Asking for the top of both
-paths would select different parts of the drawing. To preview “move this lower tip down 2 mm”, use the same occurrence
-and a document-space displacement.
+Read `result.location.point` at (30, 58) and `result.corresponding.point` at (30, 6). Asking for the top of both paths
+would select different parts of the drawing. To preview “move this lower tip down 2 mm”, use the same occurrence and a
+document-space displacement.
 
 ```json
 {
   "input": "examples/crown.svgx",
-  "query": { "op": "move", "stableKey": "#copy/#arch", "where": "bottom", "byMm": { "x": 0, "y": 2 } }
+  "query": { "op": "move", "stableKey": "#copy/#arch", "where": "bottom", "by": { "x": 0, "y": 2 } }
 }
 ```
 
@@ -77,31 +78,32 @@ Both upper feet stay at y = 28 mm and both lower feet at y = 36 mm. Use the same
 ```json
 {
   "schemaVersion": "sumi.overlay/1",
+  "unit": "mm",
   "id": "arches",
   "surface": "single",
   "revision": "r4",
   "target": { "drawing": "examples/crown.svgx" },
   "primitives": [
-    { "kind": "dimension", "id": "lift", "fromMm": [30, 6], "toMm": [30, 4], "text": "2 mm" },
+    { "kind": "dimension", "id": "lift", "from": { "x": 30, "y": 6 }, "to": { "x": 30, "y": 4 }, "text": "2 mm" },
     { "kind": "ghost", "id": "both", "patch": { "params": { "rise": 6 } } }
   ]
 }
 ```
 
-For host code, use `decodeAttention` and `decodeOverlay` from `@elifba/sumi/wire` with the active scope. Wire points
-here are pairs. Path queries use `{ x, y }`. Discard stale replies. Only a host that offers overlays can show this
+For host code, use `decodeAttention` and `decodeOverlay` from `@elifba/sumi/wire` with the active scope. Wire points and
+path queries both use `{ x, y }` in millimeters. Discard stale replies. Only a host that offers overlays can show this
 packet. With CLI access alone, report the preview values and affected keys.
 
 ## Respect the owner
 
-- **Handle.** For a drag of `crown`, call `solveHandle(target, "crown", pointMm, start)` with the original `start.ptrMm`
+- **Handle.** For a drag of `crown`, call `solveHandle(target, "crown", point, start)` with the original `start.pointer`
   and all `start.params`. Use its solved values. The user may drag beyond the permitted range. A Bézier control belongs
   to the path. A Handle binds a gesture to Params.
 - **Variant.** Show the candidate against the current render. Keep approval bound to the exact target, revision,
   candidate, preview and scope with `approvalKey`. Invalidate it on any change. On explicit Apply, recheck Locks and
   Checks and reject changes outside approved cells. A failed batch leaves every cell intact. A repair must improve or
-  clear its Finding. Overlay v1 accepts Params, Profile and selector properties. Keep named Style edits in local
-  resolution or Variant 2.
+  clear its Finding. Overlay v1 and `sumi.variant/1` carry Params, Profile, named Style (`style`), and selector
+  overrides (`rules`).
 - **Source.** Apply only changes Variant state. For a structural edit, show a separate source diff, preview the
   authorized candidate and confirm the current revision before a permitted write. For an external SVG or a computed path
   with no binding, offer a temporary construction. Never replace the author's source with projected coordinates.

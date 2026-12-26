@@ -15,7 +15,8 @@ const fields = {
   precision: 6,
   profile: null,
   params: { count: 2, paper: { width: 10, height: 20, unit: "cm", name: "label" }, side: "left", border: true },
-  style: { ".mark": { fill: "red", dash: [1, 2] } },
+  style: {},
+  rules: { ".mark": { fill: "red", dash: [1, 2] } },
 }
 const drawing = "../label.tsx"
 const matrix = "cards.ts"
@@ -45,21 +46,21 @@ test("Variant and Provenance agree on exactly one source", () => {
     assert.throws(() => decodeVariant({ ...single, drawing: path, provenance: { ...evidence, drawing: path } }))
 })
 
-test("Variant 2 preserves named Style, lists and blank text across the wire", () => {
-  const named = { ink: "blue", opacity: 0.5, visible: true }
+test("Variant preserves named Style, selector rules, lists and blank text across the wire", () => {
+  const style = { ink: "blue", opacity: 0.5, visible: true }
   for (const record of [single, cell]) {
-    const current = { ...record, schemaVersion: "sumi.variant/2", params: { values: [1, 2], label: "" }, named }
+    const current = { ...record, params: { values: [1, 2], label: "" }, style }
     assert.deepEqual(decodeVariant(JSON.parse(JSON.stringify(current))), current)
-    assert.throws(() => decodeVariant({ ...record, named }), TypeError)
-    assert.throws(() => decodeVariant({ ...current, named: { opacity: Infinity } }), TypeError)
+    assert.throws(() => decodeVariant({ ...record, named: style }), TypeError)
+    assert.throws(() => decodeVariant({ ...current, style: { opacity: Infinity } }), TypeError)
   }
 })
 
 test("The Variant decoder checks every input before replay", () => {
-  const scoped = { ...single, style: { "#left_rib": { fill: "red" } } }
+  const scoped = { ...single, rules: { "#left_rib": { fill: "red" } } }
   assert.deepEqual(decodeVariant(scoped), scoped)
   for (const selector of ["#_bad", "#a__b"])
-    assert.throws(() => decodeVariant({ ...single, style: { [selector]: { fill: "red" } } }), TypeError)
+    assert.throws(() => decodeVariant({ ...single, rules: { [selector]: { fill: "red" } } }), TypeError)
   for (const update of [
     { schemaVersion: "sumi.variant/2" },
     { hidden: true },
@@ -72,10 +73,10 @@ test("The Variant decoder checks every input before replay", () => {
     { params: [] },
     { provenance: { ...single.provenance, inputsSha256: "abc" } },
     { provenance: { ...single.provenance, styleHash: "A".repeat(64) } },
-    { style: { "*": {} } },
-    { style: { ".a .b": {} } },
+    { rules: { "*": {} } },
+    { rules: { ".a .b": {} } },
     ...[{ opacity: 2 }, { fontSize: 10 }, { dash: [0] }, { stroke: "url(file)" }, { visible: 1 }].map((block) => ({
-      style: { "#mark": block },
+      rules: { "#mark": block },
     })),
   ])
     assert.throws(() => decodeVariant({ ...single, ...update }), TypeError)

@@ -1,4 +1,4 @@
-import type { References } from "@elifba/sumi"
+import type { StyleRefs } from "@elifba/sumi"
 
 export const Squares = ({ grid }: { grid: Grid }) => (
   <Layer id="Squares">
@@ -22,7 +22,7 @@ export const dark = {
   paper: "#222222",
 }
 
-export function Rules({ major, minor }: References<typeof style>) {
+export function Rules({ major, minor }: StyleRefs<typeof style>) {
   return (
     <Style
       rules={{

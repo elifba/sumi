@@ -38,8 +38,7 @@ export function variant(value: unknown): Variant {
       "schemaVersion" in value &&
       typeof value.schemaVersion === "string" &&
       value.schemaVersion.startsWith("sumi.variant/") &&
-      value.schemaVersion !== "sumi.variant/1" &&
-      value.schemaVersion !== "sumi.variant/2"
+      value.schemaVersion !== "sumi.variant/1"
     )
       throw new Failure("unsupported-version", "Unsupported Variant version.")
     return decodeVariant(value)

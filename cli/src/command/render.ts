@@ -23,12 +23,12 @@ async function registration(clean: Prepared, { profile: override, paper }: Optio
   try {
     const scene = Scene(review.tree)
     const visible = paper ? [] : scene.select(scene.ink().map((mark) => mark.stableKey))
-    const unknown = visible.find((node) => node.bboxKind.ink === "unknown")
+    const unknown = visible.find((node) => node.boundsKind.ink === "unknown")
     const ink = visible.flatMap((node) =>
-      node.bboxKind.ink === "unknown"
+      node.boundsKind.ink === "unknown"
         ? [null]
-        : node.inkBboxMm
-          ? [{ ...node.inkBboxMm, stableKey: node.stableKey }]
+        : node.inkBounds
+          ? [{ ...node.inkBounds, stableKey: node.stableKey }]
           : [],
     )
     const result = exportProof(review.tree, scene.canvas, ink, tag, paper)
@@ -85,6 +85,7 @@ export async function render(
         "incomplete-proof",
         "Cannot measure the clearance for Proof marks at " + result.unknown + ".",
         3,
+        result.unknown ? { target: result.unknown } : {},
       ),
     }
   let frame
@@ -98,12 +99,12 @@ export async function render(
   selected?.signal.throwIfAborted()
   let content: string | Uint8Array = svg
   if (options.format === "png") {
-    const { exportPNG, BackendUnavailable } = await import("@elifba/sumi/export")
+    const { exportPNG, BackendUnavailableError } = await import("@elifba/sumi/export")
     const { prolog, original, precision } = clean.tree
     try {
       content = await exportPNG(frame?.document ?? result?.document ?? [...prolog, original], { precision })
     } catch (error) {
-      if (error instanceof BackendUnavailable) throw new Failure("backend-unavailable", detail(error), 6)
+      if (error instanceof BackendUnavailableError) throw new Failure("backend-unavailable", detail(error), 6)
       if (error instanceof RangeError || error instanceof TypeError)
         throw new Failure("validation-error", detail(error))
       throw new Failure("output-error", detail(error), 6)

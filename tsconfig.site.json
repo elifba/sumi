@@ -7,5 +7,5 @@
       "playwright": ["./.local/var/js/node_modules/playwright/index.d.ts"]
     }
   },
-  "include": ["doc/site.ts", "doc/site/*.ts"]
+  "include": ["doc/site/*.ts"]
 }

@@ -36,6 +36,7 @@ no underscores, and no short single-letter aliases such as `-h`, `-v`, or `-o`.
 | `sumi mcp`                    | None                                                                                                                                                                   | Stateless JSON-RPC 2.0 MCP frames over stdio                                                       |
 | `sumi --help`                 | None                                                                                                                                                                   | Plain-text usage summary                                                                           |
 | `sumi COMMAND --help`         | None                                                                                                                                                                   | Plain-text usage summary for one command                                                           |
+| `svgx --version`              | None                                                                                                                                                                   | Plain-text package version string                                                                  |
 | `sumi --version`              | None                                                                                                                                                                   | JSON with `version`, `runtime`, `contracts`, and `dependencies`                                    |
 
 The first five commands (`render`, `inspect`, `verify`, `diff`, `derender`) form the machine and MCP surface. `svgx` is
@@ -44,8 +45,9 @@ the raw-output and shebang command and does not appear in MCP. `mcp` is the stdi
 On `render`, `inspect`, `verify`, and `svgx`, you can omit the positional `INPUT` and pass `--variant FILE.json` to load
 a saved `Variant`. `sumi --help` and `sumi COMMAND --help` reject extra arguments, write plain text to stdout, and exit
 with code `0`. `sumi --version` rejects extra arguments, spawns no subprocesses, and prints static JSON containing
-`version`, `runtime` (`node` or `bun`), `contracts` (all supported schema versions, including `sumi.variant/2`,
-`sumi.baseline/1` and `sumi.checks/1`), and `dependencies`.
+`version`, `runtime` (`node` or `bun`), `contracts` (all supported schema versions: `sumi.scene/1`, `sumi.baseline/1`,
+`sumi.variant/1`, `sumi.checks/1`, `sumi.diff/1`, `sumi.feedback/1`, `sumi.overlay/1`, `sumi.attention/1`), and
+`dependencies`. `svgx --version` prints the plain package version string.
 
 ## Invocation and input kinds
 
@@ -57,7 +59,7 @@ positional arguments, and duplicate non-repeatable flags with exit code `2`.
 Only `--set`, `--style`, `--lock`, and `--checks` are repeatable. `--set k=v` rejects duplicate keys. Every other flag
 can appear at most once. Commands never request interactive input.
 
-Phase 1 accepts `-` for standard input only as `INPUT` on `derender -`, because its input is always SVG. Reject `-` as
+The CLI accepts `-` for standard input only as `INPUT` on `derender -`, because its input is always SVG. Reject `-` as
 an input on every other command. Reject `-` as an `--output` destination.
 
 The CLI dispatches input kinds by these explicit rules:
@@ -67,10 +69,10 @@ The CLI dispatches input kinds by these explicit rules:
    Reject `.svg` on `render` and `svgx` with exit code `2`. Reject `--set`, `--style`, `--profile`, `--variant`,
    `--matrix`, `--proof`, and `--fix` on `.svg` inputs with exit code `2`.
 2. `.json` (case-insensitive): Decode through `core`'s strict JSON `codec` using `schemaVersion` without executing code.
-   Accept `sumi.variant/1` and `sumi.variant/2` (`Variant`) where a `Variant` is permitted (as `INPUT`,
-   `--variant FILE.json`, or `--baseline`). Accept `sumi.baseline/1` and bare `sumi.scene/1` (`SceneSnapshot`) on
-   `--baseline` only. Accept `sumi.checks/1` on `--checks` only. Reject misplaced record kinds, unknown JSON shapes,
-   unknown keys, or unsupported `schemaVersion` values with exit code `2`.
+   Accept `sumi.variant/1` (`Variant`) where a `Variant` is permitted (as `INPUT`, `--variant FILE.json`, or
+   `--baseline`). Accept `sumi.baseline/1` and bare `sumi.scene/1` (`SceneSnapshot`) on `--baseline` only. Accept
+   `sumi.checks/1` on `--checks` only. Reject misplaced record kinds, unknown JSON shapes, unknown keys, or unsupported
+   `schemaVersion` values with exit code `2`.
 3. `.svgx`, `.ts`, `.tsx`, `.js`, and `.mjs` (case-insensitive): Load as host-authorized executable code. Distinguish a
    `Drawing` ([static document](drawing.md#tsx-runtime-and-vnode-tree) or `SVG(...)`) from a `Matrix` (`matrix(...)`) by
    its runtime descriptor. Never infer a `Matrix` cell or module kind from a filename suffix.
@@ -202,7 +204,7 @@ and `snapshot` (full-precision `SceneSnapshot` `sumi.scene/1` paired with its `P
 Two additional queries expose [Drawing documentation](authoring.md#drawing-documentation) through the CLI and MCP.
 
 - `inspect FILE preamble` reads only the named file. It parses a direct `export const doc` without executing the module
-  or loading imports. The result is `null` if absent, or `{ fileName, lineNumber, text, definitions }`. Computed values,
+  or loading imports. The result is `null` if absent, or `{ file, line, text, definitions }`. Computed values,
   selections and overrides are invalid. This works for shared modules without a default export.
 - `inspect INPUT doc` returns `{ modules, entries }`. Each item in `modules` is a preamble for one loaded local module.
   Apply it only to that file. The `entries` array comes from [scene.doc](protocol.md#scene-documentation). Use
@@ -260,13 +262,13 @@ Accepted predicate calls are `distance`, `pitch`, `contains`, `overlaps`, `occlu
 (`invalid-query`).
 
 Use `recover(.guide,x)` to measure a proposed [equal spacing rule](matrix.md#recover-equal-spacing). The result includes
-`axis`, `spanMm`, `pitchMm` and `members` with their center positions and residuals. The query leaves the choice of
-fixed count or pitch to the author.
+`axis`, `span`, `pitch`, and `members` with their center positions and residuals. The query leaves the choice of fixed
+count or pitch to the author.
 
 For a parametric Drawing, a saved Variant, or each selected Matrix cell, use these queries to compare trial renders with
 the effective input after overrides. Each trial changes one numeric Param and keeps the other values fixed. The result
 lists `param`, `base`, `value`, `geometryChanged`, `styleChanged`, root geometry and ink bounds in millimeters, and
-`bboxKind`. The two change flags compare hashes. They describe observations and cannot establish a binding. Each trial
+`boundsKind`. The two change flags compare hashes. They describe observations and cannot establish a binding. Each trial
 lists `newFailures` by comparison with the original failing Finding IDs, `unresolved` Check IDs and any whole-set
 `uncertifiedChecks`. Inspect the baseline with `findings` for pre-existing failures.
 
@@ -274,7 +276,7 @@ lists `newFailures` by comparison with the original failing Finding IDs, `unreso
   of the larger of 1 and the absolute value otherwise. Stop at the upper bound. At that bound, step down instead. Use
   `sensitivity(frameWidth)` for a single Param. For discrete numeric choices, use the next larger value or the next
   smaller one at the maximum. Skip a Param with only one choice.
-- `sweep(nib, 3..6, 0.5)` tests evenly spaced values in ascending order. Include the upper bound if a step reaches it.
+- `scan(nib, 3..6, 0.5)` tests evenly spaced values in ascending order. Include the upper bound if a step reaches it.
   Require a positive step and valid Param values. For a discrete Param, use the declared value if an intermediate step
   differs only by floating-point roundoff.
 
@@ -296,29 +298,29 @@ Pass one JSON object as the CLI `QUERY` argument. In MCP, pass the object direct
 ```json
 {
   "input": "doc/examples/bezier.svgx",
-  "query": { "op": "move", "stableKey": "#arch", "where": "top", "byMm": { "x": 0, "y": -2 } }
+  "query": { "op": "move", "stableKey": "#arch", "where": "top", "by": { "x": 0, "y": -2 } }
 }
 ```
 
 Use the exact `stableKey` of a path from `nodes`. Include the zero-based `subpath` for a compound path. Coordinates and
 displacements use `{ "x": 0, "y": 0 }` in document millimeters. Supply one `where` selector. Use `"top"`, `"bottom"`,
 `"left"` or `"right"` for a unique extreme, `{ "edge": 2, "t": 0.5 }` for a parameter, `{ "fraction": 0.5 }` for half
-the length or `{ "distanceMm": 5 }` for a fixed distance. Omit `edge` only for a single edge. Use `t` and `fraction` in
+the length or `{ "distance": 5 }` for a fixed distance. Omit `edge` only for a single edge. Use `t` and `fraction` in
 the range 0 to 1. Use a nonnegative distance. For `pull`, choose a point inside a Bézier edge. Its parameter and path
 fraction must be strictly between 0 and 1, and its distance must be positive. The MCP schema advertises these bounds.
 Geometry checks the selected edge and the total length.
 
-| `op`      | Additional fields                                        | Result                                                                                                                                                                                 |
-| --------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `at`      | `where`, optional `other`                                | A `location`. For another placement key, also return its `corresponding` location on the same subpath.                                                                                 |
-| `nearest` | `pointMm`                                                | All equally near `locations` in traversal order.                                                                                                                                       |
-| `ticks`   | Positive `stepMm` and `lengthMm`                         | Up to 1000 normal `linesMm` at fixed distances along the path.                                                                                                                         |
-| `contact` | `where`, `other`, optional `otherSubpath` and `offsetMm` | The selected `location` and nearest `contacts` on the other path after the optional translation. Each includes `distanceMm`, `angle` and `turn` in degrees for the two angular values. |
-| `move`    | `where`, `byMm`                                          | Insert a node if necessary and move it with its cubic controls.                                                                                                                        |
-| `pull`    | `where`, `byMm`                                          | Move an interior point of a Bézier while keeping the endpoints and edge count.                                                                                                         |
-| `control` | `node`, `side`, `byMm`, optional `mode`                  | Move the `in` or `out` control of a zero-based node. Use `cusp` (default), `smooth` or `symmetric`.                                                                                    |
+| `op`      | Additional fields                                      | Result                                                                                                                                                                               |
+| --------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `at`      | `where`, optional `other`                              | A `location`. For another placement key, also return its `corresponding` location on the same subpath.                                                                               |
+| `nearest` | `point`                                                | All equally near `locations` in traversal order.                                                                                                                                     |
+| `ticks`   | Positive `step` and `length`                           | Up to 1000 normal `linesMm` at fixed distances along the path.                                                                                                                       |
+| `contact` | `where`, `other`, optional `otherSubpath` and `offset` | The selected `location` and nearest `contacts` on the other path after the optional translation. Each includes `distance`, `angle` and `turn` in degrees for the two angular values. |
+| `move`    | `where`, `by`                                          | Insert a node if necessary and move it with its cubic controls.                                                                                                                      |
+| `pull`    | `where`, `by`                                          | Move an interior point of a Bézier while keeping the endpoints and edge count.                                                                                                       |
+| `control` | `node`, `side`, `by`, optional `mode`                  | Move the `in` or `out` control of a zero-based node. Use `cusp` (default), `smooth` or `symmetric`.                                                                                  |
 
-The result includes `op`, `stableKey` and `subpath`. A location gives `edge`, `t`, `pointMm`, and the 1 mm lines
+The result includes `op`, `stableKey` and `subpath`. A location gives `edge`, `t`, `point`, and the 1 mm lines
 `tangentMm` and `normalMm`. An undefined direction gives two null lines. A contact requires both directions. When an
 entire interval ties, `locations` or `contacts` is `null`.
 
@@ -402,8 +404,8 @@ before loading modules:
 
 1. Two positional inputs (`sumi diff INPUT_A INPUT_B`): `INPUT_A` is side `A` and `INPUT_B` is side `B`. Reject
    `--baseline` and `--sequence`. If either side is an external `.svg`, run `inkscape` mode. To compare two `Matrix`
-   cells in Phase 1, pass two saved cell Variants from the same Matrix (`variant` mode). Other pairs of individual
-   renders use `baseline` mode. Reject an unselected Matrix on either side.
+   cells, pass two saved cell Variants from the same Matrix (`variant` mode). Other pairs of individual renders use
+   `baseline` mode. Reject an unselected Matrix on either side.
 2. Baseline (`sumi diff CURRENT --baseline REF`): `REF` is side `A` and `CURRENT` is side `B`. Reject a second
    positional input and reject `--sequence`. Use `baseline` mode with one current document. If `CURRENT` is a saved cell
    and `REF` is a Matrix module, select the same original cell ID on side A. Reject any other unselected Matrix.
@@ -581,17 +583,17 @@ final newline that the command emits without `--jsonl`. For example,
 `diff box.tsx --sequence --jsonl --output report.json` writes one aggregate object to the file and one line per pair
 followed by the summary to stdout.
 
-| Invocation                      | Contents written to `--output`                      | Written on exit codes                                           |
-| ------------------------------- | --------------------------------------------------- | --------------------------------------------------------------- |
-| `render` (single)               | Rendered `.svg`, `.png`, or `.pdf` artifact         | `0`, `3` (not `--proof`)                                        |
-| `render --matrix`               | Directory containing the installed cell artifacts   | Per cell, `0` or `3` without `--proof`, only `0` with `--proof` |
-| `derender`                      | Formatted `.tsx` source text                        | `0`                                                             |
-| `inspect` (single `snapshot`)   | Raw `sumi.baseline/1` JSON (no stdout wrapper)      | `0`                                                             |
-| `inspect` (all other forms)     | JSON report (single or batch aggregate)             | `0`                                                             |
-| `verify --fix` (single)         | Raw Variant JSON (only when `patched` is `true`)    | `0`, `4`                                                        |
-| `verify --matrix --fix`         | Rejected in Phase 1 (exit code `2`, `invalid-flag`) | None                                                            |
-| `verify` (without `--fix`)      | JSON report (single or batch aggregate)             | `0`, `3`, `4`, `5`                                              |
-| `diff` (single or `--sequence`) | JSON report (including `incomplete` pairs)          | `0`, `3`, `5`                                                   |
+| Invocation                      | Contents written to `--output`                           | Written on exit codes                                           |
+| ------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------- |
+| `render` (single)               | Rendered `.svg`, `.png`, or `.pdf` artifact              | `0`, `3` (not `--proof`)                                        |
+| `render --matrix`               | Directory containing the installed cell artifacts        | Per cell, `0` or `3` without `--proof`, only `0` with `--proof` |
+| `derender`                      | Formatted `.tsx` source text                             | `0`                                                             |
+| `inspect` (single `snapshot`)   | Raw `sumi.baseline/1` JSON (no stdout wrapper)           | `0`                                                             |
+| `inspect` (all other forms)     | JSON report (single or batch aggregate)                  | `0`                                                             |
+| `verify --fix` (single)         | Raw Variant JSON (only when `patched` is `true`)         | `0`, `4`                                                        |
+| `verify --matrix --fix`         | Rejected with `--output` (exit code `2`, `invalid-flag`) | None                                                            |
+| `verify` (without `--fix`)      | JSON report (single or batch aggregate)                  | `0`, `3`, `4`, `5`                                              |
+| `diff` (single or `--sequence`) | JSON report (including `incomplete` pairs)               | `0`, `3`, `5`                                                   |
 
 Protect all inputs, including local imports, resources, Variant sources, and files supplied through `--baseline`,
 `--checks`, or `--policy`. Resolve real paths and compare file identities so aliases cannot bypass protection. Never
@@ -625,7 +627,7 @@ validation failure, and `6` only when an output or backend error is the highest-
 
 The `cli/` directory follows the repository single-word naming rule:
 
-- `cli/src/svgx.ts` runs one Drawing and writes raw SVG.
+- `cli/src/svgx/index.ts` runs one Drawing and writes raw SVG.
 - `cli/src/index.ts`: Entrypoint that dispatches each command through lazy dynamic `import()` so `--help` and
   `--version` skip loading unused subsystems such as `derender`, `audit`, `mcp`, or optional encoders.
 - `cli/src/parse.ts`: Strict flag and `inspect` query parser.
@@ -690,18 +692,18 @@ Closing standard input cancels all pending calls. The adapter stops a child afte
 Each tool schema maps CLI flags 1:1 to JSON properties, with these stdio transport exceptions:
 
 - Single-word flags keep their exact lowercase names. Repeatable `--set` and `--style` map to `set` and `style` objects,
-  repeatable `--lock` maps to `lock` (string array), repeatable `--checks` maps to `checks` (string array of
+  repeatable `--lock` maps to `locks` (string array), repeatable `--checks` maps to `checks` (string array of
   `sumi.checks/1` paths), and valueless switches map to booleans. Supply `set` and `style` values in their declared JSON
   types. A text Param accepts an empty string if its length constraint permits it.
 - Map `INPUT` and `QUERY` to `input` and `query`. With `input`, `variant` selects a cell ID. Without `input`, `variant`
   must be a saved Variant path. To query that file, pass its path as `input` and omit `variant`.
-- Reject `input: "-"` (and `inputA: "-"` or `inputB: "-"`) before reading standard input, returning `ok: false`,
-  `exitCode: 2`, and `invalid-input` without disturbing the JSON-RPC stream. Subsequent requests remain readable and
-  receive their own responses.
+- Reject `input: "-"` (and `a: "-"` or `b: "-"`) before reading standard input, returning `ok: false`, `exitCode: 2`,
+  and `invalid-input` without disturbing the JSON-RPC stream. Subsequent requests remain readable and receive their own
+  responses.
 - Omit `jsonl`, `help`, and `version` from every MCP tool schema. Reject them with `exitCode: 2` (`invalid-flag`). Batch
   calls return the aggregate JSON object above inside one JSON-RPC tool response.
-- For `diff`, accept exactly one of three forms: two inputs (`{"inputA","inputB"}`), baseline (`{"input","baseline"}`),
-  or sequence (`{"input","sequence":true}`). Reject missing or mixed forms with `exitCode: 2` (`invalid-flag`) before
+- For `diff`, accept exactly one of three forms: two inputs (`{"a","b"}`), baseline (`{"input","baseline"}`), or
+  sequence (`{"input","sequence":true}`). Reject missing or mixed forms with `exitCode: 2` (`invalid-flag`) before
   loading modules.
 
 Stdout carries strictly MCP JSON-RPC frames. Send human diagnostics to stderr only. Tools return the same structured
@@ -713,6 +715,6 @@ JSON payload and `diagnostics` array as the CLI, including full `findings`, `set
 | `render`   | `{"input":"copperplate.tsx"}`                   | `svg`, `provenance` | `backend-unavailable` for a requested missing encoder |
 | `inspect`  | `{"input":"sheet.tsx","query":"inventory"}`     | Physical inventory  | `invalid-query` for a malformed query                 |
 | `verify`   | `{"input":"sheet.tsx","policy":"print"}`        | Checks and Findings | `needs-dom` for an unresolved required bound          |
-| `diff`     | `{"inputA":"a.tsx","inputB":"b.tsx"}`           | `SemanticDiff`      | `invalid-flag` for mixing `input` and `inputA`        |
+| `diff`     | `{"a":"a.tsx","b":"b.tsx"}`                     | `SemanticDiff`      | `invalid-flag` for mixing `input` and `a`             |
 | `diff`     | `{"input":"sheet.tsx","baseline":"prior.json"}` | `SemanticDiff`      | `missing-baseline` for an absent reference            |
 | `derender` | `{"input":"classic.svg","target":"#ZIGZ"}`      | `tsx`               | `invalid-input` for `input: "-"` or missing target    |

@@ -127,7 +127,7 @@ const tip = G.snap(ray.to, 0.5)
 To recover the center and angles from an SVG arc, use `const { center, start, span } = G.arc(from, to, route)` with the
 endpoints and `G.Arc` descriptor from the example. `start` and `span` use degrees.
 
-Keep the full precision until the design calls for a grid step or a fixed number of decimals. Use `M.round(x, 2)` for a
+Keep the full precision until the design calls for a grid step or a fixed number of precision. Use `M.round(x, 2)` for a
 numeric result and `x.toFixed(2)` for a label that must show two decimal places.
 
 ## Edit a path
@@ -168,7 +168,7 @@ one painted shape. The [independent line form](#reuse-and-repetition) draws each
 ## Editable inputs
 
 Use `inputCheck(id, title, evaluate)` for a Check that needs only the resolved Params. Call
-`check.evaluate(selection.params)` before drawing to report an issue early. Register the same Check in the Drawing for
+`check.parse(selection.params)` before drawing to report an issue early. Register the same Check in the Drawing for
 normal verification. An early result cannot certify Scene or Matrix Checks.
 
 Pass an affine tuple from `G.fit`, `G.translate`, `G.rotate` or `G.scale` directly as `transform`. The six finite
@@ -191,7 +191,7 @@ kind and literal choices in the inferred types. Validate loaded inputs even when
 | `point(50, 50)`                     | Point with editable coordinates. Use length builders for per-axis bounds. |
 
 Use `choices("red", "blue")` for a multiple selection. The first item is selected by default. Preserve selection order
-and reject duplicates. Use `list([1, 2])` for numeric lists, `vector(dx, dy)` for displacements, `size(w, h)` for
+and reject duplicates. Use `numbers([1, 2])` for numeric lists, `vector(dx, dy)` for displacements, `size(w, h)` for
 dimensions, `rect(x, y, w, h)` for rectangles, `margin(5, 10)` for CSS sides and `range(low, high)` for two editable
 endpoints. Save compound values as arrays in argument order. Use `font("serif")` for font selection. In
 `mm(40, [5, 50])`, the pair limits one value. An interval supplies both endpoints to the body. Font selection affects
@@ -211,7 +211,7 @@ Declare appearance fields in `style`. For example,
 Use `s.ink` for `fill`, `stroke` or `stop-color`. Accept CSS color names and hexadecimal colors with or without `#`.
 Reject unknown names. Equivalent colors produce the same `styleHash`.
 
-Use `References<typeof style>` from `@elifba/sumi` to pass a set of Style references to a Component.
+Use `StyleRefs<typeof style>` from `@elifba/sumi` to pass a set of Style references to a Component.
 [Orb](../examples/orb.svgx) uses a Profile to change the colors of a radial gradient. Run
 `svgx doc/examples/orb.svgx --profile dark` to see the result.
 
@@ -221,9 +221,8 @@ a Style value or Profile must preserve `geometryHash`.
 
 Use `--set radius=25` for Params and repeatable `--style ink=navy` for named Style edits. Apply defaults, the selected
 Profile, saved Variant overrides, then explicit edits in that order. A direct call accepts the same edits, for example
-`circle({}, { profile: "print", style: { ink: "navy" } })`. Preserve the selector rules in
-[`sumi.variant/1`](matrix.md#variant-and-provenance). Store named edits in the separate `named` field of
-`sumi.variant/2`.
+`circle({}, { profile: "print", style: { ink: "navy" } })`. Preserve named edits in `style` and selector overrides in
+`rules` inside [`sumi.variant/1`](matrix.md#variant-and-provenance).
 
 ### One rule for a set of fields
 
@@ -336,10 +335,10 @@ SVG(
 The curve is 60 source units high. Its height excludes the stroke. The step is 65 units on both axes. The full example
 uses the one-based column and row to select an opacity for each diagonal.
 
-Use [`scene.size`](protocol.md#spatial-predicates-and-physical-inventory) for the extents. Use `scene.bbox` when you
-also need the position. [Arch](../examples/arch.svgx) leans 15 degrees from vertical.
-`scene.size("#arch", { slant: 15, decimals: 3 })` measures between parallel sides at that slant. The result is 12 units
-wide and 18 high. The height is the vertical distance between the horizontal edges.
+Use [`scene.localSize`](protocol.md#spatial-predicates-and-physical-inventory) for the extents. Use `scene.localBounds`
+when you also need the position. [Arch](../examples/arch.svgx) leans 15 degrees from vertical.
+`scene.localSize("#arch", { slant: 15, precision: 3 })` measures between parallel sides at that slant. The result is 12
+units wide and 18 high. The height is the vertical distance between the horizontal edges.
 
 ### Fill a span
 
@@ -364,7 +363,7 @@ svgx doc/examples/arches.svgx --set span=46
 At 45 mm only the model fits. At 46 mm the first practice row fits exactly. For a regular grid, use `grid.rows` and
 `grid.row.height` directly as in [Copperplate](../examples/copperplate.svgx).
 
-After rendering, `Tile.indices(parent, "row")` and `Tile.indices(parent, "col")` report unique one-based indices in
+After rendering, `tileIndices(parent, "row")` and `tileIndices(parent, "col")` report unique one-based indices in
 placement order across direct Tile children of a PreRender occurrence. The indices stay in memory.
 
 For `Tile.X`, `Tile.Y`, `Repeat.X` and `Repeat.Y`, supply a positive `span` in local coordinates to set the available

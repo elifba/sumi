@@ -1,21 +1,26 @@
-import type { References } from "@elifba/sumi"
+import type { StyleRefs } from "@elifba/sumi"
 
-const curve =
-  "m 30,30 c 0,0 18.39,7.089444 18.39,15 C 48.39,52.910556 30,60 30,60 M 30,0 C 30,0 11.61,7.089442 11.61,14.999998 C 11.61,22.910556 30,30 30,30"
+const lower = G.path({ x: 30, y: 30 })
+  .cubic({ x: 30, y: 30 }, { x: 48.39, y: 37.089444 }, { x: 48.39, y: 45 })
+  .cubic({ x: 48.39, y: 52.910556 }, { x: 30, y: 60 }, { x: 30, y: 60 })
+const upper = G.path({ x: 30, y: 0 })
+  .cubic({ x: 30, y: 0 }, { x: 11.61, y: 7.089442 }, { x: 11.61, y: 14.999998 })
+  .cubic({ x: 11.61, y: 22.910556 }, { x: 30, y: 30 }, { x: 30, y: 30 })
+const curve = [lower, upper]
 
 export const palette = {
   style: { ink: color("purple"), shadow: color("lightgrey") },
   profiles: { dark: { ink: "#e5c39c", shadow: "#74747e" } },
 }
 
-type Props = { weight: number } & References<typeof palette.style>
+type Props = { weight: number } & StyleRefs<typeof palette.style>
 
 export const Logo = ({ weight, ink, shadow }: Props) => (
   <g fill="none" stroke-linecap="round" stroke-width={weight}>
     <defs>
-      <path id="curve" d={curve} />
+      <Path id="curve" d={curve} />
     </defs>
-    <use href="#curve" stroke={shadow} transform={Translate.X(60).Flip.X()} />
+    <use href="#curve" stroke={shadow} transform={Flip.X(30)} />
     <use href="#curve" stroke={ink} />
   </g>
 )

@@ -42,12 +42,12 @@ from one Scene. Nonuniform scaling can change the length fraction of the same po
 adjacent cubic controls with it. Run these commands from the skill directory.
 
 ```sh
-sumi inspect examples/crown.svgx '{"op":"move","stableKey":"#arch","where":"top","byMm":{"x":0,"y":-2}}'
+sumi inspect examples/crown.svgx '{"op":"move","stableKey":"#arch","where":"top","by":{"x":0,"y":-2}}'
 sumi render examples/crown.svgx --set rise=6
 sumi verify examples/crown.svgx --set rise=6
 ```
 
-The first command returns a preview. Compare `beforeBoundsMm.y` (6) and `afterBoundsMm.y` (4). Inspect `edgesMm` for the
-two feet and the resulting curve. Check `affected` before choosing an override. Here both copies share Rise. The other
+The first command returns a preview. Compare `beforeBounds.y` (6) and `afterBounds.y` (4). Inspect `edges` for the two
+feet and the resulting curve. Check `affected` before choosing an override. Here both copies share Rise. The other
 commands render and verify that override. This Drawing declares no custom Checks. Measure the actual extrema and
 endpoints on the candidate. A different point can become the highest after an edit.

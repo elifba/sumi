@@ -13,5 +13,5 @@ export {
   type Cubic,
   type Quadratic,
 } from "./curve.js"
-export { pitch } from "./pitch.js"
+export { pitch, UnknownWidthError } from "./pitch.js"
 export { sweep, hatch, type Circle, type Ellipse, type Region, type Sweep } from "./sweep.js"

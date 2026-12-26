@@ -1,14 +1,14 @@
 import type { Occurrence } from "../core/normalize.js"
-import { attributeValue, element, makeElement, type ElementNode } from "../core/vnode.js"
+import { attributeValue, def, element, makeElement, type VNode } from "../core/vnode.js"
 import { presentation, type Props } from "../core/vocabulary.js"
-import { auto } from "./auto.js"
-import { grid, spacing, type Spacing, type GridSpacing } from "./spacing.js"
+import { auto } from "./layout.js"
+import { grid, limit, spacing, type Spacing, type GridSpacing } from "./spacing.js"
 
 type Placement = { row: number; col: number }
 const rowIndex = Symbol("row")
 const colIndex = Symbol("col")
 
-function indices(parent: Occurrence, axis: keyof Placement): readonly number[] {
+export function tileIndices(parent: Occurrence, axis: keyof Placement): readonly number[] {
   if (axis !== "row" && axis !== "col") throw new TypeError("Expected a Tile row or column.")
   const values = new Set<number>()
   const key = axis === "row" ? rowIndex : colIndex
@@ -50,7 +50,7 @@ type TileProps = (
 ) & {
   x?: number
   y?: number
-  id?: (row: number, col: number) => string
+  id?: (position: Placement) => string
   doc?: string
 } & { [K in PaintKeys]?: Props<"use">[K] | ((position: Placement) => Props<"use">[K]) }
 
@@ -60,22 +60,22 @@ function classes(axis: string, index: number, total: number): string[] {
   const prefix = `tile-${axis}-`
   return [prefix + index, ...(index === 1 ? [prefix + "first"] : []), ...(index === total ? [prefix + "last"] : [])]
 }
-function tileTarget(href: string | undefined, def: string | undefined, children: TileProps["children"]) {
-  if (def !== undefined ? !def || href !== undefined || children == null : children !== undefined || !href)
+function tileTarget(href: string | undefined, defId: string | undefined, children: TileProps["children"]) {
+  if (defId !== undefined ? !defId || href !== undefined || children == null : children !== undefined || !href)
     throw new TypeError("Supply a definition and children or a reference.")
-  return href ?? "#" + def
+  return href ?? "#" + defId
 }
-function definition(id: string, children: TileProps["children"]) {
-  return element("defs", { children: element("g", { id, children }) })
+function definition(id: string, children: TileProps["children"]): VNode {
+  return def(element("g", { id, children }))
 }
 function tile(
-  { href, def, children, x = 0, y = 0, id, doc, ...paint }: TileProps,
+  { href, def: defId, children, x = 0, y = 0, id, doc, ...paint }: TileProps,
   cols: number,
   rows: number,
   dx: number,
   dy: number,
-): readonly ElementNode[] {
-  const target = attributeValue("href", tileTarget(href, def, children))
+): readonly VNode[] {
+  const target = attributeValue("href", tileTarget(href, defId, children))
   const entries = Object.entries(paint)
   for (const [key] of entries)
     if (!Object.hasOwn(presentation, key)) throw new TypeError(`Invalid Tile property ${key}.`)
@@ -84,14 +84,14 @@ function tile(
     !Number.isSafeInteger(cols) ||
     rows < 0 ||
     cols < 0 ||
-    rows * cols + (def === undefined ? 0 : 1) >= 2 ** 32 ||
     !Number.isFinite(x + (cols - 1) * dx) ||
     !Number.isFinite(y + (rows - 1) * dy)
   )
     throw new RangeError("Invalid tile dimensions.")
+  limit(rows * cols + (defId === undefined ? 0 : 1))
   if (!cols || !rows) return Object.freeze([])
   const columns: string[][] = []
-  const uses: ElementNode[] = []
+  const uses: VNode[] = []
   for (let row = 1; row <= rows; row++) {
     const rowClasses = classes("row", row, rows)
     const top = row === 1 && y === 0 ? undefined : y + (row - 1) * dy
@@ -104,7 +104,7 @@ function tile(
       }
       attrs.href = target
       if (doc !== undefined) attrs.doc = doc
-      const key = id && attributeValue("id", id(row, col))
+      const key = id && attributeValue("id", id({ row, col }))
       if (key != null) attrs.id = key
       attrs.class = Object.freeze([...rowClasses, ...colClasses])
       if (col !== 1 || x !== 0) attrs.x = x + (col - 1) * dx
@@ -112,21 +112,21 @@ function tile(
       uses.push(makeElement("use", attrs))
     }
   }
-  if (def !== undefined) uses.unshift(definition(def, children))
+  if (defId !== undefined) uses.unshift(definition(defId, children))
   return Object.freeze(uses)
 }
 function axisTile(options: AxisTile, horizontal: boolean) {
   const { n, d, span, size, gap, align, ...props } = options
   if (size === "auto") {
-    const { def, href, children } = props
-    const target = tileTarget(href, def, children)
-    const sample = def === undefined ? element("use", { href: target }) : element("g", { id: def, children })
+    const { def: defId, href, children } = props
+    const target = tileTarget(href, defId, children)
+    const sample = defId === undefined ? element("use", { href: target }) : element("g", { id: defId, children })
     const pending = auto(
       (measure) => {
         const extent = measure(sample, horizontal, href)
         return placeTile(props, horizontal, spacing({ n, d, span, size: extent.size, gap, align }), extent.origin)
       },
-      def === undefined ? undefined : sample,
+      defId === undefined ? undefined : sample,
     )
     return Object.freeze([pending])
   }
@@ -153,7 +153,6 @@ export const Tile = Object.freeze(
       return tile(props, cols, rows, dx, dy)
     },
     {
-      indices,
       rows: placeRows,
       X: (options: AxisTile) => axisTile(options, true),
       Y: (options: AxisTile) => axisTile(options, false),

@@ -278,11 +278,11 @@ test("A control preview uses local smoothness and preserves the original Scene",
     node: 1,
     side: "out",
     mode: "smooth",
-    byMm: p(2, -4),
+    by: p(2, -4),
   })
   const direct = path.control(node, "out", p(16, 9), { mode: "smooth" }).transform(map)
   assert.equal(preview.op, "control")
-  assert.deepEqual(preview.edgesMm, [direct.edge(0), direct.edge(1)])
+  assert.deepEqual(preview.edges, [direct.edge(0), direct.edge(1)])
   assert.deepEqual(scene.path("#test", { space: "local" }).node(1), node)
 })
 

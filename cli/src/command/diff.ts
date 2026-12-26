@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { Scene, type PreRender, type Provenance, type Variant } from "@elifba/sumi"
-import { diff, MissingBaseline, type Side, type SemanticDiff } from "@elifba/sumi/audit"
+import { diff, MissingBaselineError, type Side, type SemanticDiff } from "@elifba/sumi/audit"
 import { decodeScene } from "@elifba/sumi/wire"
 import { decodeBaseline } from "../baseline.js"
 import { Failure, detail } from "../error.js"
@@ -42,7 +42,7 @@ export function referenceOptions(options: Options, input: string): Options {
 export async function reference(options: Options, version: string, files: Sources, current: Current): Promise<Side> {
   return baseline(options, files, current.saved, async (input, sources, root) => {
     const base = referenceOptions(options, input)
-    if (root && !current.provenance) return side(await (await import("./derender.js")).reopen(base))
+    if (root && !current.provenance) return side(await (await import("../prepare.js")).reopen(base))
     let saved = root ? current.saved : undefined
     if (/\.json$/i.test(input)) {
       const data = readJSON(input, sources)
@@ -58,7 +58,7 @@ export async function reference(options: Options, version: string, files: Source
       }
     }
     const source = /\.svg$/i.test(input)
-      ? await (await import("./derender.js")).reopen(base)
+      ? await (await import("../prepare.js")).reopen(base)
       : await prepare(base, version, undefined, {
           ...(current.provenance && "matrix" in current.provenance && { cellId: current.provenance.variantId }),
           ...(saved && { saved }),
@@ -80,7 +80,7 @@ function compare(a: Side, b: Side, mode: SemanticDiff["mode"], locks: readonly s
           : undefined
     return { payload: { diff: result }, failure }
   } catch (error) {
-    throw new Failure(error instanceof MissingBaseline ? "missing-baseline" : "invalid-input", detail(error))
+    throw new Failure(error instanceof MissingBaselineError ? "missing-baseline" : "invalid-input", detail(error))
   }
 }
 
@@ -89,7 +89,7 @@ export async function run(options: Options, version: string) {
   async function read(input: string) {
     const request = { ...options, input, output: undefined }
     const source = /\.svg$/i.test(input)
-      ? await (await import("./derender.js")).reopen(request)
+      ? await (await import("../prepare.js")).reopen(request)
       : await prepare(request, version)
     for (const [path, digest] of source.files) files.set(path, digest)
     return side(source)

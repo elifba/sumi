@@ -33,10 +33,12 @@ export function attributeOrder(attrs: Readonly<Record<string, unknown>>, importe
     else if (key !== "xmlns" && key !== "id" && key !== "href" && key !== "xlink:href" && key !== "class")
       rest.push(key)
   }
-  if (imported)
-    rest.sort((a, b) => {
-      return qualified(a) < qualified(b) ? -1 : qualified(a) > qualified(b) ? 1 : 0
-    })
+  if (imported) {
+    const keyed = rest.map((key) => [key, qualified(key)] as const)
+    keyed.sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0))
+    rest.length = 0
+    for (const [key] of keyed) rest.push(key)
+  }
   if (rest.length === keys.length) return rest
   priority.sort()
   if (Object.hasOwn(attrs, "xmlns")) priority.unshift("xmlns")
@@ -69,7 +71,11 @@ export function cssText(rules: PreRender["rules"]): string {
 type Content = Occurrence["children"][number] | { kind: "style"; text: string }
 
 export function content(root: Occurrence, rules?: PreRender["rules"]): Content[] {
-  if (!rules || root.meta.origin !== "authored") return root.children
+  if (!rules) return root.children
+  if (root.meta.origin !== "authored") {
+    if (!rules.length) return root.children
+    return [{ kind: "style", text: cssText(rules) }, ...root.children]
+  }
   const order = ["title", "desc", "metadata", "defs"]
   const head: Occurrence[] = []
   const body: Occurrence["children"] = []
@@ -88,12 +94,25 @@ function render(
   node: Occurrence["children"][number],
   indent: string,
   preserve: boolean,
+  out: string[],
   rules?: PreRender["rules"],
-): string {
-  if (node.kind === "text") return indent + escape(node.text)
-  if (node.kind === "comment") return indent + "<!--" + node.text + "-->"
-  if (node.kind === "cdata") return indent + "<![CDATA[" + node.text + "]]>"
-  if (node.kind === "xml-decl") return "<?xml " + node.text + "?>"
+): void {
+  if (node.kind === "text") {
+    out.push(indent + escape(node.text))
+    return
+  }
+  if (node.kind === "comment") {
+    out.push(indent + "<!--" + node.text + "-->")
+    return
+  }
+  if (node.kind === "cdata") {
+    out.push(indent + "<![CDATA[" + node.text + "]]>")
+    return
+  }
+  if (node.kind === "xml-decl") {
+    out.push("<?xml " + node.text + "?>")
+    return
+  }
   if (node.kind !== "element") throw new TypeError("Invalid node.")
   const { tag, attrs, children } = node
   const start = indent + "<" + tag
@@ -102,20 +121,33 @@ function render(
   let open = start + (parts.length ? " " + parts.join(" ") : "") + end
   if (parts.length && open.length > 120 && /^.{121}/su.test(open))
     open = [start, ...parts.map((s) => indent + "  " + s), indent + end].join("\n")
-  if (end === "/>") return open
+  if (end === "/>") {
+    out.push(open)
+    return
+  }
   const inline =
     preserve ||
     attrs["xml:space"] === "preserve" ||
     tag === "text" ||
     tag === "tspan" ||
     children.some((child) => child.kind === "text" || child.kind === "cdata")
-  const lines: string[] = []
   const prefix = inline ? "" : indent + "  "
-  for (const child of content(node, rules)) {
-    if (child.kind === "style") lines.push("  <style>", escape(child.text), "  </style>")
-    else lines.push(render(child, prefix, inline))
+  if (inline) {
+    const inner: string[] = [open]
+    for (const child of content(node, rules)) {
+      if (child.kind === "style") inner.push("  <style>" + escape(child.text) + "  </style>")
+      else render(child, prefix, true, inner)
+    }
+    inner.push("</" + tag + ">")
+    out.push(inner.join(""))
+    return
   }
-  return [open, ...lines, (inline ? "" : indent) + "</" + tag + ">"].join(inline ? "" : "\n")
+  out.push(open)
+  for (const child of content(node, rules)) {
+    if (child.kind === "style") out.push("  <style>", escape(child.text), "  </style>")
+    else render(child, prefix, false, out)
+  }
+  out.push(indent + "</" + tag + ">")
 }
 
 export type RenderedSVG = PreRender & { readonly svg: string }
@@ -138,9 +170,10 @@ export function renderSVG(document: Document, options?: RenderOptions): Rendered
 }
 
 export function serialize(tree: PreRender): string {
-  const lines = tree.prolog.map((node) => render(node, "", false))
-  lines.push(render(tree.root, "", false, tree.rules))
-  return lines.join("\n") + "\n"
+  const out: string[] = []
+  for (const node of tree.prolog) render(node, "", false, out)
+  render(tree.root, "", false, out, tree.rules)
+  return out.join("\n") + "\n"
 }
 
 export function exportSVG(document: Document, options?: RenderOptions): string {

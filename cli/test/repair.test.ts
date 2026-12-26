@@ -5,15 +5,15 @@ import { join, resolve } from "node:path"
 import { test } from "node:test"
 import { decodeVariant } from "@elifba/sumi/wire"
 import pkg from "#manifest" with { type: "json" }
-import { setup } from "./setup.ts"
+import { setup } from "./harness.ts"
 
-const sheet = `export default drawing({
+const sheet = `export default SVG({
  params:{x:param.mm(2),y:param.mm(2)},
- render({x,y}){return <SVG canvas={Canvas(Paper.a6)}><circle id="mark" cx={x} cy={y} r={1}/></SVG>},
+ canvas:Canvas(Paper.a6),
  checks:[limit("x"),limit("y"),{id:"fit",scope:"scene",title:"Fit",run({params:{x,y}}){
  return {status:x+y>12?"fail":"pass",targets:["#mark"],detail:"Sum",measured:{value:x+y,unit:"mm"}}
  }}]
-});
+},({x,y})=><circle id="mark" cx={x} cy={y} r={1}/>);
 function limit(id){return {id,title:id,scope:"scene",run({params}){
  const value=params[id];
  return {status:value>=7?"pass":"fail",targets:["#mark"],detail:"Minimum",measured:{value,unit:"mm"},
@@ -31,13 +31,13 @@ test("A static Drawing can combine different Style properties on one selector an
       const color=scene.snapshot().nodes[1].style[id];
       return {status:color==="red"?"pass":"fail",targets:["#dot"],detail:"Expected red",
         measured:{value:color==="red"?1:0,unit:"matches"},
-        suggest:[{label:"Color",patch:{style:{"#dot":{[id]:"red"}}}}]}
+        suggest:[{label:"Color",patch:{rules:{"#dot":{[id]:"red"}}}}]}
     }
   })));`,
   )
   const result = run("verify", "dot.tsx", "--policy=paint.ts", "--fix", "--output=paint.json")
   assert.equal(result.status, 0, result.stderr)
-  assert.deepEqual(decodeVariant(JSON.parse(read("paint.json"))).style, { "#dot": { stroke: "red", fill: "red" } })
+  assert.deepEqual(decodeVariant(JSON.parse(read("paint.json"))).rules, { "#dot": { stroke: "red", fill: "red" } })
   const replay = run("verify", "paint.json", "--policy=paint.ts")
   assert.equal(replay.status, 0, replay.stderr)
 })
@@ -88,6 +88,7 @@ test("Repaired Variants preserve precision, rebase paths and replay from a third
       params: { x: 2, y: 2 },
       profile: null,
       style: {},
+      rules: {},
       precision: 6,
     }),
   )
@@ -183,7 +184,7 @@ test("The same Param name can belong to independent cells or one shared assembly
   write(
     "parts.tsx",
     common +
-      `export default matrix({drawings:{front:drawing({params,render:render("front")}),back:drawing({params,render:render("back")})}});`,
+      `export default matrix({drawings:{front:SVG({params,canvas:Canvas(Paper.a4)},({width})=><rect id="front" width={width} height={5}/>),back:SVG({params,canvas:Canvas(Paper.a4)},({width})=><rect id="back" width={width} height={5}/>)}});`,
   )
   write(
     "assembly.tsx",

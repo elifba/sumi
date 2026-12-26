@@ -9,8 +9,8 @@ test("A zero corner radius keeps the transformed rectangle measurable", () => {
       children: element("rect", { id: "box", width: 5, height: 3, rx: 0, ry: 1, transform: "rotate(30)" }),
     }),
   )
-  assert.equal(scene.select("#box")[0]?.bboxKind.geometry, "analytic")
-  assert.equal(scene.snapshot().nodes[1]?.pointsMm.length, 4)
+  assert.equal(scene.select("#box")[0]?.boundsKind.geometry, "analytic")
+  assert.equal(scene.snapshot().nodes[1]?.points.length, 4)
 })
 
 test("Alignment compares extreme centers inclusively and spacing sorts without changing document order", () => {
@@ -88,9 +88,9 @@ test("Rotated rectangle bounds include the tips of miter joins", () => {
     }),
   )
   const [box] = scene.select("#miter")
-  assert.ok(box?.inkBboxMm)
-  assert.deepEqual(box.strokeBboxMm, box.inkBboxMm)
-  const { x, y, w, h } = box.inkBboxMm
+  assert.ok(box?.inkBounds)
+  assert.deepEqual(box.strokeBounds, box.inkBounds)
+  const { x, y, width: w, height: h } = box.inkBounds
   for (const extent of [x, y, 20 - x - w, 20 - y - h]) assert.ok(Math.abs(extent - (10 - 3 * Math.SQRT2)) < 1e-10)
   assert.deepEqual(scene.clearance("#bevel", "trim", "ink"), ["needs-dom"])
 })
@@ -132,7 +132,7 @@ test("Perpendicular ink gaps exclude the two half widths even when the boxes ove
     ["centerline", 6],
     ["ink", 5.5],
   ] as const) {
-    const distance = scene.distance("#a", "#b", basis)[0]?.distanceMm
+    const distance = scene.distance("#a", "#b", basis)[0]?.distance
     assert.ok(typeof distance === "number" && Math.abs(distance - expected) < 1e-12)
   }
 })
@@ -153,9 +153,9 @@ test("Repeated placements keep occurrence keys and visit each pair once in docum
     { a: "#copy2", b: "#copy3", overlaps: true },
   ])
   assert.deepEqual(scene.distance("#dot", "#dot"), [
-    { a: "#copy0/#dot", b: "#copy2/#dot", distanceMm: 0 },
-    { a: "#copy0/#dot", b: "#copy3/#dot", distanceMm: 10 },
-    { a: "#copy2/#dot", b: "#copy3/#dot", distanceMm: 0 },
+    { a: "#copy0/#dot", b: "#copy2/#dot", distance: 0 },
+    { a: "#copy0/#dot", b: "#copy3/#dot", distance: 10 },
+    { a: "#copy2/#dot", b: "#copy3/#dot", distance: 0 },
   ])
   assert.deepEqual(scene.contains("#copy0", "#copy0"), [])
   assert.deepEqual(scene.distance("#none", ".copy"), [])
@@ -180,7 +180,7 @@ test("Containment includes the boundary and checks the full segment across a con
   assert.equal(scene.overlaps("#rim", "#u")[0]?.overlaps, false)
   assert.equal(scene.contains("#u", "#inside")[0]?.contains, true)
   assert.equal(scene.contains("#inside", "#u")[0]?.contains, false)
-  assert.equal(scene.distance("#u", "#hole")[0]?.distanceMm, 1)
+  assert.equal(scene.distance("#u", "#hole")[0]?.distance, 1)
   assert.equal(scene.overlaps("#u", "#hole")[0]?.overlaps, false)
 })
 
@@ -198,9 +198,9 @@ test("Shared edges distinguish adjacent rectangles from coincident interiors", (
   assert.equal(scene.overlaps("#r0", "#r5")[0]?.overlaps, true)
   assert.equal(scene.overlaps("#r0", "#r10")[0]?.overlaps, false)
   assert.equal(scene.overlaps("#r0", "#same")[0]?.overlaps, true)
-  assert.equal(scene.distance("#r0", "#r10")[0]?.distanceMm, 0)
+  assert.equal(scene.distance("#r0", "#r10")[0]?.distance, 0)
   assert.equal(scene.contains("#r0", "#same")[0]?.contains, true)
-  const diagonal = scene.distance("#tilted", "#r0")[0]?.distanceMm
+  const diagonal = scene.distance("#tilted", "#r0")[0]?.distance
   assert.ok(typeof diagonal === "number" && Math.abs(diagonal - 3 / Math.SQRT2) < 1e-12)
 })
 
@@ -230,16 +230,16 @@ test("Ink distance respects hollow strokes, butt caps, hidden paint and unknown 
       ],
     }),
   )
-  assert.equal(scene.distance("#ring", "#dot")[0]?.distanceMm, 0)
-  assert.equal(scene.distance("#ring", "#islands", "ink")[0]?.distanceMm, 2)
-  assert.equal(scene.distance("#ring", "#sheet", "ink")[0]?.distanceMm, 0)
-  for (const id of ["#ring", "#frame"]) assert.equal(scene.distance(id, "#dot", "ink")[0]?.distanceMm, 5)
-  assert.equal(scene.distance("#line", "#dot", "ink")[0]?.distanceMm, 3)
+  assert.equal(scene.distance("#ring", "#dot")[0]?.distance, 0)
+  assert.equal(scene.distance("#ring", "#islands", "ink")[0]?.distance, 2)
+  assert.equal(scene.distance("#ring", "#sheet", "ink")[0]?.distance, 0)
+  for (const id of ["#ring", "#frame"]) assert.equal(scene.distance(id, "#dot", "ink")[0]?.distance, 5)
+  assert.equal(scene.distance("#line", "#dot", "ink")[0]?.distance, 3)
   assert.equal(scene.contains("#hidden", "#dot")[0]?.contains, true)
-  assert.equal(scene.distance("#hidden", "#dot", "ink")[0]?.distanceMm, null)
-  assert.equal(scene.distance("#label", "#dot")[0]?.distanceMm, "needs-dom")
+  assert.equal(scene.distance("#hidden", "#dot", "ink")[0]?.distance, null)
+  assert.equal(scene.distance("#label", "#dot")[0]?.distance, "needs-dom")
   assert.equal(scene.overlaps("#dot", "#arc")[0]?.overlaps, false)
-  const gap = scene.distance("#dot", "#arc")[0]?.distanceMm
+  const gap = scene.distance("#dot", "#arc")[0]?.distance
   assert.ok(typeof gap === "number" && Math.abs(gap - 8) < 1e-12)
 })
 
@@ -265,15 +265,15 @@ test("Curve distances use radial extrema, group members and visible stroke width
       ],
     }),
   )
-  assert.equal(scene.distance("#arch", "#oval")[0]?.distanceMm, 2)
-  assert.equal(scene.distance("#arch", "#tangent")[0]?.distanceMm, 0)
+  assert.equal(scene.distance("#arch", "#oval")[0]?.distance, 2)
+  assert.equal(scene.distance("#arch", "#tangent")[0]?.distance, 0)
   assert.equal(scene.overlaps("#arch", "#tangent")[0]?.overlaps, false)
   assert.equal(scene.overlaps("#inside", "#pair")[0]?.overlaps, true)
-  assert.equal(scene.distance("#right", "#pair")[0]?.distanceMm, 4)
-  assert.equal(scene.distance("#pair", "#right", "ink")[0]?.distanceMm, 3)
-  assert.equal(scene.distance("#oval", "#ring", "ink")[0]?.distanceMm, 2)
-  assert.equal(scene.distance("#next", "#oval", "ink")[0]?.distanceMm, 7)
-  assert.equal(scene.distance("#pair", "#label")[0]?.distanceMm, "needs-dom")
+  assert.equal(scene.distance("#right", "#pair")[0]?.distance, 4)
+  assert.equal(scene.distance("#pair", "#right", "ink")[0]?.distance, 3)
+  assert.equal(scene.distance("#oval", "#ring", "ink")[0]?.distance, 2)
+  assert.equal(scene.distance("#next", "#oval", "ink")[0]?.distance, 7)
+  assert.equal(scene.distance("#pair", "#label")[0]?.distance, "needs-dom")
 })
 
 test("A spanning segment measures curve extrema, crossings and tangencies in its own frame", () => {
@@ -303,20 +303,20 @@ test("A spanning segment measures curve extrema, crossings and tangencies in its
     }),
   )
   for (const id of ["#arch", "#oval"]) {
-    assert.equal(scene.distance(id, "#above")[0]?.distanceMm, 4)
-    assert.equal(scene.distance("#touch", id)[0]?.distanceMm, 0)
+    assert.equal(scene.distance(id, "#above")[0]?.distance, 4)
+    assert.equal(scene.distance("#touch", id)[0]?.distance, 0)
     assert.equal(scene.overlaps(id, "#touch")[0]?.overlaps, false)
     assert.equal(scene.overlaps("#cross", id)[0]?.overlaps, true)
     assert.equal(scene.contains("#frame", id)[0]?.contains, true)
   }
-  assert.equal(scene.distance("#arc", "#above")[0]?.distanceMm, 6)
-  const short = scene.distance("#arch", "#short")[0]?.distanceMm
+  assert.equal(scene.distance("#arc", "#above")[0]?.distance, 6)
+  const short = scene.distance("#arch", "#short")[0]?.distance
   assert.ok(typeof short === "number" && Math.abs(short - 2 * Math.SQRT2) < 1e-12)
   assert.equal(scene.overlaps("#short", "#arch")[0]?.overlaps, false)
   assert.equal(scene.contains("#diamond", "#tilted")[0]?.contains, true)
   assert.equal(scene.contains("#narrow", "#tilted")[0]?.contains, false)
   assert.equal(scene.contains("#notch", "#tilted")[0]?.contains, "needs-dom")
-  const gap = scene.distance("#diagonal", "#tilted")[0]?.distanceMm
+  const gap = scene.distance("#diagonal", "#tilted")[0]?.distance
   assert.ok(typeof gap === "number" && Math.abs(gap - (5 * Math.SQRT2 - 3)) < 1e-12)
 })
 
@@ -342,19 +342,19 @@ test("Finite segments distinguish curve crossings, endpoint contact and ellipse 
     }),
   )
   for (const id of ["#arch", "#arc", "#oval"]) {
-    assert.equal(scene.distance("#outside", id)[0]?.distanceMm, 1)
-    assert.equal(scene.distance(id, "#tip")[0]?.distanceMm, 0)
+    assert.equal(scene.distance("#outside", id)[0]?.distance, 1)
+    assert.equal(scene.distance(id, "#tip")[0]?.distance, 0)
     assert.equal(scene.overlaps("#tip", id)[0]?.overlaps, false)
     assert.equal(scene.overlaps(id, "#cross")[0]?.overlaps, true)
-    assert.equal(scene.distance("#cross", id)[0]?.distanceMm, 0)
-    assert.equal(scene.distance(id, "#above")[0]?.distanceMm, id === "#arch" ? 1 : 2)
+    assert.equal(scene.distance("#cross", id)[0]?.distance, 0)
+    assert.equal(scene.distance(id, "#above")[0]?.distance, id === "#arch" ? 1 : 2)
   }
   for (const id of ["#arc", "#oval"]) {
-    assert.equal(scene.distance("#touch", id)[0]?.distanceMm, 0)
+    assert.equal(scene.distance("#touch", id)[0]?.distance, 0)
     assert.equal(scene.overlaps(id, "#touch")[0]?.overlaps, false)
   }
   assert.equal(scene.overlaps("#inside", "#oval")[0]?.overlaps, true)
-  assert.equal(scene.distance("#inside", "#oval")[0]?.distanceMm, 0)
+  assert.equal(scene.distance("#inside", "#oval")[0]?.distance, 0)
   assert.equal(scene.overlaps("#inside", "#arc")[0]?.overlaps, false)
   assert.equal(scene.overlaps("#middle", "#wave")[0]?.overlaps, true)
   assert.equal(scene.overlaps("#end", "#wave")[0]?.overlaps, false)
@@ -379,9 +379,9 @@ test("Rotating a tangent preserves contact and a nearby gap before SVG rounding"
         }),
       )
       assert.equal(scene.overlaps("#touch", "#arch")[0]?.overlaps, false)
-      assert.equal(scene.distance("#touch", "#arch")[0]?.distanceMm, 0)
+      assert.equal(scene.distance("#touch", "#arch")[0]?.distance, 0)
       assert.equal(scene.contains("#frame", "#arch")[0]?.contains, true)
-      const gap = scene.distance("#near", "#arch")[0]?.distanceMm
+      const gap = scene.distance("#near", "#arch")[0]?.distance
       assert.ok(typeof gap === "number" && Math.abs(gap - 1e-9) < 1e-12)
     }
 })
@@ -402,7 +402,7 @@ test("Straight paths distinguish crossings, shared endpoints and separate subpat
   )
   assert.equal(scene.overlaps("#bar", "#cross")[0]?.overlaps, true)
   assert.equal(scene.overlaps("#bar", "#end")[0]?.overlaps, false)
-  assert.equal(scene.distance("#split", "#cross")[0]?.distanceMm, 2)
+  assert.equal(scene.distance("#split", "#cross")[0]?.distance, 2)
   assert.equal(scene.contains("#split", "#bar")[0]?.contains, false)
   assert.equal(scene.contains("#compound", "#bar")[0]?.contains, true)
   assert.equal(scene.overlaps("#far", "#compound")[0]?.overlaps, false)
@@ -432,7 +432,7 @@ test("Compound polygons respect holes, nested winding and disconnected islands",
     assert.equal(scene.contains(ring, "#hole")[0]?.contains, false)
     assert.equal(scene.contains(ring, "#islands")[0]?.contains, true)
     assert.equal(scene.overlaps(ring, "#hole")[0]?.overlaps, false)
-    assert.equal(scene.distance(ring, "#dot", "ink")[0]?.distanceMm, 3)
+    assert.equal(scene.distance(ring, "#dot", "ink")[0]?.distance, 3)
     assert.equal(scene.overlaps(ring, "#dot")[0]?.overlaps, false)
     assert.equal(scene.overlaps(ring, "#wide")[0]?.overlaps, true)
   }

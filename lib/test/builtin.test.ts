@@ -22,6 +22,7 @@ function input(children: Child) {
   return {
     params: {},
     style: {},
+    rules: {},
     scene: Scene(SVG({ canvas: Canvas({ width: 50, height: 30, bleed: 1, origin: "paper" }), children })),
   }
 }
@@ -130,7 +131,7 @@ const box = (id: string, fill: string) => element("rect", { id, width: 5, height
 test("Transparent marks have no ink to hide and partial alpha cannot conceal a mark", () => {
   for (const fill of ["transparent", "#1230", "#11223300", "rgba(0,0,0,0)", "rgb(0 0 0 / 0%)"]) {
     const { scene } = input([box("a", fill), box("b", "black")])
-    assert.equal(scene.select("#a")[0]?.inkBboxMm, null)
+    assert.equal(scene.select("#a")[0]?.inkBounds, null)
     assert.equal(scene.occluded("#a", "#b")[0]?.occluded, false)
   }
   for (const [fill, covered] of [

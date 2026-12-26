@@ -1,48 +1,72 @@
 <script lang="ts">
-  import { context, summaries, reference } from "#lib/reference.ts"
   import { title } from "#lib/title.ts"
   import { Icon } from "@elifba/alef-ui"
   import Code from "#lib/code.svelte"
-  import { highlight } from "#lib/highlight.ts"
-  import Editor from "#lib/editor.svelte"
-  import examples from "#lib/examples.json"
   import { onMount } from "svelte"
-  const sorted = reference.toSorted((a, b) => a.name.localeCompare(b.name, "en"))
-  const letters = Object.entries(Object.groupBy(sorted, (item) => item.name[0].toUpperCase()))
-  const topics = Object.entries(summaries).map(([task, summary]) => ({
-    task,
-    summary,
-    entries: sorted.filter((item) => item.task === task),
-  }))
+  import type { PageProps } from "./$types"
+
+  type Example = (typeof import("#lib/examples.json"))[number]
+  type EditorComponent = (typeof import("#lib/editor.svelte"))["default"]
+
+  let { data }: PageProps = $props()
   let expanded = $state<Record<string, boolean>>({})
   let interactive = $state(false)
+  let loadedExamples = $state.raw<Example[] | null>(null)
+  let Editor = $state.raw<EditorComponent | null>(null)
+  let pending: Promise<void> | undefined
+
   onMount(() => {
     interactive = true
   })
+
+  function ensurePlayground() {
+    pending ??= Promise.all([import("#lib/examples.json"), import("#lib/editor.svelte")]).then(
+      ([examplesMod, editorMod]) => {
+        loadedExamples = examplesMod.default
+        Editor = editorMod.default
+      },
+    )
+    return pending
+  }
+
+  function toggle(name: string) {
+    const next = !expanded[name]
+    expanded[name] = next
+    if (next) void ensurePlayground()
+  }
+
+  function findExample(name: string | undefined): Example | undefined {
+    if (!name || !loadedExamples) return undefined
+    return loadedExamples.find((entry) => entry.name === name)
+  }
 </script>
 
 <svelte:head>
   <title>API Reference · Sumi</title>
+  <meta
+    name="description"
+    content="Look up Sumi Prelude, Math, Geometry, Path, Scene, Derender, Audit, Export, DOM and Wire APIs with live examples."
+  />
 </svelte:head>
 <h1>API Reference</h1>
 <p>
-  Try <a href="/docs/math/">Math</a> for angles and steps or <a href="/geometry/">Geometry</a> for curves and nodes. See
-  <a href="/docs/">all guides</a> for worked examples.
+  Try <a href="/docs/math/">Math</a> for angles and steps or <a href="/docs/geometry/">Geometry</a> for curves and
+  nodes. See <a href="/docs/">all guides</a> for worked examples.
 </p>
 <details>
   <summary>Example Inputs</summary>
-  <pre><Code tokens={highlight(context)} /></pre>
+  <pre><Code tokens={data.contextTokens} /></pre>
 </details>
 <div class="topics" role="navigation" aria-label="API by Task">
-  {#each topics as { task, summary, entries } (task)}
+  {#each data.topics as { task, summary, entries } (task)}
     <section>
       <div>
         <h2 id={task === "Math" ? "M" : task === "Geometry" ? "G" : undefined}>{task}</h2>
         {#if task === "Paths"}
           <p>
-            Methods on a <a href="#G.path"><code>G.path</code></a> value. Edits return a new path.
+            Methods and getters on a <a href="#G.path"><code>G.path</code></a> value. Edits return a new path.
           </p>
-          <pre><Code tokens={highlight("const path = G.path({\n  x: 0, y: 0\n}).line({\n  x: 12, y: 0\n})")} /></pre>
+          <pre><Code tokens={data.pathsTokens} /></pre>
         {:else}
           <p>{summary}</p>
         {/if}
@@ -55,32 +79,20 @@
     </section>
   {/each}
 </div>
-{#each letters as [letter, entries] (letter)}
-  <div
-    class="letters"
-    id={"letter-" + letter.toLowerCase()}
-    role="navigation"
-    aria-label={"Alphabetical Index · " + letter}
-  >
-    {#each letters as [target] (target)}
-      {@const href = "#letter-" + target.toLowerCase()}
-      {#if target === letter}
-        <h2>
-          <a {href} aria-current="location"><span>{target}</span></a>
-        </h2>
-      {:else}
-        <a {href}><span>{target}</span></a>
-      {/if}
-    {/each}
-  </div>
+<nav class="letters" aria-label="Alphabetical Index">
+  {#each data.letters as [letter] (letter)}
+    <a href={"#letter-" + letter.toLowerCase()}><span>{letter}</span></a>
+  {/each}
+</nav>
+{#each data.letters as [letter, entries] (letter)}
+  <h2 class="letter" id={"letter-" + letter.toLowerCase()}>{letter}</h2>
   {#each entries as item (item.name)}
-    {@const drawing = examples.find((entry) => entry.name === item.example)}
     <article id={item.name} aria-label={item.name}>
       <h3><a href={"#" + item.name}>{item.name}</a></h3>
-      <pre><Code tokens={highlight(item.usage)} /></pre>
+      <pre><Code tokens={item.tokens} /></pre>
       <p>{item.description}</p>
-      {#if drawing}
-        {@const label = title(drawing.name) + " example"}
+      {#if item.example}
+        {@const label = title(item.example) + " example"}
         {#if interactive}
           <button
             class="icon"
@@ -88,13 +100,16 @@
             title={(expanded[item.name] ? "Hide " : "Show ") + label}
             aria-expanded={!!expanded[item.name]}
             aria-controls={"example-" + item.name}
-            onclick={() => (expanded[item.name] = !expanded[item.name])}
+            onclick={() => toggle(item.name)}
           >
             <Icon name="chevron" />
           </button>
           <div class="example" id={"example-" + item.name} hidden={!expanded[item.name]}>
             {#if item.name in expanded}
-              <Editor compact example={drawing} />
+              {@const drawing = findExample(item.example)}
+              {#if Editor && drawing}
+                <Editor compact example={drawing} />
+              {/if}
             {/if}
           </div>
         {:else}
@@ -109,14 +124,15 @@
 
 <style>
   .letters {
+    position: sticky;
+    inset-block-start: 3.75rem;
+    z-index: 3;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    margin-block: 1.5rem 0.5rem;
-  }
-  .letters h2 {
-    margin: 0;
-    font-size: 2rem;
+    padding-block: 0.25rem;
+    background: var(--surface);
+    border-block: 1px solid var(--divider);
   }
   .letters a {
     display: grid;
@@ -124,10 +140,7 @@
     min-inline-size: clamp(2rem, 5.8cqi, 2.75rem);
     min-block-size: 44px;
     color: var(--muted);
-  }
-  .letters a[aria-current] {
-    color: var(--accent);
-    font-weight: 800;
+    font-weight: 600;
   }
   .letters span {
     pointer-events: none;
@@ -142,11 +155,14 @@
   }
   .letters a:is(:hover, :focus-visible) span {
     color: var(--accent);
-    scale: 1.65;
+    scale: 1.45;
     text-shadow: 0 0 6px color-mix(in oklch, currentColor 48%, transparent);
   }
-  .letters a[aria-current]:is(:hover, :focus-visible) span {
-    scale: 1.15;
+  h2.letter {
+    margin-block: 1.75rem 0.5rem;
+    font-size: 1.75rem;
+    color: var(--accent);
+    scroll-margin-block-start: 8rem;
   }
   .topics {
     margin-block: 1.5rem 2rem;
@@ -226,7 +242,7 @@
     gap: 0.4rem var(--gap);
     border-block-start: 1px solid var(--border);
     padding-block: var(--gutter);
-    scroll-margin-block: var(--gap);
+    scroll-margin-block-start: 8rem;
   }
   article .icon {
     grid-area: 2/-2;

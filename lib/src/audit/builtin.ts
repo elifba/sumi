@@ -1,3 +1,4 @@
+import { colors } from "../core/color.js"
 import type { Result, SceneCheck } from "../matrix/check.js"
 import type { Scene } from "../scene/index.js"
 import { matches } from "../scene/selector.js"
@@ -45,7 +46,7 @@ export function noFill(): SceneCheck {
     title: "Use outlines only",
     run({ scene }) {
       const filled = scene.ink().filter((item) => item.filled)
-      const visible = new Set(scene.nodes.filter((node) => node.inkBboxMm).map((node) => node.stableKey))
+      const visible = new Set(scene.nodes.filter((node) => node.inkBounds).map((node) => node.stableKey))
       const known = filled.filter((item) => !item.clipped || visible.has(item.stableKey))
       const keys = filled.map((item) => item.stableKey)
       if (!known.length && filled.length) return report("needs-dom", keys, "Unknown clipped fill.", null, "marks")
@@ -69,8 +70,9 @@ export function duplicateSegments(max = 0): SceneCheck {
   })
 }
 
-function bound(id: "minStroke" | "maxStroke" | "minMargin" | "maxTravel", mm: number): SceneCheck {
-  limit(mm, id === "minMargin" ? -Infinity : 0)
+function bound(id: "minStroke" | "maxStroke" | "minMargin" | "maxTravel", value: number): SceneCheck {
+  limit(value, id === "minMargin" ? -Infinity : 0)
+  const isMin = id === "minMargin" || id === "minStroke"
   const title = {
     minStroke: "Minimum stroke width",
     maxStroke: "Maximum stroke width",
@@ -81,25 +83,25 @@ function bound(id: "minStroke" | "maxStroke" | "minMargin" | "maxTravel", mm: nu
     id,
     title,
     scope: "scene",
-    thresholds: { mm },
+    thresholds: isMin ? { min: value } : { max: value },
     run({ scene }) {
-      let value: number | null | "incomplete"
+      let measured: number | null | "incomplete"
       if (id === "maxStroke") {
-        value = null
-        for (const { strokeWidthMm: width } of scene.ink()) {
+        measured = null
+        for (const { strokeWidth: width } of scene.ink()) {
           if (width === null) {
-            value = "incomplete"
+            measured = "incomplete"
             break
           }
-          if (width !== undefined) value = Math.max(value ?? 0, width)
+          if (width !== undefined) measured = Math.max(measured ?? 0, width)
         }
       } else {
         const { print, plotter } = scene.inventory()
-        value = id === "minStroke" ? print.minStrokeMm : id === "minMargin" ? print.minMarginMm : plotter.penUpMm
+        measured = id === "minStroke" ? print.minStroke : id === "minMargin" ? print.minMargin : plotter.penUp
       }
-      if (value === "incomplete") return report("needs-dom", sheet(scene), "Unknown measurement.")
-      const pass = value === null || (id === "minMargin" || id === "minStroke" ? value >= mm : value <= mm)
-      return report(pass ? "pass" : "fail", sheet(scene), title + ".", value)
+      if (measured === "incomplete") return report("needs-dom", sheet(scene), "Unknown measurement.")
+      const pass = measured === null || (isMin ? measured >= value : measured <= value)
+      return report(pass ? "pass" : "fail", sheet(scene), title + ".", measured)
     },
   })
 }
@@ -168,7 +170,7 @@ export function hierarchy(primary: string, secondary: string, ratio: number): Sc
     scope: "scene",
     thresholds: { primary, secondary, ratio },
     run({ scene }) {
-      const ink = new Map(scene.ink().map((item) => [item.stableKey, item.strokeWidthMm]))
+      const ink = new Map(scene.ink().map((item) => [item.stableKey, item.strokeWidth]))
       const strokes = (selector: string) =>
         scene.subtree(selector).filter((node) => ink.get(node.stableKey) !== undefined)
       const heavy = strokes(primary),
@@ -191,7 +193,8 @@ export function hierarchy(primary: string, secondary: string, ratio: number): Sc
 }
 
 function luminance(color: string): number | undefined {
-  const hex = color === "black" ? "#000" : color === "white" ? "#fff" : color
+  const lower = color.toLowerCase()
+  const hex = Object.hasOwn(colors, lower) ? colors[lower]! : color
   if (!/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(hex)) return
   const rgb = hex.length === 4 ? hex.slice(1).replace(/./g, "$&$&") : hex.slice(1)
   function channel(i: number) {

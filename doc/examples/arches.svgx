@@ -1,8 +1,8 @@
 import sample, { arch, slant } from "arch"
 
-const { width, height } = Scene(sample()).size("#arch", {
+const { width, height } = Scene(sample()).localSize("#arch", {
   slant,
-  decimals: 3,
+  precision: 3,
 })
 const cols = 8
 const pitch = width + 3

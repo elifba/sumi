@@ -117,12 +117,12 @@ import {
   rect,
   size,
   vector,
-  list,
+  numbers as list,
   font,
   text,
   color,
   bool,
-  parameters,
+  resolveParams as parameters,
   matrix,
   isDrawing,
   isSVGDocument,
@@ -147,17 +147,17 @@ test("Handles accept placed points and keep methods out of the Scene", () => {
     }),
   )
   const preview = solveHandle({ drawing, revision: "r1" }, "mark", start.right(7), {
-    ptrMm: start.right(5),
+    pointer: start.right(5),
     params: { x: 5 },
   })
   assert.equal(preview.params.x, 7)
   const handle = Scene(drawing()).handles[0]
   assert.ok(handle)
-  assert.deepEqual(Reflect.ownKeys(handle.pointMm), ["x", "y"])
+  assert.deepEqual(Reflect.ownKeys(handle.point), ["x", "y"])
   assert.deepEqual(handle.guide, {
-    fromMm: { x: 1, y: 1 },
-    toMm: { x: 11, y: 1 },
-    bezier: { firstMm: { x: 1, y: 3 }, lastMm: { x: 11, y: 3 } },
+    from: { x: 1, y: 1 },
+    to: { x: 11, y: 1 },
+    bezier: { first: { x: 1, y: 3 }, last: { x: 11, y: 3 } },
   })
 })
 
@@ -171,9 +171,9 @@ test("A quadratic Handle guide projects its single control into the Scene", () =
     }),
   )
   assert.deepEqual(Scene(drawing()).handles[0]?.guide, {
-    fromMm: { x: 0, y: 0 },
-    toMm: { x: 6, y: 0 },
-    bezier: { firstMm: { x: 2, y: 4 }, lastMm: { x: 4, y: 4 } },
+    from: { x: 0, y: 0 },
+    to: { x: 6, y: 0 },
+    bezier: { first: { x: 2, y: 4 }, last: { x: 4, y: 4 } },
   })
 })
 
@@ -201,11 +201,11 @@ test("Both Scene entries distinguish source units and placed millimeters", () =>
   })
   const tree = preRender(sheet)
   for (const scene of [Scene(sheet), measure(tree), measure(sheet, canvasOf(sheet))]) {
-    assert.equal(scene.bbox("#line").width, 2)
-    assert.equal(scene.size("#line").width, 2)
+    assert.equal(scene.localBounds("#line").width, 2)
+    assert.equal(scene.localSize("#line").width, 2)
     assert.equal(scene.path("#line", { space: "local" }).bounds().width, 2)
     assert.deepEqual(scene.path("#line").bounds(), { x: 30, y: 20, width: 40, height: 0 })
-    assert.equal(scene.select("#line")[0]?.geometryBboxMm?.w, 40)
+    assert.equal(scene.select("#line")[0]?.geometryBounds?.width, 40)
   }
 })
 
@@ -261,7 +261,7 @@ test("Callable Drawings preserve the prolog, typed units and independent appeara
     false,
   )
   const a = preRender(panel())
-  const b = preRender(panel({}, { profile: "print", style: { fill: "000080" } }))
+  const b = preRender(panel({}, { profile: "print", style: { fill: "#000080" } }))
   assert.equal(exportSVG(panel()), exportSVG(panel({}, { style: { fill: "navy" } })))
   assert.match(exportSVG(panel()), /^<\?xml.*standalone="no".*\n<!--sheet-->/)
   assert.deepEqual(await hashes(a, canvasOf(a.original)), await hashes(b, canvasOf(b.original)))

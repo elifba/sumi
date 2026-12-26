@@ -1,10 +1,16 @@
 import type { Decoded, JSONValue } from "../core/codec.js"
-import type { Profile } from "../core/index.js"
+import type { PaintRules } from "../core/index.js"
 import type { Scene } from "../scene/index.js"
 import type { Schema, Values } from "./param.js"
 import type { patch } from "./schema.js"
+import type { StyleEdits } from "./style.js"
 
-export type Inspection<P = Values<Schema>> = Readonly<{ params: P; scene: Scene; style: Profile }>
+export type Inspection<P = Values<Schema>> = Readonly<{
+  params: P
+  scene: Scene
+  style: StyleEdits
+  rules: PaintRules
+}>
 export type CellInspection = Inspection & Readonly<{ variantId: string; profile: string | null }>
 export type Patch = Decoded<typeof patch>
 type Suggestion = Readonly<{ label: string; patch: Patch }>

@@ -12,23 +12,23 @@ export {
   type Document,
   type ElementNode,
   type NodeMeta,
+  type SourceLocation,
   type VNode,
 } from "./vnode.js"
 export {
   Style,
   geometric,
   withStyles,
-  validateProfile,
+  decodePaintRules,
   decodeRules,
   mergeRules,
   scopedCSS,
-  type Profile,
-  type Rules,
+  type PaintRules,
+  type StyleRules,
 } from "./style.js"
 export { preRender, type Occurrence, type PreRender } from "./normalize.js"
 export { exportSVG, renderSVG, type RenderedSVG } from "./format.js"
 export type { Extension, Dialect, RenderOptions } from "./extension.js"
-export { presentation } from "./vocabulary.js"
 export interface DialectAttributes {}
 export interface DialectElements {}
 export { decimal } from "./number.js"

@@ -158,8 +158,6 @@
     position: absolute;
     clip-path: inset(50%);
   }
-}
-@layer layouts {
   .overlay .sample {
     white-space: pre-wrap;
     overflow-wrap: anywhere;

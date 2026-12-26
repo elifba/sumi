@@ -1,24 +1,24 @@
 import { round } from "@elifba/sumi/math"
 import { nestSVG } from "#format"
-import { coordinates, sheets } from "#placement"
+import { coordinates, sheets } from "#coordinates"
 import type { SceneCanvas } from "@elifba/sumi/scene"
 import { convertUnit, type Paper } from "@elifba/sumi/canvas"
 import { element, renderSVG, revise, type Document, type PreRender } from "@elifba/sumi/core"
 import { label } from "./tag.js"
 
-type Box = Readonly<{ x: number; y: number; w: number; h: number }>
+type Rect = Readonly<{ x: number; y: number; width: number; height: number }>
 export type Proof = Pick<SceneCanvas, "localToMm" | "mmToLocal" | "mmToPDF" | "pdfToMm"> & {
   document: Document
   svg: string
   markers: { x: number; y: number }[]
 }
 
-function overlaps(a: Box, b: Box): boolean {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+function overlaps(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 }
 
-function centered(x: number, y: number, w: number, h = w): Box {
-  return { x: x - w / 2, y: y - h / 2, w, h }
+function centered(x: number, y: number, width: number, height = width): Rect {
+  return { x: x - width / 2, y: y - height / 2, width, height }
 }
 
 function frame({ original, ids }: PreRender, source: SceneCanvas, stock: Paper) {
@@ -59,7 +59,7 @@ function frame({ original, ids }: PreRender, source: SceneCanvas, stock: Paper) 
 export function exportProof(
   review: PreRender,
   source: SceneCanvas,
-  ink: readonly ((Box & { stableKey?: string }) | null)[],
+  ink: readonly ((Rect & { stableKey?: string }) | null)[],
   tag: string,
   stock?: Paper,
 ): Proof | null {
@@ -69,8 +69,8 @@ export function exportProof(
   const text = label(canvas, tag)
   const mm = (value: number) => convertUnit(value / canvas.scale, unit, "mm")
   const local = (value: number) => canvas.toUnit(value, "mm")
-  const paper = { x: 0, y: 0, w: mm(trim.width), h: mm(trim.height) }
-  const outer = { x: mm(bleed.x - trim.x), y: mm(bleed.y - trim.y), w: mm(bleed.width), h: mm(bleed.height) }
+  const paper = { x: 0, y: 0, width: mm(trim.width), height: mm(trim.height) }
+  const outer = { x: mm(bleed.x - trim.x), y: mm(bleed.y - trim.y), width: mm(bleed.width), height: mm(bleed.height) }
   const paint = { ...root.attrs, ...root.css }
   if (
     root.meta.origin !== "authored" ||
@@ -83,7 +83,7 @@ export function exportProof(
     throw new TypeError("Proof marks require an opaque, untransformed SVG root without clipping.")
   let conflict = ""
   for (const sheet of stock ? [outer] : [paper, outer]) {
-    const { x, y, w, h } = sheet
+    const { x, y, width: w, height: h } = sheet
     if (w < text.width + 12 || h <= 12) continue
     const markers = [
       { x: x + 4, y: y + 4 },
@@ -99,10 +99,10 @@ export function exportProof(
         overlaps(paper, centered(cx, cy, text.width, text.height)))
     )
       continue
-    const reserved = [
-      { x, y, w: 6, h: 6 },
-      { x: x + w - 6, y, w: 6, h: 6 },
-      { x, y: y + h - 6, w, h: 6 },
+    const reserved: Rect[] = [
+      { x, y, width: 6, height: 6 },
+      { x: x + w - 6, y, width: 6, height: 6 },
+      { x, y: y + h - 6, width: w, height: 6 },
     ]
     const hit = !stock && ink.find((box) => box && reserved.some((area) => overlaps(box, area)))
     if (hit) {

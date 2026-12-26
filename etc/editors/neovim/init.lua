@@ -7,19 +7,20 @@ local bundled = vim.fs.joinpath(
 	"..",
 	"..",
 	"cli",
+	"svgx",
 	"tools.js"
 )
 local namespace = vim.api.nvim_create_namespace("svgx")
 
 return function(root)
-	root = vim.fs.normalize(root)
+	root = vim.fs.normalize(vim.uv.fs_realpath(root) or root)
 	local modules = root .. "/.local/var/js/node_modules"
 	if not vim.uv.fs_stat(modules) then
 		modules = root .. "/node_modules"
 	end
-	local tools = modules .. "/@elifba/sumi/cli/tools.js"
+	local tools = modules .. "/@elifba/sumi/cli/svgx/tools.js"
 	if not vim.uv.fs_stat(tools) then
-		tools = root .. "/.local/var/js/build/cli/tools.js"
+		tools = root .. "/.local/var/js/build/cli/svgx/tools.js"
 	end
 	if not vim.uv.fs_stat(tools) and vim.uv.fs_stat(bundled) then
 		tools = bundled
@@ -109,7 +110,7 @@ return function(root)
 				if result.code ~= 0 then
 					return vim.notify(result.stderr, vim.log.levels.ERROR)
 				end
-				local lines = vim.split(result.stdout:gsub("\n$", ""), "\n")
+				local lines = vim.split(result.stdout:gsub("\r?\n$", ""), "\r?\n")
 				if not vim.deep_equal(lines, vim.api.nvim_buf_get_lines(buf, 0, -1, false)) then
 					local view = vim.fn.winsaveview()
 					vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
@@ -130,7 +131,7 @@ return function(root)
 							return
 						end
 						local items = {}
-						for line in output.stdout:gmatch("[^\n]+") do
+						for line in output.stdout:gmatch("[^\r\n]+") do
 							if vim.startswith(line, file .. ":") then
 								local row, col, message, level =
 									line:sub(#file + 1):match("^:(%d+):(%d+): (.*) %[(%w+)/")

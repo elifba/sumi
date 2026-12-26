@@ -1,4 +1,5 @@
 import { project, union } from "#bounds"
+import { isSceneFor } from "#measure"
 import { opacity } from "#paint"
 import type { Document, RenderOptions } from "@elifba/sumi/core"
 import { decodeScene, type Fingerprints, type Scene, type SceneSnapshot, type SnapshotNode } from "@elifba/sumi/scene"
@@ -6,10 +7,10 @@ import type { Mount } from "./index.js"
 
 function combine(node: SnapshotNode, children: SnapshotNode[]): void {
   for (const kind of ["geometry", "stroke", "ink"] as const) {
-    if (node.bboxKind[kind] !== "unknown" || children.some((child) => child.bboxKind[kind] === "unknown")) continue
-    const field = `${kind}BboxMm` as const
+    if (node.boundsKind[kind] !== "unknown" || children.some((child) => child.boundsKind[kind] === "unknown")) continue
+    const field = `${kind}Bounds` as const
     for (const child of children) node[field] = union(node[field], child[field])
-    node.bboxKind[kind] = children.some((child) => child.bboxKind[kind] === "dom") ? "dom" : "analytic"
+    node.boundsKind[kind] = children.some((child) => child.boundsKind[kind] === "dom") ? "dom" : "analytic"
     if (children.some((child) => child.conservative)) node.conservative = true
   }
 }
@@ -22,7 +23,7 @@ export async function enrichWithDOM(
     ...fingerprints
   }: Fingerprints & { preview?: (input: Document, options: RenderOptions) => Promise<Uint8Array> } = {},
 ): Promise<SceneSnapshot> {
-  if (!scene.isFor(tree)) throw new TypeError("Expected the mounted Scene.")
+  if (!isSceneFor(scene, tree)) throw new TypeError("Expected the mounted Scene.")
   // Force layout so that the browser requests the selected fonts before we wait.
   root.getBoundingClientRect()
   await root.ownerDocument.fonts.ready
@@ -55,7 +56,7 @@ export async function enrichWithDOM(
       clipped.add(stableKey)
   }
   for (const node of snapshot.nodes.toReversed()) {
-    const { stableKey, tag, bboxKind, localToMm } = node
+    const { stableKey, tag, boundsKind, localToMm } = node
     if (hidden.has(stableKey)) continue
     const group = (children.get(stableKey) ?? []).filter((child) => !hidden.has(child.stableKey))
     if ((tag === "g" || tag === "svg") && group.length) {
@@ -63,16 +64,16 @@ export async function enrichWithDOM(
       continue
     }
     const element = elements.get(stableKey)
-    if (!element || bboxKind.geometry !== "unknown") continue
+    if (!element || boundsKind.geometry !== "unknown") continue
     const box = element.getBBox()
     if (!box.width && !box.height) {
       if (tag !== "use" && !element.textContent) {
-        bboxKind.geometry = bboxKind.stroke = bboxKind.ink = "analytic"
+        boundsKind.geometry = boundsKind.stroke = boundsKind.ink = "analytic"
       }
       continue
     }
-    node.geometryBboxMm = project(localToMm, box)
-    bboxKind.geometry = "dom"
+    node.geometryBounds = project(localToMm, box)
+    boundsKind.geometry = "dom"
     const [a, b, c, d] = localToMm
     if ((a || d) && (b || c)) node.conservative = true
     // A use instance does not expose its painted descendants.
@@ -86,16 +87,16 @@ export async function enrichWithDOM(
     }
     if (
       (opacity(colors, "stroke") !== 0 && paint.strokeWidth !== "0px") ||
-      group.some((child) => child.bboxKind.stroke === "unknown")
+      group.some((child) => child.boundsKind.stroke === "unknown")
     )
       continue
-    bboxKind.stroke = "analytic"
-    if (bboxKind.ink !== "unknown" || clipped.has(stableKey) || paint.filter !== "none") continue
-    if (group.some((child) => child.bboxKind.ink === "unknown")) continue
+    boundsKind.stroke = "analytic"
+    if (boundsKind.ink !== "unknown" || clipped.has(stableKey) || paint.filter !== "none") continue
+    if (group.some((child) => child.boundsKind.ink === "unknown")) continue
     if (opacity(colors, "fill") !== 0 && paint.visibility === "visible" && paint.opacity !== "0") {
-      node.inkBboxMm = { ...node.geometryBboxMm }
-      bboxKind.ink = "dom"
-      if (group.some((child) => !child.inkBboxMm)) node.conservative = true
+      node.inkBounds = { ...node.geometryBounds }
+      boundsKind.ink = "dom"
+      if (group.some((child) => !child.inkBounds)) node.conservative = true
     } else combine(node, group)
   }
   if (preview) {

@@ -2,14 +2,33 @@
   import { Copy, Picture, moveTab, theme } from "@elifba/alef-ui"
   import { title } from "./title"
   import Code from "./code.svelte"
-  import { originals } from "./theme"
-  import { listing } from "./listing"
+  import Icon from "./icon.svelte"
+  import type { Token } from "./highlight"
+  import { originals } from "./preview"
+  import { listing, peekListing } from "./listing"
   let { name }: { name: string } = $props()
   const views = ["Preview", "SVGX", "SVG"]
   let mode = $state("Preview")
   let file = $derived("/examples/" + name)
-  let tokens = $derived(listing(name, mode === "SVG" ? (theme.current ?? "light") : "svgx"))
-  let source = $derived(tokens.map((token) => token.text).join(""))
+  let format = $derived<"svgx" | "light" | "dark">(mode === "SVG" ? (theme.current ?? "light") : "svgx")
+  let loaded = $state.raw<{ format: "svgx" | "light" | "dark"; tokens: Token[] } | null>(null)
+  let tokens = $derived(
+    mode === "Preview" ? null : loaded?.format === format ? loaded.tokens : peekListing(name, format),
+  )
+  let source = $derived(tokens ? tokens.map((token) => token.text).join("") : "")
+
+  $effect(() => {
+    if (mode === "Preview") return
+    const wanted = format
+    if (peekListing(name, wanted)) return
+    let active = true
+    void listing(name, wanted).then((result) => {
+      if (active) loaded = { format: wanted, tokens: result }
+    })
+    return () => {
+      active = false
+    }
+  })
 </script>
 
 <article id={name} aria-label={title(name)}>
@@ -28,22 +47,34 @@
           aria-selected={mode === view}
           onclick={() => (mode = view)}
         >
-          <svg
-            viewBox="0 0 24 24"
-            width="20"
-            height="20"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.3"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            {#if view === "Preview"}
+          {#if view === "Preview"}
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <rect x="3" y="3" width="18" height="18" rx="2.5" />
               <circle cx="8" cy="8" r="1" fill="currentColor" />
               <path d="m4 18 5-6 3 3 4-6 5 7" />
-            {:else if view === "SVGX"}
+            </svg>
+          {:else if view === "SVGX"}
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
               <use href="/examples/logo.svg#curve" transform="translate(2 2) scale(.333)" stroke-width="7" />
               <use
                 href="/examples/logo.svg#curve"
@@ -51,10 +82,10 @@
                 stroke-width="7"
                 opacity=".48"
               />
-            {:else}
-              <path d="m6 7-5 5 5 5m12-10 5 5-5 5M14 4l-4 16" />
-            {/if}
-          </svg>
+            </svg>
+          {:else}
+            <Icon name="source" />
+          {/if}
         </button>
       {/each}
     </div>
@@ -66,7 +97,9 @@
     {#if mode !== "Preview"}
       <div class="source">
         <Copy value={source} />
-        <pre><Code {tokens} /></pre>
+        {#if tokens}
+          <pre><Code {tokens} /></pre>
+        {/if}
       </div>
     {/if}
   </div>
@@ -111,8 +144,10 @@
     text-decoration: none;
     padding: 0.75rem;
   }
-  .bar a:hover {
-    color: var(--accent);
+  @media (hover: hover) and (pointer: fine) {
+    .bar a:hover {
+      color: var(--accent);
+    }
   }
   button {
     background: transparent;
@@ -132,8 +167,10 @@
     border-color: var(--accent);
     background: var(--surface);
   }
-  button:hover {
-    background: var(--tint);
+  @media (hover: hover) and (pointer: fine) {
+    button:hover {
+      background: var(--tint);
+    }
   }
   :focus-visible {
     outline-offset: -3px;

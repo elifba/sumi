@@ -38,6 +38,8 @@ export function snap(p: Point, step: number | Vec, origin?: Point): Point {
 }
 
 export function inset(box: Rect, amount: number): Rect {
+  if (![box.x, box.y, box.width, box.height, amount].every(Number.isFinite) || box.width <= 0 || box.height <= 0)
+    throw new RangeError("Expected a positive finite rectangle.")
   const width = box.width - 2 * amount,
     height = box.height - 2 * amount
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
@@ -56,15 +58,15 @@ export function anchors(box: Rect) {
   }
 }
 
-export function vector({ length, angle: bearing }: Polar): Vec {
+export function vec({ length, angle: bearing }: Polar): Vec {
   if (!Number.isFinite(length) || length < 0 || !Number.isFinite(bearing))
     throw new RangeError("Expected a nonnegative length and a finite angle.")
-  return { x: M.cos(bearing) * length, y: M.sin(bearing) * length }
+  return Object.freeze({ x: M.cos(bearing) * length, y: M.sin(bearing) * length })
 }
 
 export function line(from: Point, span: Polar): Line {
-  const { x, y } = vector(span)
-  return { from, to: place(from, x, y) }
+  const { x, y } = vec(span)
+  return Object.freeze({ from, to: place(from, x, y) })
 }
 
 function direction({ x, y }: Vec) {
@@ -128,8 +130,8 @@ export function intersect(a: Equation, b: Equation): Point | null {
 }
 
 export function parallelogram(origin: Point, base: Polar, side: Polar): Parallelogram {
-  const ab = vector(base),
-    da = vector(side)
+  const ab = vec(base),
+    da = vec(side)
   if (Math.abs(cross(direction(ab), direction(da))) <= parallel) throw new RangeError("Expected two independent sides.")
   const b = place(origin, ab.x, ab.y)
   return { closed: true, points: [origin, b, place(b, -da.x, -da.y), place(origin, -da.x, -da.y)] }

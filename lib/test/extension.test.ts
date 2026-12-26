@@ -13,7 +13,7 @@ import {
   revise,
   type Extension,
 } from "@elifba/sumi"
-import { evaluate } from "@elifba/sumi/derender"
+import { parse } from "@elifba/sumi/derender"
 import { inkscape, rdf } from "@elifba/sumi/extension"
 import { exportProof } from "@elifba/sumi/export"
 
@@ -38,7 +38,7 @@ test("Dialects apply to one document and descriptive markup stays out of both ha
     }),
   ]
   const result = exportSVG(plain, { extensions })
-  const reopened = exportSVG(evaluate(result))
+  const reopened = exportSVG(parse(result))
   assert.match(reopened, /<rdf:Description rdf:about="">/)
   assert.match(reopened, /<dc:language>en<\/dc:language>/)
   assert.match(reopened, /<dc:type rdf:resource="http:\/\/purl.org\/dc\/dcmitype\/StillImage"\/>/)
@@ -63,7 +63,7 @@ test("Dialects apply to one document and descriptive markup stays out of both ha
 
 test("A typed RDF work retains its class and Dublin Core resource on import", () => {
   const work = rdf({ node: "cc:Work", type: "http://purl.org/dc/dcmitype/StillImage", title: "Arches" })
-  const svg = exportSVG(evaluate(exportSVG(plain, { extensions: [work] })))
+  const svg = exportSVG(parse(exportSVG(plain, { extensions: [work] })))
   assert.ok(svg.includes('xmlns:cc="http://creativecommons.org/ns#"'))
   assert.match(svg, /<cc:Work rdf:about="">\s*<dc:title>Arches<\/dc:title>/)
   assert.ok(svg.includes('<dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>'))

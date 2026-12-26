@@ -2,7 +2,6 @@
   import Code from "#lib/code.svelte"
   import Editor from "#lib/editor.svelte"
   import Topics from "#lib/topics.svelte"
-  import { highlight, json } from "#lib/highlight.ts"
   import { title } from "#lib/title.ts"
   import type { PageProps } from "./$types"
 
@@ -31,9 +30,7 @@
     <h2 id={part.id}>{part.title}</h2>
     <p>{part.text}</p>
     {#if part.code}
-      <pre>{#if part.language === "sh"}<code>{part.code}</code>{:else}<Code
-            tokens={highlight(part.code, part.language === "json" ? json : undefined)}
-          />{/if}</pre>
+      <pre>{#if part.tokens}<Code tokens={part.tokens} />{:else}<code>{part.code}</code>{/if}</pre>
     {/if}
     {#if part.drawing}
       <p><a href={"/examples/" + part.drawing.name + "/"}>Open {title(part.drawing.name)}</a></p>

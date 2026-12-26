@@ -1,8 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { Canvas, Margin, Paper } from "@elifba/sumi/canvas"
-import { SVG, apply, compose, element, exportSVG, fitCanvas, Scene, inverse, rotate, type Point } from "@elifba/sumi"
-import { evaluate } from "@elifba/sumi/derender"
+import { SVG, element, exportSVG, fitCanvas, Scene } from "@elifba/sumi"
+import { apply, compose, inverse, rotate, type Point } from "@elifba/sumi/geometry"
+import { parse } from "@elifba/sumi/derender"
 
 test("Paper presets and local sizes are immutable and keep their units", () => {
   assert.ok(Object.isFrozen(Paper) && Object.isFrozen(Paper.a4))
@@ -91,7 +92,7 @@ test("A Scene maps local coordinates through trim millimeters to PDF points in a
 })
 
 test("Imported viewport mappings include letterboxing and invert consistently", () => {
-  const { canvas } = Scene(evaluate('<svg width="200mm" height="100mm" viewBox="5 -3 50 50"/>'))
+  const { canvas } = Scene(parse('<svg width="200mm" height="100mm" viewBox="5 -3 50 50"/>'))
   close(apply(canvas.localToMm, { x: 5, y: -3 }), { x: 50, y: 0 })
   close(apply(canvas.mmToLocal, { x: 150, y: 100 }), { x: 55, y: 47 })
   const matrix = rotate(37, 5, -2)
@@ -116,7 +117,7 @@ test("Fitting a Drawing converts its measured bounds and maps the original conte
 })
 
 test("A host resolves percentages while missing font metrics and empty content stay distinct", () => {
-  const source = evaluate('<svg width="50%" height="25%" viewBox="0 0 10 5"><rect width="10" height="5"/></svg>')
+  const source = parse('<svg width="50%" height="25%" viewBox="0 0 10 5"><rect width="10" height="5"/></svg>')
   assert.equal(fitCanvas(source).status, "needs-dom")
   const fit = fitCanvas(source, { viewport: { width: 200, height: 200, unit: "mm" } })
   assert.equal(fit.status, "ok")
@@ -136,7 +137,7 @@ test("Architectural scale preserves sheet dimensions and physical measurements",
   const root = SVG({ canvas, children: element("rect", { id: "room", width: 5000, height: 1000 }) })
   assert.match(exportSVG(root), /width="126mm" height="64mm" viewBox="-700 -550 6300 3200"/)
   const scene = Scene(root)
-  assert.deepEqual(scene.select("#room")[0]?.geometryBboxMm, { x: 10, y: 10, w: 100, h: 20 })
+  assert.deepEqual(scene.select("#room")[0]?.geometryBounds, { x: 10, y: 10, width: 100, height: 20 })
   assert.deepEqual(scene.clearance("#room"), [10])
   close(apply(scene.canvas.mmToPDF, { x: 0, y: 0 }), { x: (4 * 72) / 25.4, y: (63 * 72) / 25.4 })
   assert.equal(scene.snapshot({}).canvas.scale, 50)

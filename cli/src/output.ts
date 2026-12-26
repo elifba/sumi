@@ -16,7 +16,10 @@ import { dirname, join } from "node:path"
 import { Failure, detail } from "./error.js"
 import type { Sources } from "./loader/resolve.js"
 import { canonical } from "#codec"
+import type { SourceLocation } from "@elifba/sumi/core"
 import type { Cell, Finding } from "@elifba/sumi/matrix"
+
+export type Diagnostic = { code: string; detail: string; target?: string; source?: SourceLocation }
 
 function script(path: string): boolean {
   if (/\.(?:svgx|tsx?|m?js)$/i.test(path)) return true
@@ -74,9 +77,18 @@ export function response(
   command: string,
   payload: object,
   error?: Failure,
-): { ok: boolean; command: string; exitCode: number; diagnostics: { code: string; detail: string }[] } {
+): { ok: boolean; command: string; exitCode: number; diagnostics: Diagnostic[] } {
   const exitCode = error?.exitCode ?? 0
-  const diagnostics = error ? [{ code: error.code, detail: error.message }] : []
+  const diagnostics: Diagnostic[] = error
+    ? [
+        {
+          code: error.code,
+          detail: error.message,
+          ...(error.target !== undefined && { target: error.target }),
+          ...(error.source !== undefined && { source: error.source }),
+        },
+      ]
+    : []
   return { ok: !error, command, exitCode, diagnostics, ...payload }
 }
 
@@ -128,8 +140,7 @@ export function aggregate(
   const setFailed = setFindings.filter((item) => item.status === "fail").length
   const setIncomplete = setFindings.filter((item) => item.status === "needs-dom").length
   if (!error && setFailed) error = new Failure("policy-failure", "A whole-set Check failed.", 4)
-  if (!error && setIncomplete)
-    error = new Failure("incomplete-verification", "A whole-set Check needs more measurements.", 3)
+  if (!error && setIncomplete) error = new Failure("needs-dom", "A whole-set Check needs more measurements.", 3)
   const exitCode =
     [130, 2, 6, 5, 4, 3].find((code) => error?.exitCode === code || items.some((item) => item.exitCode === code)) ?? 0
   const result = response(command, {}, error)

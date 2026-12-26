@@ -1,6 +1,6 @@
 import { CDATA, Comment, XMLDecl, type Document, type VNode } from "../core/index.js"
 import { fragment } from "./extract.js"
-import { source, type Options } from "./source.js"
+import { source, type Options } from "./decompile.js"
 import { origins } from "../core/vnode.js"
 import type { ElementNode, RenderedSVG } from "../core/index.js"
 import { maxSize, sanitize } from "./sanitize.js"
@@ -14,11 +14,11 @@ export type Reader = {
   cdata: (text: string) => void
 }
 
-export function operations(evaluate: (input: string) => Document) {
+export function operations(parse: (input: string) => Document) {
   function include(input: string | RenderedSVG, options?: Parameters<typeof fragment>[1]): ElementNode {
     const resource = typeof options === "object" ? options.resource : undefined
     const xml = typeof input === "string" ? input : input.svg
-    const document = evaluate(xml)
+    const document = parse(xml)
     if (resource !== undefined || typeof input !== "string") {
       if (resource !== undefined && (typeof resource !== "string" || !resource.trim()))
         throw new TypeError("Expected a resource name.")
@@ -41,7 +41,7 @@ export function operations(evaluate: (input: string) => Document) {
     return fragment(document, options)
   }
   function decompile(input: string | Document, options?: Options): string {
-    return source(typeof input === "string" ? evaluate(input) : sanitize(input), options)
+    return source(typeof input === "string" ? parse(input) : sanitize(input), options)
   }
   return { include, decompile }
 }

@@ -1,4 +1,4 @@
-import { auto, type Measure } from "./auto.js"
+import { auto, type Measure } from "./layout.js"
 import { grid, spacing, offset, validate, limit, maxCount, type Spacing, type GridSpacing } from "./spacing.js"
 import { element, iteration, type Child, type VNode } from "../core/vnode.js"
 

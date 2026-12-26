@@ -1,19 +1,20 @@
-import { resolve } from "./reference.js"
+import { resolve } from "./slot.js"
 import { TransformList } from "./transform.js"
 import type { RenderOptions } from "./extension.js"
 import type { Props, Tag } from "./vocabulary.js"
 import type { DialectElements } from "./index.js"
-import type { Rules } from "./style.js"
+import type { StyleRules } from "./style.js"
 import type { PathData } from "./path.js"
 
-export type Source = Readonly<{ fileName: string; lineNumber: number; columnNumber: number }>
+export type SourceLocation = Readonly<{ file: string; line: number; column: number }>
+type RawSource = Readonly<{ fileName?: string; lineNumber?: number; columnNumber?: number }>
 export type NodeMeta = Readonly<{
   stableKey: string
   fillable?: boolean | "mixed"
   strokeWidthLocked?: boolean
   strokeWidthParam?: string
   origin: "authored" | "derendered"
-  source?: Source
+  source?: SourceLocation
 }>
 export type ElementNode = Readonly<{
   kind: "element"
@@ -35,7 +36,7 @@ export type VNode =
   | Readonly<{ kind: "handle"; data: HandleData }>
   | Readonly<{ kind: "definition"; node: ElementNode }>
   | Readonly<{ kind: "text" | "comment" | "cdata" | "xml-decl"; text: string }>
-  | Readonly<{ kind: "style"; attrs: Rules }>
+  | Readonly<{ kind: "style"; attrs: StyleRules }>
 export type Document = VNode | readonly VNode[]
 export type Child = VNode | readonly Child[] | string | number | boolean | null | undefined
 export type Component<P> = (props: P) => Document
@@ -48,9 +49,9 @@ type Iteration = Readonly<{
   key: string
   row: number | undefined
   nested: Iteration | undefined
-  source: Source | undefined
+  source: SourceLocation | undefined
 }>
-type Origin = Source | Iteration
+type Origin = SourceLocation | Iteration
 const origin = Symbol("origin")
 // Copies made only for source or Style metadata keep the authored root's Canvas.
 export const roots = new WeakMap<ElementNode, ElementNode>()
@@ -76,8 +77,15 @@ function locate<T extends VNode>(node: T, value?: Origin): T {
   return Object.freeze(node)
 }
 
-function copySource({ fileName, lineNumber, columnNumber }: Source): Source {
-  return Object.freeze({ fileName, lineNumber, columnNumber })
+function copySource(source?: RawSource): SourceLocation | undefined {
+  if (
+    !source ||
+    typeof source.fileName !== "string" ||
+    typeof source.lineNumber !== "number" ||
+    typeof source.columnNumber !== "number"
+  )
+    return undefined
+  return Object.freeze({ file: source.fileName, line: source.lineNumber, column: source.columnNumber })
 }
 
 // Only trees with deferred children need a second pass at the SVG boundary.
@@ -182,7 +190,7 @@ export function Fragment(props: { children?: Child }): readonly VNode[] {
   return Object.freeze(nodes)
 }
 
-type Inputs = Record<string, unknown> & { children?: Child; __source?: Source }
+type Inputs = Record<string, unknown> & { children?: Child; __source?: RawSource }
 export function jsx<P extends Inputs>(tag: string | Component<P>, props: P, _key?: unknown): Document {
   if (typeof tag === "function") {
     if (Object.hasOwn(props, "key")) {
@@ -198,7 +206,7 @@ export function element(tag: string, props: Inputs): ElementNode {
   return intrinsic(tag, props)
 }
 
-function intrinsic(tag: string, props: Inputs, source?: Source): ElementNode {
+function intrinsic(tag: string, props: Inputs, source?: SourceLocation): ElementNode {
   const content = props.children
   const attrs: Record<string, unknown> = {}
   for (const name of Object.keys(props)) {
@@ -243,7 +251,7 @@ export function makeElement(
   tag: string,
   attrs: Record<string, unknown>,
   children: readonly VNode[] = empty,
-  source?: Source,
+  source?: SourceLocation,
 ): ElementNode {
   return locate(
     {
@@ -261,14 +269,14 @@ export function jsxDEV<P extends Inputs>(
   props: P,
   key?: unknown,
   _static?: boolean,
-  source?: Source,
+  source?: RawSource,
   _self?: unknown,
 ): Document {
-  if (typeof tag === "string") return intrinsic(tag, props, source && copySource(source))
-  const node = jsx(tag, props, key)
-  if (!source || !("kind" in node) || sourceOf(node)) return node
-  const scope = scopeOf(node)
   const location = copySource(source)
+  if (typeof tag === "string") return intrinsic(tag, props, location)
+  const node = jsx(tag, props, key)
+  if (!location || !("kind" in node) || sourceOf(node)) return node
+  const scope = scopeOf(node)
   return occurrence(node, scope ? Object.freeze({ ...scope, source: location }) : location)
 }
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { resolve } from "node:path"
 import { test } from "node:test"
 import { decodeDiff } from "@elifba/sumi/wire"
-import { setup } from "./setup.ts"
+import { setup } from "./harness.ts"
 
 test("The Inspect guide tracks the crown and each tick after a rise change", (t) => {
   const { run } = setup(t)

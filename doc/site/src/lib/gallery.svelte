@@ -12,14 +12,14 @@
     <div class="contents">
       <details open>
         <summary>Start</summary>
-        <a href="/docs/draw/">Get Started</a>
+        <a href="/docs/drawing/">Get Started</a>
         <a href="/examples/" aria-current={page.url.pathname === "/examples/" ? "page" : undefined}>Examples</a>
       </details>
       <details>
         <summary>Reference</summary>
         <a href="/docs/">Guides</a>
         <a href="/docs/math/">Math</a>
-        <a href="/geometry/">Geometry</a>
+        <a href="/docs/geometry/">Geometry</a>
         <a href="/docs/agents/">Agents</a>
         <a href="/api/">API</a>
       </details>

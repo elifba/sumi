@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { hash } from "@elifba/sumi"
 import { decodeVariant } from "@elifba/sumi/wire"
 import { test } from "node:test"
-import { setup } from "./setup.ts"
+import { setup } from "./harness.ts"
 
 test("Replay verifies the saved precision and effective inputs before edits", async (t) => {
   const { run, read, write, cwd } = setup(t)
@@ -21,7 +21,7 @@ test("Replay verifies the saved precision and effective inputs before edits", as
       "styled.tsx",
       `import guide from "./copperplate.js";
       import { withStyles } from "@elifba/sumi";
-      export default withStyles(guide({ slant: ${slant} }, {profile:"${selected}"}), undefined, ${JSON.stringify(style)});`,
+      export default withStyles(guide({ slant: ${slant} }, {profile:"${selected}"}), { paint: ${JSON.stringify(style)} });`,
     )
     const output = run("render", "styled.tsx", "--precision", String(digits))
     assert.equal(output.status, 0, output.stderr)
@@ -41,7 +41,8 @@ test("Replay verifies the saved precision and effective inputs before edits", as
     params,
     profile,
     precision,
-    style,
+    style: {},
+    rules: style,
     provenance,
   })
   write(file, JSON.stringify(saved))
@@ -49,7 +50,7 @@ test("Replay verifies the saved precision and effective inputs before edits", as
   assert.equal(first.status, 0, first.stderr)
   assert.equal(JSON.parse(first.stdout).svg, tree.svg)
   assert.deepEqual(JSON.parse(first.stdout).provenance, { ...provenance, drawing: input })
-  write(file, JSON.stringify({ ...saved, style: { ".slant": style[".slant"], ".angle": style[".angle"] } }))
+  write(file, JSON.stringify({ ...saved, rules: { ".slant": style[".slant"], ".angle": style[".angle"] } }))
   assert.equal(run("svgx", file).stdout, tree.svg)
   const four = run("svgx", file, "--precision=4")
   assert.notEqual(four.stdout, tree.svg)
@@ -85,13 +86,13 @@ test("Replay checks transitive source drift and reuses a single unedited render"
   write("size.ts", "export const radius = 4;")
   write(
     drawing,
-    `import { Canvas, SVG, drawing } from "@elifba/sumi";
+    `import { Canvas, SVG } from "@elifba/sumi";
     import { radius } from "./size.js";
     let calls = 0;
-    export default drawing({ params: {}, render() {
+    export default SVG({ params: {}, canvas: Canvas({ width: 30, height: 20 }) }, () => {
       if (++calls > 1) throw Error("Rendered twice.");
-      return <SVG canvas={Canvas({ width: 30, height: 20 })}><circle r={radius} /></SVG>;
-    }});`,
+      return <circle r={radius} />;
+    });`,
   )
   const original = run("render", drawing)
   assert.equal(original.status, 0, original.stderr)
@@ -103,6 +104,7 @@ test("Replay checks transitive source drift and reuses a single unedited render"
     params: {},
     profile: null,
     style: {},
+    rules: {},
     provenance,
   }
   write("sheet.json", JSON.stringify(saved))
@@ -160,12 +162,12 @@ style:{ink:color("red"),opacity:percent(75)},profiles:{print:{ink:"black"}}},
   write(
     "poster.json",
     JSON.stringify({
-      schemaVersion: "sumi.variant/2",
+      schemaVersion: "sumi.variant/1",
       drawing: "poster",
       precision: 4,
       params: { unit: 1, title: "👩‍🔬", aspect: [16, 9] },
-      style: {},
-      named: { ink: "#000080", opacity: 40 },
+      style: { ink: "#000080", opacity: 40 },
+      rules: {},
       profile: "print",
       provenance,
     }),
@@ -198,14 +200,14 @@ export default matrix({drawings:{mark}})`,
   write(
     "saved.json",
     JSON.stringify({
-      schemaVersion: "sumi.variant/2",
+      schemaVersion: "sumi.variant/1",
       matrix: "ink.svgx",
       variantId: "mark",
       precision: 4,
       params: {},
       profile: null,
-      style: {},
-      named: { ink: "#000080", opacity: 40 },
+      style: { ink: "#000080", opacity: 40 },
+      rules: {},
       provenance: first.provenance,
     }),
   )

@@ -12,6 +12,7 @@ stdout. Both can run executable modules. For an existing SVG use `inspect`, `ver
 | Which instructions apply?     | `doc` then `'doc(#copy/#arch)'`           | Root, ancestors, occurrence, definition and modules                       |
 | Which element?                | `anchors` then `'nodes(#copy)'`           | Exact occurrence key and placement                                        |
 | What controls it?             | `'trace(#copy/#arch)'`                    | Reported source and bindings. Inspect the owning expression if necessary. |
+| What does production see?     | `inventory`                               | Plotter travel, laser cuts and print ink/margins in mm                    |
 | Can I trust the measurements? | `unresolved` and `findings`               | Missing bounds and applicable Checks                                      |
 | What changed?                 | `snapshot` with `--output` before editing | A full-precision baseline for later comparison                            |
 
@@ -19,24 +20,53 @@ A selector such as `#arch` can match more than one occurrence. A trace needs exa
 to find the rotated path and `trace(#copy/#arch)` to trace it. A source location alone cannot establish that a Param
 controls the requested edit.
 
+## Spatial predicates and parameter trials
+
+All spatial queries return physical millimeters and degrees (`unit: "mm"`).
+
+| Query                                    | Purpose                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------- |
+| `'distance(a, b[, centerline\|ink])'`    | Minimum gap between occurrences (0 on contact)                    |
+| `'pitch(selector[, centerline\|ink])'`   | Perpendicular gaps between parallel lines (including clipped)     |
+| `'contains(outer, inner)'`               | Inclusive geometric containment                                   |
+| `'overlaps(a[, b])'`                     | Interior intersection within one set or between two sets          |
+| `'occluded(a[, b])'`                     | Full opaque coverage by later ink in paint order                  |
+| `'aligned(selector, x\|y[, tolerance])'` | Check whether centers align within tolerance (default `0.01` mm)  |
+| `'spacing(selector, x\|y)'`              | Successive center-to-center gaps along an axis                    |
+| `'clearance(selector[, box[, basis]])'`  | Signed gap to `trim`, `inner`, or `bleed` (`centerline` or `ink`) |
+| `'recover(selector, x\|y)'`              | Infer regular spacing (`span`, `pitch`, `members`, residuals)     |
+| `'sensitivity([param])'`                 | Probe each numeric Param independently (or one named Param)       |
+| `'scan(param, low..high, step)'`         | Sweep one numeric Param across a range without accumulating edits |
+
 ## Structured requests
 
 Pass the query object directly to the MCP `inspect` tool. On the CLI quote the JSON as one argument. Use `stableKey`
 from the active occurrence, including the placement path. Add `subpath` for compound paths.
 
-| Need                                         | Operation | Additional inputs                                        | Read                                                     |
-| -------------------------------------------- | --------- | -------------------------------------------------------- | -------------------------------------------------------- |
-| Corresponding points                         | `at`      | `where`, optional `other`                                | `location`, `corresponding`                              |
-| Locate the pointer                           | `nearest` | `pointMm`                                                | `locations`, including ties                              |
-| Normal marks                                 | `ticks`   | positive `stepMm`, `lengthMm`                            | `linesMm`                                                |
-| Check a join                                 | `contact` | `where`, `other`, optional `otherSubpath` and `offsetMm` | `contacts` with gap, angle and turn                      |
-| Move a point and insert a node if needed     | `move`    | `where`, `byMm`                                          | `affected`, `beforeBoundsMm`, `afterBoundsMm`, `edgesMm` |
-| Pull a Bézier interior without adding a node | `pull`    | interior `where`, `byMm`                                 | Same preview                                             |
-| Adjust a control                             | `control` | `node`, `side`, `byMm`, optional `mode`                  | Same preview                                             |
+| Need                                         | Operation | Additional inputs                                   | Read                                               |
+| -------------------------------------------- | --------- | --------------------------------------------------- | -------------------------------------------------- |
+| Corresponding points                         | `at`      | `where`, optional `other`                           | `location`, `corresponding`                        |
+| Locate the pointer                           | `nearest` | `point`                                             | `locations`, including ties                        |
+| Normal marks                                 | `ticks`   | positive `step`, `length`                           | `lines`                                            |
+| Check a join                                 | `contact` | `where`, `other`, optional `otherSubpath`, `offset` | `contacts` with gap, angle and turn                |
+| Move a point and insert a node if needed     | `move`    | `where`, `by`                                       | `affected`, `beforeBounds`, `afterBounds`, `edges` |
+| Pull a Bézier interior without adding a node | `pull`    | interior `where`, `by`                              | Same preview                                       |
+| Adjust a control                             | `control` | `node`, `side`, `by`, optional `mode`               | Same preview                                       |
 
 Use `where: "top"` for a unique extreme, `where: { edge: 1, t: 0.5 }` for a branch, `where: { fraction: 0.5 }` for half
-the path length or `where: { distanceMm: 7 }` for a distance. An edge parameter and a fraction range from 0 to 1. Pull
-requires an interior point. `byMm` is a displacement in document mm. No path query changes source.
+the path length or `where: { distance: 7 }` for a distance. An edge parameter and a fraction range from 0 to 1. Pull
+requires an interior point. `by` is a displacement in document mm. No path query changes source.
+
+## Operational flags
+
+- `render`: `--format svg|png`, `--proof [--paper NAME]`, `--crop X,Y,W,H[,ZOOM]`, `--precision N`, `--variant ID`,
+  `--matrix`, `--set`, `--style`, `--profile`, `--output`, `--overwrite`, `--jsonl`.
+- `verify`: `--policy print|plotter|laser|FILE`, `--checks FILE.json`, `--baseline REF --lock TARGET`, `--fix`,
+  `--variant ID`, `--matrix`, `--set`, `--style`, `--profile`, `--precision`, `--output`, `--overwrite`, `--jsonl`.
+- `diff`: `A B`, `INPUT --baseline REF` (including `git:HEAD`), or `MATRIX --sequence`, with `--lock`, `--output`,
+  `--overwrite`, `--jsonl`.
+- `derender`: `INPUT` (or `-` for stdin), `--target '#id'`, `--keep ids`, `--output`, `--overwrite`.
+- `svgx`: `--save` (writes `<stem>.<ext>` beside a Drawing), `--format`, `--precision`, `--output`, `--overwrite`.
 
 ## Select a Matrix cell
 
@@ -69,5 +99,6 @@ baseline and target. A comparison of rounded SVG files cannot replace full-preci
 
 Start `sumi mcp` only when a client needs a local server. Discover tools with `tools/list`. For `render`, send
 `{"input":"examples/crown.svgx","set":{"rise":6},"style":{"ink":"blue"}}`. For `diff`, send
-`{"inputA":"original.svg","inputB":"raised.svg"}`. Read `structuredContent` even on `isError`. Keep `diagnostics`,
-failed Checks and unresolved measurements distinct. The host supplies the active working directory and access.
+`{"a":"original.svg","b":"raised.svg"}`. Use `locks` for repeatable `--lock` targets. Read `structuredContent` even on
+`isError`. Keep `diagnostics`, failed Checks and unresolved measurements distinct. The host supplies the active working
+directory and access.

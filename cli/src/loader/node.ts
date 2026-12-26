@@ -56,7 +56,7 @@ export function register(entry?: string, files: Sources = new Map()) {
       if (ext === ".json") return { format: "json", source: code, shortCircuit: true }
       const implicit = ext === ".svgx" || !ext
       const mapped = implicit
-        ? loadOptional<typeof import("./script.js")>("./script.js", "to parse SVGX scripts").project(code, true)
+        ? loadOptional<typeof import("./svgx.js")>("./svgx.js", "to parse SVGX scripts").project(code, true)
         : undefined
       const { transformSync } = loadOptional<typeof import("oxc-transform")>(
         "oxc-transform",

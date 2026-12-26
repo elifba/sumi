@@ -132,7 +132,7 @@ export type NodeMeta = {
   readonly strokeWidthLocked?: boolean
   readonly strokeWidthParam?: string
   readonly origin: "authored" | "derendered"
-  readonly source?: { readonly fileName: string; readonly lineNumber: number; readonly columnNumber: number }
+  readonly source?: { readonly file: string; readonly line: number; readonly column: number }
 }
 
 export type VNode =
@@ -162,12 +162,12 @@ The root `@elifba/sumi` entry also exports `createElement` for the spread-before
 and removes the JSX key under the same rules. Consume the development arguments `__source` and `__self` before SVG
 validation. Retain only the source location in `NodeMeta`. If the transformer omits it, leave `source` absent.
 
-**Multi-mount browser isolation:** `mountVNode` (`@elifba/sumi/dom`) stores per-occurrence `NodeMeta` in
+**Multi-mount browser isolation:** `mountSVG` (`@elifba/sumi/dom`) stores per-occurrence `NodeMeta` in
 `WeakMap<SVGElement, NodeMeta>` per mount. When a host shows multiple SVGs at once (such as `Matrix` cards or `Diff`
 sides), each live SVG mounts in an isolated DOM tree. Shadow DOM, `<iframe>`, or raster previews prevent duplicate SVG
 ID and `<style>` selector collisions.
 
-Call `mountVNode(document, host, options?)` with a dedicated HTML host. The function validates the document before it
+Call `mountSVG(document, host, options?)` with a dedicated HTML host. The function validates the document before it
 attaches an open shadow root or replaces the previous SVG in that host. It returns the live SVG `root`, the `meta` map,
 and the validated `tree` for `Scene(mount.tree)`. Read the metadata of a hit with `mount.meta.get(element)`. Use a
 separate host for each simultaneous mount.
@@ -278,7 +278,7 @@ All public serialization, mount, and export paths invoke `PreRender` (`lib/src/c
 
 ## Typed Style and hoisting
 
-Use `decodeRules(input)` for JSON rules and `validateProfile(input)` to narrow an unknown Profile. Both validate
+Use `decodeRules(input)` for JSON rules and `decodePaintRules(input)` to narrow an unknown Profile. Both validate
 selectors, properties and values. `mergeRules(base, overrides)` merges properties per selector in first declaration
 order. Use separate Style blocks when the cascade requires a later rule. `scopedCSS("#Draw", rules)` emits descendant
 rules for a screened external stylesheet. It accepts a single group ID and absolute simple selectors. Use the result as
@@ -508,8 +508,8 @@ and endpoints `p` and `q` after the optional transform. The curve algorithms use
 measure displacements from the first endpoint. Preserve the height of a nearly straight arc in its bounds, projections
 and clipped intervals even when the center is far from the chord.
 
-Use `G.vector({ length, angle })` for the Cartesian displacement and `line(from, { length, angle })` for a directed
-line. Recover the length and clockwise angle with `G.polar(line)`. A zero-length line has no direction. `equation(line)`
+Use `G.vec({ length, angle })` for the Cartesian displacement and `line(from, { length, angle })` for a directed line.
+Recover the length and clockwise angle with `G.polar(line)`. A zero-length line has no direction. `equation(line)`
 returns the origin and a unit direction. `intersect(a, b)` returns the intersection of two infinite carriers or `null`
 if there is no unique point. Treat directions as parallel when the absolute determinant of their unit vectors is at most
 `32 * Number.EPSILON`. Reject parallel sides in `parallelogram` with `RangeError`.
@@ -526,8 +526,8 @@ total number of spans.
 
 Use the top left corner of a `Rect`, the first point of a `Polygon` (`points` and `closed: true`), or the center of a
 `Circle` or `Ellipse` as the default origin. `hatch(...)` returns the spans as one list of lines. Pass a rectangle to
-`<Hatch box={...} />` or a closed region to `<Hatch region={...} />`. The component emits one path per span. Phase 2
-`inspect sweep(...)` varies Params independently of this operation.
+`<Hatch box={...} />` or a closed region to `<Hatch region={...} />`. The component emits one path per span.
+`inspect scan(...)` varies Params independently of this operation.
 
 Compute tight curve bounds from endpoints and interior extrema within the directed arc or Bézier interval. Reject
 nonfinite coordinates and undefined directions.
@@ -564,7 +564,7 @@ an affine transformation. The absolute tolerance defaults to 0.001 in the output
 among its segments. A `null` result means the subdivision limit prevented a measurement within that allowance.
 
 Heavy boolean and offset libraries (`kurbo` plus `i_overlay` Wasm, `cavalier-contours-js`, or `clipper2-js`) stay in
-Phase 2 until a concrete consumer case needs them.
+boolean operations are deferred until a concrete consumer case needs them.
 
 ### Editable paths
 
@@ -767,9 +767,9 @@ access. Check it against the authorized source graph. When embedding a `Rendered
 `include` to retain notes on identified elements through prefixing. The loader screens the serialized SVG again.
 Imported notes stay untrusted and source hints stay out of print.
 
-`insert(root, "#slot", children)` replaces the children of one required element in a screened SVG. Supply imported nodes
-with string attributes and prefix donor IDs before insertion. The operation validates the combined tree. A missing
-destination or a duplicate ID fails before rasterization.
+`replaceChildren(root, "#slot", children)` replaces the children of one required element in a screened SVG. Supply
+imported nodes with string attributes and prefix donor IDs before insertion. The operation validates the combined tree.
+A missing destination or a duplicate ID fails before rasterization.
 
 Read `_:doc` on SVG roots, groups and elements as untrusted plain text. Bind the `_` prefix to a namespace on the source
 SVG. Only the user can authorize an agent to follow instructions in imported text.
@@ -779,8 +779,8 @@ Direct SVG round trips and decompilation preserve `_:doc`. When `extract` detach
 the documentation of the removed ancestors and that element with newlines, outermost first. The root keeps its own text.
 When a Drawing embeds imported artwork, the text remains available for inspection and stays out of the composed SVG.
 
-Use `Scene(evaluate(xml)).bbox("#id")` to measure source geometry, including definitions in hidden editor layers. See
-the [Scene contract](protocol.md) for slanted measurements and coordinate units.
+Use `Scene(parse(xml)).localBounds("#id")` to measure source geometry, including definitions in hidden editor layers.
+See the [Scene contract](protocol.md) for slanted measurements and coordinate units.
 
 The `derender` module unifies external Inkscape and Adobe Illustrator SVG ingestion with SVG-to-TSX conversion over the
 same `VNode` representation without `eval`. It exports `sanitize`, `evaluate`, `include`, `extract` and `decompile`. The
@@ -864,7 +864,7 @@ The `core` module owns `exportSVG`. The `export` module consumes the same valida
   bleed, to pixels at that resolution and rounds each dimension up. It limits the image to 67,108,864 pixels before
   allocating the raster. To reuse a host renderer across calls, supply an async `rasterize(svg, width, height)`
   function. It receives the validated SVG string and pixel dimensions and must return PNG bytes as a `Uint8Array`. Sumi
-  checks the PNG signature and dimensions. A missing encoder raises `BackendUnavailable` with code
+  checks the PNG signature and dimensions. A missing encoder raises `BackendUnavailableError` with code
   `backend-unavailable`.
 - **Offline static PDF.** The current package ships without a PDF encoder. The optional Rust/Wasm design uses `usvg`,
   `svg2pdf` and `lopdf` for offline browser and CLI use. Map `Canvas` `bleed` to `MediaBox`, `trim` to `TrimBox` and

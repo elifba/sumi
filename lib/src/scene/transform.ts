@@ -2,8 +2,8 @@ import { tan } from "../math/angle.js"
 import { convertUnit, type Canvas } from "../canvas/index.js"
 import { compose, fit, rotate, translate, type Affine, type Rect } from "../geometry/index.js"
 import type { Occurrence } from "../core/index.js"
-import { project, type Box } from "./bounds.js"
-import { appearance, type Appearance } from "./paint.js"
+import { project } from "./bounds.js"
+import { appearance, type ComputedPaint } from "./paint.js"
 
 function operation(name: string, [a = 0, b, c = 0, d = 0, e = 0, f = 0]: readonly number[]): Affine {
   switch (name) {
@@ -40,8 +40,7 @@ export function descend(node: Occurrence, parent: Viewport, isFrame: boolean, us
 
 function rectangle(map: Affine, rect: Rect): Rect | true {
   if ((map[0] || map[3]) && (map[1] || map[2])) return true
-  const { x, y, w, h } = project(map, rect)
-  return { x, y, width: w, height: h }
+  return project(map, rect)
 }
 
 export function intersect(parent: Rect | boolean, box: Rect | true): Rect | true {
@@ -54,20 +53,20 @@ export function intersect(parent: Rect | boolean, box: Rect | true): Rect | true
   return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) }
 }
 
-function space(units: string, view: Viewport, box: Box | null): Viewport | undefined {
+function space(units: string, view: Viewport, box: Rect | null): Viewport | undefined {
   if (units === "userSpaceOnUse") return view
   const [a, b, c, d] = view.map
-  if (units !== "objectBoundingBox" || !box || !box.w || !box.h || b || c) return
+  if (units !== "objectBoundingBox" || !box || !box.width || !box.height || b || c) return
   return {
     width: 1,
     height: 1,
     map: [
-      a < 0 ? -box.w : box.w,
+      a < 0 ? -box.width : box.width,
       0,
       0,
-      d < 0 ? -box.h : box.h,
-      a < 0 ? box.x + box.w : box.x,
-      d < 0 ? box.y + box.h : box.y,
+      d < 0 ? -box.height : box.height,
+      a < 0 ? box.x + box.width : box.x,
+      d < 0 ? box.y + box.height : box.y,
     ],
   }
 }
@@ -120,7 +119,7 @@ function paintRect(base: Rect, layer: Rect, white: boolean): Rect | true {
   return true
 }
 
-export function clipBox(clip: Occurrence, view: Viewport, box: Box | null, inherited: Appearance): Rect | true {
+export function clipBox(clip: Occurrence, view: Viewport, box: Rect | null, inherited: ComputedPaint): Rect | true {
   const mask = clip.tag === "mask"
   const units = mask ? clip.attrs.maskContentUnits : clip.attrs.clipPathUnits
   const content = space(units ?? "userSpaceOnUse", view, box)

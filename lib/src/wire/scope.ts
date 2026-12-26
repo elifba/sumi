@@ -1,4 +1,4 @@
-import { canonical, finite, list, name, object, oneOf, type Decoded, type Guard } from "../core/codec.js"
+import { canonical, finite, name, object, oneOf, type Decoded, type Guard } from "../core/codec.js"
 import { variantId } from "../matrix/schema.js"
 
 const drawing = object({ drawing: name })
@@ -12,10 +12,8 @@ export const target: Guard<Target> = (value, path): value is Target => {
 }
 
 export const positive: Guard<number> = (value, path): value is number => finite(value, path) && value > 0
-const pair = list(finite, 2)
-export const point: Guard<readonly [number, number]> = (value, path): value is readonly [number, number] =>
-  pair(value, path)
-export const region = { xMm: finite, yMm: finite, wMm: positive, hMm: positive }
+export const point = object({ x: finite, y: finite })
+export const region = { x: finite, y: finite, width: positive, height: positive }
 export const side = oneOf("A", "B")
 export const scope = { surface: oneOf("single", "matrix", "diff", "pinboard"), revision: name }
 export const location = { target, side }

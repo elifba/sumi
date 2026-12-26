@@ -1,7 +1,7 @@
 import { place, type Point, type Rect } from "../geometry/index.js"
 import { convertUnit, Paper, type Size, type Unit } from "./paper.js"
 
-export { Grid, Ruler } from "./grid.js"
+export { Grid, Ruler, type Ruler as RulerScale } from "./grid.js"
 export { convertUnit, Paper, type Unit } from "./paper.js"
 
 type Sides = number | readonly number[]

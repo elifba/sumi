@@ -7,5 +7,5 @@
     "outDir": ".local/var/js/build/lib/export"
   },
   "include": ["lib/src/export"],
-  "exclude": ["lib/src/export/png/browser.ts"]
+  "exclude": ["lib/src/export/browser.ts"]
 }

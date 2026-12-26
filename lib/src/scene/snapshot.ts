@@ -3,9 +3,9 @@ import type { Occurrence, PreRender } from "../core/index.js"
 import { paintServers } from "./hash.js"
 import { apply, type Point, type Affine, type Line, type Arc, type Bezier } from "../geometry/index.js"
 import type { SceneNode } from "./measure.js"
-import type { Appearance } from "./paint.js"
-import { decodeScene, type Fingerprints, type SceneSnapshot, type SnapshotNode } from "./schema.js"
-import type { SceneCanvas } from "../canvas/placement.js"
+import type { ComputedPaint } from "./paint.js"
+import { type Fingerprints, type SceneSnapshot, type SnapshotNode } from "./schema.js"
+import type { SceneCanvas } from "../canvas/coordinates.js"
 import type { Viewport } from "./transform.js"
 
 export type Placement = {
@@ -14,29 +14,29 @@ export type Placement = {
   node: Occurrence
   view: Viewport
   points: readonly Point[]
-  style: Appearance
-  strokeWidthMm: number | undefined
+  style: ComputedPaint
+  strokeWidth: number | undefined
 }
 
 export function project({ from, to, curve }: Line & { curve?: Arc | Bezier }, map: Affine) {
-  const edge = { fromMm: apply(map, from), toMm: apply(map, to) }
+  const edge = { from: apply(map, from), to: apply(map, to) }
   if (!curve) return edge
   if (curve.kind !== "arc") {
     const { first, last } = asCubic(from, to, curve)
-    return { ...edge, bezier: { firstMm: apply(map, first), lastMm: apply(map, last) } }
+    return { ...edge, bezier: { first: apply(map, first), last: apply(map, last) } }
   }
   const { center, u, v } = arcAxes(from, to, curve, map)
-  return { ...edge, arc: { centerMm: center, uMm: u, vMm: v, large: curve.large, sweep: curve.sweep } }
+  return { ...edge, arc: { center, u, v, large: curve.large, sweep: curve.sweep } }
 }
 
-function occurrence(placement: Placement): SnapshotNode {
+export function occurrence(placement: Placement): SnapshotNode {
   const {
     node,
     record,
     parent,
     style,
     view: { map },
-    strokeWidthMm,
+    strokeWidth,
   } = placement
   const segments = node.path?.segments.map((segment) => ({
     command: segment.command,
@@ -48,14 +48,14 @@ function occurrence(placement: Placement): SnapshotNode {
     parent,
     localToMm: [...map],
     style: { ...style },
-    pointsMm: placement.points.map((p) => ({ ...p })),
-    bboxKind: { ...record.bboxKind },
-    geometryBboxMm: record.geometryBboxMm && { ...record.geometryBboxMm },
-    strokeBboxMm: record.strokeBboxMm && { ...record.strokeBboxMm },
-    inkBboxMm: record.inkBboxMm && { ...record.inkBboxMm },
+    points: placement.points.map((p) => ({ ...p })),
+    boundsKind: { ...record.boundsKind },
+    geometryBounds: record.geometryBounds && { ...record.geometryBounds },
+    strokeBounds: record.strokeBounds && { ...record.strokeBounds },
+    inkBounds: record.inkBounds && { ...record.inkBounds },
     ...(record.source && { source: { ...record.source } }),
     ...(node.tag === "path" && { segments: segments ?? [] }),
-    ...(strokeWidthMm !== undefined && { strokeWidthMm }),
+    ...(strokeWidth !== undefined && { strokeWidth }),
   }
   if (node.tag === "text" || node.tag === "tspan")
     result.text = node.children
@@ -77,8 +77,9 @@ export function snapshot(
   const { unit, origin, margin, inner, trim, bleed, localToMm, mmToLocal, mmToPDF, pdfToMm } = canvas
   const viewBox = placements[0]?.node.viewBox
   const servers = paintServers(tree, placements)
-  const result: SceneSnapshot = {
+  return {
     schemaVersion: "sumi.scene/1",
+    unit: "mm",
     canvas: {
       unit,
       origin,
@@ -98,5 +99,4 @@ export function snapshot(
     ...(sourceSha256 !== undefined && { sourceSha256 }),
     ...(inputsSha256 !== undefined && { inputsSha256 }),
   }
-  return decodeScene(result)
 }

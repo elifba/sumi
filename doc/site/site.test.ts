@@ -35,7 +35,7 @@ async function open(javaScriptEnabled = true) {
 }
 
 function svg(name: string, ...flags: string[]) {
-  return execFileSync(".local/var/js/build/cli/svgx.js", ["doc/examples/" + name + ".svgx", ...flags], {
+  return execFileSync(".local/var/js/build/cli/svgx/index.js", ["doc/examples/" + name + ".svgx", ...flags], {
     encoding: "utf8",
   })
 }
@@ -60,6 +60,9 @@ test("Agent documents publish the skill, guides and runnable example sources tog
   const archive = join(build, "skills/sumi.tar.gz")
   assert.ok(read("docs/agents/index.html").includes('href="/skills/sumi.tar.gz"'))
   assert.ok(full.includes("## Sumi skill"))
+  // Verify the Geometry guide Markdown contains the full definition-list prose, not only one-line summaries.
+  assert.ok(read("docs/geometry/index.md").includes("`M.lerpAngle` follows the shorter turn"))
+  assert.ok(read("docs/geometry/index.md").includes("`raised.ticks({ step: 6, length: 4 })`"))
   for (const file of files) {
     const source = readFileSync(join("etc/agents/skills/sumi", file), "utf8")
     assert.equal(read("skills/sumi/" + file), source, file)
@@ -83,7 +86,7 @@ test("Docs link to narrow-screen guides and search finds Bézier without accents
   const page = await open()
   await page.goto("/docs/")
   const guides = await page.locator("section h2 a").evaluateAll((links) => links.map((a) => a.getAttribute("href")!))
-  assert.ok(guides.includes("/docs/math/") && guides.includes("/geometry/") && guides.includes("/docs/agents/"))
+  assert.ok(guides.includes("/docs/math/") && guides.includes("/docs/geometry/") && guides.includes("/docs/agents/"))
   for (const guide of guides) {
     await page.goto(guide)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), guide)
@@ -150,7 +153,7 @@ test("The geometry guide edits the arch independently of the dial", async () => 
 
 test("The guide snippets run together as one SVGX drawing", async () => {
   const page = await open()
-  await page.goto("/geometry/")
+  await page.goto("/docs/geometry/")
   const snippets = await page.locator("main > section > pre code").allTextContents()
   assert.equal(snippets.length, 7)
   const editor = page.getByRole("region", { name: "Bézier Curves" })
@@ -160,7 +163,7 @@ test("The guide snippets run together as one SVGX drawing", async () => {
     [
       ...snippets,
       `if (!aligned || distance !== 144 || mismatch !== 0 || Math.abs(turn) !== 180 ||
-    preview.afterBoundsMm.y !== 10 || preview.affected.length !== 2) throw Error("Unexpected geometry")`,
+    preview.afterBounds.y !== 10 || preview.affected.length !== 2) throw Error("Unexpected geometry")`,
       "sheet",
     ].join("\n"),
   )
@@ -232,7 +235,7 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   await page.goto("/")
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "API" }).click()
   await page.getByRole("heading", { name: "API Reference", level: 1 }).waitFor()
-  const indexes = page.getByRole("navigation", { name: /Alphabetical Index/ })
+  const indexes = page.getByRole("navigation", { name: "Alphabetical Index" })
   const names = await page.locator("article h3").allTextContents()
   assert.deepEqual(
     names,
@@ -240,13 +243,12 @@ test("Find Tile.X, change a parameter and recover from invalid input", async () 
   )
   assert(names.includes("param.enum") && names.includes("param.discrete"))
   const letters = [...new Set(names.map((name) => name.charAt(0).toUpperCase()))]
-  assert.deepEqual(await indexes.locator('[aria-current="location"]').allTextContents(), letters)
-  assert.equal(await indexes.count(), letters.length)
+  assert.equal(await indexes.count(), 1)
   assert.deepEqual(await indexes.first().getByRole("link").allTextContents(), letters)
   await indexes.first().getByRole("link", { name: "T", exact: true }).click()
   await page.waitForURL("**/api/#letter-t")
   assert(await page.locator("#letter-t").evaluate((h) => h.getBoundingClientRect().top < innerHeight))
-  await page.locator("#letter-t").getByRole("link", { name: "A", exact: true }).click()
+  await indexes.first().getByRole("link", { name: "A", exact: true }).click()
   await page.waitForURL("**/api/#letter-a")
   const index = page.getByRole("navigation", { name: "API by Task" })
   assert.equal(await index.locator(".links a").count(), await page.getByRole("article").count())
@@ -328,7 +330,8 @@ test("Run edited source in isolation and keep the last valid SVG on failure", as
   assert.match(edited, /gap: int\(14,/)
   await source.fill(edited)
   assert.equal(await source.inputValue(), edited)
-  await run(page)
+  await source.press("ControlOrMeta+Enter")
+  await page.waitForFunction(() => !document.querySelector("fieldset")?.disabled)
   assert.deepEqual(await page.getByRole("alert").allTextContents(), [])
   assert.equal(await page.getByRole("status").innerText(), "Preview updated")
   const expected = svg("dots", "--set", "gap=14")

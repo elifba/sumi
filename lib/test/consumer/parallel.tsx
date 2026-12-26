@@ -1,31 +1,30 @@
-import { Canvas, Paper, SVG, axis, drawing, matrix, param } from "@elifba/sumi"
+import { Canvas, Paper, SVG, axis, matrix, param } from "@elifba/sumi"
 
-const pen = drawing({
-  params: {
-    nib: param.mm(4.5, [1.5, 6]),
-    paper: param.paper(Paper.a4, [Paper.a4, Paper.a5, Paper.a6]),
-    slant: param.deg(78, [65, 85]),
-    slantStep: param.mm(6, [2, 14]),
+const pen = SVG(
+  {
+    params: {
+      nib: param.mm(4.5, [1.5, 6]),
+      paper: param.paper(Paper.a4, [Paper.a4, Paper.a5, Paper.a6]),
+      slant: param.deg(78, [65, 85]),
+      slantStep: param.mm(6, [2, 14]),
+    },
+    profiles: { outlined: {}, filled: { ".band": { fill: "#dbeafe" } } },
+    canvas: ({ paper }) => Canvas(paper),
   },
-  profiles: { outlined: {}, filled: { ".band": { fill: "#dbeafe" } } },
-  render({ nib, paper, slantStep, slant }) {
-    return (
-      <SVG canvas={Canvas(paper)}>
-        <rect
-          class="band"
-          id="band"
-          x={10}
-          y={10}
-          width={nib}
-          height={slantStep}
-          fill="none"
-          stroke="black"
-          transform={`rotate(${90 - slant} 10 10)`}
-        />
-      </SVG>
-    )
-  },
-})
+  ({ nib, slantStep, slant }) => (
+    <rect
+      class="band"
+      id="band"
+      x={10}
+      y={10}
+      width={nib}
+      height={slantStep}
+      fill="none"
+      stroke="black"
+      transform={`rotate(${90 - slant} 10 10)`}
+    />
+  ),
+)
 
 export default matrix({
   drawing: pen,

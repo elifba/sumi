@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { test } from "node:test"
-import { setup } from "./setup.ts"
+import { setup } from "./harness.ts"
 
 test("The Node register hook resolves a dynamic SVGX import with the Prelude", (t) => {
   const { cwd, write } = setup(t)

@@ -54,6 +54,8 @@ const paint = object(
     visible: flag,
   },
 )
+const scalar: Guard<number | string | boolean> = (v, k): v is number | string | boolean =>
+  finite(v, k) || text(v, k) || flag(v, k)
 
 const drawing = { drawing: path }
 const cell = { matrix: path, variantId }
@@ -70,55 +72,41 @@ export function decodeProvenance(value: unknown): Provenance {
   return fromMatrix(value) ? decode(cellProvenance, value) : decode(drawingProvenance, value)
 }
 
-const editable = { params: dictionary(parameter), profile: nullable(name), style: dictionary(paint) }
-export const patch = object({}, editable)
+export const patch = object(
+  {},
+  {
+    params: dictionary(parameter),
+    profile: nullable(name),
+    style: dictionary(scalar),
+    rules: dictionary(paint),
+  },
+)
 const fields = {
   schemaVersion: oneOf("sumi.variant/1"),
   precision,
   params: dictionary(parameter),
   profile: nullable(name),
-  style: dictionary(paint),
+  style: dictionary(scalar),
+  rules: dictionary(paint),
 }
-const scalar: Guard<number | string | boolean> = (v, k): v is number | string | boolean =>
-  finite(v, k) || text(v, k) || flag(v, k)
-export const localPatch = object({}, { ...editable, named: dictionary(scalar) })
-const extended = { ...fields, schemaVersion: oneOf("sumi.variant/2"), named: dictionary(scalar) }
-const current = object({ ...extended, ...drawing, provenance: drawingProvenance })
-const currentMember = object({ ...extended, ...cell, provenance: cellProvenance })
 const single = object({ ...fields, ...drawing, provenance: drawingProvenance })
 const member = object({ ...fields, ...cell, provenance: cellProvenance })
-export type Variant =
-  | Decoded<typeof single>
-  | Decoded<typeof member>
-  | Decoded<typeof current>
-  | Decoded<typeof currentMember>
+export type Variant = Decoded<typeof single> | Decoded<typeof member>
 
 export function decodeVariant(value: unknown): Variant {
-  const next =
-    typeof value === "object" &&
-    value !== null &&
-    Object.getOwnPropertyDescriptor(value, "schemaVersion")?.value === "sumi.variant/2"
-  const result = next
-    ? fromMatrix(value)
-      ? decode(currentMember, value)
-      : decode(current, value)
-    : fromMatrix(value)
-      ? decode(member, value)
-      : decode(single, value)
-  if (!next && Object.values(result.params).some((v) => Array.isArray(v) || (typeof v === "string" && !v.trim())))
-    throw new TypeError("Expected Variant 2 for compound or empty Params.")
+  const result = fromMatrix(value) ? decode(member, value) : decode(single, value)
   if (
     "matrix" in result
       ? result.matrix !== result.provenance.matrix || result.variantId !== result.provenance.variantId
       : result.drawing !== result.provenance.drawing
   )
     throw new TypeError("Variant and Provenance sources differ.")
-  validateStyle(result.style, result.precision)
+  validatePaintRules(result.rules, result.precision)
   return result
 }
 
-export function validateStyle(style: Variant["style"], digits: number): void {
-  for (const [selector, block] of Object.entries(style)) {
+export function validatePaintRules(rules: Variant["rules"], digits: number): void {
+  for (const [selector, block] of Object.entries(rules)) {
     if (!absoluteSelector(selector)) throw new TypeError("Invalid Variant selector.")
     declarations(block, digits)
   }

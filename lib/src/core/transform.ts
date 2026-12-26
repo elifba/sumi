@@ -70,7 +70,10 @@ export class TransformList {
   })
   readonly Rotate = (angle: number, pivot?: Position): TransformList =>
     pivot ? this.#append("rotate", angle, pivot.x, pivot.y) : this.#append("rotate", angle)
-  readonly Flip = Object.freeze({ X: () => this.Scale(-1, 1), Y: () => this.Scale(1, -1) })
+  readonly Flip = Object.freeze({
+    X: (x?: number) => (x === undefined ? this.Scale(-1, 1) : this.Translate(2 * x, 0).Scale(-1, 1)),
+    Y: (y?: number) => (y === undefined ? this.Scale(1, -1) : this.Translate(0, 2 * y).Scale(1, -1)),
+  })
   readonly Skew = Object.freeze({
     X: (angle: number) => this.#append("skewX", angle),
     Y: (angle: number) => this.#append("skewY", angle),

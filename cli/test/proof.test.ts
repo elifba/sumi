@@ -2,8 +2,9 @@ import assert from "node:assert/strict"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
-import { apply, convertUnit, hash } from "@elifba/sumi"
-import { setup } from "./setup.ts"
+import { convertUnit, hash } from "@elifba/sumi"
+import { apply } from "@elifba/sumi/geometry"
+import { setup } from "./harness.ts"
 
 test("Proof keeps the clean Matrix selection and hashes the printed appearance separately", async (t) => {
   const { run } = setup(t)

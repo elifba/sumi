@@ -1,10 +1,10 @@
 import type { Document } from "../core/index.js"
 import { read, operations } from "./read.js"
 
-export { extract, insert } from "./extract.js"
+export { extract, replaceChildren, scopedStyle } from "./extract.js"
 export { sanitize } from "./sanitize.js"
-export { Derender, SVG, XML } from "./source.js"
-export const { include, decompile } = operations(evaluate)
+export { Imported, Raw } from "./decompile.js"
+export const { include, decompile } = operations(parse)
 
 type XMLNode = {
   nodeType: number
@@ -15,7 +15,7 @@ type XMLNode = {
 }
 declare const DOMParser: new () => { parseFromString: (source: string, type: "application/xml") => XMLNode }
 
-export function evaluate(input: string): Document {
+export function parse(input: string): Document {
   return read(input, (xml, reader) => {
     function visit(node: XMLNode): void {
       const text = node.nodeValue ?? ""

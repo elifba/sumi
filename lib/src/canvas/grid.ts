@@ -1,12 +1,12 @@
 import { count as intervals } from "../math/index.js"
 import { place, type Rect, type Line } from "../geometry/index.js"
 
-type Scale = Readonly<{ margin: number; length: number; minor: readonly number[]; major: readonly number[] }>
-export function Ruler(span: number, unit: number, multiple: number): Scale {
+export type Ruler = Readonly<{ margin: number; length: number; minor: readonly number[]; major: readonly number[] }>
+export function Ruler(span: number, unit: number, multiple: number): Ruler {
   return ruler(span, unit, multiple, false)
 }
 
-function ruler(span: number, unit: number, multiple: number, local: boolean): Scale {
+function ruler(span: number, unit: number, multiple: number, local: boolean): Ruler {
   if (
     !Number.isFinite(span) ||
     span <= 0 ||

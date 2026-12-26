@@ -18,7 +18,7 @@ test("The six protocol examples decode without adding omitted fields", () => {
   assert.equal(decodeFeedback(draft).locks, undefined)
   assert.deepEqual(decodeFeedback({ ...draft, locks: [] }).locks, [])
   assert.equal(decodeFeedback(review).review?.pins?.[0]?.detached, true)
-  assert.throws(() => decodeFeedback({ ...review, matrixScope: { scopeVariants: ["left"] } }), /scope/)
+  assert.throws(() => decodeFeedback({ ...review, matrixScope: { variantIds: ["left"] } }), /scope/)
   assert.equal(decodeAttention(attention, single).reply?.questionId, "q1")
 })
 
@@ -33,7 +33,7 @@ test("Diff picks, regions and live updates preserve side and revision", () => {
   }
   const input = { ...diff, diffIntent: { ...diff.diffIntent, keys }, liveAttention }
   assert.deepEqual(decodeFeedback(input).diffIntent?.keys, keys)
-  for (const invalid of [{ keys: [{ stableKey: "#same" }] }, { regions: [{ xMm: 1, yMm: 1, wMm: 5, hMm: 3 }] }])
+  for (const invalid of [{ keys: [{ stableKey: "#same" }] }, { regions: [{ x: 1, y: 1, width: 5, height: 3 }] }])
     assert.throws(() => decodeFeedback({ ...input, diffIntent: { ...diff.diffIntent, ...invalid } }), /side/)
   assert.throws(() => decodeFeedback({ ...input, liveAttention: { ...liveAttention, side: "A" } }), /target/)
   assert.throws(() => decodeAttention({ ...attention, surface: "diff" }), /side/)
@@ -46,13 +46,13 @@ test("A ghost batch preserves cell order and binds approval to host-owned inputs
   const [ghost] = batch.primitives
   const [front, left] = ghost.cells
   const update = (cells: unknown[], extra = {}) => ({ ...batch, primitives: [{ ...ghost, cells, ...extra }] })
-  const matrix = { kind: "assembly", variantIds: ["front", "left"], scopeVariants: ["front", "left"] }
+  const matrix = { kind: "assembly", variantIds: ["front", "left"], scopeVariantIds: ["front", "left"] }
   const active = { ...batch, preview: "first", matrix }
   const key = approvalKey(batch, "A", active)
   assert.equal(key, approvalKey(decodeOverlay(batch), "A", active))
   assert.notEqual(key, approvalKey(batch, "A", { ...active, preview: "second" }))
   assert.notEqual(key, approvalKey(update([left, front]), "A", active))
-  const partial = { ...active, matrix: { ...matrix, scopeVariants: ["front"] } }
+  const partial = { ...active, matrix: { ...matrix, scopeVariantIds: ["front"] } }
   assert.throws(() => approvalKey(update([front]), "A", partial), /scope/)
   const local = { ...active, matrix: { ...matrix, kind: "collection" } }
   assert.notEqual(
@@ -77,18 +77,14 @@ test("A ghost batch preserves cell order and binds approval to host-owned inputs
 })
 
 test("Wire decoders reject malformed nested data without invoking accessors", () => {
-  for (const points of [
-    [{ xMm: 5, yMm: Infinity }],
-    [{ xMm: 1, yMm: 2, pressure: 1.1 }],
-    [{ xMm: 1, yMm: 2, unknown: true }],
-  ])
+  for (const points of [[{ x: 5, y: Infinity }], [{ x: 1, y: 2, pressure: 1.1 }], [{ x: 1, y: 2, unknown: true }]])
     assert.throws(() => decodeFeedback({ ...draft, draft: { strokes: [{ points }] } }))
   assert.throws(() => decodeFeedback({ ...draft, review: { pins: [] } }))
   assert.throws(() => decodeFeedback({ ...review, target: { drawing: "a", matrix: "b" } }))
   assert.throws(() => decodeFeedback({ ...review, variant: { schemaVersion: "sumi.variant/1" } }))
   for (const change of [
-    { cursorMm: [0] },
-    { cursorMm: [1, Infinity] },
+    { cursor: [0] },
+    { cursor: [1, Infinity] },
     { cycle: { index: 1, hits: ["#use"] } },
     { reply: { ...attention.reply, apply: true } },
   ])
@@ -104,8 +100,8 @@ test("Wire decoders reject malformed nested data without invoking accessors", ()
     getter,
     { kind: "constructor" },
     { kind: "callout", id: "a", text: "Select one" },
-    { kind: "dimension", id: "b", fromMm: [1, 2] },
-    { kind: "construction", id: "c", pointsMm: [[1, 2]] },
+    { kind: "dimension", id: "b", from: [1, 2] },
+    { kind: "construction", id: "c", points: [[1, 2]] },
   ])
     assert.throws(() => decodeOverlay({ ...single, primitives: [primitive] }))
   assert.equal(called, false)
@@ -117,16 +113,16 @@ test("Saved constraints are validated separately from Variant edits", () => {
     title: "Spacing",
     relation: "equalSpacing",
     axis: "x",
-    toleranceMm: 0.01,
+    tolerance: 0.01,
     targets: { kind: "fixed", keys: ["#a", "#b", "#c"] },
   }
   const proposal = { kind: "ghost", id: "C", check }
   const whole = decodeOverlay({ ...batch, primitives: [proposal] })
-  const matrix = { kind: "collection", variantIds: ["front", "left"], scopeVariants: ["front"] } as const
-  const approve = (variantIds: readonly string[], scopeVariants = variantIds) =>
-    approvalKey(whole, "C", { ...whole, preview: "first", matrix: { ...matrix, variantIds, scopeVariants } })
+  const matrix = { kind: "collection", variantIds: ["front", "left"], scopeVariantIds: ["front"] } as const
+  const approve = (scopeVariantIds: readonly string[], variantIds = scopeVariantIds) =>
+    approvalKey(whole, "C", { ...whole, preview: "first", matrix: { ...matrix, variantIds, scopeVariantIds } })
   assert.ok(approve(matrix.variantIds))
-  assert.throws(() => approve(matrix.variantIds, matrix.scopeVariants), /scope/)
+  assert.throws(() => approve(matrix.scopeVariantIds, matrix.variantIds), /scope/)
   assert.throws(() => approve([]))
   assert.throws(() => approve(["bad/id"]))
   const cell = decodeOverlay({ ...whole, target: review.target })

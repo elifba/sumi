@@ -5,7 +5,7 @@ import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { test, type TestContext } from "node:test"
 import pkg from "#manifest" with { type: "json" }
-import { setup, repository } from "./setup.ts"
+import { setup, repository } from "./harness.ts"
 
 function checkout(t: TestContext, format: string) {
   const fixtures = setup(t)
@@ -14,9 +14,9 @@ function checkout(t: TestContext, format: string) {
 }
 
 const page = `import {x} from "./point.js";
-export default drawing({params:{offset:param.mm(1)},render({offset}){return <SVG canvas={Canvas(Paper.a6)}>
+export default SVG({params:{offset:param.mm(1)},canvas:Canvas(Paper.a6)},({offset})=>(
   <circle id="mark" cx={x+offset} cy={5} r={1}/>
-</SVG>}});`
+));`
 
 for (const format of ["sha1", "sha256"])
   test("Git baselines use the historical transitive imports in a " + format + " repository", (t) => {
@@ -54,6 +54,7 @@ for (const format of ["sha1", "sha256"])
         params: { offset: 3 },
         profile: null,
         style: {},
+        rules: {},
         provenance,
       }),
     )

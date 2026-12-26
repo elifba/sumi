@@ -1,9 +1,10 @@
-import { appearance, inheritance, type Appearance } from "./paint.js"
+import { appearance, inheritance, type ComputedPaint } from "./paint.js"
 import { round } from "../math/index.js"
 import { canonical, type JSONValue } from "../core/codec.js"
 import type { Canvas } from "../canvas/index.js"
 import type { Occurrence, PreRender } from "../core/index.js"
-import { styleProperties, typography } from "../core/vocabulary.js"
+import { canvasOf } from "./canvas.js"
+import { styleProperties, typography } from "#vocabulary"
 
 declare const crypto: { subtle: { digest(name: string, data: Uint8Array): Promise<ArrayBuffer> } }
 declare const TextEncoder: new () => { encode(text: string): Uint8Array }
@@ -17,12 +18,12 @@ export async function hash(value: JSONValue): Promise<string> {
 function projection(
   tree: PreRender,
   subject: Occurrence,
-  inherited: Map<Occurrence, Appearance>,
+  inherited: Map<Occurrence, ComputedPaint>,
   serverCache = new Map<Occurrence, string>(),
   activeServers = new Set<Occurrence>(),
 ) {
   const { ids } = tree
-  const styles: Appearance[] = []
+  const styles: ComputedPaint[] = []
   const active = new Set<Occurrence>()
   function projectServer(server: Occurrence): string {
     const cached = serverCache.get(server)
@@ -36,7 +37,7 @@ function projection(
       activeServers.delete(server)
     }
   }
-  function project(node: Occurrence, parent: Appearance): JSONValue {
+  function project(node: Occurrence, parent: ComputedPaint): JSONValue {
     if (active.has(node)) throw new TypeError("Cyclic SVG reference.")
     active.add(node)
     const { tag, attrs } = node
@@ -118,8 +119,8 @@ function projection(
   return { geometry: project(subject, inherited.get(subject) ?? {}), styles }
 }
 
-export function paintServers(tree: PreRender, nodes: readonly { style: Appearance }[]) {
-  let inherited: Map<Occurrence, Appearance> | undefined
+export function paintServers(tree: PreRender, nodes: readonly { style: ComputedPaint }[]) {
+  let inherited: Map<Occurrence, ComputedPaint> | undefined
   const servers: Record<string, string> = {}
   const serverCache = new Map<Occurrence, string>()
   const activeServers = new Set<Occurrence>()
@@ -148,13 +149,14 @@ export function paintServers(tree: PreRender, nodes: readonly { style: Appearanc
   return inherited ? servers : undefined
 }
 
-export async function hashes(tree: PreRender, canvas: Canvas): Promise<{ geometryHash: string; styleHash: string }> {
+export async function hashes(tree: PreRender, canvas?: Canvas): Promise<{ geometryHash: string; styleHash: string }> {
   const { precision } = tree
+  const sheet = canvas ?? canvasOf(tree.original)
   const { geometry: root, styles } = projection(tree, tree.root, inheritance(tree.root))
-  const boxes = [canvas.inner, canvas.trim, canvas.bleed].map(({ x, y, width, height }) =>
+  const boxes = [sheet.inner, sheet.trim, sheet.bleed].map(({ x, y, width, height }) =>
     [x, y, width, height].map((n) => round(n, precision)),
   )
-  const geometry = [canvas.unit, boxes, root]
+  const geometry = [sheet.unit, boxes, root]
   return {
     geometryHash: await hash([1, "geometry", precision, geometry]),
     styleHash: await hash([1, "style", precision, styles]),

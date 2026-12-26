@@ -1,31 +1,32 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, drawing, element, Scene, matrix, param } from "@elifba/sumi"
+import { Canvas, SVG, Scene, element, matrix, param } from "@elifba/sumi"
 import { check, composePolicies, policy, verify, verifySet } from "@elifba/sumi/audit"
 
 const canvas = Canvas({ width: 50, height: 30 })
-const card = drawing({
-  params: { width: param.mm(15) },
-  render({ width }) {
-    return SVG({ canvas, children: element("rect", { id: "box", x: 1, y: 1, width, height: 10 }) })
-  },
-  checks: [
-    {
-      id: "width",
-      scope: "scene",
-      title: "Limit card width",
-      thresholds: { maxMm: 16 },
-      run({ params }) {
-        return {
-          status: params.width > 16 ? "fail" : "pass",
-          targets: ["#box"],
-          measured: { value: params.width, unit: "mm" },
-          detail: "Card width.",
-        }
+const card = SVG(
+  {
+    params: { width: param.mm(15) },
+    canvas,
+    checks: [
+      {
+        id: "width",
+        scope: "scene",
+        title: "Limit card width",
+        thresholds: { max: 16 },
+        run({ params }) {
+          return {
+            status: params.width > 16 ? "fail" : "pass",
+            targets: ["#box"],
+            measured: { value: params.width, unit: "mm" },
+            detail: "Card width.",
+          }
+        },
       },
-    },
-  ],
-})
+    ],
+  },
+  ({ width }) => element("rect", { id: "box", x: 1, y: 1, width, height: 10 }),
+)
 
 const pair = check({
   id: "pair",
@@ -75,10 +76,10 @@ test("Policy extensions preserve baseline thresholds and reject conflicting Chec
   const base = policy([...card.checks, pair])
   const entry = card.checks[0]
   assert.ok(entry)
-  const changed = base.extend({ override: [{ ...entry, thresholds: { maxMm: 17 } }], disable: ["pair"] })
+  const changed = base.extend({ override: [{ ...entry, thresholds: { max: 17 } }], disable: ["pair"] })
   assert.deepEqual(changed.relaxedFrom, [
     { id: "pair", scope: "matrix", title: pair.title, operation: "disable" },
-    { id: "width", scope: "scene", title: entry.title, thresholds: { maxMm: 16 }, operation: "override" },
+    { id: "width", scope: "scene", title: entry.title, thresholds: { max: 16 }, operation: "override" },
   ])
   assert.equal(composePolicies(base, base).checks.length, 2)
   assert.equal(composePolicies(changed, policy([pair])).relaxedFrom.length, 2)
@@ -88,7 +89,11 @@ test("Policy extensions preserve baseline thresholds and reject conflicting Chec
   assert.throws(() => base.extend({ disable: ["missing"] }))
   assert.throws(() => policy([pair, pair]))
   assert.throws(
-    () => verify({ params: { width: 15 }, scene: Scene(card()), style: {} }, { checks: card.checks, policy: base }),
+    () =>
+      verify(
+        { params: { width: 15 }, scene: Scene(card()), style: {}, rules: {} },
+        { checks: card.checks, policy: base },
+      ),
     /Duplicate/,
   )
 })

@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { decodeBaseline } from "../src/baseline.ts"
 import { test } from "node:test"
-import { setup, sha } from "./setup.ts"
+import { setup, sha } from "./harness.ts"
 
 test("Matrix metadata does not apply Rules or render cells", (t) => {
   const { run, write } = setup(t)
@@ -104,8 +104,8 @@ test("Copperplate exposes the frame binding, distinct row placements and typed o
     return parsed.result
   }
   const [frame] = inspect("#frame", "--set=frameWidth=0.8")
-  assert.deepEqual(frame.geometryBboxMm, { x: 0.4, y: 0.4, w: 89.2, h: 59.2 })
-  assert.deepEqual(frame.strokeBboxMm, { x: 0, y: 0, w: 90, h: 60 })
+  assert.deepEqual(frame.geometryBounds, { x: 0.4, y: 0.4, width: 89.2, height: 59.2 })
+  assert.deepEqual(frame.strokeBounds, { x: 0, y: 0, width: 90, height: 60 })
   assert.equal(frame.strokeWidthLocked, true)
   assert.equal(frame.strokeWidthParam, "frameWidth")
   assert.equal(inspect(".slant").length, 30)
@@ -125,9 +125,9 @@ test("Copperplate exposes the frame binding, distinct row placements and typed o
   assert.equal(laser.openCount, 64)
   assert.equal(laser.closedCount, 1)
   assert.equal(laser.duplicateSegments, 7)
-  assert.equal(plotter.penDownMm, laser.cutLengthMm)
-  assert.equal(print.minStrokeMm, 0.12)
-  assert.ok(Math.abs(print.minMarginMm + 0.2) < 1e-10)
+  assert.equal(plotter.penDown, laser.cutLength)
+  assert.equal(print.minStroke, 0.12)
+  assert.ok(Math.abs(print.minMargin + 0.2) < 1e-10)
   assert.deepEqual(print.swatches, ["white", "green", "magenta", "blue"])
   const filled = inspect("inventory", "--profile", "filled")
   assert.deepEqual(filled.laser, laser)
@@ -170,21 +170,21 @@ test("Pair queries on reopened SVG report occurrence keys, physical gaps and inc
     return JSON.parse(result.stdout).result
   }
   const pair = { a: "#a.left", b: "#b" }
-  assert.deepEqual(inspect("distance(#a.left, #b)"), [{ ...pair, distanceMm: 6 }])
-  assert.deepEqual(inspect("distance(#a.left,#b,ink)"), [{ ...pair, distanceMm: 4 }])
+  assert.deepEqual(inspect("distance(#a.left, #b)"), [{ ...pair, distance: 6 }])
+  assert.deepEqual(inspect("distance(#a.left,#b,ink)"), [{ ...pair, distance: 4 }])
   assert.deepEqual(inspect("overlaps(.dot)"), [{ ...pair, overlaps: false }])
   assert.deepEqual(inspect("overlaps(#frame,#b)"), [{ a: "#frame", b: "#b", overlaps: true }])
   assert.deepEqual(inspect("contains(#frame,.dot)"), [
     { a: "#frame", b: "#a.left", contains: true },
     { a: "#frame", b: "#b", contains: true },
   ])
-  assert.deepEqual(inspect("distance(#name,#b)"), [{ a: "#name", b: "#b", distanceMm: "needs-dom" }])
+  assert.deepEqual(inspect("distance(#name,#b)"), [{ a: "#name", b: "#b", distance: "needs-dom" }])
   const { plotter, laser, print } = inspect("inventory")
   assert.equal(plotter.passes, 2)
   assert.equal(laser.closedCount, 2)
-  assert.ok(Math.abs(laser.cutLengthMm - 24 * Math.PI) < 1e-10)
-  assert.equal(print.minStrokeMm, 2)
-  assert.equal(print.inkBoundsMm, "incomplete")
+  assert.ok(Math.abs(laser.cutLength - 24 * Math.PI) < 1e-10)
+  assert.equal(print.minStroke, 2)
+  assert.equal(print.inkBounds, "incomplete")
   assert.deepEqual(inspect("contains(#absent,#b)"), [])
 })
 
@@ -230,30 +230,30 @@ test("A path query previews a shared edit in paper units, without writing the SV
     assert.equal(result.status, 0, result.stderr)
     return JSON.parse(result.stdout).result
   }
-  const row = inspect({ op: "ticks", stepMm: 5, lengthMm: 3 })
-  assert.equal(row.linesMm.length, 9)
+  const row = inspect({ op: "ticks", step: 5, length: 3 })
+  assert.equal(row.lines.length, 9)
   const pair = inspect({ op: "at", where: "top", other: "#b/#c" })
-  assert.deepEqual(pair.location.pointMm, { x: 10, y: 5 })
-  assert.deepEqual(pair.corresponding.pointMm, { x: 60, y: 50 })
-  const shift = { where: "bottom", stableKey: "#b/#c", byMm: { x: 0, y: 2 } }
+  assert.deepEqual(pair.location.point, { x: 10, y: 5 })
+  assert.deepEqual(pair.corresponding.point, { x: 60, y: 50 })
+  const shift = { where: "bottom", stableKey: "#b/#c", by: { x: 0, y: 2 } }
   const edit = inspect({ op: "move", ...shift })
   assert.deepEqual(edit.affected, ["#a/#c", "#b/#c"])
-  assert.equal(edit.edgesMm.length, 2)
-  assert.equal(edit.edgesMm[0].curve.kind, "cubic")
-  assert.equal(edit.afterBoundsMm.height - edit.beforeBoundsMm.height, 2)
-  assert.equal(inspect({ op: "pull", ...shift }).edgesMm.length, 1)
-  assert.deepEqual(inspect({ op: "control", node: 0, side: "out", byMm: { x: 1, y: 0 } }).edgesMm[0].curve.first, {
+  assert.equal(edit.edges.length, 2)
+  assert.equal(edit.edges[0].curve.kind, "cubic")
+  assert.equal(edit.afterBounds.height - edit.beforeBounds.height, 2)
+  assert.equal(inspect({ op: "pull", ...shift }).edges.length, 1)
+  assert.deepEqual(inspect({ op: "control", node: 0, side: "out", by: { x: 1, y: 0 } }).edges[0].curve.first, {
     x: 1,
     y: 0,
   })
-  assert.equal(inspect({ op: "nearest", pointMm: { x: 10, y: 2 } }).locations[0].t, 0.5)
-  const contact = inspect({ op: "contact", where: "top", other: "#a/#c", offsetMm: { x: 0, y: 1 } })
-  assert.equal(contact.contacts[0].distanceMm, 1)
+  assert.equal(inspect({ op: "nearest", point: { x: 10, y: 2 } }).locations[0].t, 0.5)
+  const contact = inspect({ op: "contact", where: "top", other: "#a/#c", offset: { x: 0, y: 1 } })
+  assert.equal(contact.contacts[0].distance, 1)
   assert.equal(contact.contacts[0].angle, 0)
   for (const query of [
     { op: "at", where: { t: 1, fraction: 1 } },
     { op: "move", ...shift, apply: true },
-    { op: "ticks", stepMm: 0.0001, lengthMm: 1 },
+    { op: "ticks", step: 0.0001, length: 1 },
     { op: "at", where: "toString" },
     { op: "at", where: "top", stableKey: "#c" },
   ]) {
@@ -268,12 +268,10 @@ test("Sensitivity probes effective numeric Params independently, including upper
   const { run, write } = setup(t)
   write(
     "probe.tsx",
-    `export default drawing({
+    `export default SVG({
     params:{ x:param.int(1,[1,3]), width:param.mm(4,[2,6],0.5), ink:param.num(1), flag:param.bool(true) },
-    render({ x,width,ink }) {
-      return <SVG canvas={Canvas(Paper.a4)}><rect x={x} width={width} height={3} stroke="black" stroke-width={ink}/></SVG>
-    }
-  })`,
+    canvas:Canvas(Paper.a4)
+  },({ x,width,ink })=><rect x={x} width={width} height={3} stroke="black" stroke-width={ink}/>)`,
   )
   const result = run("inspect", "probe.tsx", "sensitivity()", "--set=x=3")
   assert.equal(result.status, 0, result.stderr)
@@ -281,7 +279,7 @@ test("Sensitivity probes effective numeric Params independently, including upper
     result: [x, width, ink, ...rest],
   } = JSON.parse(result.stdout)
   assert.deepEqual([x.value, width.value, ink.value], [2, 4.5, 1.01])
-  assert.equal(width.geometryBboxMm.x, 3)
+  assert.equal(width.geometryBounds.x, 3)
   assert.equal(width.geometryChanged, true)
   assert.equal(ink.geometryChanged, false)
   assert.equal(ink.styleChanged, true)
@@ -301,15 +299,15 @@ test("Discrete sensitivity and sweeps use declared numeric choices", (t) => {
   }
   assert.deepEqual(values("sensitivity()"), [0.4])
   assert.deepEqual(values("sensitivity(x)", "--set=x=0.4"), [0.3])
-  assert.deepEqual(values("sweep(x,0.1..0.4,0.1)"), [0.1, 0.2, 0.3, 0.4])
-  assert.match(run("inspect", "sizes.svgx", "sweep(x,0.1..0.4,0.15)").stderr, /invalid-query/)
+  assert.deepEqual(values("scan(x,0.1..0.4,0.1)"), [0.1, 0.2, 0.3, 0.4])
+  assert.match(run("inspect", "sizes.svgx", "scan(x,0.1..0.4,0.15)").stderr, /invalid-query/)
 })
 
-test("Sweep samples a selected Matrix cell without accumulating changes", (t) => {
+test("Scan samples a selected Matrix cell without accumulating changes", (t) => {
   const { run } = setup(t)
   const id = JSON.parse(run("inspect", "parallel.tsx", "matrix").stdout).result.cells[0].variantId
   const inspect = (query: string) => run("inspect", "parallel.tsx", query, "--variant=" + id, "--set=nib=3.1")
-  const output = inspect("sweep(nib, 3..3.3, 0.1)")
+  const output = inspect("scan(nib, 3..3.3, 0.1)")
   assert.equal(output.status, 0, output.stderr)
   const { result } = JSON.parse(output.stdout)
   assert.deepEqual(
@@ -319,12 +317,12 @@ test("Sweep samples a selected Matrix cell without accumulating changes", (t) =>
   assert.equal(result[1].geometryChanged, false)
   assert.equal(result[2].geometryChanged, true)
   for (const query of [
-    "sweep(nib,1..3,1)",
-    "sweep(paper,0..1,1)",
-    "sweep(nib,2..3,0)",
-    "sweep(nib,2..3,0.001)",
-    "sweep(nib,3..2,1)",
-    "sweep(nib,3...5,1)",
+    "scan(nib,1..3,1)",
+    "scan(paper,0..1,1)",
+    "scan(nib,2..3,0)",
+    "scan(nib,2..3,0.001)",
+    "scan(nib,3..2,1)",
+    "scan(nib,3...5,1)",
   ]) {
     assert.match(inspect(query).stderr, /invalid-query/)
   }
@@ -343,9 +341,9 @@ test("Static SVG recovery reports observations without selecting a rule", (t) =>
   )
   const result = run("inspect", "row.svg", "recover(.mark,x)")
   assert.equal(result.status, 0, result.stderr)
-  const { members, pitchMm } = JSON.parse(result.stdout).result
-  assert.equal(pitchMm, 40)
-  assert.deepEqual(members[1], { stableKey: "#b", centerMm: 51, residualMm: 1 })
+  const { members, pitch } = JSON.parse(result.stdout).result
+  assert.equal(pitch, 40)
+  assert.deepEqual(members[1], { stableKey: "#b", center: 51, residual: 1 })
   const occlusion = run("inspect", "row.svg", "occluded(#a,#cover)")
   assert.deepEqual(JSON.parse(occlusion.stdout).result, [{ a: "#a", b: "#cover", occluded: true }])
 })
@@ -401,8 +399,8 @@ test("A Finding leads to a declared geometric binding and an isolated trial", (t
   const [finding] = inspect("findings", override).findings
   const { node, binding } = inspect("trace(" + finding.targets[0] + ")", override)
   assert.equal(node.strokeWidthLocked, true)
-  assert.equal(node.strokeWidthMm, 0.8)
-  assert.match(node.source.fileName, /board.tsx$/)
+  assert.equal(node.strokeWidth, 0.8)
+  assert.match(node.source.file, /board.tsx$/)
   assert.equal(binding.param, "frameWidth")
   assert.equal(binding.value, 0.8)
   assert.deepEqual(binding.declaration.range, [0.1, 1.2])
@@ -442,7 +440,7 @@ test("Inspect reads literal file documentation without executing code and resolv
     data.entries.map((e: { text: string }) => e.text),
     ["Sheet", "First", "Fixed radius"],
   )
-  assert.match(data.entries.at(-1).source.fileName, /part\.svgx$/)
+  assert.match(data.entries.at(-1).source.file, /part\.svgx$/)
   const render = () => JSON.parse(run("render", "main.svgx").stdout)
   const a = render()
   sheet("Second")

@@ -1,27 +1,15 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import {
-  Canvas,
-  SVG,
-  choice,
-  color,
-  percent,
-  axis,
-  drawing,
-  element,
-  exportSVG,
-  matrix,
-  isMatrix,
-  param,
-} from "@elifba/sumi"
+import { Canvas, SVG, choice, color, percent, axis, element, exportSVG, matrix, isMatrix, param } from "@elifba/sumi"
 
-const box = drawing({
-  params: { width: param.mm(2, [1, 10]), height: param.mm(2), side: param.enum("left", ["left", "right"]) },
-  profiles: { light: {}, dark: { "#box": { fill: "red" } } },
-  render({ width, height }) {
-    return SVG({ canvas: Canvas({ width: 20, height: 20 }), children: element("rect", { id: "box", width, height }) })
+const box = SVG(
+  {
+    params: { width: param.mm(2, [1, 10]), height: param.mm(2), side: param.enum("left", ["left", "right"]) },
+    profiles: { light: {}, dark: { "#box": { fill: "red" } } },
+    canvas: Canvas({ width: 20, height: 20 }),
   },
-})
+  ({ width, height }) => element("rect", { id: "box", width, height }),
+)
 
 test("Rules match the original row, see previous patches and preserve the original ID", () => {
   const product = matrix({
@@ -35,7 +23,7 @@ test("Rules match the original row, see previous patches and preserve the origin
         when: { double: 4 },
         apply: ({ width }) => ({
           params: { width: width + 1 },
-          style: { "#box": { stroke: "black", fill: "red" } },
+          rules: { "#box": { stroke: "black", fill: "red" } },
         }),
       }),
       rule("taller", {
@@ -43,7 +31,7 @@ test("Rules match the original row, see previous patches and preserve the origin
         when: ({ width }) => width === 2,
         apply: ({ double }) => ({
           params: { height: double },
-          style: { "#box": { fill: "blue" } },
+          rules: { "#box": { fill: "blue" } },
         }),
       }),
     ],
@@ -66,7 +54,8 @@ test("Rules match the original row, see previous patches and preserve the origin
   assert.deepEqual(effective, {
     params: { width: 3, height: 6, side: "left" },
     profile: "light",
-    style: { "#box": { stroke: "black", fill: "blue" } },
+    style: {},
+    rules: { "#box": { stroke: "black", fill: "blue" } },
   })
   assert.equal(first.row.width, 2)
   assert.equal(first.resolve({ params: { width: 5 } }).params.width, 5)
@@ -131,9 +120,8 @@ test("Expansion rejects invalid products before render and enforces final exclus
 
 test("Shared candidates respect every Drawing in either order", () => {
   const paper = "a4"
-  const render = () => SVG({ paper })
-  const u = drawing({ params: { key: choice("a") }, render })
-  const v = drawing({ params: { key: choice("a", "b") }, render })
+  const u = SVG({ paper, params: { key: choice("a") } }, () => null)
+  const v = SVG({ paper, params: { key: choice("a", "b") } }, () => null)
   for (const drawings of [
     { u, v },
     { v, u },
@@ -151,7 +139,7 @@ test("Shared candidates respect every Drawing in either order", () => {
   }
 })
 
-test("Discrete lengths, linked inputs and named edits survive resolution", () => {
+test("Discrete lengths, linked inputs and named Style edits survive resolution", () => {
   const measure = param.discrete(param.mm(6), [3.8, 6])
   const sample = SVG(
     {
@@ -175,12 +163,12 @@ test("Discrete lengths, linked inputs and named edits survive resolution", () =>
   assert.throws(() => sample({ measure: 5 }))
   assert.throws(() => sample({ sheet: "a5", measure: 3.8 }))
   assert.throws(() => c.resolve({ params: { measure: 3.8 } }))
-  assert.throws(() => c.resolve({ named: { ink: "invalid" } }))
+  assert.throws(() => c.resolve({ style: { ink: "invalid" } }))
   assert.throws(() => param.discrete(param.mm(2), [1, 3]))
   assert.throws(() => param.discrete(param.mm(2), [2, 2]))
-  const saved = c.resolve({ named: { ink: "navy", opacity: 40 } })
-  const change = c.resolve({ params: { sheet: "a4", measure: 3.8 }, named: { ink: "green" } }, saved)
-  assert.deepEqual(change.named, { ink: "#008000", opacity: 40 })
+  const saved = c.resolve({ style: { ink: "navy", opacity: 40 } })
+  const change = c.resolve({ params: { sheet: "a4", measure: 3.8 }, style: { ink: "green" } }, saved)
+  assert.deepEqual(change.style, { ink: "#008000", opacity: 40 })
   assert.equal(c.effectiveRow(change).height, 19)
   assert.equal(c.row.height, 30)
 })

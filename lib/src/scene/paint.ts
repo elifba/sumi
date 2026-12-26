@@ -1,13 +1,15 @@
 import { clamp } from "../math/index.js"
+import { colors } from "../core/color.js"
 import type { Occurrence } from "../core/index.js"
-import { styleProperties } from "../core/vocabulary.js"
-export type Appearance = Record<string, string>
+import { styleProperties } from "#vocabulary"
+export type ComputedPaint = Record<string, string>
 function alpha(color: string): number | undefined {
   if (color === "none" || color === "transparent") return 0
   if (/^#[\da-f]{4}$/.test(color)) return parseInt(color.slice(-1), 16) / 15
   if (/^#[\da-f]{8}$/.test(color)) return parseInt(color.slice(-2), 16) / 255
-  if (color === "inherit" || color === "currentcolor") return
-  if (/^(?:[a-z]+|#[\da-f]{3}|#[\da-f]{6})$/.test(color)) return 1
+  if (color === "inherit" || color === "currentcolor" || color === "initial" || color === "unset" || color === "revert")
+    return
+  if (Object.hasOwn(colors, color) || /^#(?:[\da-f]{3}|[\da-f]{6})$/.test(color)) return 1
   const body = /^(?:rgba?|hsla?)\(([^()]*)\)$/.exec(color)?.[1]
   if (!body) return
   const values = body.split(/[,/]/)
@@ -17,29 +19,31 @@ function alpha(color: string): number | undefined {
   if (Number.isFinite(n)) return value.trimEnd().endsWith("%") ? n / 100 : n
 }
 
-export function opacity(paint: Appearance, channel: "fill" | "stroke"): number | undefined {
+export function opacity(paint: ComputedPaint, channel: "fill" | "stroke"): number | undefined {
   const color = paint[channel] ?? (channel === "fill" ? "black" : "none")
   if (color === "none" || color === "transparent") return 0
-  const amount = Number(paint[channel === "fill" ? "fill-opacity" : "stroke-opacity"] ?? 1)
+  const raw = paint[channel === "fill" ? "fill-opacity" : "stroke-opacity"]
+  const amount = raw === undefined ? 1 : Number(raw)
+  if (!Number.isFinite(amount)) return
   if (amount <= 0) return 0
   const lower = color.toLowerCase()
   const value = alpha(lower === "currentcolor" ? (paint.color ?? "black").toLowerCase() : lower)
   if (value !== undefined) return clamp(value, 0, 1) * Math.min(1, amount)
 }
 
-export function inheritance(root: Occurrence): Map<Occurrence, Appearance> {
-  const inherited = new Map<Occurrence, Appearance>()
-  function collect(node: Occurrence, parent: Appearance): void {
+export function inheritance(root: Occurrence): Map<Occurrence, ComputedPaint> {
+  const inherited = new Map<Occurrence, ComputedPaint>()
+  function collect(node: Occurrence, parent: ComputedPaint): void {
     inherited.set(node, parent)
-    const colors = appearance(node, parent)
-    for (const child of node.children) if (child.kind === "element") collect(child, colors)
+    const next = appearance(node, parent)
+    for (const child of node.children) if (child.kind === "element") collect(child, next)
   }
   collect(root, {})
   return inherited
 }
 
-export function appearance(node: Occurrence, parent: Appearance): Appearance {
-  let result: Appearance | undefined
+export function appearance(node: Occurrence, parent: ComputedPaint): ComputedPaint {
+  let result: ComputedPaint | undefined
   if (
     parent.display !== undefined ||
     parent.opacity !== undefined ||

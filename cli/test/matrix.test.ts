@@ -5,7 +5,7 @@ import { hash } from "@elifba/sumi"
 import { decodeVariant } from "@elifba/sumi/wire"
 import { decodeBaseline } from "../src/baseline.ts"
 import { test } from "node:test"
-import { setup } from "./setup.ts"
+import { setup } from "./harness.ts"
 
 test("Matrix output preserves order, cell identity and JSON Lines parity", (t) => {
   const { run, read, cwd } = setup(t)
@@ -220,6 +220,7 @@ test("Matrix selection keeps the original identity through edits and replays wit
     precision: 4,
     profile: "outlined",
     style: {},
+    rules: {},
     provenance: edited.provenance,
   })
   write("cell.json", JSON.stringify(saved))

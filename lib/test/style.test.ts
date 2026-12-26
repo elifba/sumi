@@ -7,18 +7,17 @@ import {
   decodeRules,
   mergeRules,
   scopedCSS,
-  validateProfile,
+  decodePaintRules,
   G,
   element,
-  drawing,
   hashes,
   renderSVG,
-  type Rules,
+  type StyleRules,
 } from "@elifba/sumi"
 import { jsx } from "@elifba/sumi/jsx-runtime"
 
 const canvas = Canvas({ width: 60, height: 60 })
-function page(rules: Rules) {
+function page(rules: StyleRules) {
   return renderSVG(
     SVG({
       canvas,
@@ -78,7 +77,7 @@ test("Typed CSS validates layout separately from Profile paint", () => {
     assert.throws(() => page({ text: block }), /Invalid/)
   }
   const profiles = { bad: { text: { fill: "red", fontSize: 4 } } }
-  assert.throws(() => drawing({ params: {}, profiles, render: () => SVG({ canvas }) }), /Profile/)
+  assert.throws(() => SVG({ params: {}, profiles, canvas }, () => null), /fontSize/)
 })
 
 test("Imported rules validate values and retain inherited properties", () => {
@@ -93,8 +92,8 @@ test("Imported rules validate values and retain inherited properties", () => {
   )
   assert.equal(base[".frame"]?.strokeWidth, 0.32)
   assert.throws(() => decodeRules({ ".bad": { strokeLinejoin: "bad" } }), /strokeLinejoin.*\.bad/)
-  assert.throws(() => validateProfile({ ".bad": { strokeWidth: -4 } }), /strokeWidth.*\.bad/)
-  assert.throws(() => validateProfile({ ".bad": { fontSize: 12 } }), /fontSize/)
+  assert.throws(() => decodePaintRules({ ".bad": { strokeWidth: -4 } }), /strokeWidth.*\.bad/)
+  assert.throws(() => decodePaintRules({ ".bad": { fontSize: 12 } }), /fontSize/)
   assert.throws(() => decodeRules({ "#Draw .plane": { fill: "red" } }), /selector/)
 })
 

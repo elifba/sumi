@@ -1,6 +1,6 @@
 import { Comment, SVG, Style, XMLDecl, element, Scene } from "@elifba/sumi"
-import { enrichWithDOM, mountVNode } from "@elifba/sumi/dom"
-import { evaluate } from "@elifba/sumi/derender"
+import { enrichWithDOM, mountSVG } from "@elifba/sumi/dom"
+import { parse } from "@elifba/sumi/derender"
 import { decodeScene } from "@elifba/sumi/wire"
 import { exportPNG } from "@elifba/sumi/export"
 
@@ -9,7 +9,7 @@ function host() {
 }
 
 export async function measurements() {
-  const input = evaluate(`<?xml version="1.0"?>
+  const input = parse(`<?xml version="1.0"?>
   <!-- <svg xmlns="ignored"> -->
   <svg width="200mm" height="100mm" viewBox="0 0 100 50" font-size="4" aria-label="Test xmlns=value">
     <defs>
@@ -33,7 +33,7 @@ export async function measurements() {
   </svg>`)
   const target = host()
   target.style.transform = "scale(0.3)"
-  const mount = mountVNode(input, target)
+  const mount = mountSVG(input, target)
   const filtered = mount.root.querySelector<SVGTextElement>("#filtered")
   if (!filtered) throw new Error("Missing text.")
   filtered.style.filter = "blur(2px)"
@@ -55,20 +55,20 @@ export async function measurements() {
     throw new Error("Expected PNG from namespace-free SVG document.")
   const local = mount.root.querySelector<SVGTextElement>("#label")?.getBBox()
   if (!local) throw new Error("Missing label.")
-  const foreign = mountVNode(evaluate("<svg/>"), host())
+  const foreign = mountSVG(parse("<svg/>"), host())
   const mismatch = await enrichWithDOM(scene, foreign).then(
     () => false,
     (error) => error instanceof TypeError,
   )
   const pending = enrichWithDOM(scene, mount)
-  const replacement = mountVNode(input, target)
+  const replacement = mountSVG(input, target)
   const disconnected = await pending.then(
     () => false,
     (error) => error instanceof TypeError,
   )
   const measuring = enrichWithDOM(scene, replacement, {
     preview: (document, options) => {
-      mountVNode(input, target)
+      mountSVG(input, target)
       return exportPNG(document, options)
     },
   })
@@ -79,12 +79,12 @@ export async function measurements() {
   return {
     before,
     disconnected,
-    hidden: hidden.nodes.find((node) => node.id === "label")?.bboxKind.geometry,
+    hidden: hidden.nodes.find((node) => node.id === "label")?.boundsKind.geometry,
     after: scene.clearance("#label"),
     stale,
     mismatch,
     snapshot: decodeScene(JSON.parse(JSON.stringify(snapshot))),
-    expected: { x: 4 + 4 * local.x, y: 6 + 4 * local.y, w: 4 * local.width, h: 4 * local.height },
+    expected: { x: 4 + 4 * local.x, y: 6 + 4 * local.y, width: 4 * local.width, height: 4 * local.height },
   }
 }
 
@@ -102,9 +102,9 @@ export function mounts() {
   }
   const first = host()
   first.attachShadow({ mode: "open" })
-  mountVNode(draw("black", 2), first).root.remove()
-  const a = mountVNode(draw("red", 5), first)
-  const b = mountVNode(draw("blue", 9), host())
+  mountSVG(draw("black", 2), first).root.remove()
+  const a = mountSVG(draw("red", 5), first)
+  const b = mountSVG(draw("blue", 9), host())
   if (
     a.root.ownerDocument !== first.ownerDocument ||
     first.shadowRoot?.childNodes.length !== 1 ||
@@ -118,7 +118,7 @@ export function mounts() {
     a.root.lookupNamespaceURI(null) !== "http://www.w3.org/2000/svg"
   )
     throw new Error("Invalid SVG content.")
-  const linked = mountVNode(
+  const linked = mountSVG(
     element("svg", {
       "xmlns:xlink": "http://www.w3.org/1999/xlink",
       children: [
@@ -148,11 +148,11 @@ export function mounts() {
   })
   let rejected = false
   try {
-    mountVNode([element("g", {}), element("svg", {})], first)
+    mountSVG([element("g", {}), element("svg", {})], first)
   } catch (error) {
     rejected = error instanceof TypeError && a.root.isConnected
   }
-  const next = mountVNode(evaluate('<svg><text id="line">A</text></svg>'), first)
+  const next = mountSVG(parse('<svg><text id="line">A</text></svg>'), first)
   const line = next.root.querySelector("text")
   return { samples, rejected, replaced: !a.root.isConnected, origin: line && next.meta.get(line)?.origin }
 }

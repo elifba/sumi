@@ -13,21 +13,21 @@ import {
   type Decoded,
 } from "../core/codec.js"
 import { bounds, size, source as location } from "../scene/schema.js"
-import { constraint } from "../audit/constraint.js"
+import { constraint } from "../audit/check/schema.js"
 import { decodeVariant, parameter, variantId, type Variant } from "../matrix/schema.js"
 import { attention } from "./attention.js"
 import { distinct, point, positive, region, scope, side, target, validateScope, type Scope } from "./scope.js"
 
 const pressure: Guard<number> = (value, path): value is number => finite(value, path) && value >= 0 && value <= 1
-const sample = object({ xMm: finite, yMm: finite }, { pressure, tiltDeg: finite })
+const sample = object({ x: finite, y: finite }, { pressure, tilt: finite })
 const stroke = object({ points: list(sample) }, { intent: oneOf("guide", "angle", "fill") })
 const underlay = object(
   { available: flag },
   {
     ref: name,
-    translateMm: point,
+    translate: point,
     scale: positive,
-    rotationDeg: finite,
+    rotation: finite,
     pairs: list(object({ sourcePx: point, targetMm: point })),
     homography: list(finite, 9),
     dpiHint: positive,
@@ -36,16 +36,16 @@ const underlay = object(
   },
 )
 const shape = tagged("kind", {
-  line: object({ kind: oneOf("line"), fromMm: point, toMm: point }),
+  line: object({ kind: oneOf("line"), from: point, to: point }),
   rect: object({ kind: oneOf("rect"), ...region }),
-  circle: object({ kind: oneOf("circle"), centerMm: point, radiusMm: positive }),
+  circle: object({ kind: oneOf("circle"), center: point, radius: positive }),
 })
 const draft = object({}, { strokes: list(stroke), shapes: list(shape), underlay })
 const pin = object(
   { stableKey: name, status: oneOf("open", "resolved"), text: name },
   {
     detached: flag,
-    bboxMm: bounds,
+    bounds,
     source: location,
     suggestedId: name,
     candidates: list(name),
@@ -62,11 +62,11 @@ const review = object(
   },
 )
 const measurement = object(
-  { fromMm: point, toMm: point, distanceMm: size, angleDeg: finite },
-  { basis: oneOf("ink", "centerline"), kind: oneOf("segment", "pitch"), checkProposal: constraint },
+  { from: point, to: point, distance: size, angle: finite },
+  { basis: oneOf("ink", "centerline"), kind: oneOf("segment", "pitch"), check: constraint },
 )
 const matrixScope = object(
-  { scopeVariants: list(variantId) },
+  { variantIds: list(variantId) },
   {
     axes: list(object({ name, values: list(parameter) })),
     rules: list(
@@ -94,10 +94,10 @@ const variant: Guard<Variant> = (value): value is Variant => {
   return true
 }
 const schema = object(
-  { schemaVersion: oneOf("sumi.feedback/1"), ...scope },
+  { schemaVersion: oneOf("sumi.feedback/1"), unit: oneOf("mm"), ...scope },
   {
     target,
-    canvas: object({ unit: oneOf("mm", "cm", "in", "pt", "px"), widthMm: positive, heightMm: positive }),
+    canvas: object({ authoredUnit: oneOf("mm", "cm", "in", "pt", "px"), width: positive, height: positive }),
     variant,
     draft,
     review,
@@ -138,8 +138,8 @@ export function decodeFeedback(value: unknown): FeedbackPacket {
   }
   if (selection) {
     if (!source || !("matrix" in source)) throw new TypeError("Missing Matrix target.")
-    distinct(selection.scopeVariants, "selected cell ID")
-    if (source.variantId && !selection.scopeVariants.includes(source.variantId))
+    distinct(selection.variantIds, "selected cell ID")
+    if (source.variantId && !selection.variantIds.includes(source.variantId))
       throw new TypeError("Target cell outside selected scope.")
   }
   if (live) {

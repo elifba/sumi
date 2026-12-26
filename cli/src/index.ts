@@ -17,7 +17,6 @@ try {
           "sumi.scene/1",
           "sumi.baseline/1",
           "sumi.variant/1",
-          "sumi.variant/2",
           "sumi.checks/1",
           "sumi.diff/1",
           "sumi.feedback/1",
@@ -50,7 +49,7 @@ try {
         `sumi inspect (INPUT [QUERY] [--variant ID | --matrix] | --variant FILE.json) ${flags} [--precision N] [--output FILE] [--overwrite] [--jsonl]`,
       )
       console.log(
-        '  Path QUERY accepts JSON for at, nearest, ticks, contact, move, pull or control. Example {"op":"ticks","stableKey":"#arch","stepMm":5,"lengthMm":3}',
+        '  Path QUERY accepts JSON for at, nearest, ticks, contact, move, pull or control. Example {"op":"ticks","stableKey":"#arch","step":5,"length":3}',
       )
     }
     if (command === "--help" || command === "render")
@@ -83,7 +82,7 @@ try {
       const { derender } = await import("./command/derender.js")
       report(command, false, await derender(options))
     } else if (command === "inspect") {
-      const { inspect } = await import("./command/inspect.js")
+      const { inspect } = await import("./command/inspect/index.js")
       report(command, jsonl, await inspect(options, pkg.version))
     } else {
       const { render } = await import("./command/render.js")

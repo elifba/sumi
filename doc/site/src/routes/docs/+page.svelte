@@ -4,10 +4,14 @@
 
 <svelte:head>
   <title>Docs · Sumi</title>
+  <meta
+    name="description"
+    content="Guides for drawing, layout, math, geometry, variants, inspection and agent workflows in Sumi."
+  />
 </svelte:head>
 <h1>Docs</h1>
 <p>
-  Start with <a href="/docs/draw/">a circle</a> or open a drawing in <a href="/examples/">Examples</a>. Run it in the
+  Start with <a href="/docs/drawing/">a circle</a> or open a drawing in <a href="/examples/">Examples</a>. Run it in the
   browser and download the SVG.
 </p>
 <div class="guides">

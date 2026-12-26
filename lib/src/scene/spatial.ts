@@ -1,9 +1,8 @@
 import { convertUnit, type Canvas } from "../canvas/index.js"
 import { identity, pitch, type Rect } from "../geometry/index.js"
-import type { Box } from "./bounds.js"
-import { contains, containsCurve, contours, curveGap, distance, overlaps, type Shape } from "./contact.js"
+import { contains, containsCurve, contours, curveGap, distance, overlaps, type Shape } from "./shape.js"
 import type { Parts, SceneNode } from "./measure.js"
-import { alignedGap } from "./nearest.js"
+import { alignedGap } from "./gap.js"
 import { matches } from "./selector.js"
 
 type Selection = string | readonly string[]
@@ -12,7 +11,7 @@ type Pair<T> = { a: string; b: string } & T
 export type Spatial = Readonly<{
   select: (selector: Selection) => SceneNode[]
   subtree: (selector: Selection) => SceneNode[]
-  distance: (a: string, b: string, basis?: "centerline" | "ink") => Pair<{ distanceMm: number | null | "needs-dom" }>[]
+  distance: (a: string, b: string, basis?: "centerline" | "ink") => Pair<{ distance: number | null | "needs-dom" }>[]
   contains: (a: string, b: string) => Pair<{ contains: boolean | "needs-dom" }>[]
   occluded: (a: string, b?: string) => Pair<{ occluded: boolean | "needs-dom" }>[]
   overlaps: (a: string, b?: string) => Pair<{ overlaps: boolean | "needs-dom" }>[]
@@ -31,23 +30,23 @@ function centers(nodes: SceneNode[], axis: "x" | "y"): number[] | "needs-dom" {
   if (nodes.length === 1) throw new RangeError("Select at least two occurrences.")
   const positions: number[] = []
   for (const node of nodes) {
-    if (node.bboxKind.geometry === "unknown") return "needs-dom"
-    const box = node.geometryBboxMm
+    if (node.boundsKind.geometry === "unknown") return "needs-dom"
+    const box = node.geometryBounds
     if (!box) throw new RangeError("An empty shape has no center.")
-    positions.push(axis === "x" ? box.x + box.w / 2 : box.y + box.h / 2)
+    positions.push(axis === "x" ? box.x + box.width / 2 : box.y + box.height / 2)
   }
   return positions.toSorted((a, b) => a - b)
 }
 
-export function clearance(canvas: Canvas, extent: Box | null, frame: Rect): number | null {
+export function clearance(canvas: Canvas, extent: Rect | null, frame: Rect): number | null {
   if (!extent) return null
   const mm = convertUnit(1, canvas.unit, "mm") / canvas.scale
   const left = (frame.x - canvas.trim.x) * mm,
     top = (frame.y - canvas.trim.y) * mm
   const right = left + frame.width * mm,
     bottom = top + frame.height * mm
-  const { x, y, w, h } = extent
-  return Math.min(x - left, y - top, right - (x + w), bottom - (y + h))
+  const { x, y, width, height } = extent
+  return Math.min(x - left, y - top, right - (x + width), bottom - (y + height))
 }
 
 export function spatial(canvas: Canvas, nodes: readonly SceneNode[], parts: ReadonlyMap<SceneNode, Parts>): Spatial {
@@ -140,14 +139,14 @@ export function spatial(canvas: Canvas, nodes: readonly SceneNode[], parts: Read
       return pairs(a, b, (first, second) => {
         const left = parts.get(first)?.[key],
           right = parts.get(second)?.[key]
-        if (left?.length === 0 || right?.length === 0) return { distanceMm: null }
+        if (left?.length === 0 || right?.length === 0) return { distance: null }
         if (!left || !right) {
           const gap = separation(first, second, key)
-          return { distanceMm: gap === undefined ? ("needs-dom" as const) : Math.max(0, gap) }
+          return { distance: gap === undefined ? ("needs-dom" as const) : Math.max(0, gap) }
         }
         let min = Infinity
         for (const x of left) for (const y of right) min = Math.min(min, distance(x, y))
-        return { distanceMm: Number.isFinite(min) ? min : ("needs-dom" as const) }
+        return { distance: Number.isFinite(min) ? min : ("needs-dom" as const) }
       })
     },
     contains(a, b) {
@@ -156,15 +155,15 @@ export function spatial(canvas: Canvas, nodes: readonly SceneNode[], parts: Read
         const left = parts.get(first)?.geometry,
           right = parts.get(second)?.geometry
         if (left?.length === 0 || right?.length === 0) return { contains: false }
-        const outer = first.geometryBboxMm,
-          inner = second.geometryBboxMm
+        const outer = first.geometryBounds,
+          inner = second.geometryBounds
         if (
           outer &&
           inner &&
           (inner.x < outer.x ||
             inner.y < outer.y ||
-            inner.x + inner.w > outer.x + outer.w ||
-            inner.y + inner.h > outer.y + outer.h)
+            inner.x + inner.width > outer.x + outer.width ||
+            inner.y + inner.height > outer.y + outer.height)
         )
           return { contains: false }
         if (!left || !right) {
@@ -197,15 +196,15 @@ export function spatial(canvas: Canvas, nodes: readonly SceneNode[], parts: Read
           cover.ink?.length === 0
         )
           return { occluded: false }
-        const inner = first.inkBboxMm,
-          outer = second.inkBboxMm
+        const inner = first.inkBounds,
+          outer = second.inkBounds
         if (
           inner &&
           outer &&
           (inner.x < outer.x ||
             inner.y < outer.y ||
-            inner.x + inner.w > outer.x + outer.w ||
-            inner.y + inner.h > outer.y + outer.h)
+            inner.x + inner.width > outer.x + outer.width ||
+            inner.y + inner.height > outer.y + outer.height)
         )
           return { occluded: false }
         if (!target.ink || !cover.ink || cover.opaque === undefined || target.last >= cover.order) return unknown
@@ -234,12 +233,15 @@ export function spatial(canvas: Canvas, nodes: readonly SceneNode[], parts: Read
         const left = parts.get(first)?.geometry,
           right = parts.get(second)?.geometry
         if (left?.length === 0 || right?.length === 0) return { overlaps: false }
-        const one = first.geometryBboxMm,
-          two = second.geometryBboxMm
+        const one = first.geometryBounds,
+          two = second.geometryBounds
         if (
           one &&
           two &&
-          (one.x + one.w < two.x || two.x + two.w < one.x || one.y + one.h < two.y || two.y + two.h < one.y)
+          (one.x + one.width < two.x ||
+            two.x + two.width < one.x ||
+            one.y + one.height < two.y ||
+            two.y + two.height < one.y)
         )
           return { overlaps: false }
         if (!left || !right) {
@@ -281,8 +283,8 @@ export function spatial(canvas: Canvas, nodes: readonly SceneNode[], parts: Read
     },
     clearance(selector, box = "trim", basis = "centerline") {
       return select(selector).map((node) => {
-        if (node.bboxKind[basis === "ink" ? "ink" : "geometry"] === "unknown") return "needs-dom"
-        const extent = basis === "ink" ? node.inkBboxMm : node.geometryBboxMm
+        if (node.boundsKind[basis === "ink" ? "ink" : "geometry"] === "unknown") return "needs-dom"
+        const extent = basis === "ink" ? node.inkBounds : node.geometryBounds
         return clearance(canvas, extent, canvas[box])
       })
     },

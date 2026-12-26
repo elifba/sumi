@@ -38,8 +38,8 @@ helpers. A parametric `Drawing` declares typed `params`, optional `style` defaul
 drawing-local `checks`, and a pure body that returns the root children. Iris reads these schemas to build its controls.
 
 `matrix` owns the parametric definition, Param builders, `Profile`, `<Handle />` with `solveHandle`, `matrix(...)`,
-`Axis`, `Rule`, `exclude`, and `Variant` (strict decoding of `sumi.variant/1` and `sumi.variant/2` via `core`'s shared
-`codec` plus single-pass replay).
+`Axis`, `Rule`, `exclude`, and `Variant` (strict decoding of `sumi.variant/1` via `core`'s shared `codec` plus
+single-pass replay).
 
 `matrix` defines the structural types for `Check`, `Finding`, and `Policy` and retains the declarations. The
 [Check scope](protocol.md#policy-check-and-finding) determines the callback input. Drawing-local Checks receive inferred
@@ -65,16 +65,15 @@ reuse cached geometry and refresh affected print checks and inventory.
 
 ## Variant and Provenance
 
-Use `sumi.variant/2` for compound Params, empty text, or named Style edits. It adds one required field, `named`, a map
-of Style keys to scalar edits. Use `{}` for no edits. Both versions keep selector overrides in `style`. Append the
-normalized `named` map to the input fingerprint tuple only when the map has entries.
+`sumi.variant/1` carries `params`, `profile`, named `style`, and selector `rules` together. It appends the normalized
+`style` map to the input fingerprint tuple only when the map has entries.
 
 A Variant captures one render. Exactly one source shape occurs at the top level and repeats unchanged in `provenance`. A
 standalone source uses `{ drawing }`. A cell uses `{ matrix, variantId }`, including cells with anonymous render
 functions. Reject conflicting or mismatched identities. Store all effective `params`, the selected `profile` (a name or
-`null`), the merged appearance overrides in `style`, and serialization `precision`. Keep the Profile's own rules out of
-`style` so a Profile switch can replace them. In this example `inputsSha256` covers the values shown below. The source
-and output digests are illustrative.
+`null`), named Style edits in `style`, selector overrides in `rules`, and serialization `precision`. Keep the Profile's
+own rules out of `rules` so a Profile switch can replace them. In this example `inputsSha256` covers the values shown
+below. The source and output digests are illustrative.
 
 ```json
 {
@@ -202,9 +201,9 @@ derived values of a draft. Keep the original `cell.row` and ID for replay. Pass 
 
 A local `cell.resolve({ named: { ink: "navy" } }, saved)` merges validated named fields with saved ones. The `style` map
 contains selector overrides. The wire patch has its own closed schema.
-`evidence(tree, selection, { variantId, sources })` computes the CLI input and rendering digests. Supply a complete map
-of entry-relative slash paths to original byte SHA-256 digests. Omit `sources` when the graph is incomplete. A host owns
-access and the identity of the selected export.
+`provenanceDigests(tree, selection, { variantId, sources })` computes the CLI input and rendering digests. Supply a
+complete map of entry-relative slash paths to original byte SHA-256 digests. Omit `sources` when the graph is
+incomplete. A host owns access and the identity of the selected export.
 
 Each `Axis` represents one grouping or slice dimension of a `Matrix` (`nib`, `paper`, `profile`, `part`, `drawing`). Use
 `axis(values, { candidates })` to create an `Axis<T>` with explicit candidate hints. For example,
@@ -267,15 +266,14 @@ surface shared layouts automatically.
 Use `recoverSpacing({ scene, selector }, axis)` from `@elifba/sumi/matrix` on a measured SVG selection. For a calibrated
 raster, pass `{ spanPx, spanMm, centersPx }` instead. The host supplies the physical span of the image and the selected
 pixel positions along the same axis (`"x"` or `"y"`), measured from the trim origin. Select 3 to 10,000 distinct centers
-within the sheet. Sumi sorts the centers and reports each SVG `stableKey` or raster `index`, `centerMm` and signed
-`residualMm` relative to the equal intervals between the first and last centers.
+within the sheet. Sumi sorts the centers and reports each SVG `stableKey` or raster `index`, `center` and signed
+`residual` relative to the equal intervals between the first and last centers.
 
-Ask the author which constraint to preserve. Call `fixedCount(selector, toleranceMm)` or
-`fixedPitch(selector, toleranceMm)` with the selector in the proposed Drawing. Each method requires all residuals to fit
-the tolerance (default 0.01 mm). The result supplies `params`, `centers(values)` and drawing-local `checks`. The Params
-are `span` in millimeters and either an integer `count` or a `pitch` in millimeters. The Check compares the actual span,
-mark count and centers against the chosen layout. Keep both end margins. Reject a layout if it cannot fit 2 to 10,000
-marks within tolerance.
+Ask the author which constraint to preserve. Call `fixedCount(selector, tolerance)` or `fixedPitch(selector, tolerance)`
+with the selector in the proposed Drawing. Each method requires all residuals to fit the tolerance (default 0.01 mm).
+The result supplies `params`, `centers(values)` and drawing-local `checks`. The Params are `span` in millimeters and
+either an integer `count` or a `pitch` in millimeters. The Check compares the actual span, mark count and centers
+against the chosen layout. Keep both end margins. Reject a layout if it cannot fit 2 to 10,000 marks within tolerance.
 
 On a 100 mm sheet, centers at 10, 30, 50, 70 and 90 mm fit either rule. At 140 mm, fixed count gives five marks at 30 mm
 intervals. Fixed pitch gives seven at 20 mm intervals. The host previews the chosen Drawing separately and controls
@@ -296,8 +294,8 @@ authored values.
 
 Use `bool(false)` for a boolean and `choice("left", "right")` for a string choice. Each choice list must contain the
 default and have distinct entries. The body receives the inferred string union, boolean, and live `Paper` values. Pass
-serialized values to `drawing(overrides)`. Call `parameters(drawing.params, overrides)` to validate external input and
-obtain the complete serialized values with defaults. For example, `Paper.a6` gives `"a6"`, while
+serialized values to `drawing(overrides)`. Call `resolveParams(drawing.params, overrides)` to validate external input
+and obtain the complete serialized values with defaults. For example, `Paper.a6` gives `"a6"`, while
 `Paper({ width: 105, height: 148, name: "a6" })` gives `{ width: 105, height: 148, unit: "mm", name: "a6" }`.
 
 The [Prelude](drawing.md#prelude) supplies common builders and Components. The excerpts assume explicit imports for
