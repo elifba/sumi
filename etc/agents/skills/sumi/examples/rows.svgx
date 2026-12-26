@@ -8,8 +8,8 @@ SVG(
     const rows = Tile.rows(
       span,
       [
-        { count: 1, dy: 26, ink: s.model },
-        { dy: 20, ink: s.guide },
+        { count: 1, dy: 26, ink: s.model, role: "model" },
+        { dy: 20, ink: s.guide, role: "practice" },
       ],
       { fit: "complete" },
     )
@@ -20,6 +20,7 @@ SVG(
           ny ? (
             <Tile
               href="#dot"
+              id={({ row, col }) => `${block.role}-${row}-${col}`}
               y={y}
               nx={8}
               ny={ny}

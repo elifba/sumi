@@ -1,3 +1,4 @@
+import { canonical, type JSONValue } from "../../core/codec.js"
 import type { Provenance } from "../../matrix/schema.js"
 import { typography } from "#vocabulary"
 import type { SceneSnapshot, SnapshotNode } from "../../scene/schema.js"
@@ -145,6 +146,37 @@ function guard(
   if (pair.incomplete) return "incomplete"
 }
 
+function isJSONValue(value: unknown): value is JSONValue {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return true
+  if (typeof value === "number") return Number.isFinite(value)
+  if (Array.isArray(value)) return value.every(isJSONValue)
+  if (typeof value === "object") return Object.values(value).every(isJSONValue)
+  return false
+}
+
+function parseResource(raw: string): { geometry: string; styles: string } | undefined {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      !Array.isArray(parsed) &&
+      Object.hasOwn(parsed, "geometry") &&
+      Object.hasOwn(parsed, "styles")
+    ) {
+      const record: Record<string, unknown> = {}
+      for (const [k, v] of Object.entries(parsed)) record[k] = v
+      const geometry = record.geometry
+      const styles = record.styles
+      if (isJSONValue(geometry) && isJSONValue(styles))
+        return { geometry: canonical(geometry), styles: canonical(styles) }
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
+}
+
 function paint(node: SnapshotNode) {
   return {
     stroke: node.style.stroke ?? null,
@@ -203,8 +235,43 @@ export function diff(previous: Side, next: Side, { mode = "baseline", locks = []
     const delta = { stableKey, beforeBounds, afterBounds }
     const { motion, missing, ambiguous } = pair
     let missingPaint = false
+    let missingResource = false
+    let resourceGeometryChanged = false
+    let resourceStyleChanged = false
+    const resourceDetails: string[] = []
+    for (const key of ["mask", "clip-path"] as const) {
+      const aRef = prev.style[key] && prev.style[key] !== "none" ? prev.style[key] : null
+      const bRef = current.style[key] && current.style[key] !== "none" ? current.style[key] : null
+      if (!aRef && !bRef) continue
+      const label = key === "mask" ? "Mask changed." : "Clip path changed."
+      if (!aRef || !bRef) {
+        resourceGeometryChanged = true
+        resourceStyleChanged = true
+        resourceDetails.push(label)
+        continue
+      }
+      const left = previous.snapshot.resources?.[aRef]
+      const right = next.snapshot.resources?.[bRef]
+      if (left === undefined || right === undefined) {
+        missingResource = true
+        continue
+      }
+      if (left === right) continue
+      const aRes = parseResource(left)
+      const bRes = parseResource(right)
+      if (aRes && bRes) {
+        if (aRes.geometry !== bRes.geometry) {
+          resourceGeometryChanged = true
+          resourceDetails.push(label)
+        }
+        if (aRes.styles !== bRes.styles) resourceStyleChanged = true
+      } else {
+        resourceGeometryChanged = true
+        resourceDetails.push(label)
+      }
+    }
     const changed = [...Object.keys(prev.style), ...Object.keys(current.style)].some((key) => {
-      if (typography.has(key)) return false
+      if (typography.has(key) || key === "mask" || key === "clip-path") return false
       const value = prev.style[key]
       if (current.style[key] !== value) return true
       if (!value?.startsWith("url(#") || (key !== "fill" && key !== "stroke")) return false
@@ -216,26 +283,36 @@ export function diff(previous: Side, next: Side, { mode = "baseline", locks = []
       }
       return left !== right
     })
-    style ||= changed
+    const styleChanged = changed || resourceStyleChanged
+    style ||= styleChanged
     if (missing || ambiguous || pair.incomplete) {
       unresolved.push({ ...delta, detail: ambiguous ? "Ambiguous occurrence." : "Missing geometry." })
       continue
     }
-    const detail = changed ? "Style also changed." : ""
-    if (motion.topology || motion.deformed) {
+    const styleNote = styleChanged ? "Style also changed." : ""
+    if (motion.topology || motion.deformed || resourceGeometryChanged) {
       geometry = true
+      const reason = [
+        motion.topology ? "Topology changed." : motion.deformed ? "Shape changed." : "",
+        ...resourceDetails,
+        styleNote,
+      ]
+        .filter(Boolean)
+        .join(" ")
       geometryChanged.push({
         ...delta,
         dw: (afterBounds?.width ?? 0) - (beforeBounds?.width ?? 0),
         dh: (afterBounds?.height ?? 0) - (beforeBounds?.height ?? 0),
-        detail: ((motion.topology ? "Topology changed. " : "Shape changed. ") + detail).trim(),
+        detail: reason,
       })
     } else if (!near(motion.distance, 0) && motion.shift) {
       geometry = true
-      moved.push({ ...delta, dx: motion.shift.x, dy: motion.shift.y, ...(detail && { detail }) })
-    } else if (changed) styleOnlyChanged.push({ ...delta, before: paint(prev), after: paint(current) })
+      moved.push({ ...delta, dx: motion.shift.x, dy: motion.shift.y, ...(styleNote && { detail: styleNote }) })
+    } else if (styleChanged) styleOnlyChanged.push({ ...delta, before: paint(prev), after: paint(current) })
     else if (missingPaint && (styleDrift || !hashed))
       unresolved.push({ ...delta, detail: "Missing paint server evidence." })
+    else if (missingResource && (geometryDrift || styleDrift || !hashed))
+      unresolved.push({ ...delta, detail: "Missing clip or mask evidence." })
     else unchanged.push(delta)
   }
   for (const [stableKey, node] of b.nodes)

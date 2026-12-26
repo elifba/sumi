@@ -39,7 +39,8 @@ all copies on the definition. Put guidance for one placement on its `<use>`. A `
 placement. For a `Repeat`, document the enclosing group or the repeated element.
 
 The text is optional. A line of the form `@define name description` explains a local term. It does not declare a
-parameter or enforce a rule. Use a `Check` or `Lock` for constraints that require enforcement. See
+parameter or enforce a rule. Use a `Check` or `Lock` for constraints that require enforcement. On `Tile`, `doc` also
+accepts a `({ row, col }) => string | undefined` callback to attach guidance to individual placements. See
 [Scene documentation](protocol.md#scene-documentation) and [SVG sources](drawing.md#derender).
 
 ## One SVG root
@@ -168,13 +169,14 @@ one painted shape. The [independent line form](#reuse-and-repetition) draws each
 ## Editable inputs
 
 Use `inputCheck(id, title, evaluate)` for a Check that needs only the resolved Params. Call
-`check.parse(selection.params)` before drawing to report an issue early. Register the same Check in the Drawing for
-normal verification. An early result cannot certify Scene or Matrix Checks.
+`check.evaluate(selection.params)` before drawing to report an issue early. Register the same Check in the Drawing for
+normal verification. A direct Drawing call does not run its Checks. An early result cannot certify Scene or Matrix
+Checks.
 
-Pass an affine tuple from `G.fit`, `G.translate`, `G.rotate` or `G.scale` directly as `transform`. The six finite
-coefficients produce a `matrix(...)` transform. Equivalent transform lists can produce different SVG bytes. To edit the
-reflected geometry itself, use `raised.transform(G.scale(-1, 1, 15, 0))`. The new path has its start on the right and
-its end on the left.
+Pass an affine tuple from `G.fit`, `G.translate`, `G.rotate` or `G.scale` directly as `transform`, `patternTransform`,
+or `gradientTransform`. The six finite coefficients produce a `matrix(...)` transform. Equivalent transform lists can
+produce different SVG bytes. To edit the reflected geometry itself, use `raised.transform(G.scale(-1, 1, 15, 0))`. The
+new path has its start on the right and its end on the left.
 
 Declare each field once. Use its key for property access, diagnostics, CLI edits, and inspection. Preserve the builder's
 kind and literal choices in the inferred types. Validate loaded inputs even when the host skips type checking.
@@ -261,15 +263,19 @@ Use `def` to put a reusable element in the root `defs`. [Clover](../examples/clo
 For related scales, share the positions. [Ruler](../examples/ruler.svgx) exports `marks`.
 [Protractor](../examples/protractor.svgx) uses those positions as angles and keeps the labels upright.
 
-For independent lines with common attributes, give `Path` either one `line` or a list of `lines`. Copperplate can draw
-each set of guides in one call.
+For independent lines with common attributes, give `Path` either one `line` or a list of `lines`. `Grid` keeps major
+lines inside its minor set and keeps outer border lines inside both sets. To avoid duplicate strokes under a frame,
+filter coincident major lines from `grid.minor`, drop the outer border from `grid.major`, and clip the interior guides
+inside the frame.
 
 ```svgx
+const major = new Set([...grid.major.horizontal, ...grid.major.vertical])
+
 <Layer id="Squares">
-  <Path lines={grid.minor.horizontal} class="rule minor horizontal" />
-  <Path lines={grid.minor.vertical} class="rule minor vertical" />
-  <Path lines={grid.major.horizontal} class="rule major horizontal" />
-  <Path lines={grid.major.vertical} class="rule major vertical" />
+  <Path lines={grid.minor.horizontal.filter((line) => !major.has(line))} class="rule minor horizontal" />
+  <Path lines={grid.minor.vertical.filter((line) => !major.has(line))} class="rule minor vertical" />
+  <Path lines={grid.major.horizontal.slice(1, -1)} class="rule major horizontal" />
+  <Path lines={grid.major.vertical.slice(1, -1)} class="rule major vertical" />
 </Layer>
 ```
 

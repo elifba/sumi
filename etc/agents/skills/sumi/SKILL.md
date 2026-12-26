@@ -7,8 +7,24 @@ description:
 
 # Sumi
 
-Start with the visible change, its owner and what must stay fixed. For “lift this crown 2 mm”, identify the selected
-occurrence, find its highest point and record both feet. Halfway along the outline can be on a different edge.
+When you write or edit SVGX, make the author's design decisions visible in the structure of the whole Drawing. Name
+parts and inputs in the author's terms. Choose SVG and Sumi primitives that show how the parts fit together, which parts
+change together and what stays fixed. Avoid copied coordinates and ad hoc calculations that hide these relationships.
+
+Leave rendering to SVG. If the target renderer can resolve a visual relationship, express it directly in SVG. Use
+`text-anchor` to align labels, `clipPath` for a hard boundary, `mask` for a gradual fade and `pattern` for a repeated
+fill. Do not reproduce these effects with geometric calculations. Compute the geometry when a construction, a
+measurement or an output device needs the values. See [Drawing](references/drawing.md) before adding offsets or scaling.
+
+If the code leaves a reason or constraint unclear, record it in `doc` where it applies. Do not invent a reason. Use
+`export const doc` for the file, the SVG root for the whole Drawing and a group or element for a local rule. Put a rule
+for all copies on the definition and a rule for one placement on its `<use>`. Use a Check or Lock when the rule needs
+enforcement.
+
+Start an edit with the visible change, its owner and what must stay fixed. In [Crown](examples/crown.svgx), one `rise`
+Param controls an arch and its rotated copy. The file's `doc` says to keep all four feet fixed. For “lift this crown 2
+mm”, identify the selected occurrence, find its highest point and record all four feet. Halfway along the outline can be
+on a different edge.
 
 ## Choose the next action
 
@@ -28,18 +44,20 @@ occurrence, find its highest point and record both feet. Halfway along the outli
 - **Find the target.** In the CLI, read `sumi inspect file.svgx doc` and `sumi inspect file.svgx 'doc(#id)'` for the
   root, enclosing groups and target. For a shared Component or `use`, check the placement and definition, including the
   defining file. Preserve the author's terms, IDs, Checks and Locks. Flag conflicting instructions.
-- **Try the smallest change.** Use `brief`, `nodes` and `trace` on a unique occurrence to find existing inputs. Try
-  `--set rise=6` for geometry, `--style ink=blue` or `--profile dark` for appearance. A Variant override can be
-  sufficient.
+- **Try the smallest change.** Use `brief`, `inputs`, `nodes` and `trace` on a unique occurrence to find existing
+  inputs, ranges, current values and Handles. Try `--set rise=6` for geometry, `--style ink=blue` or `--profile dark`
+  for appearance. A Variant override can be sufficient.
 - **Check the result.** Preview with `svgx file.svgx` for SVG or `sumi render file.svgx` for JSON. Run
-  `sumi verify file.svgx` with the same overrides. Report which Checks ran and what you measured. Compare affected
-  placements and visible ink. Write an output only when requested. Preserve files unless replacement is authorized.
+  `sumi verify file.svgx` with the same overrides. Report which Checks ran and what you measured. For visual changes,
+  inspect the affected placements and visible ink in the target renderer. Equal boxes do not prove equal visual size.
+  Trace a [mismatch](references/diagnostics.md) to its cause. Write an output only when requested. Preserve files unless
+  replacement is authorized.
 
 ## Choose the operation
 
-Let SVG paint. Express construction and layout in SVGX. In deterministic helpers, reach for `G` and `M` first. Keep the
-design choices and data in TypeScript. Write a new algorithm when the existing operations cannot express the
-relationship. Test the boundary that motivated it.
+Express construction and layout in SVGX. Keep design choices and data in TypeScript. Use Sumi's layout operations, `G`
+for geometry, `M` for scalar calculations and `Scene` for placed geometry. Write a new algorithm when the existing
+operations cannot express the relationship. Test the boundary that motivated it.
 
 | Intent                           | Good                                                            | Bad                                                                   |
 | -------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -69,4 +87,5 @@ assume the skill directory as the working directory for the bundled examples.
 | Select a Matrix cell, compare results or use MCP                        | [Inspection](references/inspect.md)         | [Sizes](examples/sizes.svgx)                      |
 | Resolve a diagnostic, an ambiguous comparison or a wrong-looking result | [Diagnostics](references/diagnostics.md)    | Match the code or symptom                         |
 
-For another signature, look up its name in the [API reference](https://sumi.alef.tr/api/index.md).
+Look up unfamiliar operations in the [API reference](https://sumi.alef.tr/api/index.md). Confirm the export and
+signature in the package the Drawing uses. The installed version can differ from the online reference.

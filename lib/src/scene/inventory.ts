@@ -54,6 +54,8 @@ export type Mark = {
   painted: boolean
   paintKnown: boolean
   inkClipped: boolean
+  fillUncertain?: boolean
+  strokeUncertain?: boolean
 }
 type Budget = { remaining: number }
 type Trace = (tolerance: number, append: (to: Point) => boolean) => boolean
@@ -440,6 +442,11 @@ export function inventory(marks: readonly Mark[], root: SceneNode, margin: numbe
     const color = (value: string) => (value.toLowerCase() === "currentcolor" ? (paint.color ?? "black") : value)
     if (mark.filled) colors.add(color(paint.fill ?? "black"))
     if (!width) continue
+    if (mark.strokeUncertain) {
+      knownWidth = false
+      laser = plot = false
+      continue
+    }
     if (mark.painted) {
       colors.add(color(paint.stroke ?? "black"))
       if (scale === undefined || mark.inkClipped || !Number.isFinite(width)) knownWidth = false

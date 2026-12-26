@@ -30,6 +30,7 @@ export async function measurements() {
     <text id="alpha" fill="rgba(0,0,0,0)">Invisible</text>
     <text id="mixed" fill="none">A<tspan id="only" fill="blue">B</tspan><tspan display="none">C</tspan></text>
     <text id="filtered" y="24">Effect</text>
+    <g id="shadowed" filter="drop-shadow(4px 0px 0px rgba(0, 0, 0, 1))"><rect x="14" y="6" width="4" height="4"/></g>
     <use id="copy" href="#unit" x="20" y="35"/>
   </svg>`)
   const target = host()
@@ -77,6 +78,8 @@ export async function measurements() {
     () => false,
     (error) => error instanceof TypeError,
   )
+  const shadowed = snapshot.nodes.find((node) => node.id === "shadowed")
+  if (shadowed?.boundsKind.ink !== "unknown") throw new Error("Expected filtered container ink to stay unknown.")
   return {
     before,
     disconnected,

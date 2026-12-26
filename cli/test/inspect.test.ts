@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { mkdirSync } from "node:fs"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { decodeBaseline } from "../src/baseline.ts"
 import { test } from "node:test"
 import { setup, sha } from "./harness.ts"
@@ -454,4 +454,135 @@ test("Inspect reads literal file documentation without executing code and resolv
   const imported = JSON.parse(run("inspect", "sheet.svg", "doc(#a)").stdout).result
   assert.equal(imported.entries[0].origin, "derendered")
   assert.equal(run("inspect", "sheet.svg", "doc(#missing)").status, 2)
+})
+
+test("Inspect exposes inputs, traces exact keys, and explains excluded rows (X14, X15, X16)", (t) => {
+  const { run, write } = setup(t)
+  const crown = resolve("etc/agents/skills/sumi/examples/crown.svgx")
+  const brief = JSON.parse(run("inspect", crown, "brief").stdout).result
+  assert.deepEqual(brief.inputs, { params: 1, style: 1, profiles: 0, handles: 1 })
+  const inputs = JSON.parse(run("inspect", crown, "inputs", "--set=rise=6", "--style=ink=blue").stdout).result
+  assert.equal(inputs.params.rise.value, 6)
+  assert.deepEqual(inputs.params.rise.declaration.range, [0, 8])
+  assert.equal(inputs.style.ink.value, "#0000ff")
+  assert.deepEqual(inputs.handles[0].vary, ["rise"])
+  assert.equal(inputs.handles[0].mode, "vary")
+
+  const direct = run("inspect", crown, "trace(#arch)")
+  const copy = run("inspect", crown, "trace(#copy/#arch)")
+  assert.equal(direct.status, 0, direct.stderr)
+  assert.equal(copy.status, 0, copy.stderr)
+  assert.equal(JSON.parse(direct.stdout).result.node.stableKey, "#arch")
+  assert.equal(JSON.parse(copy.stdout).result.node.stableKey, "#copy/#arch")
+  assert.equal(JSON.parse(run("inspect", crown, "#arch").stdout).result.length, 2)
+
+  write(
+    "pair.svgx",
+    `const d = SVG({
+      size: 20,
+      params: { a: choice("x", "y"), b: choice("m", "n") },
+      exclude: (p) => (p.a === "x" && p.b === "n" ? "No x with n." : false),
+    }, () => <rect width={5} height={5} />)
+    matrix({ drawing: d, axes: { a: ["x", "y"], b: ["m", "n"] } })`,
+  )
+  const meta = JSON.parse(run("inspect", "pair.svgx", "matrix").stdout).result
+  assert.equal(meta.cells.length, 3)
+  assert.equal(meta.excluded, undefined)
+  const excluded = JSON.parse(run("inspect", "pair.svgx", "excluded", "--set=a=x").stdout).result
+  assert.equal(excluded.included.length, 1)
+  assert.deepEqual(excluded.excluded, [{ row: { a: "x", b: "n", profile: null }, reason: "No x with n." }])
+  assert.equal(run("inspect", "pair.svgx", "excluded", "--matrix").status, 2)
+
+  write(
+    "preset.svgx",
+    `SVG({ size: 20, params: {}, style: { ink: color("black") }, profiles: { blue: { ink: "blue" } } }, (_, s) => <rect width={5} height={5} fill={s.ink} />)`,
+  )
+  const presetInputs = JSON.parse(run("inspect", "preset.svgx", "inputs", "--profile", "blue").stdout).result
+  assert.equal(presetInputs.style.ink.value, "#0000ff")
+})
+
+test("Examples and skill regressions cover source traces, sequence diffs, marks, clipping, and needle checks (X06, X08, X09, X10, X11)", (t) => {
+  const { run, write } = setup(t)
+
+  const archesUse = JSON.parse(run("inspect", resolve("doc/examples/arches.svgx"), "trace(#model-1-1)").stdout).result
+  assert.match(archesUse.node.source.file, /arches\.svgx$/)
+  const archesPath = JSON.parse(
+    run("inspect", resolve("doc/examples/arches.svgx"), "trace(#model-1-1/#arch)").stdout,
+  ).result
+  assert.match(archesPath.node.source.file, /arch\.svgx$/)
+  const copperUse = JSON.parse(
+    run("inspect", resolve("doc/examples/copperplate.svgx"), "trace(#Slants/use[0])").stdout,
+  ).result
+  assert.match(copperUse.node.source.file, /copperplate\.svgx$/)
+  const copperPath = JSON.parse(
+    run("inspect", resolve("doc/examples/copperplate.svgx"), "trace(#Slants/use[0]/#slant-row/path[0])").stdout,
+  ).result
+  assert.match(copperPath.node.source.file, /copperplate\.svgx$/)
+
+  const seq = run("diff", resolve("etc/agents/skills/sumi/examples/sizes.svgx"), "--sequence")
+  assert.equal(seq.status, 0, seq.stderr)
+  const seqReport = JSON.parse(seq.stdout).items[0].diff
+  assert.equal(seqReport.unchanged.length, 16)
+  assert.equal(seqReport.added.length, 16)
+  assert.equal(seqReport.unresolved.length, 0)
+  assert.deepEqual(
+    seqReport.geometryChanged.map((item: { stableKey: string }) => item.stableKey),
+    ["/svg"],
+  )
+
+  const rulerPath = resolve("doc/examples/ruler.svgx")
+  write(
+    "ruler93.svgx",
+    `import { marks } from ${JSON.stringify(rulerPath)}
+    const m = marks(93)
+    SVG({ size: 100 }, () => (
+      <g>
+        {m.majors.map((x) => <circle class="major" cx={x} cy={1} r={0.5} />)}
+        {m.halves.map((x) => <circle class="half" cx={x} cy={2} r={0.5} />)}
+        {m.minors.map((x) => <circle class="minor" cx={x} cy={3} r={0.5} />)}
+      </g>
+    ))`,
+  )
+  const majorXs = JSON.parse(run("inspect", "ruler93.svgx", ".major").stdout).result.map(
+    (n: { geometryBounds: { x: number } }) => n.geometryBounds.x + 0.5,
+  )
+  const halfXs = JSON.parse(run("inspect", "ruler93.svgx", ".half").stdout).result.map(
+    (n: { geometryBounds: { x: number } }) => n.geometryBounds.x + 0.5,
+  )
+  const minorXs = JSON.parse(run("inspect", "ruler93.svgx", ".minor").stdout).result.map(
+    (n: { geometryBounds: { x: number } }) => n.geometryBounds.x + 0.5,
+  )
+  assert.equal(majorXs.length, 10)
+  assert.equal(majorXs[0], 1.5)
+  assert.deepEqual(halfXs, [6.5, 16.5, 26.5, 36.5, 46.5, 56.5, 66.5, 76.5, 86.5])
+  assert.equal(minorXs.length, 72)
+  assert.equal(new Set([...majorXs, ...halfXs, ...minorXs]).size, 91)
+
+  for (const example of ["doc/examples/squared.svgx", "doc/examples/copperplate.svgx"]) {
+    const printVerify = run("verify", resolve(example), "--policy", "print")
+    assert.equal(printVerify.status, 0, `${example} print: ${printVerify.stderr}`)
+    const printFindings: { checkId: string; status: string; measured?: { value?: number } }[] = JSON.parse(
+      printVerify.stdout,
+    ).findings
+    assert.ok(printFindings.every((f) => f.status === "pass"))
+    const canvasCheck = printFindings.find((f) => f.checkId === "withinCanvas")
+    assert.equal(canvasCheck?.measured?.value, 0)
+
+    const laserVerify = run("verify", resolve(example), "--policy", "laser")
+    assert.equal(laserVerify.status, 0, `${example} laser: ${laserVerify.stderr}`)
+    const laserFindings: { checkId: string; status: string; measured?: { value?: number } }[] = JSON.parse(
+      laserVerify.stdout,
+    ).findings
+    assert.ok(laserFindings.every((f) => f.status === "pass"))
+    const dupCheck = laserFindings.find((f) => f.checkId === "noDuplicates")
+    assert.equal(dupCheck?.measured?.value, 0)
+  }
+
+  for (const args of [[], ["--set=fraction=0"], ["--set=fraction=0.5"], ["--set=fraction=1"]]) {
+    const bearings = run("verify", resolve("doc/examples/bearings.svgx"), ...args)
+    assert.equal(bearings.status, 0, bearings.stderr)
+    const findings: { checkId: string; status: string }[] = JSON.parse(bearings.stdout).findings
+    assert.ok(findings.some((f) => f.checkId === "needle-bounds" && f.status === "pass"))
+    assert.ok(!findings.some((f) => f.checkId === "dial-bounds"))
+  }
 })

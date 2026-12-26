@@ -1,6 +1,6 @@
 import { arcAxes, asCubic } from "../geometry/curve.js"
 import type { Occurrence, PreRender } from "../core/index.js"
-import { paintServers } from "./hash.js"
+import { paintServers, resources } from "./hash.js"
 import { apply, type Point, type Affine, type Line, type Arc, type Bezier } from "../geometry/index.js"
 import type { SceneNode } from "./measure.js"
 import type { ComputedPaint } from "./paint.js"
@@ -61,7 +61,7 @@ export function occurrence(placement: Placement): SnapshotNode {
     result.text = node.children
       .map((child) => (child.kind === "text" || child.kind === "cdata" ? child.text : ""))
       .join("")
-  for (const key of ["mask", "clip-path"]) {
+  for (const key of ["mask", "clip-path", "filter"]) {
     const value = node.css[key] ?? node.attrs[key]
     if (value !== undefined) result.style[key] = value
   }
@@ -76,7 +76,9 @@ export function snapshot(
 ): SceneSnapshot {
   const { unit, origin, margin, inner, trim, bleed, localToMm, mmToLocal, mmToPDF, pdfToMm } = canvas
   const viewBox = placements[0]?.node.viewBox
-  const servers = paintServers(tree, placements)
+  const nodes = placements.map(occurrence)
+  const servers = paintServers(tree, nodes)
+  const refs = resources(tree, nodes)
   return {
     schemaVersion: "sumi.scene/1",
     unit: "mm",
@@ -94,8 +96,9 @@ export function snapshot(
       pdfToMm,
       ...(viewBox && { viewBox: [...viewBox] }),
     },
-    nodes: placements.map(occurrence),
+    nodes,
     ...(servers && { paintServers: servers }),
+    ...(refs && { resources: refs }),
     ...(sourceSha256 !== undefined && { sourceSha256 }),
     ...(inputsSha256 !== undefined && { inputsSha256 }),
   }

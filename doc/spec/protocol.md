@@ -101,8 +101,15 @@ the browser cannot measure the outline. Keep affected ink unknown for unsupporte
 can measure a `use` placement without identifying its individual painted descendants.
 
 For a referenced fill or stroke, the optional `paintServers` table maps each local `url(#id)` to one canonical string
-for the server's geometry and resolved styles. Compare the entries for each occurrence that uses that reference. If
-either snapshot lacks this evidence, a digest change alone cannot identify the affected occurrence.
+for the server's geometry and resolved styles. For a referenced `mask` or `clip-path`, the optional `resources` table
+maps each local `url(#id)` to the same canonical form. Node `style` records retain `filter` values such as
+`drop-shadow(...)`. Compare the entries for each occurrence that uses that reference. If either snapshot lacks this
+evidence, a digest change alone cannot identify the affected occurrence.
+
+Known-empty paint servers (gradients with zero stops or all-zero stop opacity, and patterns with zero size or no
+rendered content) contribute no ink. Uncertain paint servers (patterns with content or gradients with mixed or unknown
+stop opacity) mark only ink-dependent measurements as unknown and leave `geometryBounds` and `strokeBounds` intact.
+Visible `filter` effects mark `inkBounds` as unknown without discarding known geometry.
 
 Each node includes its `localToMm` transform and resolved `style`. The `points` list holds line endpoints, polygon or
 polyline vertices, rectangle corners, or the center and positive axis endpoints of a circle or ellipse. Rounded
@@ -180,9 +187,10 @@ first, then the referenced definition and its enclosing scopes. Shared ancestors
 `RangeError`.
 
 Each entry includes the parsed text, `stableKey`, `tag`, `origin` (`authored` or `derendered`) and `source` when
-available. On a referenced definition, `via` identifies the placement chain. The index is built on the first query.
-Authored documentation stays out of SVG output, geometry and style hashes, and Scene snapshots. Editing source text
-changes the source digest. File exports are available through [inspect](cli.md#inspect).
+available. On a referenced definition, `via` identifies the placement chain. Hoisted `def(...)` entries keep their
+authored ancestor scopes and never inherit guidance from an unrelated root `<defs>`. The index is built on the first
+query. Authored documentation stays out of SVG output, geometry and style hashes, and Scene snapshots. Editing source
+text changes the source digest. File exports are available through [inspect](cli.md#inspect).
 
 ### Spatial predicates and physical inventory
 
@@ -569,10 +577,11 @@ The second argument of `render` supplies a Handle component bound to its decoded
 qualify for `vary`. Literal numeric enums stay discrete. Enforce this rule at runtime too.
 
 Read `scene.handles` to draw the grips. Each entry has a resolved `id`, a position `point` in document millimeters, and
-the optional `label` and `guide`. Supply the guide endpoints `from` and `to` in local coordinates. For a curve, pass a
-[quadratic Bézier, cubic Bézier or arc](drawing.md#two-dimensional-geometry) in `curve`. The resolved guide uses the
-same `from`, `to`, `bezier`, and `arc` fields as a [path segment](#scene-and-scenesnapshot). Keep these controls out of
-the saved SceneSnapshot.
+the optional `label`, `guide`, and `vary` parameter names. Supply the guide endpoints `from` and `to` in local
+coordinates. For a curve, pass a [quadratic Bézier, cubic Bézier or arc](drawing.md#two-dimensional-geometry) in
+`curve`. The resolved guide uses the same `from`, `to`, `bezier`, and `arc` fields as a
+[path segment](#scene-and-scenesnapshot). Solver functions stay in `matrix`. Keep these controls out of the saved
+SceneSnapshot.
 
 `<Handle />` resolves relative scope IDs (`./`, `../`), inherits enclosing `<g transform>` matrices so `at` and
 `DragEvent.ptr` stay in local coordinates, and fails `Validate` on duplicate handle IDs:

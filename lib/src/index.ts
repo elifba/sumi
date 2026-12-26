@@ -100,6 +100,8 @@ export {
   type Matrix,
   type Selection,
   type Axis,
+  type ExcludedRow,
+  type Exclusion,
   type ExpandedAxis,
   type Rule,
   type Cell,

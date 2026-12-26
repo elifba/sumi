@@ -24,24 +24,42 @@ SVG(
     },
     checks: [
       {
-        id: "dial-bounds",
+        id: "needle-bounds",
         scope: "scene",
-        title: "Keep the dial inside the sheet",
+        title: "Keep the needle inside the sheet",
         run({ scene }) {
-          const gap = scene.clearance("#needle", "trim")
-          const ok = gap.every(
-            (value) => typeof value === "number" && value >= 0,
-          )
+          const gaps = scene.clearance("#needle", "trim", "ink")
+          if (!gaps.length) {
+            return {
+              status: "fail",
+              targets: ["#needle"],
+              measured: { value: null, unit: "mm" },
+              detail: "Missing needle target.",
+            }
+          }
+          if (gaps.includes("needs-dom")) {
+            return {
+              status: "needs-dom",
+              targets: ["#needle"],
+              measured: { value: null, unit: "mm" },
+              detail: "Unknown needle ink bounds.",
+            }
+          }
+          const known = gaps.filter((v): v is number => typeof v === "number")
+          if (!known.length) {
+            return {
+              status: "fail",
+              targets: ["#needle"],
+              measured: { value: null, unit: "mm" },
+              detail: "No needle ink to measure.",
+            }
+          }
+          const min = Math.min(...known)
           return {
-            status: ok ? "pass" : "fail",
+            status: min >= 0 ? "pass" : "fail",
             targets: ["#needle"],
-            measured: {
-              value: Math.min(
-                ...gap.filter((v): v is number => typeof v === "number"),
-              ),
-              unit: "mm",
-            },
-            detail: "Minimum needle clearance to trim.",
+            measured: { value: min, unit: "mm" },
+            detail: "Minimum needle ink clearance to trim.",
           }
         },
       },

@@ -67,7 +67,11 @@ export async function reopen({
   }
 }
 
-function parseValue(field: Param | Cell["style"][string] | undefined, text: string, json = false): Param["default"] {
+export function parseValue(
+  field: Param | Cell["style"][string] | undefined,
+  text: string,
+  json = false,
+): Param["default"] {
   if (json) return JSON.parse(text)
   switch (field?.kind) {
     case "color":
@@ -137,6 +141,8 @@ export type Prepared = {
   files: Sources
   selection: Selection
   schema: Cell["params"]
+  styleSchema: Cell["style"]
+  profiles: Cell["profiles"]
   checks: Cell["checks"]
   policy: Cell["policy"]
   saved?: Variant
@@ -276,6 +282,8 @@ export async function prepare(
         files: saved ? new Map([...files, ...records]) : files,
         selection,
         schema: cell?.params ?? (isParametric(definition) ? definition.params : {}),
+        styleSchema: cell?.style ?? (isParametric(definition) ? definition.style : {}),
+        profiles: cell?.profiles ?? (isParametric(definition) ? definition.profiles : {}),
         revise: (patch) => build(edits, { before: selection, patch }),
         policy: cell?.policy,
         checks: cell?.checks ?? (isParametric(definition) ? definition.checks : []),

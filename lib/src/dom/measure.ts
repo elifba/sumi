@@ -5,8 +5,9 @@ import type { Document, RenderOptions } from "@elifba/sumi/core"
 import { decodeScene, type Fingerprints, type Scene, type SceneSnapshot, type SnapshotNode } from "@elifba/sumi/scene"
 import type { Mount } from "./index.js"
 
-function combine(node: SnapshotNode, children: SnapshotNode[]): void {
+function combine(node: SnapshotNode, children: SnapshotNode[], keepInkUnknown = false): void {
   for (const kind of ["geometry", "stroke", "ink"] as const) {
+    if (kind === "ink" && keepInkUnknown) continue
     if (node.boundsKind[kind] !== "unknown" || children.some((child) => child.boundsKind[kind] === "unknown")) continue
     const field = `${kind}Bounds` as const
     for (const child of children) node[field] = union(node[field], child[field])
@@ -38,6 +39,7 @@ export async function enrichWithDOM(
     if (key) elements.set(key, element)
   }
   const clipped = new Set<string>()
+  const filtered = new Set<string>()
   const hidden = new Set<string>()
   const children = new Map<string, SnapshotNode[]>()
   for (const node of snapshot.nodes) {
@@ -48,6 +50,7 @@ export async function enrichWithDOM(
       children.set(parent, group)
     }
     if ((parent && hidden.has(parent)) || style.display === "none") hidden.add(stableKey)
+    if ((parent && filtered.has(parent)) || (style.filter && style.filter !== "none")) filtered.add(stableKey)
     if (
       (parent && clipped.has(parent)) ||
       (parent && tag === "svg" && style.overflow !== "visible") ||
@@ -60,7 +63,7 @@ export async function enrichWithDOM(
     if (hidden.has(stableKey)) continue
     const group = (children.get(stableKey) ?? []).filter((child) => !hidden.has(child.stableKey))
     if ((tag === "g" || tag === "svg") && group.length) {
-      combine(node, group)
+      combine(node, group, clipped.has(stableKey) || filtered.has(stableKey))
       continue
     }
     const element = elements.get(stableKey)
@@ -91,7 +94,8 @@ export async function enrichWithDOM(
     )
       continue
     boundsKind.stroke = "analytic"
-    if (boundsKind.ink !== "unknown" || clipped.has(stableKey) || paint.filter !== "none") continue
+    if (boundsKind.ink !== "unknown" || clipped.has(stableKey) || filtered.has(stableKey) || paint.filter !== "none")
+      continue
     if (group.some((child) => child.boundsKind.ink === "unknown")) continue
     if (opacity(colors, "fill") !== 0 && paint.visibility === "visible" && paint.opacity !== "0") {
       node.inkBounds = { ...node.geometryBounds }

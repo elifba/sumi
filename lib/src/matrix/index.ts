@@ -1,5 +1,13 @@
 export { color, resolveStyle, type StyleRefs, type StyleSchema, type StyleValues } from "./style.js"
-export { SVG, isParametric, withOverrides, type ParametricDrawing, type Dimensions, type SVGProps } from "./drawing.js"
+export {
+  SVG,
+  isParametric,
+  withOverrides,
+  type ParametricDrawing,
+  type Dimensions,
+  type SVGProps,
+  type Exclusion,
+} from "./drawing.js"
 export {
   mm,
   cm,
@@ -43,6 +51,7 @@ export {
   type Matrix,
   type Selection,
   type Axis,
+  type ExcludedRow,
   type ExpandedAxis,
   type Rule,
   type Cell,

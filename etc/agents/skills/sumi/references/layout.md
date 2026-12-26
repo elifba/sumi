@@ -2,6 +2,10 @@
 
 ## Choose by what varies
 
+Use `pattern` when only the fill repeats. Use `Tile` when each placement needs its own position or style and all
+placements share a definition. Use `Repeat` when each cell builds its own geometry. Use `Ruler` or `Grid` when the next
+step needs positions or intervals before you draw anything.
+
 | Intent                          | Good                                                                                  | Bad                                                    |
 | ------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | Vary opacity by column          | `<Tile.X n={10} d={12} href="#led" fill-opacity={({ col }) => col <= 7 ? 1 : 0.3} />` | Generate ten definitions with different fills          |
@@ -14,7 +18,10 @@
 
 A Tile callback gets one-based `row` and `col`. Repeat starts at zero by default. Give `def` a reusable element with an
 ID, or use `def="dot"` on the Tile that defines the motif. Use `href="#dot"` for further placements. Keep measured
-callbacks pure. For one shared definition inspected at several placements, keep the full occurrence keys.
+callbacks pure. Supply `id={({ row, col }) => ...}` when a block role and position identify placements across span
+changes (as in [Rows](../examples/rows.svgx)). Leave placements anonymous when identity is not needed. Supply
+`doc={({ row, col }) => ...}` to attach local guidance to specific placements while keeping shared guidance on the
+definition. For one shared definition inspected at several placements, keep the full occurrence keys.
 
 ## Fit complete rows
 
@@ -40,6 +47,9 @@ svgx examples/rows.svgx --set span=45
 svgx examples/rows.svgx --set span=46
 ```
 
-Count the `use` placements. The circle in `defs` contributes no extra dot. With a slanted pen stroke, use
-`Scene(sample()).localSize("#arch", { slant })` for the source dimensions before choosing the pitch. Keep the author's
-gap and practice pattern explicit. Verify the last visible ink against the intended box.
+Count the `use` placements. The circle in `defs` contributes no extra dot. When the sheet size changes, inspect the
+margins, repetition counts, spacing and stroke weights together. Try the smallest and largest supported sizes and values
+just below and above the point where another row or column fits.
+
+With a slanted pen stroke, use `Scene(sample()).localSize("#arch", { slant })` for the source dimensions before choosing
+the pitch. Keep the author's gap and practice pattern explicit. Verify the last visible ink against the intended box.

@@ -18,7 +18,7 @@ export type DragEvent<P> = Readonly<{
   delta: Point
 }>
 
-export type HandleProps<P> = HandleData &
+export type HandleProps<P> = Omit<HandleData, "vary"> &
   ({ vary: Vary<NumericParamKey<P>>; solve?: never } | { solve: (drag: DragEvent<P>) => Partial<P>; vary?: never })
 
 export type RenderContext<S extends Schema> = Readonly<{ Handle: (props: HandleProps<Values<S>>) => VNode }>
@@ -77,6 +77,7 @@ export function context<S extends Schema>(schema: S, params: Values<S>, trial: T
       at: position(at),
       ...(label !== undefined && { label }),
       ...(guide !== undefined && { guide: guideOf(guide) }),
+      ...(vary !== undefined && { vary: Object.freeze([...vary]) }),
     })
     if (solve) {
       bindings.set(data, {

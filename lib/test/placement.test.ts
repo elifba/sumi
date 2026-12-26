@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, Tile, tileIndices, def, hashes, Scene, renderSVG } from "@elifba/sumi"
+import { Canvas, SVG, Tile, tileIndices, def, exportSVG, hashes, Scene, renderSVG } from "@elifba/sumi"
 import { element } from "@elifba/sumi/core"
 import { parse, include } from "@elifba/sumi/derender"
 
@@ -277,4 +277,41 @@ test("Tile reports direct occupied indices across runs and includes starts on th
   )
   assert.deepEqual(tileIndices(root, "row"), [1, 2])
   assert.deepEqual(tileIndices(root, "col"), [1, 2, 3])
+})
+
+test("Tile doc callback attaches local guidance to selected placements only (X17)", () => {
+  const drawing = SVG({
+    canvas,
+    children: Tile.X({
+      def: "dot",
+      n: 2,
+      d: 10,
+      id: ({ col }) => `dot-${col}`,
+      doc: ({ col }) => (col === 1 ? "Model" : undefined),
+      children: element("circle", { r: 2 }),
+    }),
+  })
+  const scene = Scene(drawing)
+  assert.deepEqual(
+    scene.doc("#dot-1").map((entry) => entry.text),
+    ["Model"],
+  )
+  assert.deepEqual(scene.doc("#dot-2"), [])
+  assert.throws(
+    () =>
+      exportSVG(
+        SVG({
+          canvas,
+          children: Tile.X({
+            def: "bad",
+            n: 1,
+            d: 10,
+            // @ts-expect-error Verify runtime rejects non-string doc callback results.
+            doc: () => 42,
+            children: element("circle", { r: 2 }),
+          }),
+        }),
+      ),
+    /Expected plain text for doc/,
+  )
 })

@@ -30,6 +30,7 @@ export type HandleData = Readonly<{
   at: Readonly<Segment["from"]>
   guide?: Readonly<Pick<Segment, "from" | "to" | "curve">>
   label?: string
+  vary?: readonly string[]
 }>
 export type VNode =
   | ElementNode
@@ -129,6 +130,28 @@ export function revise(
   return result
 }
 
+export function inheritSource(node: VNode, location: SourceLocation): VNode {
+  if (node.kind === "definition") {
+    const inner = inheritSource(node.node, location)
+    if (inner === node.node || inner.kind !== "element") return node
+    return Object.freeze({ kind: "definition", node: inner })
+  }
+  if (node.kind !== "element" || imported.has(node)) return node
+  let changed = false
+  const children = node.children.map((child) => {
+    const next = inheritSource(child, location)
+    if (next !== child) changed = true
+    return next
+  })
+  const hasSource = !!sourceOf(node)
+  if (hasSource && !changed) return node
+  const updated = changed ? revise(node, { children }) : node
+  if (changed && node.tag === "svg") roots.set(updated, authoredRoot(node))
+  if (hasSource) return updated
+  const scope = scopeOf(updated)
+  return occurrence(updated, scope ? Object.freeze({ ...scope, source: location }) : location)
+}
+
 export function def(document: Document): VNode {
   const node = "kind" in document ? document : document.length === 1 ? document[0] : undefined
   if (node?.kind !== "element" || typeof node.attrs.id !== "string" || !node.attrs.id)
@@ -221,8 +244,9 @@ function intrinsic(tag: string, props: Inputs, source?: SourceLocation): Element
 
 export function attributeValue(name: string, value: unknown) {
   const input = resolve(name, value)
-  if (name === "transform" && input instanceof TransformList) return input.toString()
-  if (name === "transform" && Array.isArray(input)) {
+  const isTransform = name === "transform" || name === "patternTransform" || name === "gradientTransform"
+  if (isTransform && input instanceof TransformList) return input.toString()
+  if (isTransform && Array.isArray(input)) {
     if (input.length !== 6 || ![...input].every(Number.isFinite))
       throw new TypeError("Expected six finite affine coefficients.")
     return "matrix(" + input.join(" ") + ")"
@@ -275,9 +299,9 @@ export function jsxDEV<P extends Inputs>(
   const location = copySource(source)
   if (typeof tag === "string") return intrinsic(tag, props, location)
   const node = jsx(tag, props, key)
-  if (!location || !("kind" in node) || sourceOf(node)) return node
-  const scope = scopeOf(node)
-  return occurrence(node, scope ? Object.freeze({ ...scope, source: location }) : location)
+  if (!location) return node
+  if ("kind" in node) return inheritSource(node, location)
+  return Object.freeze(node.map((item) => inheritSource(item, location)))
 }
 
 export function createElement(tag: string | Component<Inputs>, props: Inputs | null, ...content: Child[]): Document {

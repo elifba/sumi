@@ -9,15 +9,18 @@ import {
   G,
   M,
   Paper,
+  Rotate,
   SVG,
   Scene,
   Tile,
   choices,
   color,
+  def,
   deg,
   exportSVG,
   hashes,
   inch,
+  inputCheck,
   margin,
   mm,
   numbers,
@@ -32,7 +35,8 @@ import {
   withStyles,
 } from "@elifba/sumi"
 import { element } from "@elifba/sumi/core"
-import { minContrast, verify } from "@elifba/sumi/audit"
+import { jsxDEV } from "@elifba/sumi/jsx-dev-runtime"
+import { minContrast, minMargin, noFill, verify, withinCanvas } from "@elifba/sumi/audit"
 import { include, parse, sanitize, scopedStyle } from "@elifba/sumi/derender"
 import { UnknownWidthError } from "@elifba/sumi/geometry"
 import pkg from "#manifest" with { type: "json" }
@@ -237,4 +241,231 @@ test("scopedStyle and high-level include options isolate imported SVG cleanly", 
   const out = exportSVG(imported)
   assert.doesNotMatch(out, /class="old"/)
   assert.match(out, /fill:\s*blue|fill="blue"/)
+})
+
+const dotDef = (docText: string) => def(element("circle", { id: "dot", r: 1, doc: docText }))
+const nestedDef = (docText: string) =>
+  def(element("g", { id: "grp", children: element("circle", { r: 1, doc: docText }) }))
+
+test("Conflicting def doc and author scopes fail while identical declarations deduplicate (X01, X02)", async () => {
+  assert.throws(
+    () => exportSVG(SVG({ size: 20, children: [dotDef("fixed"), dotDef("editable")] })),
+    /Conflicting definition dot/,
+  )
+  assert.throws(
+    () => exportSVG(SVG({ size: 20, children: [nestedDef("fixed"), nestedDef("editable")] })),
+    /Conflicting definition grp/,
+  )
+  const identical = SVG({ size: 20, children: [dotDef("fixed"), dotDef("fixed")] })
+  const plain = SVG({ size: 20, children: [def(element("circle", { id: "dot", r: 1 }))] })
+  assert.equal(exportSVG(identical), exportSVG(plain))
+  assert.deepEqual(await hashes(preRender(identical)), await hashes(preRender(plain)))
+
+  const scoped = SVG({
+    size: 20,
+    children: [
+      element("defs", { doc: "Library only" }),
+      element("g", { doc: "Group note", children: def(element("circle", { id: "x", r: 2 })) }),
+      element("use", { id: "instance", href: "#x" }),
+    ],
+  })
+  const docs = Scene(scoped)
+    .doc("#instance/#x")
+    .map((entry) => entry.text)
+  assert.ok(docs.includes("Group note"))
+  assert.ok(!docs.includes("Library only"))
+  assert.throws(
+    () =>
+      exportSVG(
+        SVG({
+          size: 20,
+          children: [
+            element("g", { doc: "Scope A", children: def(element("circle", { id: "shared", r: 1 })) }),
+            element("g", { doc: "Scope B", children: def(element("circle", { id: "shared", r: 1 })) }),
+          ],
+        }),
+      ),
+    /Conflicting definition shared/,
+  )
+  const sameScope = SVG({
+    size: 20,
+    children: element("g", {
+      doc: "Shared",
+      children: [def(element("circle", { id: "same", r: 1 })), def(element("circle", { id: "same", r: 1 }))],
+    }),
+  })
+  assert.match(exportSVG(sameScope), /id="same"/)
+})
+
+test("Drop-shadow filters preserve geometry and mark ink unknown unless transparent (X04)", () => {
+  const sheet = Canvas({ width: 20, height: 20, unit: "px" })
+  const doc = SVG({
+    canvas: sheet,
+    children: element("rect", {
+      id: "box",
+      x: 14,
+      y: 6,
+      width: 4,
+      height: 4,
+      filter: "drop-shadow(4px 0px 0px rgba(0, 0, 0, 1))",
+    }),
+  })
+  const scene = Scene(doc)
+  const box = scene.select("#box")[0]
+  assert.ok(box)
+  assert.equal(box.boundsKind.geometry, "analytic")
+  assert.equal(box.boundsKind.stroke, "analytic")
+  assert.equal(box.boundsKind.ink, "unknown")
+  assert.equal(box.inkBounds, null)
+  const report = verify({ params: {}, style: {}, rules: {}, scene }, { checks: [withinCanvas("trim"), minMargin(0.5)] })
+  assert.deepEqual(
+    report.findings.map((f) => f.status),
+    ["needs-dom", "needs-dom"],
+  )
+  const clear = SVG({
+    canvas: sheet,
+    children: element("rect", {
+      id: "box",
+      x: 14,
+      y: 6,
+      width: 4,
+      height: 4,
+      filter: "drop-shadow(4px 0px 0px rgba(0, 0, 0, 0))",
+    }),
+  })
+  assert.equal(Scene(clear).select("#box")[0]?.boundsKind.ink, "analytic")
+})
+
+test("Pattern gaps stay uncertain for ink while zero-opacity gradients contribute no ink (X05)", () => {
+  const patterned = SVG({
+    size: 20,
+    children: [
+      element("defs", {
+        children: element("pattern", {
+          id: "stripes",
+          width: 10,
+          height: 10,
+          patternUnits: "userSpaceOnUse",
+          children: element("rect", { width: 1, height: 10, fill: "black" }),
+        }),
+      }),
+      element("rect", { id: "bg", width: 20, height: 20, fill: "url(#stripes)" }),
+      element("rect", { id: "probe", x: 3, y: 3, width: 1, height: 1, fill: "black" }),
+    ],
+  })
+  const pScene = Scene(patterned)
+  assert.equal(pScene.select("#bg")[0]?.boundsKind.geometry, "analytic")
+  assert.equal(pScene.select("#bg")[0]?.boundsKind.ink, "unknown")
+  assert.equal(pScene.distance("#bg", "#probe", "ink")[0]?.distance, "needs-dom")
+  assert.equal(pScene.distance("#bg", "#probe", "centerline")[0]?.distance, 0)
+
+  const clearGrad = SVG({
+    size: 20,
+    children: [
+      element("defs", {
+        children: element("linearGradient", {
+          id: "empty",
+          children: [
+            element("stop", { offset: 0, "stop-color": "black", "stop-opacity": 0 }),
+            element("stop", { offset: 1, "stop-color": "black", "stop-opacity": 0 }),
+          ],
+        }),
+      }),
+      element("rect", { id: "r", width: 10, height: 10, fill: "url(#empty)" }),
+    ],
+  })
+  const gScene = Scene(clearGrad)
+  const rect = gScene.select("#r")[0]
+  assert.equal(rect?.boundsKind.ink, "analytic")
+  assert.equal(rect?.inkBounds, null)
+  assert.deepEqual(gScene.clearance("#r", "trim", "ink"), [null])
+  assert.equal(
+    verify({ params: {}, style: {}, rules: {}, scene: gScene }, { checks: [noFill()] }).findings[0]?.status,
+    "pass",
+  )
+
+  const opaqueGrad = SVG({
+    size: 20,
+    children: [
+      element("defs", {
+        children: element("linearGradient", {
+          id: "solid",
+          children: [
+            element("stop", { offset: 0, "stop-color": "black" }),
+            element("stop", { offset: 1, "stop-color": "navy" }),
+          ],
+        }),
+      }),
+      element("rect", { id: "r", width: 10, height: 10, fill: "url(#solid)" }),
+    ],
+  })
+  const oScene = Scene(opaqueGrad)
+  assert.equal(oScene.select("#r")[0]?.boundsKind.ink, "analytic")
+  assert.equal(
+    verify({ params: {}, style: {}, rules: {}, scene: oScene }, { checks: [noFill()] }).findings[0]?.status,
+    "fail",
+  )
+})
+
+test("patternTransform and gradientTransform accept builders and reject invalid strings (X07)", () => {
+  const pivot = Rotate(45, { x: 10, y: 10 })
+  const matrixTuple = G.rotate(45, 10, 10)
+  const valid = SVG({
+    size: 20,
+    children: [
+      element("defs", {
+        children: [
+          element("pattern", { id: "p", width: 4, height: 4, patternTransform: pivot }),
+          element("linearGradient", {
+            id: "g",
+            gradientTransform: matrixTuple,
+            children: element("stop", { offset: 0, "stop-color": "red" }),
+          }),
+        ],
+      }),
+      element("rect", { width: 10, height: 10, fill: "url(#g)" }),
+    ],
+  })
+  const out = exportSVG(valid)
+  assert.match(out, /patternTransform="rotate\(45 10 10\)"/)
+  assert.match(out, /gradientTransform="matrix\(/)
+  for (const bad of [
+    element("g", { transform: "misprint(45)" }),
+    element("pattern", { id: "p", width: 4, height: 4, patternTransform: "misprint(45)" }),
+    element("linearGradient", { id: "g", gradientTransform: "misprint(45)" }),
+    element("radialGradient", { id: "r", gradientTransform: "misprint(45)" }),
+  ]) {
+    assert.throws(() => exportSVG(SVG({ size: 20, children: bad })), /Invalid SVG transform/)
+  }
+})
+
+test("inputCheck exposes evaluate without running checks on direct Drawing calls (X13)", () => {
+  let runs = 0
+  const check = inputCheck("positive", "Keep positive", ({ w }: { w: number }) => {
+    runs++
+    return { status: w > 0 ? "pass" : "fail", targets: [], measured: { value: w, unit: "mm" }, detail: "Width" }
+  })
+  assert.equal(check.evaluate({ w: 2 }).status, "pass")
+  assert.equal(runs, 1)
+  const drawing = SVG({ size: 20, params: { w: mm(2) }, checks: [check] }, ({ w }) =>
+    element("rect", { width: w, height: 2 }),
+  )
+  drawing()
+  assert.equal(runs, 1)
+  verify({ params: { w: 2 }, style: {}, rules: {}, scene: Scene(drawing()) }, { checks: drawing.checks })
+  assert.equal(runs, 2)
+})
+
+test("Deferred auto Tile.X inherits placement source without overwriting child source (X06)", () => {
+  const dot = jsxDEV("circle", { r: 2 }, undefined, false, { fileName: "part.svgx", lineNumber: 4, columnNumber: 2 })
+  const tiled = jsxDEV(
+    Tile.X,
+    { span: 20, size: "auto", gap: 2, def: "dot", id: ({ col }: { col: number }) => `d-${col}`, children: dot },
+    undefined,
+    false,
+    { fileName: "layout.svgx", lineNumber: 12, columnNumber: 3 },
+  )
+  const scene = Scene(SVG({ size: 30, children: tiled }))
+  assert.deepEqual(scene.select("#d-1")[0]?.source, { file: "layout.svgx", line: 12, column: 3 })
+  assert.deepEqual(scene.select("#d-1/#dot/circle")[0]?.source, { file: "part.svgx", line: 4, column: 2 })
 })

@@ -173,3 +173,33 @@ test("Discrete lengths, linked inputs and named Style edits survive resolution",
   assert.equal(c.effectiveRow(change).height, 19)
   assert.equal(c.row.height, 30)
 })
+
+test("Exclusion reasons propagate through direct calls, resolve, and expansion.explain (X16)", () => {
+  const drawing = SVG(
+    {
+      size: 20,
+      params: { a: choice("x", "y"), b: choice("m", "n") },
+      exclude: (p) => (p.a === "x" && p.b === "n" ? "Incompatible pair." : p.a === "y" && p.b === "m"),
+    },
+    () => element("rect", { width: 5, height: 5 }),
+  )
+  assert.throws(() => drawing({ a: "x", b: "n" }), /Incompatible pair\./)
+  assert.throws(() => drawing({ a: "y", b: "m" }), /Excluded Drawing inputs\./)
+  const expansion = matrix({
+    drawing,
+    axes: { a: ["x", "y"], b: ["m", "n"] },
+  }).expand()
+  assert.equal(expansion.cells.length, 2)
+  assert.deepEqual(expansion.explain({ a: "x" }), [
+    { row: { a: "x", b: "n", profile: null }, reason: "Incompatible pair." },
+  ])
+  assert.deepEqual(
+    expansion.explain().map((entry) => entry.reason),
+    ["Incompatible pair.", "Excluded Drawing inputs."],
+  )
+  assert.throws(() => expansion.cells[0]?.resolve({ params: { b: "n" } }), /Incompatible pair\./)
+  const emptyReason = SVG({ size: 20, params: { a: choice("x") }, exclude: () => "   " }, () =>
+    element("rect", { width: 5, height: 5 }),
+  )
+  assert.throws(() => emptyReason(), /empty/)
+})

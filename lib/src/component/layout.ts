@@ -6,10 +6,12 @@ import {
   defer,
   deferred,
   element,
+  inheritSource,
   makeElement,
   iteration,
   revise,
   scopeOf,
+  sourceOf,
   type Child,
   type ElementNode,
   type VNode,
@@ -209,6 +211,8 @@ export function layout(root: ElementNode): ElementNode {
             expanded.set(build, items)
             active.delete(build)
           }
+          const origin = sourceOf(node)
+          if (origin) items = items.map((item) => inheritSource(item, origin))
           // An enclosing Repeat may have attached its scope to the pending group.
           const scopes = []
           for (let s = scopeOf(node); s; s = s.nested) scopes.push(s)

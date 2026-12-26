@@ -1,11 +1,20 @@
 import { basename } from "node:path"
-import { Scene, isMatrix, recoverSpacing } from "@elifba/sumi"
+import {
+  Scene,
+  isMatrix,
+  isParametric,
+  recoverSpacing,
+  resolveParams,
+  resolveStyle,
+  type Param,
+  type StyleValues,
+} from "@elifba/sumi"
 import { hash } from "@elifba/sumi/scene"
 import { traceOccurrence } from "#measure"
 import { load, type Sources } from "../../loader/index.js"
 import { decodeBaseline } from "../../baseline.js"
 import { analyze, assessment } from "./trial.js"
-import { prepare, reopen, type Prepared, type Selected } from "../../prepare.js"
+import { parseValue, prepare, reopen, type Prepared, type Selected } from "../../prepare.js"
 import { detail, Failure } from "../../error.js"
 import { install, response } from "../../output.js"
 import { numeric, type Options } from "../../parse.js"
@@ -48,11 +57,57 @@ function anchors(nodes: Scene["nodes"]) {
   return result
 }
 
+function isStylePreset(value: unknown): value is StyleValues {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false
+  return Object.values(value).every(
+    (entry) => typeof entry === "string" || typeof entry === "number" || typeof entry === "boolean",
+  )
+}
+
+function inspectInputs(source: Prepared | undefined, scene: Scene) {
+  const activeProfile = source?.selection.profile ?? null
+  const rawPreset = activeProfile !== null && source ? source.profiles[activeProfile] : undefined
+  const presetStyle = isStylePreset(rawPreset) ? rawPreset : undefined
+  const effectiveStyle =
+    source && Object.keys(source.styleSchema).length
+      ? resolveStyle(source.styleSchema, { ...presetStyle, ...source.selection.style })
+      : {}
+  return {
+    unit: "mm",
+    params: Object.fromEntries(
+      Object.entries(source?.schema ?? {}).map(([key, declaration]) => [
+        key,
+        { declaration, value: source?.selection.params[key] },
+      ]),
+    ),
+    style: Object.fromEntries(
+      Object.entries(source?.styleSchema ?? {}).map(([key, declaration]) => [
+        key,
+        { declaration, value: effectiveStyle[key] ?? declaration.default },
+      ]),
+    ),
+    profile: activeProfile,
+    profiles: Object.keys(source?.profiles ?? {}),
+    rules: source?.selection.rules ?? {},
+    handles: scene.handles.map(({ id, point, label, guide, vary }) => ({
+      id,
+      point,
+      ...(label !== undefined && { label }),
+      ...(guide && { guide }),
+      mode: vary ? "vary" : "solve",
+      ...(vary && { vary }),
+    })),
+  }
+}
+
 function trace(scene: Scene, selector: string, source?: Prepared) {
-  const selected = scene.select(selector)
-  if (selected.length !== 1) throw new RangeError("Select exactly one occurrence to trace.")
-  const target = selected[0]
-  const found = target ? traceOccurrence(scene, target.stableKey) : undefined
+  let found = traceOccurrence(scene, selector)
+  if (!found) {
+    const selected = scene.select(selector)
+    if (selected.length !== 1) throw new RangeError("Select exactly one occurrence to trace.")
+    const target = selected[0]
+    found = target ? traceOccurrence(scene, target.stableKey) : undefined
+  }
   if (!found) throw new RangeError("Missing occurrence.")
   const { node, ancestors } = found
   const key = node.strokeWidthParam
@@ -140,6 +195,68 @@ export async function inspect(options: Options, sumiVersion: string, selected?: 
     const { preamble } = await loadDoc()
     return report(preamble(options.input, files), files)
   }
+  if (query === "excluded") {
+    const files: Sources = new Map()
+    const definition = await load(options.input, files)
+    try {
+      if (isMatrix(definition)) {
+        const expansion = definition.expand()
+        const schemas: Record<string, Param> = Object.create(null)
+        for (const cell of expansion.cells) {
+          for (const [key, field] of Object.entries(cell.params)) {
+            if (!Object.hasOwn(schemas, key)) schemas[key] = field
+          }
+        }
+        const filter: Record<string, Param["default"] | null> = {}
+        for (const [key, raw] of Object.entries(options.params)) {
+          const field = schemas[key]
+          if (!field && !Object.hasOwn(expansion.axes, key) && key !== "drawing" && key !== "part")
+            throw new Failure("invalid-input", `Unknown Matrix field ${key}.`)
+          const parsed = key === "drawing" || key === "part" ? raw : parseValue(field, raw, options.jsonEdits)
+          if (field && expansion.cells.every((cell) => Object.hasOwn(cell.params, key)))
+            resolveParams({ [key]: field }, { [key]: parsed })
+          filter[key] = parsed
+        }
+        const requestedProfile = options.profile
+        if (requestedProfile !== undefined) {
+          if (!expansion.cells.some((cell) => Object.hasOwn(cell.profiles, requestedProfile)))
+            throw new Failure("invalid-input", `Unknown Profile ${requestedProfile}.`)
+          filter.profile = requestedProfile
+        }
+        const excluded = expansion.explain(filter)
+        return report(
+          Object.keys(filter).length
+            ? { included: expansion.matching(filter).map((cell) => cell.variantId), excluded }
+            : { excluded },
+          files,
+        )
+      }
+      if (isParametric(definition)) {
+        if (options.profile !== undefined && !Object.hasOwn(definition.profiles, options.profile))
+          throw new Failure("invalid-input", `Unknown Profile ${options.profile}.`)
+        const overrides = Object.fromEntries(
+          Object.entries(options.params).map(([key, raw]) => [
+            key,
+            parseValue(definition.params[key], raw, options.jsonEdits),
+          ]),
+        )
+        const params = resolveParams(definition.params, overrides)
+        const raw = definition.exclude?.(params)
+        if (raw === false || raw === undefined) return report({ params, excluded: false }, files)
+        if (raw === true) return report({ params, excluded: true, reason: "Excluded Drawing inputs." }, files)
+        if (typeof raw === "string") {
+          const reason = raw.trim()
+          if (!reason) throw new Failure("invalid-input", "Exclusion reason cannot be empty.")
+          return report({ params, excluded: true, reason }, files)
+        }
+        throw new Failure("invalid-input", "Expected a boolean or string from exclude.")
+      }
+      throw new Failure("invalid-input", "Expected a parametric Drawing or Matrix.")
+    } catch (error) {
+      if (error instanceof Failure) throw error
+      throw new Failure("invalid-input", detail(error))
+    }
+  }
   if (query === "matrix") {
     const files: Sources = new Map()
     const definition = await load(options.input, files)
@@ -208,6 +325,9 @@ export async function inspect(options: Options, sumiVersion: string, selected?: 
       case "meta":
         result = { canvas, provenance }
         break
+      case "inputs":
+        result = inspectInputs(source, scene)
+        break
       case "findings":
         result = assessment(source, scene)
         break
@@ -233,6 +353,12 @@ export async function inspect(options: Options, sumiVersion: string, selected?: 
           anchors: nodes.filter((n) => n.id).length,
           boundsKind: nodes[0]?.boundsKind,
           unresolved: unresolved(nodes).length,
+          inputs: {
+            params: Object.keys(source?.schema ?? {}).length,
+            style: Object.keys(source?.styleSchema ?? {}).length,
+            profiles: Object.keys(source?.profiles ?? {}).length,
+            handles: scene.handles.length,
+          },
           findings: {
             total: findings.length,
             failed: findings.filter((f) => f.status === "fail").length,

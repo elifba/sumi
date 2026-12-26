@@ -8,6 +8,7 @@ import {
   element,
   imported,
   isPrologNode,
+  origins,
   sourceOf,
   scopeOf,
   type Document,
@@ -16,6 +17,16 @@ import {
   type NodeMeta,
   type VNode,
 } from "./vnode.js"
+
+export const definitionParents = new WeakMap<Occurrence, Occurrence>()
+
+function docOf(node: Occurrence): string | undefined {
+  const raw =
+    node.meta.origin === "derendered"
+      ? (node.original.attrs["_:doc"] ?? origins.get(node.original)?.doc)
+      : node.original.attrs.doc
+  return typeof raw === "string" && raw.trim() ? raw : undefined
+}
 
 type Leaf = Extract<VNode, { text: string }>
 export type Occurrence = {
@@ -355,7 +366,12 @@ function signature(node: Occurrence): unknown {
   const values = Object.keys(node.attrs)
     .toSorted()
     .map((key) => [key, node.attrs[key], key === "class" ? undefined : node.original.attrs[key]])
-  return [node.tag, values, node.children.map((child) => (child.kind === "element" ? signature(child) : child))]
+  return [
+    node.tag,
+    values,
+    docOf(node) ?? null,
+    node.children.map((child) => (child.kind === "element" ? signature(child) : child)),
+  ]
 }
 
 function normalize(
@@ -369,7 +385,7 @@ function normalize(
   const ids = new Map<string, Occurrence>()
   const handles = new Map<string, { data: HandleData; ancestors: readonly Occurrence[] }>()
   const ancestors: Occurrence[] = []
-  const definitions = new Map<string, string>()
+  const definitions = new Map<string, { digest: string; scope: readonly Occurrence[] }>()
   const collected: Occurrence[] = []
   const rules: Rule[] = []
   const xlink = original.attrs["xmlns:xlink"]
@@ -402,7 +418,7 @@ function normalize(
       if (
         key === "transform" ||
         (tag === "pattern" && key === "patternTransform") ||
-        (external && key === "gradientTransform")
+        ((tag === "linearGradient" || tag === "radialGradient") && key === "gradientTransform")
       ) {
         const parsed = transforms(value, precision)
         attrs[key] = parsed.text
@@ -495,12 +511,17 @@ function normalize(
         const item = visit(child.node, childScope(child.node, childScope(child, scope)), "/svg/defs")
         const key = item.attrs.id
         if (!key) throw new TypeError("Missing definition ID.")
+        const docScope = ancestors.filter((ancestor) => docOf(ancestor) !== undefined)
         const existing = definitions.get(key)
         const digest = JSON.stringify([signature(item), existing ? rules.splice(start) : rules.slice(start)])
         if (existing !== undefined) {
-          if (digest !== existing) throw new TypeError(`Conflicting definition ${key}.`)
+          const sameScope =
+            existing.scope.length === docScope.length && existing.scope.every((ancestor, i) => ancestor === docScope[i])
+          if (digest !== existing.digest || !sameScope) throw new TypeError(`Conflicting definition ${key}.`)
         } else {
-          definitions.set(key, digest)
+          definitions.set(key, { digest, scope: docScope })
+          const parent = ancestors.at(-1)
+          if (parent) definitionParents.set(item, parent)
           collected.splice(position, 0, item)
         }
       } else if (child.kind === "style") {
@@ -552,7 +573,11 @@ function normalize(
   const rootKey = root.meta.stableKey
   if (definitions.size) {
     let defs = root.children.find(
-      (child) => child.kind === "element" && child.tag === "defs" && !Object.keys(child.attrs).length,
+      (child) =>
+        child.kind === "element" &&
+        child.tag === "defs" &&
+        !Object.keys(child.attrs).length &&
+        docOf(child) === undefined,
     )
     if (defs?.kind !== "element") {
       const siblings = root.children.filter((child) => child.kind === "element" && child.tag === "defs")

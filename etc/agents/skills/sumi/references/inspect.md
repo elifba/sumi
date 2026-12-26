@@ -5,20 +5,24 @@ stdout. Both can run executable modules. For an existing SVG use `inspect`, `ver
 
 ## Find the binding
 
-| Question                      | Query for `sumi inspect INPUT`            | Use                                                                       |
-| ----------------------------- | ----------------------------------------- | ------------------------------------------------------------------------- |
-| What does the file say?       | `preamble` on a module                    | Literal guidance without executing code                                   |
-| What is the scope?            | `brief`                                   | Source, cell, unit, scale, counts                                         |
-| Which instructions apply?     | `doc` then `'doc(#copy/#arch)'`           | Root, ancestors, occurrence, definition and modules                       |
-| Which element?                | `anchors` then `'nodes(#copy)'`           | Exact occurrence key and placement                                        |
-| What controls it?             | `'trace(#copy/#arch)'`                    | Reported source and bindings. Inspect the owning expression if necessary. |
-| What does production see?     | `inventory`                               | Plotter travel, laser cuts and print ink/margins in mm                    |
-| Can I trust the measurements? | `unresolved` and `findings`               | Missing bounds and applicable Checks                                      |
-| What changed?                 | `snapshot` with `--output` before editing | A full-precision baseline for later comparison                            |
+| Question                      | Query for `sumi inspect INPUT`            | Use                                                                           |
+| ----------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------- |
+| What does the file say?       | `preamble` on a module                    | Literal guidance without executing code                                       |
+| What is the scope?            | `brief`                                   | Source, cell, unit, scale, counts (including input counts)                    |
+| Which inputs exist?           | `inputs`                                  | Declared Params, units, ranges, Style, Profiles, current values and Handles   |
+| Why is a row unavailable?     | `excluded` with `--set` or `--profile`    | Matching included cell IDs and excluded `{ row, reason }` entries             |
+| Which instructions apply?     | `doc` then `'doc(#copy/#arch)'`           | Root, ancestors, occurrence, definition and modules                           |
+| Which element?                | `anchors` then `'nodes(#copy)'`           | Exact occurrence key and placement                                            |
+| What controls it?             | `'trace(#copy/#arch)'`                    | Reported source and explicit stroke bindings. Inspect the owner if necessary. |
+| What does production see?     | `inventory`                               | Plotter travel, laser cuts and print ink/margins in mm                        |
+| Can I trust the measurements? | `unresolved` and `findings`               | Missing bounds and applicable Checks                                          |
+| What changed?                 | `snapshot` with `--output` before editing | A full-precision baseline for later comparison                                |
 
-A selector such as `#arch` can match more than one occurrence. A trace needs exactly one. In Crown, use `nodes(#copy)`
-to find the rotated path and `trace(#copy/#arch)` to trace it. A source location alone cannot establish that a Param
-controls the requested edit.
+An exact occurrence key (`stableKey`) identifies one rendered instance, whereas a bare `#id` selector in `nodes` or
+spatial predicates matches every copy. `trace`, `doc`, and path queries resolve an exact `stableKey` first, so both
+`trace(#arch)` and `trace(#copy/#arch)` work in Crown. `trace` reports explicit geometric stroke bindings and source
+locations only. Use `inputs` for declared Params, ranges, Style, Profiles, current values and Handles. `sensitivity` and
+`scan` show observed hash and bound effects, not declared bindings or edit authority.
 
 ## Spatial predicates and parameter trials
 

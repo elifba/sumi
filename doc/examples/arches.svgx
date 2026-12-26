@@ -19,8 +19,8 @@ SVG(
     const rows = Tile.rows(
       span,
       [
-        { count: 1, dy: height + 8, fill: s.model },
-        { dy: height + 2, fill: s.guide },
+        { count: 1, dy: height + 8, fill: s.model, role: "model" },
+        { dy: height + 2, fill: s.guide, role: "practice" },
       ],
       { fit: "complete" },
     )
@@ -32,6 +32,7 @@ SVG(
           return (
             <Tile
               href="#arch"
+              id={({ row, col }) => `${block.role}-${row}-${col}`}
               y={y}
               nx={cols}
               ny={ny}

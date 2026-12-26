@@ -154,6 +154,12 @@ export function parse(command: string, args: string[], mode?: { jsonl: boolean; 
       (values.matrix || values.variant !== undefined || values.set || values.style || values.profile !== undefined)
     )
       invalid("File documentation does not accept a selection or overrides.")
+    if (command === "inspect" && query === "excluded") {
+      if (values.matrix || values.variant !== undefined || values.style)
+        invalid("Excluded inspection does not accept --matrix, --variant, or --style.")
+      if (operand && /\.(json|svg)$/i.test(operand))
+        throw new Failure("invalid-input", "Expected a parametric Drawing or Matrix.")
+    }
     if (values.matrix) {
       if (command === "svgx" || command === "derender" || values.variant !== undefined || query === "matrix")
         invalid("Unsupported --matrix combination.")

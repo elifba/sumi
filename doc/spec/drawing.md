@@ -373,9 +373,12 @@ Param dependency.
 
 **Hoisting order:** After ID scope resolution completes, `sumi` collects `<Style>` and `def(...)` entries in pre-order
 traversal. For authored roots, emit `<title>`, `<desc>`, RDF metadata, root definitions, the hoisted stylesheet, and
-then the body. Combine existing root definitions with collected declarations. Deduplicate `def(...)` entries by resolved
-ID and keep the first occurrence. Conflicting definitions with the same ID fail `Validate`. Keep nested definitions in
-their local scope. Preserve imported child order during round trips.
+then the body. Combine existing undocumented root definitions with collected declarations. Do not place collected
+definitions inside a root `<defs>` that carries `doc`. Deduplicate `def(...)` entries by resolved ID and keep the first
+occurrence. Compare definition and descendant `doc` text and enclosing documented author scopes during deduplication.
+Conflicting definitions or conflicting author scopes with the same ID fail `Validate`. Preserve each definition's
+authored ancestor scopes for `scene.doc`. Keep nested definitions in their local scope. Preserve imported child order
+during round trips.
 
 ## Canvas, Paper, and Margin
 

@@ -4,8 +4,8 @@ const height = 20
 export function marks(span: number) {
   const { minor, major } = Ruler(span, 1, 10)
   return {
-    minors: minor.filter((x) => x % 5 !== 0),
-    halves: minor.filter((x) => x % 10 === 5),
+    minors: minor.filter((_, i) => i % 5 !== 0),
+    halves: minor.filter((_, i) => i % 10 === 5),
     majors: major,
     labels: major.slice(1, -1),
   }

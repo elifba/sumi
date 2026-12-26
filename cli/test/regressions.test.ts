@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
+import { once } from "node:events"
+import { createInterface } from "node:readline"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -96,6 +98,67 @@ test("MCP validates schema bounds and accepts a/b and locks", (t) => {
   const bad = frames.find((f) => f.id === 3).result.structuredContent
   assert.equal(bad.exitCode, 2)
   assert.equal(bad.diagnostics[0].code, "invalid-flag")
+})
+
+test("MCP inspect exposes inputs and excluded reasons (X14, X16)", async (t) => {
+  const { cwd, write } = setup(t)
+  write(
+    "pair.svgx",
+    `const d = SVG({
+      size: 20,
+      params: { a: choice("x", "y"), b: choice("m", "n") },
+      exclude: (p) => (p.a === "x" && p.b === "n" ? "No x with n." : false),
+    }, () => <rect width={5} height={5} />)
+    matrix({ drawing: d, axes: { a: ["x", "y"], b: ["m", "n"] } })`,
+  )
+  const child = spawn(process.execPath, [resolve(pkg.bin.sumi), "mcp"], { cwd, stdio: ["pipe", "pipe", "pipe"] })
+  const lines = createInterface({ input: child.stdout })
+  const replies = new Map<
+    number,
+    { result: { structuredContent: { exitCode: number; result: Record<string, unknown> } } }
+  >()
+  lines.on("line", (line) => {
+    const frame = JSON.parse(line)
+    if (typeof frame.id === "number") replies.set(frame.id, frame)
+  })
+  const send = (frame: object) => child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...frame }) + "\n")
+  send({
+    id: 1,
+    method: "initialize",
+    params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "t", version: "1" } },
+  })
+  send({ method: "notifications/initialized" })
+  send({
+    id: 2,
+    method: "tools/call",
+    params: {
+      name: "inspect",
+      arguments: { input: resolve("etc/agents/skills/sumi/examples/crown.svgx"), query: "inputs" },
+    },
+  })
+  send({
+    id: 3,
+    method: "tools/call",
+    params: { name: "inspect", arguments: { input: "pair.svgx", query: "excluded", set: { a: "x" } } },
+  })
+  while (!replies.has(2) || !replies.has(3)) await once(lines, "line")
+  child.stdin.end()
+  lines.close()
+  await once(child, "close")
+
+  const inputsFrame = replies.get(2)?.result.structuredContent
+  assert.ok(inputsFrame)
+  assert.equal(inputsFrame.exitCode, 0)
+  assert.deepEqual(
+    (inputsFrame.result.params as { rise: { declaration: { range: number[] } } }).rise.declaration.range,
+    [0, 8],
+  )
+  assert.deepEqual((inputsFrame.result.handles as { vary: string[] }[])[0]?.vary, ["rise"])
+  const excludedFrame = replies.get(3)?.result.structuredContent
+  assert.ok(excludedFrame)
+  assert.equal(excludedFrame.exitCode, 0)
+  assert.equal((excludedFrame.result.included as unknown[]).length, 1)
+  assert.deepEqual(excludedFrame.result.excluded, [{ row: { a: "x", b: "n", profile: null }, reason: "No x with n." }])
 })
 
 test("VS Code adapter resolves cli/svgx/tools.js and handles CRLF output", () => {

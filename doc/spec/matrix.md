@@ -190,13 +190,16 @@ retains the first choice on a tie. Use the field's `choices` as axis values to e
 candidates shared by every Drawing. Explicit candidates and selected values must be valid in each Drawing.
 
 Parametric `SVG` takes an optional `exclude(values)` predicate on the serialized Params. Use it for combinations that
-the Drawing cannot render. Sumi checks the standalone call, initial Matrix membership and final selection after edits.
-Apply related edits together. Keep renderable layout errors in Checks. The Matrix exclusion still applies to the
-complete derived row.
+the Drawing cannot render. Return `true` to exclude with the default message, a nonempty string to supply the reason, or
+`false` or `undefined` to keep the row. Sumi checks the standalone call, initial Matrix membership and final selection
+after edits. Apply related edits together. Keep renderable layout errors in Checks. The Matrix exclusion still applies
+to the complete derived row.
 
 Use `expansion.matching({ paper: "a4" })` to filter original rows by serialized values. It returns all matches in render
-order. The caller must handle zero and multiple matches. Use `cell.effectiveRow(cell.resolve(edits))` for the final
-derived values of a draft. Keep the original `cell.row` and ID for replay. Pass a resolved selection to `cell.render`.
+order. The caller must handle zero and multiple matches. Use `expansion.explain(fields?)` to list excluded
+`{ row, reason }` records that match the given fields without changing cell order or IDs. Use
+`cell.effectiveRow(cell.resolve(edits))` for the final derived values of a draft. Keep the original `cell.row` and ID
+for replay. Pass a resolved selection to `cell.render`.
 
 A local `cell.resolve({ style: { ink: "navy" } }, saved)` merges validated named Style fields with saved ones, while
 `rules` holds selector PaintRules overrides. The wire patch has its own closed schema.
@@ -234,7 +237,8 @@ A `Matrix` supports two transformation hooks alongside pure expansion:
   or `style` for matching subsets. `apply` returns `{ params?, profile?, style? }`. Use `rules: (rule) => [...]` to
   infer callback types from the Drawing. A list of previously defined Rules is also valid.
 - **`exclude`:** One predicate or an array of predicates that prune invalid combinations before rendering (inspired by
-  `kata` `Variants.exclude`).
+  `kata` `Variants.exclude`). Return `true` or a nonempty reason string to exclude a row. Return `false` or `undefined`
+  to keep it.
 
 Expansion uses serialized values. The readonly row contains the selected drawing or part key, Param values, Profile
 name, and public computed axes. Reserve `profile`, `drawing`, and `part` for those roles. Reject ambiguous names. Type

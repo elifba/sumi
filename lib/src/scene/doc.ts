@@ -1,3 +1,4 @@
+import { definitionParents } from "../core/normalize.js"
 import { origins } from "../core/vnode.js"
 import type { NodeMeta, Occurrence, PreRender } from "../core/index.js"
 import type { Placement } from "./snapshot.js"
@@ -64,7 +65,7 @@ export function documents(tree: PreRender, placements: readonly Placement[]) {
       return result
     }
     function chain(node: Occurrence, via?: string) {
-      const parent = parents.get(node)
+      const parent = definitionParents.get(node) ?? parents.get(node)
       if (parent && !seen.has(parent)) chain(parent, via)
       add(node, via)
     }

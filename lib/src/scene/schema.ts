@@ -62,7 +62,7 @@ const segment = object(
     arc: object({ center: point, u: point, v: point, large: flag, sweep: flag }),
   },
 )
-const style = object({}, Object.fromEntries(Array.from(styleProperties, (key) => [key, text])))
+const style = object({}, Object.fromEntries(Array.from([...styleProperties, "filter"], (key) => [key, text])))
 const fill = oneOf(true, false, "mixed")
 const node = object(
   {
@@ -104,6 +104,7 @@ const snapshot = object(
     inputsSha256: digest,
     previewPNG: png,
     paintServers: dictionary(name),
+    resources: dictionary(name),
   },
 )
 export type SceneSnapshot = Decoded<typeof snapshot>
@@ -115,6 +116,11 @@ export function decodeScene(value: unknown): SceneSnapshot {
   if (result.paintServers) {
     for (const key of Object.keys(result.paintServers)) {
       if (!/^url\(#.+\)$/.test(key)) throw new TypeError("Invalid paint server key " + key + ".")
+    }
+  }
+  if (result.resources) {
+    for (const key of Object.keys(result.resources)) {
+      if (!/^url\(#.+\)$/.test(key)) throw new TypeError("Invalid resource key " + key + ".")
     }
   }
   if (!result.nodes.length) throw new TypeError("Expected an SVG root.")

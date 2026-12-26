@@ -119,34 +119,47 @@ function projection(
   return { geometry: project(subject, inherited.get(subject) ?? {}), styles }
 }
 
-export function paintServers(tree: PreRender, nodes: readonly { style: ComputedPaint }[]) {
+function collectRefs(
+  tree: PreRender,
+  nodes: readonly { style: Readonly<Record<string, string | undefined>> }[],
+  fields: readonly string[],
+) {
   let inherited: Map<Occurrence, ComputedPaint> | undefined
-  const servers: Record<string, string> = {}
-  const serverCache = new Map<Occurrence, string>()
-  const activeServers = new Set<Occurrence>()
+  const refs: Record<string, string> = {}
+  const cache = new Map<Occurrence, string>()
+  const active = new Set<Occurrence>()
   for (const { style } of nodes) {
-    for (const value of [style.fill, style.stroke]) {
-      if (!value?.startsWith("url(#") || Object.hasOwn(servers, value)) continue
-      const server = tree.ids.get(value.slice(5, -1))
-      if (server) {
-        const cached = serverCache.get(server)
-        if (cached !== undefined) servers[value] = cached
-        else {
-          activeServers.add(server)
-          try {
-            const text = canonical(
-              projection(tree, server, (inherited ??= inheritance(tree.root)), serverCache, activeServers),
-            )
-            serverCache.set(server, text)
-            servers[value] = text
-          } finally {
-            activeServers.delete(server)
-          }
+    for (const field of fields) {
+      const value = style[field]
+      if (!value?.startsWith("url(#") || !value.endsWith(")") || Object.hasOwn(refs, value)) continue
+      const target = tree.ids.get(value.slice(5, -1))
+      if (!target) continue
+      const cached = cache.get(target)
+      if (cached !== undefined) refs[value] = cached
+      else {
+        active.add(target)
+        try {
+          const text = canonical(projection(tree, target, (inherited ??= inheritance(tree.root)), cache, active))
+          cache.set(target, text)
+          refs[value] = text
+        } finally {
+          active.delete(target)
         }
       }
     }
   }
-  return inherited ? servers : undefined
+  return inherited ? refs : undefined
+}
+
+export function paintServers(
+  tree: PreRender,
+  nodes: readonly { style: Readonly<Record<string, string | undefined>> }[],
+) {
+  return collectRefs(tree, nodes, ["fill", "stroke"])
+}
+
+export function resources(tree: PreRender, nodes: readonly { style: Readonly<Record<string, string | undefined>> }[]) {
+  return collectRefs(tree, nodes, ["mask", "clip-path"])
 }
 
 export async function hashes(tree: PreRender, canvas?: Canvas): Promise<{ geometryHash: string; styleHash: string }> {

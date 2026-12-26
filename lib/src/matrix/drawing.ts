@@ -27,6 +27,19 @@ import { context, type RenderContext } from "./handle/index.js"
 import type { SceneCheck } from "./check.js"
 import { name } from "../core/codec.js"
 
+export type Exclusion = boolean | string | undefined
+
+export function exclusionReason(result: unknown, fallback: string): string | undefined {
+  if (result === false || result === undefined) return undefined
+  if (result === true) return fallback
+  if (typeof result === "string") {
+    const reason = result.trim()
+    if (!reason) throw new TypeError("Exclusion reason cannot be empty.")
+    return reason
+  }
+  throw new TypeError("Expected a boolean or string from exclude.")
+}
+
 type Settings<A extends StyleSchema> = { profile?: string; style?: StyleValues<A> }
 export type ParametricDrawing<S extends Schema = Schema, A extends StyleSchema = StyleSchema> = ((
   params?: Partial<Values<S>>,
@@ -35,7 +48,7 @@ export type ParametricDrawing<S extends Schema = Schema, A extends StyleSchema =
   Readonly<{
     style: A
     params: S
-    exclude?(values: Values<S>): boolean
+    exclude?(values: Values<S>): Exclusion
     checks: readonly SceneCheck<Values<S>>[]
     profiles: Readonly<Record<string, PaintRules | StyleValues<A>>>
   }>
@@ -61,7 +74,7 @@ type Options<S extends Schema, A extends StyleSchema> = (
   style?: A
   rules?: StyleRules
   profiles?: Readonly<Record<string, StyleValues<NoInfer<A>> | PaintRules>>
-  exclude?: (values: Values<NoInfer<S>>) => boolean
+  exclude?: (values: Values<NoInfer<S>>) => Exclusion
   checks?: readonly SceneCheck<Values<NoInfer<S>>>[]
   children?: never
 }
@@ -138,7 +151,7 @@ export function define<S extends Schema, A extends StyleSchema>(
   profiles: Readonly<Record<string, PaintRules | StyleValues<A>>>,
   defaultUnit: Unit | ((values: Values<S>) => Unit),
   body: (p: Inputs<S>, s: StyleRefs<A>, tools: RenderContext<S>, profile?: string) => Document,
-  exclude?: (values: Values<S>) => boolean,
+  exclude?: (values: Values<S>) => Exclusion,
 ): ParametricDrawing<S, A> {
   const ids = new Set<string>()
   const local = checks.map((check) => {
@@ -160,7 +173,8 @@ export function define<S extends Schema, A extends StyleSchema>(
     const { profile } = options
     if (profile !== undefined && !Object.hasOwn(presets, profile)) throw new TypeError(`Unknown Profile ${profile}.`)
     const values = resolveParams(fields, overrides)
-    if (exclude?.(values)) throw new TypeError("Excluded Drawing inputs.")
+    const reason = exclusionReason(exclude?.(values), "Excluded Drawing inputs.")
+    if (reason !== undefined) throw new TypeError(reason)
     const unit = typeof defaultUnit === "function" ? defaultUnit(values) : defaultUnit
     const preset = profile !== undefined ? presets[profile] : undefined
     const selected = preset && !isPaintRules(preset) && Object.keys(style).length ? (preset as StyleValues<A>) : {}

@@ -1,5 +1,6 @@
 const outer = { x: 0, y: 0, width: 120, height: 120 }
 const inner = { x: 0, y: 0, width: 44, height: 44 }
+const center = anchors(outer).center
 
 SVG(
   {
@@ -17,12 +18,12 @@ SVG(
           width={8}
           height={8}
           patternUnits="userSpaceOnUse"
-          patternTransform="rotate(45 60 60)"
+          patternTransform={Rotate(45, center)}
         >
           <rect x={2} width={4} height={8} fill={s.ink} />
         </pattern>
         <clipPath id="disc">
-          <circle cx={60} cy={60} r={48} />
+          <circle cx={center.x} cy={center.y} r={48} />
         </clipPath>
       </defs>
       <rect {...outer} fill="url(#stripes)" clip-path="url(#disc)" />

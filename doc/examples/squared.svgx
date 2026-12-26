@@ -1,13 +1,28 @@
 import type { StyleRefs } from "@elifba/sumi"
 
-export const Squares = ({ grid }: { grid: Grid }) => (
-  <Layer id="Squares">
-    <Path lines={grid.minor.horizontal} class="rule minor horizontal" />
-    <Path lines={grid.minor.vertical} class="rule minor vertical" />
-    <Path lines={grid.major.horizontal} class="rule major horizontal" />
-    <Path lines={grid.major.vertical} class="rule major vertical" />
-  </Layer>
-)
+export const Squares = ({ grid }: { grid: Grid }) => {
+  const major = new Set([...grid.major.horizontal, ...grid.major.vertical])
+  return (
+    <Layer id="Squares">
+      <Path
+        lines={grid.minor.horizontal.filter((line) => !major.has(line))}
+        class="rule minor horizontal"
+      />
+      <Path
+        lines={grid.minor.vertical.filter((line) => !major.has(line))}
+        class="rule minor vertical"
+      />
+      <Path
+        lines={grid.major.horizontal.slice(1, -1)}
+        class="rule major horizontal"
+      />
+      <Path
+        lines={grid.major.vertical.slice(1, -1)}
+        class="rule major vertical"
+      />
+    </Layer>
+  )
+}
 
 export const style = {
   ink: color("blue"),
@@ -51,9 +66,19 @@ SVG(
   },
   (p, s, { canvas, stroke }) => (
     <Layer id="Guides">
+      {def(
+        <clipPath id="interior">
+          <rect {...inset(canvas.inner, p.frameWidth)} />
+        </clipPath>,
+      )}
       <Rules {...s} />
       <rect width="100%" height="100%" fill={s.paper} />
-      <Squares grid={Grid(canvas.inner, p.unit, p.step)} />
+      <g
+        clip-path="url(#interior)"
+        doc="Interior guides omit coincident marks and stop at the frame interior."
+      >
+        <Squares grid={Grid(canvas.inner, p.unit, p.step)} />
+      </g>
       <rect
         {...inset(canvas.inner, p.frameWidth / 2)}
         fill="none"

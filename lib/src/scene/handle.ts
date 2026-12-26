@@ -8,6 +8,7 @@ export type HandleDescriptor = Readonly<{
   point: Point
   label?: string
   guide?: ReturnType<typeof project>
+  vary?: readonly string[]
 }>
 
 export function locate(tree: PreRender, root: Viewport, id: string) {
@@ -29,11 +30,17 @@ export function descriptors(tree: PreRender, root: Viewport): readonly HandleDes
     const handle = locate(tree, root, id)
     if (!handle) continue
     const {
-      data: { guide, label },
+      data: { guide, label, vary },
       point,
       map,
     } = handle
-    result.push({ id, point, ...(label !== undefined && { label }), ...(guide && { guide: project(guide, map) }) })
+    result.push({
+      id,
+      point,
+      ...(label !== undefined && { label }),
+      ...(guide && { guide: project(guide, map) }),
+      ...(vary && { vary }),
+    })
   }
   return result
 }

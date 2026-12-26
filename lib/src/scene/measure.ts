@@ -23,7 +23,7 @@ import {
   type Rect,
 } from "../geometry/index.js"
 import { dashed, inventory, type Mark, type Inventory } from "./inventory.js"
-import { appearance, inheritance, opacity, type ComputedPaint } from "./paint.js"
+import { appearance, coverage, inheritance, type ComputedPaint } from "./paint.js"
 import { occurrence, snapshot, type Placement } from "./snapshot.js"
 import { descriptors, type HandleDescriptor } from "./handle.js"
 import type { Fingerprints, SceneSnapshot } from "./schema.js"
@@ -188,12 +188,23 @@ function circleDashes(
   return box
 }
 
+function hasVisibleFilter(value: string | undefined): boolean {
+  if (!value || value === "none") return false
+  const alpha = /^drop-shadow\(.*rgba\([^)]*,\s*([^,\s)]+)\)\)$/.exec(value)?.[1]
+  if (alpha !== undefined) {
+    const parsed = Number(alpha)
+    if (Number.isFinite(parsed) && parsed <= 0) return false
+  }
+  return true
+}
+
 function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, geometryOnly = false) {
   const nodes: SceneNode[] = []
   const placements: Placement[] = []
   const parts = new Map<SceneNode, Parts>()
   const marks: Mark[] = []
   let inherited: Map<Occurrence, ComputedPaint> | undefined
+  const getInherited = () => (inherited ??= inheritance(tree.root))
   const dashBudget = { remaining: 200000 }
   const styles = new Map<Occurrence, { parent: ComputedPaint; paint: ComputedPaint }>()
   function resolvePaint(node: Occurrence, parent: ComputedPaint, instance: boolean) {
@@ -216,6 +227,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
     clipped: boolean | Rect = false,
     use?: Occurrence,
     layer = 0,
+    filtered = false,
   ): SceneNode {
     const { tag, attrs, original } = node
     const frame = node !== tree.root && (tag === "svg" || tag === "symbol")
@@ -227,6 +239,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
     const paint = geometryOnly ? parent : resolvePaint(node, parent, !!prefix)
     if (Number(paint.opacity ?? 1) < 1) layer = nodes.length + 1
     hidden ||= paint.display === "none" || Number(paint.opacity) <= 0
+    filtered ||= hasVisibleFilter(node.css.filter ?? attrs.filter)
     const mask = node.css.mask ?? attrs.mask,
       clip = node.css["clip-path"] ?? attrs["clip-path"]
     if (view.window && paint.overflow !== "visible") clipped = intersect(clipped, view.window)
@@ -267,8 +280,10 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
     const x = (key: string) => size(key, view.width)
     const y = (key: string) => size(key, view.height)
     const weight = radial(paint["stroke-width"] ?? 1, view) * scale
-    const strokeOpacity = geometryOnly ? 0 : opacity(paint, "stroke")
-    const outlined = strokeOpacity !== 0
+    const strokeCov = geometryOnly ? ({ kind: "empty" } as const) : coverage(paint, "stroke", tree, getInherited)
+    const strokeOpacity =
+      strokeCov.kind === "empty" ? 0 : strokeCov.kind === "full" ? (strokeCov.opaque ? 1 : 0.5) : undefined
+    const outlined = strokeCov.kind !== "empty"
     const width = outlined ? weight : 0
     const miter =
       (paint["stroke-linejoin"] ?? "miter") === "miter" && Number(paint["stroke-miterlimit"] ?? 4) >= Math.SQRT2
@@ -326,7 +341,10 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
       const target = tree.ids.get(href.slice(1))
       if (target) {
         const placement = { ...view, map: compose(map, translate(x("x"), y("y"))) }
-        include(visit(target, stableKey + "/", stableKey, placement, paint, hidden, clipped, node, layer), true)
+        include(
+          visit(target, stableKey + "/", stableKey, placement, paint, hidden, clipped, node, layer, filtered),
+          true,
+        )
       }
     } else if (tag === "svg" || tag === "g" || tag === "symbol") {
       const renderedChildren = node.children.filter(
@@ -334,7 +352,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
       )
       const single = renderedChildren.length === 1
       for (const child of renderedChildren)
-        include(visit(child, prefix, stableKey, view, paint, hidden, clipped, undefined, layer), single)
+        include(visit(child, prefix, stableKey, view, paint, hidden, clipped, undefined, layer, filtered), single)
     } else {
       let shape: Shape | undefined
       let ellipse: Ellipse | undefined
@@ -474,7 +492,7 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
         if (tag === "text" || tag === "tspan") {
           for (const child of node.children)
             if (child.kind === "element" && child.tag === "tspan")
-              include(visit(child, prefix, stableKey, view, paint, hidden, clipped, undefined, layer), false)
+              include(visit(child, prefix, stableKey, view, paint, hidden, clipped, undefined, layer, filtered), false)
         }
       }
       if (!geometryOnly) {
@@ -519,8 +537,14 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
         if (typeof clipped !== "boolean" && (!clipped.width || !clipped.height)) hidden = true
         if (hidden || !painted || width === 0) for (const line of lines) line.width = 0
         if (!hidden) {
-          const fillOpacity = opacity(paint, "fill")
-          const filled = fillOpacity !== 0 && (!lines.length || hasArea(node.path?.segments ?? lines))
+          const fillCov = coverage(paint, "fill", tree, getInherited)
+          const fillOpacity =
+            fillCov.kind === "empty" ? 0 : fillCov.kind === "full" ? (fillCov.opaque ? 1 : 0.5) : undefined
+          const hasFillArea = !lines.length || hasArea(node.path?.segments ?? lines)
+          const filled = fillCov.kind !== "empty" && hasFillArea
+          const fillUncertain = fillCov.kind === "uncertain" && hasFillArea
+          const strokeUncertain = strokeCov.kind === "uncertain" && painted && width > 0
+          const hasInk = filled || (painted && width > 0)
           const channels = []
           if (filled) channels.push(fillOpacity)
           if (painted && width > 0) channels.push(strokeOpacity)
@@ -546,6 +570,10 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
             record.inkBounds = crop.box
             part.ink = crop.visible
           } else if (inkClip && record.inkBounds) record.boundsKind.ink = "unknown"
+          if (fillUncertain || strokeUncertain || (filtered && hasInk)) {
+            record.boundsKind.ink = "unknown"
+            delete part.opaque
+          }
           if ((filled || width > 0) && (record.geometryBounds || record.boundsKind.geometry === "unknown"))
             marks.push({
               stableKey,
@@ -555,8 +583,10 @@ function measureSubtree(tree: PreRender, subject: Occurrence, space: Viewport, g
               paint,
               width,
               painted: crop?.stroke ?? painted,
-              paintKnown: !inkClip || !!crop,
+              paintKnown: (!inkClip || !!crop) && !(filtered && hasInk) && !fillUncertain && !strokeUncertain,
               inkClipped: !!inkClip,
+              ...(fillUncertain && { fillUncertain: true }),
+              ...(strokeUncertain && { strokeUncertain: true }),
               pattern,
               filled: crop?.fill ?? filled,
               clip: effectiveClip(clipped, record.boundsKind.geometry === "analytic" ? record.geometryBounds : null),
@@ -687,12 +717,14 @@ export function Scene(input: Document | PreRender, canvasOverride?: Canvas): Sce
       }
     },
     ink: () =>
-      full().marks.map(({ stableKey, filled, inkClipped, width, scale, painted }) => ({
+      full().marks.map(({ stableKey, filled, inkClipped, fillUncertain, strokeUncertain, width, scale, painted }) => ({
         stableKey,
         filled,
-        clipped: inkClipped,
+        clipped: inkClipped || !!fillUncertain,
         ...(painted &&
-          width > 0 && { strokeWidth: scale === undefined || inkClipped || !Number.isFinite(width) ? null : width }),
+          width > 0 && {
+            strokeWidth: scale === undefined || inkClipped || strokeUncertain || !Number.isFinite(width) ? null : width,
+          }),
       })),
     select: (selector) => getSpatial().select(selector),
     subtree: (selector) => getSpatial().subtree(selector),

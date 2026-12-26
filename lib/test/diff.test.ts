@@ -264,3 +264,90 @@ test("Missing paint server provenance reports unresolved when hashes drift or ar
   assert.ok(unhashed.unresolved.some((item) => item.stableKey === "#r" && item.detail?.includes("paint server")))
   assert.throws(() => decodeScene({ ...a.snapshot, paintServers: { bad: "{}" } }), /Invalid paint server key/)
 })
+
+const clipSnapshot = (r: number) =>
+  Scene(
+    SVG({
+      canvas,
+      children: [
+        element("defs", { children: element("clipPath", { id: "c", children: element("circle", { r }) }) }),
+        element("rect", { id: "box", width: 20, height: 20, "clip-path": "url(#c)" }),
+      ],
+    }),
+  ).snapshot()
+
+const maskedSnapshot = (fill: string, width: number) =>
+  Scene(
+    SVG({
+      canvas,
+      children: [
+        element("defs", {
+          children: element("mask", { id: "m", children: element("rect", { width, height: 10, fill }) }),
+        }),
+        element("rect", { id: "box", width: 20, height: 20, mask: "url(#m)" }),
+      ],
+    }),
+  ).snapshot()
+
+const shadowSnapshot = (filter?: string) =>
+  Scene(
+    SVG({
+      canvas,
+      children: element("rect", { id: "box", width: 4, height: 4, ...(filter && { filter }) }),
+    }),
+  ).snapshot()
+
+test("Changed masks, clip paths, and drop-shadow filters are detected without Provenance (X03, X04)", () => {
+  const clipDiff = diff(
+    { snapshot: clipSnapshot(10), provenance: null },
+    { snapshot: clipSnapshot(8), provenance: null },
+  )
+  assert.equal(clipDiff.verdict, "geometry-changed")
+  assert.ok(clipDiff.geometryChanged.some((item) => item.stableKey === "#box" && item.detail?.includes("Clip path")))
+  const strippedClip = clipSnapshot(10)
+  delete strippedClip.resources
+  assert.equal(
+    diff({ snapshot: strippedClip, provenance: null }, { snapshot: clipSnapshot(8), provenance: null }).verdict,
+    "incomplete",
+  )
+  assert.throws(() => decodeScene({ ...clipSnapshot(10), resources: { bad: "{}" } }), /Invalid resource key/)
+
+  assert.equal(
+    diff(
+      { snapshot: maskedSnapshot("white", 10), provenance: null },
+      { snapshot: maskedSnapshot("white", 6), provenance: null },
+    ).verdict,
+    "geometry-changed",
+  )
+  assert.equal(
+    diff(
+      { snapshot: maskedSnapshot("white", 10), provenance: null },
+      { snapshot: maskedSnapshot("gray", 10), provenance: null },
+    ).verdict,
+    "style-only",
+  )
+  const driftedProvenance = { ...provenance, geometryHash: "5".repeat(64) }
+  const fullMaskDiff = diff(
+    { snapshot: maskedSnapshot("white", 10), provenance },
+    { snapshot: maskedSnapshot("white", 6), provenance: driftedProvenance },
+  )
+  assert.equal(fullMaskDiff.verdict, "geometry-changed")
+  assert.ok(fullMaskDiff.geometryChanged.some((item) => item.stableKey === "#box" && item.detail?.includes("Mask")))
+  const fullClipDiff = diff(
+    { snapshot: clipSnapshot(10), provenance },
+    { snapshot: clipSnapshot(8), provenance: driftedProvenance },
+  )
+  assert.equal(fullClipDiff.verdict, "geometry-changed")
+  assert.ok(
+    fullClipDiff.geometryChanged.some((item) => item.stableKey === "#box" && item.detail?.includes("Clip path")),
+  )
+
+  const shadowDiff = diff(
+    { snapshot: shadowSnapshot(), provenance: null },
+    { snapshot: shadowSnapshot("drop-shadow(4px 0px 0px rgba(0, 0, 0, 1))"), provenance: null },
+  )
+  assert.equal(shadowDiff.verdict, "style-only")
+  assert.ok(shadowDiff.styleOnlyChanged.some((item) => item.stableKey === "#box"))
+  assert.equal(shadowDiff.sameStyle, false)
+  assert.equal(shadowDiff.sameGeometry, true)
+})

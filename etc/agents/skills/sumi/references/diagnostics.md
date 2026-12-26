@@ -32,13 +32,27 @@ On [Crown](../examples/crown.svgx), `#arch` has two edges. The following request
 
 ## A result looks wrong
 
+Reproduce the problem where the user sees it. A standalone SVG can miss the host's CSS, fonts or viewport. Trace the
+first discrepancy from the source geometry through layout, transforms and paint to the final output.
+
+- For geometry, compare `Scene` measurements in document millimeters. Convert local coordinates and CSS pixels to the
+  same space before you compare them. If a clip, mask or filter leaves `inkBounds` unknown, report that limit.
+- For visible edges or clipping, inspect the rendered image with its surroundings. For pixel comparisons, keep the
+  renderer, fonts, viewport, output scale, theme and background fixed. Wait for fonts to load.
+- For visual balance or density, compare the affected sizes and Profiles by eye. A viewport, a geometry box and the
+  painted area can all have different bounds.
+
+Fix the cause in the maintained source or the environment and render again. Do not copy a measured discrepancy back into
+the Drawing as a one-off offset. Use clipping for an intended crop. If incorrect spacing causes overflow, fix the
+spacing. A larger frame, extra padding or nonuniform scaling can hide the error in one size.
+
 - **Nothing moved.** Keep the path returned by an edit. Check the occurrence, current cell, revision and transform
   before changing the numbers. A preview never commits a change.
 - **The shift is ten times too large.** Compare local width and placed width. A 2-unit line under a scale of 2 on a
   centimeter canvas spans 40 mm. `scene.path(key)` already returns document millimeters.
 - **The mark drifted.** Follow the original branch with `corresponding`. A nearest point can switch branches. A
   continuous tie gives `null`. A length calculation can also give `null` when the work limit is reached.
-- **The edge is clipped.** Inspect the viewBox, actual transform, stroke width, joins, clips and ink bounds. Fix the
-  layer that caused the mismatch. Extra padding or nonuniform scaling can mask a faulty construction.
+- **The edge is clipped.** Inspect the `viewBox`, `preserveAspectRatio`, inherited transforms, stroke width, caps,
+  joins, clips and ink bounds.
 - **Verification passed with no Checks.** Report the empty set and measure the requested constraint directly. A
   successful command alone cannot certify clearance, legibility or a physical print.

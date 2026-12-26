@@ -18,21 +18,31 @@ SVG(
     const grid = Grid(canvas.inner, p.unit, p.step)
     return (
       <Layer id="Guides">
+        {def(
+          <clipPath id="interior">
+            <rect {...inset(canvas.inner, p.frameWidth)} />
+          </clipPath>,
+        )}
         <Rules {...s} />
         <rect width="100%" height="100%" fill={s.paper} />
-        <Layer id="Slants" doc="Restart the slanted guides at each row.">
-          <Tile.Y def="slant-row" n={grid.rows} d={grid.row.height}>
-            <Hatch
-              box={grid.row}
-              angle={180 - p.slant}
-              step={p.unit}
-              stroke={s.guide}
-              stroke-width={0.12}
-              fill="none"
-            />
-          </Tile.Y>
-        </Layer>
-        <Squares grid={grid} />
+        <g
+          clip-path="url(#interior)"
+          doc="Guides stop at the inside edge of the frame."
+        >
+          <Layer id="Slants" doc="Restart the slanted guides at each row.">
+            <Tile.Y def="slant-row" n={grid.rows} d={grid.row.height}>
+              <Hatch
+                box={grid.row}
+                angle={180 - p.slant}
+                step={p.unit}
+                stroke={s.guide}
+                stroke-width={0.12}
+                fill="none"
+              />
+            </Tile.Y>
+          </Layer>
+          <Squares grid={grid} />
+        </g>
         <rect
           {...inset(canvas.inner, p.frameWidth / 2)}
           fill="none"

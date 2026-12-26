@@ -1,7 +1,14 @@
 import { resolveStyle, type StyleSchema, type StyleValues } from "./style.js"
 import { canonical, decode, dictionary, list, name, type Decoded } from "../core/codec.js"
 import type { Document, PaintRules } from "../core/index.js"
-import { define, isParametric, withOverrides, type ParametricDrawing } from "./drawing.js"
+import {
+  define,
+  exclusionReason,
+  isParametric,
+  withOverrides,
+  type Exclusion,
+  type ParametricDrawing,
+} from "./drawing.js"
 import { isNumericParam, resolveParams, type Inputs, type Schema, type Values } from "./param.js"
 import { parameter, patch, validatePaintRules, variantId } from "./schema.js"
 import type { Policy, SceneCheck } from "./check.js"
@@ -38,12 +45,14 @@ export function rule<R>(id: string, spec: Omit<Rule<R>, "id">): Rule<R> {
   return Object.freeze({ ...spec, id })
 }
 
+export type ExcludedRow = Readonly<{ row: Row; reason: string }>
+
 type Options<R, D extends Params> = {
   policy?: Policy
   axes?: Readonly<Record<string, readonly Value[] | Axis>>
   sharedSummary?: string
   derive?: (row: R) => D
-  exclude?: ((row: R & D) => boolean) | readonly ((row: R & D) => boolean)[]
+  exclude?: ((row: R & D) => Exclusion) | readonly ((row: R & D) => Exclusion)[]
   variantId?: (row: R & D) => string
   rules?:
     | readonly Rule<R & D>[]
@@ -53,7 +62,7 @@ type CollectionDrawing = ((params?: never, options?: never) => Document) &
   Readonly<{
     style: StyleSchema
     params: Schema
-    exclude?(values: never): boolean
+    exclude?(values: never): Exclusion
     checks: readonly SceneCheck<never>[]
     profiles: Readonly<Record<string, PaintRules | Readonly<Record<string, unknown>>>>
   }>
@@ -73,6 +82,7 @@ export type Cell = Readonly<{
   row: Row
   params: Schema
   style: StyleSchema
+  profiles: ParametricDrawing["profiles"]
   checks: readonly SceneCheck[]
   policy?: Policy
   resolve: (edits?: Patch, saved?: Selection) => Selection
@@ -87,6 +97,7 @@ type Expansion = Readonly<{
   rules: readonly { id: string; title?: string; intent: string; targets: string[] }[]
   cells: readonly Cell[]
   matching: (fields: Readonly<Record<string, Value | null>>) => readonly Cell[]
+  explain: (fields?: Readonly<Record<string, Value | null>>) => readonly ExcludedRow[]
 }>
 export type Matrix = Readonly<{ kind: Kind; policy?: Policy; expand: (limit?: number) => Expansion }>
 const matrices = new WeakSet<object>()
@@ -200,7 +211,14 @@ function expand<K extends Record<string, string>>(
   }))
   const exclude = config.exclude
   const filters = typeof exclude === "function" ? [exclude] : (exclude ?? [])
-  const excluded = (row: Row & K) => filters.some((fn) => fn(row))
+  function matrixExclusion(row: Row & K): string | undefined {
+    for (const filter of filters) {
+      const reason = exclusionReason(filter(row), "Excluded Matrix cell.")
+      if (reason !== undefined) return reason
+    }
+    return undefined
+  }
+  const excludedRows: ExcludedRow[] = []
   const cells: Cell[] = []
   const ids = new Set<string>()
   const computed = new Map<string, Value[]>()
@@ -227,7 +245,11 @@ function expand<K extends Record<string, string>>(
       if (profile !== null && typeof profile !== "string") throw new TypeError("Invalid Profile.")
       const params = resolveParams(item.params, selected)
       const row = derive(params, profile)
-      if (item.exclude?.(params) || excluded(row)) continue
+      const excluded = exclusionReason(item.exclude?.(params), "Excluded Drawing inputs.") ?? matrixExclusion(row)
+      if (excluded !== undefined) {
+        excludedRows.push(Object.freeze({ row, reason: excluded }))
+        continue
+      }
       const id = config.variantId
         ? config.variantId(row)
         : key !== null && !entries.length
@@ -262,12 +284,15 @@ function expand<K extends Record<string, string>>(
         row,
         params: item.params,
         style: item.style,
+        profiles: item.profiles,
         checks: item.checks,
         ...(config.policy && { policy: config.policy }),
         effectiveRow(selection) {
           const values = resolveParams(item.params, selection.params)
           const current = derive(values, selection.profile)
-          if (item.exclude?.(values) || excluded(current)) throw new TypeError("Excluded Matrix cell.")
+          const blocked =
+            exclusionReason(item.exclude?.(values), "Excluded Drawing inputs.") ?? matrixExclusion(current)
+          if (blocked !== undefined) throw new TypeError(blocked)
           return current
         },
         resolve(edits, saved) {
@@ -295,7 +320,9 @@ function expand<K extends Record<string, string>>(
             apply({ params: saved.params, style: saved.style, rules: saved.rules, profile: saved.profile })
           } else for (const entry of matches) apply(entry.apply(current))
           if (edits) apply(edits)
-          if (item.exclude?.(effective.params) || excluded(current)) throw new TypeError("Excluded Matrix cell.")
+          const blocked =
+            exclusionReason(item.exclude?.(effective.params), "Excluded Drawing inputs.") ?? matrixExclusion(current)
+          if (blocked !== undefined) throw new TypeError(blocked)
           return effective
         },
         render({ params: values, profile: selectedProfile, style, rules: cellRules }) {
@@ -320,10 +347,17 @@ function expand<K extends Record<string, string>>(
     cells,
     matching(fields) {
       const pairs = Object.entries(fields)
-      return cells.filter(({ row }) =>
-        pairs.every(([k, v]) => Object.hasOwn(row, k) && row[k] !== undefined && canonical(row[k]) === canonical(v)),
-      )
+      return cells.filter(({ row }) => matchesFields(row, pairs))
+    },
+    explain(fields = {}) {
+      const pairs = Object.entries(fields)
+      if (!pairs.length) return Object.freeze([...excludedRows])
+      return Object.freeze(excludedRows.filter(({ row }) => matchesFields(row, pairs)))
     },
     ...(config.sharedSummary && { sharedSummary: config.sharedSummary }),
   }
+}
+
+function matchesFields(row: Row, pairs: readonly [string, Value | null][]): boolean {
+  return pairs.every(([k, v]) => Object.hasOwn(row, k) && row[k] !== undefined && canonical(row[k]) === canonical(v))
 }

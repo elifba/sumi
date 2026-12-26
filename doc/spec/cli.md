@@ -196,10 +196,12 @@ API. Reject `--embed`.
 `inspect` queries a rendered tree, an external `.svg` file, or a `Matrix` definition. When you omit `QUERY`, it defaults
 to `brief`.
 
-Accepted sections are `brief` (concise summary of roughly 300 tokens), `anchors` (`<Repeat>` run summaries), `nodes`
-(expanded subtree with `NodeMeta` and boxes), `meta` (document metadata and `Provenance`), `matrix` (axis metadata
-routed directly to `matrix` without calling `Scene`), `inventory` (plotter, laser, and print profiles in millimeters),
-and `snapshot` (full-precision `SceneSnapshot` `sumi.scene/1` paired with its `Provenance` when available).
+Accepted sections are `brief` (concise summary of roughly 300 tokens), `inputs` (declared Param and Style schemas,
+effective values, active Profile, available Profiles, rules, and Handle descriptors without solver functions), `anchors`
+(`<Repeat>` run summaries), `nodes` (expanded subtree with `NodeMeta` and boxes), `meta` (document metadata and
+`Provenance`), `matrix` (axis metadata routed directly to `matrix` without calling `Scene`), `excluded` (excluded Matrix
+or Drawing combinations and their reasons), `inventory` (plotter, laser, and print profiles in millimeters), and
+`snapshot` (full-precision `SceneSnapshot` `sumi.scene/1` paired with its `Provenance` when available).
 
 Two additional queries expose [Drawing documentation](authoring.md#drawing-documentation) through the CLI and MCP.
 
@@ -213,8 +215,11 @@ Two additional queries expose [Drawing documentation](authoring.md#drawing-docum
 
 For a single document, `inspect INPUT meta` includes the [coordinate transforms](drawing.md#canvas-paper-and-margin) in
 `canvas`. The `brief` summary identifies the input, selected cell when applicable, source and input fingerprints, unit,
-scale, origin, and positioned boxes. Use the section names below to expand its counts.
+scale, origin, positioned boxes, and input counts (`params`, `style`, `profiles`, `handles`). Use the section names
+below to expand its counts.
 
+- `inputs` returns declared `params` and `style` schemas with effective values, active `profile`, `profiles`, `rules`,
+  and `handles` (`mode: "vary" | "solve"` plus `vary` parameter names). It omits expressions and solver functions.
 - `nodes` returns the full list. `nodes(#Guides)` returns matching occurrences and their descendants in document order,
   once per occurrence. Named descendants can have independent IDs.
 - `anchors` returns named occurrence keys. Consecutive numbered keys form a record with `first`, `last`, and `count`.
@@ -224,14 +229,22 @@ scale, origin, and positioned boxes. Use the section names below to expand its c
   uncertified Checks. Only scene Checks from the Drawing and its declared Policy run here. Use `verify` to apply
   external requirements and `verify --matrix` to certify whole-set Checks.
 
-Pass one target from a Finding to `trace(#frame)` to get its snapshot node and ancestor chain. These include placement
-references, transforms, physical measurements and available source locations. Select exactly one occurrence. If a
-geometric stroke names a declared Param, `binding` reports its name, declaration and effective value. A locked stroke
-cannot be changed through Style. Use the Param for a trial edit.
+Pass one target from a Finding, preview, or node list to `trace(#frame)` or `trace(#copy/#arch)` to get its snapshot
+node and ancestor chain. `trace` resolves an exact occurrence `stableKey` first and then falls back to a unique selector
+match. Bare `#id` selectors in other queries match all instances. `trace` includes placement references, transforms,
+physical measurements, and available source locations. If a geometric stroke names a declared Param, `binding` reports
+its name, declaration, and effective value. A locked stroke cannot be changed through Style. Use the Param for a trial
+edit. `trace` reports only explicit bindings and source locations. It does not infer authority to edit or prove that an
+observed `sensitivity` effect comes from a direct binding.
 
 `inspect INPUT matrix` reports the Matrix `kind`, pre-exclusion cell `limit`, `axes`, `rules` with their `targets`, and
 `cells` in expansion order. Each cell lists the original `row`, `variantId`, and `renderOrderIndex`. Include
-`sharedSummary` when supplied. This query does not run Rule patches or render a Drawing.
+`sharedSummary` when supplied. This query does not run Rule patches, render a Drawing, or dump excluded rows.
+
+`inspect INPUT excluded [--set NAME=VALUE] [--profile NAME]` reports excluded combinations and their reasons for a
+Matrix or evaluates `exclude` for a parametric Drawing. With filters on a Matrix, it returns both matching `included`
+variant IDs and matching `excluded` `{ row, reason }` entries. Reject `--matrix`, `--variant`, and `--style` on
+`excluded`.
 
 `inspect INPUT inventory` returns the [physical inventory](protocol.md#spatial-predicates-and-physical-inventory) from
 `scene.inventory()`. An `"incomplete"` measurement does not change the exit code.
