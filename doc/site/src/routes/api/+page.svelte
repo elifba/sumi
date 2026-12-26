@@ -64,7 +64,8 @@
         <h2 id={task === "Math" ? "M" : task === "Geometry" ? "G" : undefined}>{task}</h2>
         {#if task === "Paths"}
           <p>
-            Methods and getters on a <a href="#G.path"><code>G.path</code></a> value. Edits return a new path.
+            Methods and getters on a <a href="#G.path"><code>G.path</code></a> value. Prefix names with
+            <code>path.</code>.
           </p>
         {:else}
           <p>{summary}</p>
@@ -74,8 +75,8 @@
         {/if}
       </div>
       <div class="links">
-        {#each entries as { name } (name)}
-          <a href={"#" + name}><code>{name}</code></a>
+        {#each entries as { name, label } (name)}
+          <a href={"#" + name} title={name}><code>{label}</code></a>
         {/each}
       </div>
     </section>
@@ -192,26 +193,29 @@
     margin-block-start: 0.65rem;
     padding: 0.5rem 0.65rem;
     border-radius: 0.35rem;
-    font-size: 0.8rem;
-    line-height: 1.45;
+    font: 0.8rem/1.45 var(--font-mono);
   }
   .links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
+    gap: 0.55rem;
     align-content: start;
-    align-items: start;
   }
   .links a {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     min-block-size: 44px;
-    max-inline-size: 100%;
-    padding: 0.35rem 0.7rem;
+    padding: 0.35rem 0.6rem;
     border: 1px solid var(--divider);
     border-radius: 0.35rem;
     color: var(--muted);
     background: var(--soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .links code {
+    font: 0.85rem/1.4 var(--font-mono);
     white-space: nowrap;
   }
   .links a:is(:hover, :focus-visible, :active) {
@@ -230,9 +234,9 @@
     margin: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    font: 0.875rem/var(--line) var(--font-mono);
+    font: 0.875rem/var(--line, 1.45) var(--font-mono);
     background: var(--soft);
-    padding: var(--pad);
+    padding: var(--pad, 0.8rem);
   }
   article,
   details {

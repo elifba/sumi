@@ -3,13 +3,13 @@ type Entry = [usage: string, description: string, example?: string]
 export const summaries = {
   "Set Up a Drawing": "Choose a canvas, set margins and organize layers and styles.",
   "Repeat and Reuse": "Place copies of a shape or vary each item in a row or grid.",
-  Math: "Work in degrees, map a range and compare measurements.",
-  Geometry: "Construct a path, find a point or fit a shape.",
-  Paths: "Methods and getters on a G.path value. Edits return a new path.",
+  Math: "Work in degrees, map a range and compare measurements. Prefix names with M.",
+  Geometry: "Construct a path, find a point or fit a shape. Prefix names with G.",
+  Paths: "Methods and getters on a G.path value. Prefix names with path.",
   "Measure and Place": "Measure a drawing and position its elements.",
   "Define Parameters": "Choose units, set defaults and limit the values a drawing accepts.",
   "Generate Variants": "Combine parameter values and apply rules to a set of drawings.",
-  Scene: "Query placed geometry, spatial predicates, ink and handles on a Scene.",
+  Scene: "Query placed geometry, spatial predicates, ink and handles. Prefix names with scene.",
   Core: "Serialize, validate, resolve and guard drawings outside SVGX.",
   Derender: "Parse, sanitize, include and decompile external SVG under static SVG2 rules.",
   Audit: "Run Checks, Locks, Policies, repairs and SemanticDiff comparisons.",
@@ -19,7 +19,16 @@ export const summaries = {
   Wire: "Decode versioned wire packets strictly through the shared codec.",
 }
 
+export const groupPrefix: Partial<Record<keyof typeof summaries, string>> = {
+  Math: "M.",
+  Geometry: "G.",
+  Paths: "path.",
+  Scene: "scene.",
+}
+
 export const groupCode: Partial<Record<keyof typeof summaries, string>> = {
+  Math: 'import * as M from "@elifba/sumi/math"',
+  Geometry: 'import * as G from "@elifba/sumi/geometry"',
   Paths: "const path = G.path({\n  x: 0, y: 0\n}).line({\n  x: 12, y: 0\n})",
   Scene: "const scene = Scene(doc)",
   Core: 'import {\n  exportSVG, fitCanvas, ...\n} from "@elifba/sumi"',

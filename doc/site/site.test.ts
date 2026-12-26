@@ -519,6 +519,47 @@ test("Doc resource links emit valid HTML download attributes", () => {
   assert.match(html, /href="\/skills\/sumi\.tar\.gz"\s+download=""/)
 })
 
+test("API topic boxes use uniform fixed widths, monospace snippets and prefix-free labels", async () => {
+  const page = await open()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/api/")
+  const fonts = await page
+    .locator(".topics pre code")
+    .evaluateAll((items) => items.map((el) => getComputedStyle(el).fontFamily))
+  assert.ok(fonts.length >= 9)
+  for (const family of fonts) assert.match(family, /monospace/i, family)
+  const sections = await page.locator(".topics .links").evaluateAll((grids) =>
+    grids.map((grid) =>
+      Array.from(grid.querySelectorAll("a")).map((a) => {
+        const code = a.querySelector("code")!
+        const range = document.createRange()
+        range.selectNodeContents(code)
+        return {
+          text: code.textContent ?? "",
+          href: a.getAttribute("href") ?? "",
+          width: a.getBoundingClientRect().width,
+          lines: range.getClientRects().length,
+        }
+      }),
+    ),
+  )
+  for (const items of sections) {
+    assert.ok(items.length > 0)
+    const width = items[0]!.width
+    for (const item of items) {
+      assert.equal(item.lines, 1, item.href + " wrapped: " + item.text)
+      assert.ok(Math.abs(item.width - width) < 1, item.href + " mismatched width: " + item.width + " vs " + width)
+    }
+  }
+  const aligned = page.locator('.topics .links a[href="#scene.aligned"]')
+  assert.equal(await aligned.textContent(), "aligned")
+  await aligned.click()
+  await page.waitForURL("**/api/#scene.aligned")
+  await page.setViewportSize({ width: 360, height: 800 })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.close()
+})
+
 test("Favicon adapts the single S mark without modifying logo.svg", async () => {
   assert.match(read("index.html"), /<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg" \/>/)
   const icon = read("favicon.svg")
