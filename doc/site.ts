@@ -50,6 +50,37 @@ function encode(source: string, parser?: typeof xml): number[] {
   return ids
 }
 
+function favicon(curve: string): string {
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-4 -4 68 68" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">',
+    "  <style>",
+    "    svg {",
+    "      color-scheme: light dark;",
+    "      color: light-dark(oklch(42.0914% 0.193453 328.3634), oklch(83.6851% 0.064657 70.6014));",
+    "      @media (32px &lt; width &lt;= 64px) {",
+    "        stroke-width: 5;",
+    "      }",
+    "      @media (width &lt;= 32px) {",
+    "        stroke-width: 6;",
+    "      }",
+    "    }",
+    "    #shadow {",
+    "      opacity: 0.35;",
+    "      @media (prefers-color-scheme: dark) {",
+    "        opacity: 0.2;",
+    "      }",
+    "    }",
+    "  </style>",
+    "  <defs>",
+    `    <path id="curve" d="${curve}" />`,
+    "  </defs>",
+    '  <use id="shadow" href="#curve" transform="matrix(-1 0 0 1 60 0)" />',
+    '  <use id="mark" href="#curve" />',
+    "</svg>",
+    "",
+  ].join("\n")
+}
+
 mkdirSync(resolve(cwd, "static/examples"), { recursive: true })
 for (const file of files) {
   cpSync(resolve("doc/examples", file), resolve(cwd, "static/examples", file))
@@ -71,6 +102,11 @@ for (const file of files) {
     return encode(svg, xml)
   }
   listings[name] = { svgx: encode(source), light: saveDrawing("", light), dark: saveDrawing(".dark", dark) }
+  if (name === "logo") {
+    const curve = light.ids.get("curve")?.attrs.d
+    assert(curve, "logo.svgx must define #curve.")
+    writeFileSync(resolve(cwd, "static/favicon.svg"), favicon(curve))
+  }
   entries.push({
     name,
     source,

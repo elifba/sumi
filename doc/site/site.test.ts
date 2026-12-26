@@ -515,3 +515,27 @@ test("Doc resource links emit valid HTML download attributes", () => {
   assert.doesNotMatch(html, /download="(?:true|false)"/)
   assert.match(html, /href="\/skills\/sumi\.tar\.gz"\s+download=""/)
 })
+
+test("Favicon adapts the single S mark without modifying logo.svg", async () => {
+  assert.match(read("index.html"), /<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg" \/>/)
+  const icon = read("favicon.svg")
+  const logo = read("examples/logo.svg")
+  const curve = /<path\s+id="curve"\s+d="([^"]+)"/.exec(logo)?.[1]
+  assert(curve)
+  assert.ok(icon.includes(`<path id="curve" d="${curve}" />`))
+  assert.ok(icon.includes("light-dark("))
+  assert.ok(icon.includes("@media (width &lt;= 32px)"))
+  assert.ok(icon.includes('id="shadow"') && icon.includes('id="mark"'))
+  assert.ok(!icon.includes("rotate("))
+  assert.match(logo, /stroke-width="1\.5"/)
+  const page = await open()
+  await page.goto("/")
+  const size = await page.evaluate(async () => {
+    const img = new Image()
+    img.src = "/favicon.svg"
+    await img.decode()
+    return { w: img.naturalWidth, h: img.naturalHeight }
+  })
+  assert.deepEqual(size, { w: 32, h: 32 })
+  await page.close()
+})
