@@ -314,18 +314,18 @@ Geometry checks the selected edge and the total length.
 | --------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `at`      | `where`, optional `other`                              | A `location`. For another placement key, also return its `corresponding` location on the same subpath.                                                                               |
 | `nearest` | `point`                                                | All equally near `locations` in traversal order.                                                                                                                                     |
-| `ticks`   | Positive `step` and `length`                           | Up to 1000 normal `linesMm` at fixed distances along the path.                                                                                                                       |
+| `ticks`   | Positive `step` and `length`                           | Up to 1000 normal `lines` at fixed distances along the path.                                                                                                                         |
 | `contact` | `where`, `other`, optional `otherSubpath` and `offset` | The selected `location` and nearest `contacts` on the other path after the optional translation. Each includes `distance`, `angle` and `turn` in degrees for the two angular values. |
 | `move`    | `where`, `by`                                          | Insert a node if necessary and move it with its cubic controls.                                                                                                                      |
 | `pull`    | `where`, `by`                                          | Move an interior point of a Bézier while keeping the endpoints and edge count.                                                                                                       |
 | `control` | `node`, `side`, `by`, optional `mode`                  | Move the `in` or `out` control of a zero-based node. Use `cusp` (default), `smooth` or `symmetric`.                                                                                  |
 
-The result includes `op`, `stableKey` and `subpath`. A location gives `edge`, `t`, `point`, and the 1 mm lines
-`tangentMm` and `normalMm`. An undefined direction gives two null lines. A contact requires both directions. When an
-entire interval ties, `locations` or `contacts` is `null`.
+The result includes `op`, `stableKey` and `subpath`. A location gives `edge`, `t`, `point`, and the 1 mm lines `tangent`
+and `normal`. An undefined direction gives two null lines. A contact requires both directions. When an entire interval
+ties, `locations` or `contacts` is `null`.
 
-The last three operations return a preview with `affected` occurrence keys, `beforeBoundsMm` and `afterBoundsMm` bounds,
-`closed` and the resulting `edgesMm`. Each [edge](drawing.md#locations-and-nodes) retains its Bézier degree. Read
+The last three operations return a preview with `affected` occurrence keys, `beforeBounds` and `afterBounds` bounds,
+`closed` and the resulting `edges`. Each [edge](drawing.md#locations-and-nodes) retains its Bézier degree. Read
 `curve.kind` as `quadratic`, `cubic` or `arc`. A straight edge has `curve: null`. No operation changes the input or
 grants permission to edit it. Reject unknown fields, ambiguous selectors, invalid geometry and work above the limit with
 `invalid-query`.

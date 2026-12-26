@@ -75,11 +75,11 @@ without pixel reads on the headless path:
    same `Finding` schema.
 
 Each occurrence records `stableKey` and available source and editing metadata (`fillable`, `strokeWidthLocked`, and
-`strokeWidthParam` when explicitly bound). Report `geometryBounds`, `strokeBounds`, and `inkBounds` as `{ x, y, w, h }`
-or `null`. The corresponding `boundsKind` record has `geometry`, `stroke`, and `ink` entries, each `analytic`, `dom`, or
-`unknown`. Include available [input fingerprints](matrix.md#input-fingerprints) in `SceneSnapshot`. Distinguish an empty
-known bound from an unknown one by kind. Mark conservative bounds explicitly. Never certify a result from an
-approximation that can change the decision.
+`strokeWidthParam` when explicitly bound). Report `geometryBounds`, `strokeBounds`, and `inkBounds` as
+`{ x, y, width, height }` or `null`. The corresponding `boundsKind` record has `geometry`, `stroke`, and `ink` entries,
+each `analytic`, `dom`, or `unknown`. Include available [input fingerprints](matrix.md#input-fingerprints) in
+`SceneSnapshot`. Distinguish an empty known bound from an unknown one by kind. Mark conservative bounds explicitly.
+Never certify a result from an approximation that can change the decision.
 
 Call `scene.snapshot({ sourceSha256, inputsSha256 })` with the available fingerprints, or `scene.snapshot()` if neither
 is available. The result contains `schemaVersion: "sumi.scene/1"`, the serializable Canvas fields, the fingerprints, and
@@ -104,13 +104,13 @@ For a referenced fill or stroke, the optional `paintServers` table maps each loc
 for the server's geometry and resolved styles. Compare the entries for each occurrence that uses that reference. If
 either snapshot lacks this evidence, a digest change alone cannot identify the affected occurrence.
 
-Each node includes its `localToMm` transform and resolved `style`. The `pointsMm` list holds line endpoints, polygon or
+Each node includes its `localToMm` transform and resolved `style`. The `points` list holds line endpoints, polygon or
 polyline vertices, rectangle corners, or the center and positive axis endpoints of a circle or ellipse. Rounded
 rectangles append both tangent points at the top left. Text and placements record their position. SVG `path` elements
 use `segments` instead. Each segment has an uppercase `command`, a subpath `start` flag, and absolute `from` and `to`
 points. In `sumi.scene/1`, `bezier` stores the two cubic controls for both degrees. For `Q` and `T`, compute the
 equivalent cubic controls before the transform. Keep the original command. An `arc` stores `center`, the axis vectors
-`uMm` and `vMm`, and the `large` and `sweep` flags. Keep the original numeric precision through these transforms.
+`u` and `v`, and the `large` and `sweep` flags. Keep the original numeric precision through these transforms.
 
 Expand [placements](drawing.md#structural-ids-scope-and-stablekey) for measurement. Keep the definition link. Count each
 painted leaf once. Keep hidden geometry available for Locks but omit hidden and construction-only content from
@@ -137,8 +137,8 @@ ambiguous or missing subpath. Resolve the actual path inside a `use` placement, 
 
 For example, place `<path id="line" d="M1 1 H3" />` inside a group scaled by 2 on a centimeter canvas.
 `scene.localBounds("#line").width` and `scene.path("#line", { space: "local" }).bounds().width` both give 2.
-`scene.path("#line").bounds().width` gives 40 mm. An edit preview reports the placed rectangles in `beforeBoundsMm` and
-`afterBoundsMm` and the edited edges in `edgesMm`.
+`scene.path("#line").bounds().width` gives 40 mm. An edit preview reports the placed rectangles in `beforeBounds` and
+`afterBounds` and the edited edges in `edges`.
 
 Use `space: "local"` to read the geometry before the occurrence transform. For a singular transform, allow only the
 local form. Work from full-precision commands in the live Scene. Retain the original quadratic control and resolve
@@ -520,13 +520,13 @@ The `SemanticDiff` result provides:
   `geometryChanged` (`dw`, `dh`, `detail`), `styleOnlyChanged` (before and after stroke, fill, and width), `added`,
   `removed`, `unchanged`) plus a seventh `unresolved` list for targets lacking verifiable geometry, baseline data, or
   unambiguous key correspondence.
-- `beforeBounds` and `afterBounds` (`x`, `y`, `w`, `h`, or `null` when absent or `unknown`) on each delta record
-  (`removed` has a null next box and `added` has a null previous box).
+- `beforeBounds` and `afterBounds` (`x`, `y`, `width`, `height`, or `null` when absent or `unknown`) on each delta
+  record (`removed` has a null next box and `added` has a null previous box).
 
 Each delta list contains records with a `stableKey`. A key occurs in only one list. Keep side A document order for
 matched and removed records and side B order for additions. Use millimeters for `dx`, `dy`, `dw`, and `dh`. Each
-`styleOnlyChanged` record contains `before` and `after` objects with `stroke`, `fill`, and `strokeWidthMm`. Use `null`
-for each unavailable value. Give the reason for an unresolved comparison in `detail`.
+`styleOnlyChanged` record contains `before` and `after` objects with `stroke`, `fill`, and `strokeWidth`. Use `null` for
+each unavailable value. Give the reason for an unresolved comparison in `detail`.
 
 Classify matched geometry changes before Style changes. A pure translation goes in `moved`. Other geometry edits go in
 `geometryChanged`, even at identical bounds. Preserve simultaneous Style changes in the record's detail. Unmatched keys
@@ -615,7 +615,7 @@ nested attention update must match the revision, surface and target on the indic
 | ------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `target` / `canvas` / `variant` | Active scope                                | Source identity, sheet dimensions and active unit, optional effective Variant with Provenance                                                                                                                                                                                                                                                                                        |
 | `draft`                         | Single `Draft`                              | Smoothed freehand strokes (semantic inks `guide`, `angle`, `fill`, optional `pressure` and `tilt`), grid-snapped seed shapes, and `underlay` calibration (`translate`, `scale`, `rotation`, point pairs, or 4-corner homography, `dpiHint`, `multiply`, `cleanScan`)                                                                                                                 |
-| `review`                        | Single `Review`                             | Freehand marks, rectified `Proof` captures, or imported vector strokes (`.rm`), box regions with `SceneSnapshot` hits, stateful `open` or `resolved` pins (`stableKey`, `bboxMm`, `source`), `Name #id` suggestions, `<use>` candidate disambiguation context, and draft or confirmed data-only spatial constraint intents (`perpendicularPitch`, `equalSpacing`, `minInkClearance`) |
+| `review`                        | Single `Review`                             | Freehand marks, rectified `Proof` captures, or imported vector strokes (`.rm`), box regions with `SceneSnapshot` hits, stateful `open` or `resolved` pins (`stableKey`, `bounds`, `source`), `Name #id` suggestions, `<use>` candidate disambiguation context, and draft or confirmed data-only spatial constraint intents (`perpendicularPitch`, `equalSpacing`, `minInkClearance`) |
 | `measurements`                  | Any tool                                    | Caliper segments (`from`, `to`, `distance`, `angle`), optional `basis` (`centerline` or `ink`), `kind` (`segment` or `pitch`), and linked `check`                                                                                                                                                                                                                                    |
 | `matrixScope`                   | Matrix cockpit (`Pick`, `+Vary`, `+Rule`)   | Selected `variantIds[]`, proposed `Axis` sweeps, and `Rule` text changes with word diffs                                                                                                                                                                                                                                                                                             |
 | `diffIntent`                    | Diff cockpit (`Pick Δ`, `Region`, `Decide`) | `a` and `b` target identities, `keys[]` (`side`, `stableKey`), `regions[]` (`side`, `x`, `y`, `width`, `height` in trim-relative document millimeters), and `intent` (`style-only`, `revert-delta`, `keep-a`, `accept-b`)                                                                                                                                                            |
@@ -648,13 +648,12 @@ Use the following forms for optional entries. The exported `FeedbackPacket` type
 
 ## Agent visual overlay (`OverlayPacket`)
 
-Version 1 patches support Params, Profile and selector properties. Named Style edits are available through local
-resolution and Variant 2. A host must preserve named fields on replay and reject a `named` field in a version 1 overlay
-patch. Never translate named fields to selector overrides by guesswork.
+`sumi.overlay/1` patches support `params`, `profile`, named `style` edits, and selector `rules` overrides. Never
+translate named fields to selector overrides by guesswork.
 
 Use `decodeOverlay(value, active?)` from `@elifba/sumi/wire`. Supply the host's current
 `{ surface, revision, target?, side? }` to reject stale or misdirected messages. Each primitive has a unique `id` within
-the packet. Use `[x, y]` for points and `{ x, y, w, h }` for `bboxMm`.
+the packet. Use `{ x, y }` for points and `{ x, y, width, height }` for `bounds`.
 
 Communication across the canvas is bi-directional. Sumi defines `OverlayPacket` so agents emit ephemeral `Overlay`
 primitives in trim-relative document millimeters without changing TSX source, exported SVG, `geometryHash`, or

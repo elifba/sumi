@@ -407,11 +407,11 @@ facing spreads, and content sizing:
 - **Units and physical protocol coordinates:** Bare numbers inside a `Drawing` use `canvas.unit` (`"mm"`, `"cm"`,
   `"in"`, `"pt"`, `"px"`, default `"mm"`). Convert mixed units explicitly with `convertUnit(value, from, to)` or
   `canvas.toUnit(value, from)` using exact constants (`1 in = 25.4 mm = 72 pt = 96 px`, `1 cm = 10 mm`). Length Params
-  convert to Canvas units before the body runs. Protocol points ending in `Mm` measure millimeters from `trim`'s
-  top-left corner (`x` right, `y` down). Every `Scene` publishes forward and inverse transforms between local
-  coordinates, document millimeters, and PDF points (bottom-left origin relative to `MediaBox`). Use
-  `G.apply(matrix, point)` with the `scene.canvas` matrices `localToMm`, `mmToLocal`, `mmToPDF`, and `pdfToMm`. Local
-  coordinates use the root SVG user space.
+  convert to Canvas units before the body runs. Physical protocol coordinates measure millimeters from `trim`'s top-left
+  corner (`x` right, `y` down). Every `Scene` publishes forward and inverse transforms between local coordinates,
+  document millimeters, and PDF points (bottom-left origin relative to `MediaBox`). Use `G.apply(matrix, point)` with
+  the `scene.canvas` matrices `localToMm`, `mmToLocal`, `mmToPDF`, and `pdfToMm`. Local coordinates use the root SVG
+  user space.
 - **Architectural scale:** Set a finite positive `scale` for a 1:`scale` drawing (default 1). Paper dimensions, margins
   and bleed inputs use paper units. The positioned boxes and explicit origin use drawing units. At `scale: 50` on a
   millimeter sheet, a length of 5000 prints at 100 mm. Use `canvas.toUnit` to express a paper length in drawing units
