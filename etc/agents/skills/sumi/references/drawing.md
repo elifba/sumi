@@ -72,7 +72,7 @@ SVG(
   `rule(id, { intent, when, apply })` inside `matrix(...)` to adapt `params`, `profile`, `style`, or `rules` across
   matching cells.
 - A TypeScript host can import `G`, `M`, `Scene`, `exportSVG`, and `isDrawing` from `@elifba/sumi`, then use
-  `isParametric(entry) ? entry() : entry` for the default document. `isSVGDocument` accepts a ready document with its
+  `isParametric(entry) ? entry() : entry` for the default document. `isDocument` accepts a ready document with its
   optional prolog. A Matrix needs cell selection. Never call an unknown function to classify it.
 
 ## Start with a supplied SVG

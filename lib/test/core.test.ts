@@ -4,16 +4,13 @@ import {
   Canvas,
   Repeat,
   Tile,
-  revise,
   convertUnit,
   SVG,
   Style,
   CDATA,
   XMLDecl,
-  Comment,
   createElement,
   def,
-  element,
   Scene,
   exportSVG,
   preRender,
@@ -28,6 +25,7 @@ import {
   place,
   type Child,
 } from "@elifba/sumi"
+import { revise, Comment, element } from "@elifba/sumi/core"
 import { jsxDEV } from "@elifba/sumi/jsx-dev-runtime"
 import { jsx, jsxs, Fragment } from "@elifba/sumi/jsx-runtime"
 import { include } from "@elifba/sumi/derender"

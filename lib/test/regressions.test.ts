@@ -15,7 +15,6 @@ import {
   choices,
   color,
   deg,
-  element,
   exportSVG,
   hashes,
   inch,
@@ -32,6 +31,7 @@ import {
   tileIndices,
   withStyles,
 } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
 import { minContrast, verify } from "@elifba/sumi/audit"
 import { include, parse, sanitize, scopedStyle } from "@elifba/sumi/derender"
 import { UnknownWidthError } from "@elifba/sumi/geometry"

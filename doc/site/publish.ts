@@ -1,7 +1,7 @@
 import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { guides, guidePath, sectionId } from "./src/lib/guides.ts"
-import { context, reference } from "./src/lib/reference.ts"
+import { context, groupCode, reference } from "./src/lib/reference.ts"
 import { title } from "./src/lib/title.ts"
 
 const site = "https://sumi.alef.tr"
@@ -107,8 +107,11 @@ export function publish(root: string, examples: { name: string; source: string }
     "SVGX supplies the Prelude. In TypeScript, import G and M from @elifba/sumi. These examples share the following inputs.",
     code("tsx", context),
   ]
-  for (const { name, description, usage, example } of reference) {
-    api.push("## " + name, description, code("tsx", usage))
+  for (const { task, name, description, usage, example } of reference) {
+    const setup = groupCode[task]
+    api.push("## " + name, description)
+    if (setup && setup.startsWith("import ")) api.push(code("tsx", setup))
+    api.push(code("tsx", usage))
     if (example) api.push(link(title(example), "/examples/" + example + ".svgx"))
   }
   const text = api.join("\n\n")

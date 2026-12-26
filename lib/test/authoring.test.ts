@@ -12,12 +12,12 @@ import {
   Tile,
   Translate,
   anchors,
-  element,
   exportSVG,
   Scene,
   place,
   solveHandle,
 } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
 
 test("Root dimensions and independent viewBox preserve physical coordinates", () => {
   const canvas = Canvas({ width: 100, height: 100, origin: "center" })
@@ -98,7 +98,6 @@ test("Local transforms preserve call order and plain point data", () => {
 
 import {
   XMLDecl,
-  Comment,
   Style,
   mm,
   cm,
@@ -125,12 +124,13 @@ import {
   resolveParams as parameters,
   matrix,
   isDrawing,
-  isSVGDocument,
+  isDocument,
   isParametric,
   hashes,
   preRender,
   canvasOf,
 } from "@elifba/sumi"
+import { Comment } from "@elifba/sumi/core"
 
 test("Handles accept placed points and keep methods out of the Scene", () => {
   const start = place({ x: 1, y: 1 }, 0, 0)
@@ -180,10 +180,10 @@ test("A quadratic Handle guide projects its single control into the Scene", () =
 test("A host can classify Drawing entries before invoking any author code", () => {
   const entry = SVG({ size: 2, params: {} }, () => assert.fail("The guard executed the body."))
   assert.ok(isDrawing(entry) && isParametric(entry))
-  assert.equal(isSVGDocument(entry), false)
+  assert.equal(isDocument(entry), false)
   const root = SVG({ size: 2 })
   for (const document of [root, [XMLDecl({}), Comment({ children: "test" }), root]]) {
-    assert.ok(isDrawing(document) && isSVGDocument(document))
+    assert.ok(isDrawing(document) && isDocument(document))
     assert.equal(isParametric(document), false)
   }
   for (const value of [() => root, matrix({ drawing: entry }), [root, root], null])

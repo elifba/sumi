@@ -3,22 +3,21 @@ import { createReadStream, realpathSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { TextDecoder } from "node:util"
 import {
-  isSVGDocument,
+  isDocument,
   isMatrix,
   isParametric,
   preRender,
   resolveParams,
   resolveStyle,
   renderSVG,
-  withOverrides,
-  provenanceDigests,
+  provenance as buildProvenance,
   type PreRender,
   type Cell,
   type Param,
   type Provenance,
   type Variant,
-  decodeVariant,
 } from "@elifba/sumi"
+import { decodeVariant, withOverrides } from "@elifba/sumi/matrix"
 import type { Patch } from "@elifba/sumi/audit"
 import { Failure, detail } from "./error.js"
 import { load, type Sources } from "./loader/index.js"
@@ -241,12 +240,12 @@ export async function prepare(
           Object.keys(repair?.patch.params ?? {}).length
         )
           throw new TypeError("This Drawing has no Params or Profiles.")
-        if (isSVGDocument(drawing)) drawing = withOverrides(drawing, rules)
+        if (isDocument(drawing)) drawing = withOverrides(drawing, rules)
       }
     } catch (error) {
       throw new Failure("invalid-input", detail(error))
     }
-    if (!isSVGDocument(drawing)) throw new Failure("invalid-input", "Expected an SVG Drawing.")
+    if (!isDocument(drawing)) throw new Failure("invalid-input", "Expected an SVG Drawing.")
     try {
       const tree = renderSVG(drawing, { precision })
       const sources = new Map(Array.from(files, ([file, digest]) => [local(dirname(entry), file), digest]))
@@ -255,7 +254,7 @@ export async function prepare(
         ...(cell
           ? { matrix: local(base, entry), variantId: cell.variantId, renderOrderIndex: cell.renderOrderIndex }
           : { drawing: local(base, entry) }),
-        ...(await provenanceDigests(tree, selection, { sources, ...(cell && { variantId: cell.variantId }) })),
+        ...(await buildProvenance(tree, selection, { sources, ...(cell && { variantId: cell.variantId }) })),
         sumiVersion,
       }
       const repaired =

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, geometric, Scene, renderSVG } from "@elifba/sumi"
+import { Canvas, SVG, geometric, Scene, renderSVG } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
 import { decodeScene } from "@elifba/sumi/wire"
 import { parse } from "@elifba/sumi/derender"
 

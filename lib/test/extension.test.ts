@@ -1,18 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import {
-  Canvas,
-  Layer,
-  Repeat,
-  SVG,
-  element,
-  exportSVG,
-  hashes,
-  Scene,
-  preRender,
-  revise,
-  type Extension,
-} from "@elifba/sumi"
+import { Canvas, Layer, Repeat, SVG, exportSVG, hashes, Scene, preRender, type Extension } from "@elifba/sumi"
+import { element, revise } from "@elifba/sumi/core"
 import { parse } from "@elifba/sumi/derender"
 import { inkscape, rdf } from "@elifba/sumi/extension"
 import { exportProof } from "@elifba/sumi/export"

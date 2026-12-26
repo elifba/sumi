@@ -1,5 +1,5 @@
 import { Canvas, matrix, param, SVG } from "@elifba/sumi"
-import { builtin, check } from "@elifba/sumi/audit"
+import { policy, check } from "@elifba/sumi/audit"
 
 const sheet = Canvas({ width: 50, height: 30 })
 const fit = check({
@@ -25,7 +25,7 @@ const fit = check({
 export default matrix({
   kind: "assembly",
   params: { width: param.mm(10, [1, 20]) },
-  policy: builtin.print.extend({ add: [fit] }),
+  policy: policy.print.extend({ add: [fit] }),
   drawings: {
     front: ({ width }) => (
       <SVG canvas={sheet}>

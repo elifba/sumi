@@ -1,7 +1,6 @@
 import { Scene } from "@elifba/sumi"
 import {
-  builtin,
-  composePolicies,
+  policy as policyAPI,
   decodeChecks,
   isPolicy,
   verify,
@@ -35,7 +34,7 @@ function saved(path: string, files: Sources): readonly SceneCheck[] {
 
 async function requested(path: string | undefined, files: Sources): Promise<Policy[]> {
   if (path === undefined) return []
-  if (path === "print" || path === "laser" || path === "plotter") return [builtin[path]]
+  if (path === "print" || path === "laser" || path === "plotter") return [policyAPI[path]]
   const policy = await load(path, files)
   if (!isPolicy(policy)) throw new Failure("invalid-input", "Expected a Policy.")
   return [policy]
@@ -71,7 +70,7 @@ export async function verification(options: Options, version: string, batch?: re
   const cells: CellInspection[] = []
   function compose(declared?: Policy) {
     try {
-      return composePolicies(...(declared ? [declared] : []), ...extra)
+      return policyAPI.compose(...(declared ? [declared] : []), ...extra)
     } catch (error) {
       invalid(error)
     }

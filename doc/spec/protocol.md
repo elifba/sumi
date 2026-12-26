@@ -306,9 +306,9 @@ declaration types (`Check`, `Finding`, and the `Policy` interface shape) beside 
 `audit` uses those same types to own built-in Policies, `.extend(...)`, execution, whole-set evaluation, and safe-patch
 validation:
 
-- **Reusable `Policy` profiles:** `builtin.print`, `builtin.plotter`, and `builtin.laser` expose composable builders
+- **Reusable `Policy` profiles:** `policy.print`, `policy.plotter`, and `policy.laser` expose composable builders
   (`minStroke`, `maxStroke`, `minMargin`, `withinCanvas`, `noFill`, `maxTravel`, `minContrast`, `noOverlap`,
-  `noOcclusion`, `duplicateSegments`, `hierarchy`, `check`) with `.extend({ override, add, disable })`.
+  `noOcclusion`, `noDuplicates`, `hierarchy`, `check`) with `.extend({ override, add, disable })`.
 - **Single-render Checks (`scope: "scene"`).** Each callback receives `{ params, scene, style }` for one render.
   Drawing-local `checks`, such as minimum perpendicular slant clearance, accept only this scope. A Policy can run the
   same Check on each cell independently.
@@ -411,7 +411,7 @@ Report the effective Checks, thresholds, and any `relaxedFrom` override or disab
 run so silent threshold relaxation cannot hide a regression.
 
 Import the builders from `@elifba/sumi/audit`. Use `withinCanvas(box)` for ink clearance to a sheet box. It defaults to
-`bleed`. Use `noFill()` for visible fills and `duplicateSegments(max)` for cuts. The default maximum is zero.
+`bleed`. Use `noFill()` for visible fills and `noDuplicates(max)` for cuts. The default maximum is zero.
 `minStroke(mm)`, `maxStroke(mm)`, and `minMargin(mm)` use physical widths and the signed ink margin to trim.
 `maxTravel(mm)` limits pen-up travel. `noOverlap(a, b)` uses the Scene geometry predicate. Omit `b` to compare the
 members of one selection. `noOcclusion(a, b?)` fails for a fully covered pair. Both Checks fail if a selector matches no
@@ -422,7 +422,7 @@ selectors for stroked marks. `minContrast(ratio, background)` compares the relat
 the specified background. It accepts opaque three- or six-digit hexadecimal sRGB colors, `black`, and `white`. Other
 swatches require more evidence. This Check compares the palette before compositing.
 
-Use `composePolicies(...policies)` to combine requirements. Built-in Checks with the same definition and thresholds can
+Use `policy.compose(...policies)` to combine requirements. Built-in Checks with the same definition and thresholds can
 share an ID. For custom Checks, use the same callback and declaration to share an ID.
 
 Every `Finding` includes a stable `id` across runs, `title`, `status` (`pass`, `warn`, `fail`, `needs-dom`), `measured`
@@ -467,8 +467,8 @@ A `Lock` protects confirmed work against unintended drift. Both `SemanticDiff` a
 `lock-violation`.
 
 Call `diff(a, b, { locks: ["#frame"] })` from `@elifba/sumi/audit` to check an element. Each side contains
-`{ snapshot, provenance }`. Use `null` for unavailable Provenance. The library throws `MissingBaselineError` if side A
-cannot establish a requested Lock. An unguarded comparison accepts two snapshots without Provenance.
+`{ snapshot, provenance }`. Use `null` for unavailable Provenance. The library throws `BaselineError` if side A cannot
+establish a requested Lock. An unguarded comparison accepts two snapshots without Provenance.
 
 Use `checkLocks(a, b, targets)` from `@elifba/sumi/audit` to check only the protected targets. The result contains
 `lockViolations` and an `incomplete` flag. Missing measurements outside the protected subtrees do not affect this flag.

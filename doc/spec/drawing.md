@@ -864,8 +864,7 @@ The `core` module owns `exportSVG`. The `export` module consumes the same valida
   bleed, to pixels at that resolution and rounds each dimension up. It limits the image to 67,108,864 pixels before
   allocating the raster. To reuse a host renderer across calls, supply an async `rasterize(svg, width, height)`
   function. It receives the validated SVG string and pixel dimensions and must return PNG bytes as a `Uint8Array`. Sumi
-  checks the PNG signature and dimensions. A missing encoder raises `BackendUnavailableError` with code
-  `backend-unavailable`.
+  checks the PNG signature and dimensions. A missing encoder raises `BackendError` with code `backend-unavailable`.
 - **Offline static PDF.** The current package ships without a PDF encoder. The optional Rust/Wasm design uses `usvg`,
   `svg2pdf` and `lopdf` for offline browser and CLI use. Map `Canvas` `bleed` to `MediaBox`, `trim` to `TrimBox` and
   `inner` to `ArtBox`. Keep XMP metadata at the root and omit invented dates. The design includes placeholder stamping,

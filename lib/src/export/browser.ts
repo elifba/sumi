@@ -1,16 +1,16 @@
-import { BackendUnavailableError, encoder } from "./png.js"
+import { BackendError, encoder } from "./png.js"
 
 export { exportProof, type Proof } from "./proof.js"
-export { BackendUnavailableError }
+export { BackendError }
 
 export const exportPNG: ReturnType<typeof encoder> = encoder(async (svg, width, height) => {
   if (typeof document === "undefined" || typeof Image === "undefined")
-    throw new BackendUnavailableError("No browser canvas is available.")
+    throw new BackendError("No browser canvas is available.")
   const canvas = document.createElement("canvas")
   canvas.width = width
   canvas.height = height
   const context = canvas.getContext("2d")
-  if (!context) throw new BackendUnavailableError("Cannot create a 2D context.")
+  if (!context) throw new BackendError("Cannot create a 2D context.")
   // A standalone image needs an explicit namespace, even for an imported fragment.
   const source = svg
     .replace(/^(?:(?:<\?xml .*?\?>|<!--[\s\S]*?-->)\n)*/, "")
@@ -22,7 +22,7 @@ export const exportPNG: ReturnType<typeof encoder> = encoder(async (svg, width, 
     await image.decode()
     context.drawImage(image, 0, 0, width, height)
     const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"))
-    if (!png) throw new BackendUnavailableError("Cannot encode PNG.")
+    if (!png) throw new BackendError("Cannot encode PNG.")
     return new Uint8Array(await png.arrayBuffer())
   } finally {
     URL.revokeObjectURL(url)

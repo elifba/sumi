@@ -1,5 +1,6 @@
 import { basename } from "node:path"
-import { hash, Scene, isMatrix, recoverSpacing } from "@elifba/sumi"
+import { Scene, isMatrix, recoverSpacing } from "@elifba/sumi"
+import { hash } from "@elifba/sumi/scene"
 import { traceOccurrence } from "#measure"
 import { load, type Sources } from "../../loader/index.js"
 import { decodeBaseline } from "../../baseline.js"

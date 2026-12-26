@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
-import { hash } from "@elifba/sumi"
+import { hash } from "@elifba/sumi/scene"
 import { decodeVariant } from "@elifba/sumi/wire"
 import { test } from "node:test"
 import { setup } from "./harness.ts"

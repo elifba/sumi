@@ -1,4 +1,5 @@
-import { isNumericParam, M, Scene, resolveParams } from "@elifba/sumi"
+import { M, Scene, resolveParams } from "@elifba/sumi"
+import { isNumericParam } from "@elifba/sumi/matrix"
 import { verify } from "@elifba/sumi/audit"
 import { detail, Failure } from "../../error.js"
 import { numeric } from "../../parse.js"

@@ -95,7 +95,7 @@ test("Matrix verification separates per-cell and whole-set results in JSON and J
   assert.equal(setFindings[0].status, "pass")
   assert.deepEqual(
     items[0].checks.map(({ id }: { id: string }) => id),
-    ["withinCanvas", "fit", "duplicateSegments"],
+    ["withinCanvas", "fit", "noDuplicates"],
   )
   write(
     "conflict.ts",
@@ -120,7 +120,7 @@ test("Verification combines local Checks, file Policies and strictly decoded sav
   )
   write(
     "press.ts",
-    'import {builtin,minMargin} from "@elifba/sumi/audit"; export default builtin.print.extend({disable:["withinCanvas"],add:[minMargin(1)]});',
+    'import {policy,minMargin} from "@elifba/sumi/audit"; export default policy.print.extend({disable:["withinCanvas"],add:[minMargin(1)]});',
   )
   const check = {
     id: "clear",
@@ -238,8 +238,8 @@ test("Copperplate exposes the same coincident cuts under print and plotter revie
   for (const name of ["print", "plotter"]) {
     write(
       "grid.ts",
-      `import {builtin,duplicateSegments} from "@elifba/sumi/audit";
-      export default builtin.${name}.extend({add:[duplicateSegments()]});`,
+      `import {policy,noDuplicates} from "@elifba/sumi/audit";
+      export default policy.${name}.extend({add:[noDuplicates()]});`,
     )
     const result = run("verify", "copperplate.tsx", "--policy=grid.ts")
     assert.equal(result.status, 4, result.stderr)

@@ -111,7 +111,7 @@ test("A local alias cannot load SVG data as executable code", (t) => {
   symlinkSync("data.svg", join(cwd, "alias.ts"))
   write(
     "import.tsx",
-    'import width from "./alias.js"; import {SVG,Canvas} from "@elifba/sumi"; export default <SVG canvas={Canvas({width,height:1})}/>;',
+    'import width from "./alias.js"; import { SVG, Canvas } from "@elifba/sumi"; export default <SVG canvas={Canvas({width,height:1})}/>;',
   )
   const result = run("render", "import.tsx")
   assert.equal(result.status, 2)

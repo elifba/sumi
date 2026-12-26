@@ -1,5 +1,5 @@
 import { Scene, isMatrix, type Provenance, type Variant } from "@elifba/sumi"
-import { checkLocks, MissingBaselineError, type Side } from "@elifba/sumi/audit"
+import { checkLocks, BaselineError, type Side } from "@elifba/sumi/audit"
 import { detail, Failure } from "./error.js"
 import { load, type Sources } from "./loader/index.js"
 import type { Options } from "./parse.js"
@@ -12,7 +12,7 @@ function check({ baseline: previous, targets }: Guard, current: Side) {
   try {
     return checkLocks(previous, current, targets)
   } catch (error) {
-    throw new Failure(error instanceof MissingBaselineError ? "missing-baseline" : "invalid-input", detail(error))
+    throw new Failure(error instanceof BaselineError ? "missing-baseline" : "invalid-input", detail(error))
   }
 }
 

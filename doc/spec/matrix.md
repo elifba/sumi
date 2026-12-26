@@ -44,9 +44,8 @@ single-pass replay).
 `matrix` defines the structural types for `Check`, `Finding`, and `Policy` and retains the declarations. The
 [Check scope](protocol.md#policy-check-and-finding) determines the callback input. Drawing-local Checks receive inferred
 `{ params, scene, style }` values for one render. A whole-set Check receives all cells in expansion order. Authored
-assemblies can import built-in Policies such as `builtin.laser` from `@elifba/sumi/audit`. The `audit` module imports
-the declaration types from `matrix` and owns the built-in Policies, `.extend(...)`, execution, and suggestion
-validation.
+assemblies can import built-in Policies such as `policy.laser` from `@elifba/sumi/audit`. The `audit` module imports the
+declaration types from `matrix` and owns the built-in Policies, `.extend(...)`, execution, and suggestion validation.
 
 `scene` computes both hashes so static `<SVG />` drawings can obtain them without importing `matrix`. The role of each
 value determines whether it belongs in `Params` or `Style`.
@@ -201,9 +200,9 @@ derived values of a draft. Keep the original `cell.row` and ID for replay. Pass 
 
 A local `cell.resolve({ style: { ink: "navy" } }, saved)` merges validated named Style fields with saved ones, while
 `rules` holds selector PaintRules overrides. The wire patch has its own closed schema.
-`provenanceDigests(tree, selection, { variantId, sources })` computes the CLI input and rendering digests. Supply a
-complete map of entry-relative slash paths to original byte SHA-256 digests. Omit `sources` when the graph is
-incomplete. A host owns access and the identity of the selected export.
+`provenance(tree, selection, { variantId, sources })` computes the CLI input and rendering digests. Supply a complete
+map of entry-relative slash paths to original byte SHA-256 digests. Omit `sources` when the graph is incomplete. A host
+owns access and the identity of the selected export.
 
 Each `Axis` represents one grouping or slice dimension of a `Matrix` (`nib`, `paper`, `profile`, `part`, `drawing`). Use
 `axis(values, { candidates })` to create an `Axis<T>` with explicit candidate hints. For example,
@@ -356,6 +355,6 @@ export default matrix({
     front: (v) => <BoxPanel side="front" {...v} />,
     left: (v) => <BoxPanel side="left" {...v} />,
   },
-  policy: builtin.laser.extend({ add: [slotTabKerfCheck] }),
+  policy: policy.laser.extend({ add: [slotTabKerfCheck] }),
 })
 ```

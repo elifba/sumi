@@ -14,9 +14,9 @@ type Match = {
   incomplete: boolean
 }
 
-export class MissingBaselineError extends Error {
+export class BaselineError extends Error {
   readonly code = "missing-baseline"
-  override readonly name = "MissingBaselineError"
+  override readonly name = "BaselineError"
   constructor(target: string) {
     super("Missing baseline evidence for " + target + ".")
   }
@@ -113,7 +113,7 @@ function guard(
 ): LockViolation["reason"] | "incomplete" | undefined {
   const split = target.search(/[#/]/)
   const scope = split < 0 ? target : target.slice(0, split)
-  if (!target || !a.provenance || (scope && a.variantId !== scope)) throw new MissingBaselineError(target)
+  if (!target || !a.provenance || (scope && a.variantId !== scope)) throw new BaselineError(target)
   if (scope && b.variantId !== scope) {
     if (!b.provenance) return "incomplete"
     throw new TypeError("Expected the same Matrix cell on both sides.")
@@ -127,13 +127,13 @@ function guard(
   const key = target.slice(split)
   const prev = a.nodes.get(key)
   const pair = pairs.get(key)
-  if (!prev || pair?.missing) throw new MissingBaselineError(target)
+  if (!prev || pair?.missing) throw new BaselineError(target)
   if (!pair || pair.motion.topology) {
     // A removed subtree has no matched descendants to carry missing baseline evidence.
     const subtree = new Set([key])
     for (const member of subtree) {
       const node = a.nodes.get(member)
-      if (!node || !measurable(node)) throw new MissingBaselineError(target)
+      if (!node || !measurable(node)) throw new BaselineError(target)
       for (const child of a.children.get(member) ?? []) subtree.add(child)
     }
   }

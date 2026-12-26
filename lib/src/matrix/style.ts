@@ -27,7 +27,7 @@ export function color(value: string): Color {
 
 type Field = Color | Numeric<Length | "percent" | "num"> | Readonly<{ kind: "bool"; default: boolean }>
 export type StyleSchema = Readonly<Record<string, Field>>
-export type StyleEdits<A extends StyleSchema = StyleSchema> = string extends keyof A
+export type StyleValues<A extends StyleSchema = StyleSchema> = string extends keyof A
   ? Readonly<Record<string, number | string | boolean>>
   : { readonly [K in keyof A]?: A[K]["default"] }
 export type StyleRefs<A extends StyleSchema> = {
@@ -45,7 +45,7 @@ export type StyleRefs<A extends StyleSchema> = {
 const check: Guard<string | number | boolean> = (v): v is string | number | boolean =>
   typeof v === "string" || typeof v === "number" || typeof v === "boolean"
 
-export function resolveStyle(fields: StyleSchema, input: unknown): StyleEdits {
+export function resolveStyle(fields: StyleSchema, input: unknown): StyleValues {
   const values = decode(object({}, Object.fromEntries(Object.keys(fields).map((k) => [k, check]))), input, "style")
   return Object.freeze(
     Object.fromEntries(
@@ -73,8 +73,8 @@ export function resolveStyle(fields: StyleSchema, input: unknown): StyleEdits {
   )
 }
 
-export function references<A extends StyleSchema>(fields: A, values: StyleEdits, unit: Unit): StyleRefs<A>
-export function references(fields: StyleSchema, values: StyleEdits, unit: Unit): Readonly<Record<string, object>> {
+export function references<A extends StyleSchema>(fields: A, values: StyleValues, unit: Unit): StyleRefs<A>
+export function references(fields: StyleSchema, values: StyleValues, unit: Unit): Readonly<Record<string, object>> {
   return Object.freeze(
     Object.fromEntries(
       Object.entries(fields).map(([key, field]) => {

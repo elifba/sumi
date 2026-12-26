@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, choice, color, percent, axis, element, exportSVG, matrix, isMatrix, param } from "@elifba/sumi"
+import { Canvas, SVG, choice, color, percent, axis, exportSVG, matrix, isMatrix, param } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
 
 const box = SVG(
   {

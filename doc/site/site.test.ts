@@ -87,7 +87,7 @@ test("Docs link to narrow-screen guides and search finds Bézier without accents
   await page.goto("/docs/")
   const guides = await page.locator("section h2 a").evaluateAll((links) => links.map((a) => a.getAttribute("href")!))
   assert.ok(guides.includes("/docs/math/") && guides.includes("/docs/geometry/") && guides.includes("/docs/agents/"))
-  for (const guide of guides) {
+  for (const guide of [...guides, "/api/"]) {
     await page.goto(guide)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), guide)
   }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, Scene, resolveParams, recoverSpacing, solveHandle } from "@elifba/sumi"
+import { Canvas, SVG, Scene, resolveParams, recoverSpacing, solveHandle } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
 import { parse } from "@elifba/sumi/derender"
 import { verify } from "@elifba/sumi/audit"
 

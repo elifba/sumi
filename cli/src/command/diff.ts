@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { Scene, type PreRender, type Provenance, type Variant } from "@elifba/sumi"
-import { diff, MissingBaselineError, type Side, type SemanticDiff } from "@elifba/sumi/audit"
+import { diff, BaselineError, type Side, type SemanticDiff } from "@elifba/sumi/audit"
 import { decodeScene } from "@elifba/sumi/wire"
 import { decodeBaseline } from "../baseline.js"
 import { Failure, detail } from "../error.js"
@@ -80,7 +80,7 @@ function compare(a: Side, b: Side, mode: SemanticDiff["mode"], locks: readonly s
           : undefined
     return { payload: { diff: result }, failure }
   } catch (error) {
-    throw new Failure(error instanceof MissingBaselineError ? "missing-baseline" : "invalid-input", detail(error))
+    throw new Failure(error instanceof BaselineError ? "missing-baseline" : "invalid-input", detail(error))
   }
 }
 

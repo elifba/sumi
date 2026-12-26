@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { test } from "node:test"
 import { element, renderSVG } from "@elifba/sumi/core"
-import { exportPNG, BackendUnavailableError } from "@elifba/sumi/export"
+import { exportPNG, BackendError } from "@elifba/sumi/export"
 import pkg from "#manifest" with { type: "json" }
 import { setup } from "./harness.ts"
 
@@ -18,7 +18,7 @@ test("A host rasterizer receives validated SVG and must match the requested size
   await assert.rejects(
     exportPNG(sheet, {
       rasterize: async () => {
-        throw new BackendUnavailableError("Missing encoder.")
+        throw new BackendError("Missing encoder.")
       },
     }),
     { code: "backend-unavailable" },

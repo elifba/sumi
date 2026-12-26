@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, Scene } from "@elifba/sumi"
+import { Canvas, SVG, Scene } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
 
 test("A zero corner radius keeps the transformed rectangle measurable", () => {
   const scene = Scene(

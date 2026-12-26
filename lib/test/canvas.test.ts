@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { Canvas, Margin, Paper } from "@elifba/sumi/canvas"
-import { SVG, element, exportSVG, fitCanvas, Scene } from "@elifba/sumi"
+import { SVG, exportSVG, fitCanvas, Scene } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
 import { apply, compose, inverse, rotate, type Point } from "@elifba/sumi/geometry"
 import { parse } from "@elifba/sumi/derender"
 

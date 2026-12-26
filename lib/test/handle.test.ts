@@ -1,18 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import {
-  Canvas,
-  Repeat,
-  SVG,
-  element,
-  exportSVG,
-  hashes,
-  Scene,
-  matrix,
-  param,
-  preRender,
-  solveHandle,
-} from "@elifba/sumi"
+import { Canvas, Repeat, SVG, exportSVG, hashes, Scene, matrix, param, preRender, solveHandle } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
 
 const sheet = Canvas({ width: 10, height: 6, unit: "cm", origin: "paper" })
 const origin = { x: 0, y: 0 }

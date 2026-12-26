@@ -3,17 +3,17 @@ import { test } from "node:test"
 import {
   Canvas,
   SVG,
-  element,
   Scene,
   renderSVG,
   G,
   Path,
   Style,
   hashes,
-  provenanceDigests,
+  provenance as buildProvenance,
   type Child,
 } from "@elifba/sumi"
-import { checkLocks, diff, MissingBaselineError, type Side } from "@elifba/sumi/audit"
+import { element } from "@elifba/sumi/core"
+import { checkLocks, diff, BaselineError, type Side } from "@elifba/sumi/audit"
 import { decodeScene, decodeDiff, type Provenance } from "@elifba/sumi/wire"
 
 const canvas = Canvas({ width: 100, height: 50 })
@@ -47,9 +47,9 @@ test("Evidence sorts source paths and Locks agree with the corresponding diff", 
     ["z", "1".repeat(64)],
     ["a", "2".repeat(64)],
   ])
-  const first = await provenanceDigests(tree, selection, { sources })
-  assert.deepEqual(first, await provenanceDigests(tree, selection, { sources: new Map([...sources].toReversed()) }))
-  await assert.rejects(provenanceDigests(tree, selection, { sources: new Map([["a", "invalid"]]) }), TypeError)
+  const first = await buildProvenance(tree, selection, { sources })
+  assert.deepEqual(first, await buildProvenance(tree, selection, { sources: new Map([...sources].toReversed()) }))
+  await assert.rejects(buildProvenance(tree, selection, { sources: new Map([["a", "invalid"]]) }), TypeError)
   assert.deepEqual(checkLocks(line(), line(), locks), { incomplete: false, lockViolations: [] })
   const moved = checkLocks(line(), line(3), locks)
   assert.ok(moved.lockViolations.length)
@@ -122,7 +122,7 @@ function path(d: string) {
   return renderSVG(SVG({ canvas, children: element("path", { id: "p", transform: "scale(1000)", d }) }))
 }
 
-test("Path provenanceDigests compares topology, arc flags and control points before rounding", () => {
+test("Path provenance compares topology, arc flags and control points before rounding", () => {
   const arch = G.path({ x: 0, y: 20 }).cubic({ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 20 })
   const original = side(Path({ id: "p", d: arch }))
   const divided = side(Path({ id: "p", d: arch.insert(arch.top()) }))
@@ -147,15 +147,18 @@ test("Path provenanceDigests compares topology, arc flags and control points bef
 test("Scoped Locks require the reference cell and use both full digests for a Variant", () => {
   const a = line()
   const options = { locks: ["front"] }
-  assert.throws(() => diff(a, a, { locks: ["back#cut"] }), MissingBaselineError)
-  assert.throws(() => diff(a, a, { locks: ["#absent"] }), MissingBaselineError)
-  assert.throws(() => diff({ ...a, provenance: null }, a, { locks }), MissingBaselineError)
+  assert.throws(() => diff(a, a, { locks: ["back#cut"] }), BaselineError)
+  assert.throws(() => diff(a, a, { locks: ["#absent"] }), BaselineError)
+  assert.throws(() => diff({ ...a, provenance: null }, a, { locks }), BaselineError)
   assert.throws(() => diff(a, { ...a, provenance: { ...provenance, variantId: "back" } }, options), /same Matrix cell/)
   assert.equal(diff(a, { ...a, provenance: null }, options).verdict, "incomplete")
   const reordered = { ...a, provenance: { ...provenance, renderOrderIndex: 2 } }
   assert.equal(diff(a, reordered, options).verdict, "identical")
   for (const key of ["geometryHash", "styleHash"] as const) {
-    const changed = { ...a, provenance: { ...provenance, [key]: provenance[key].slice(0, -1) + "f" } }
+    const changed = {
+      ...a,
+      provenance: { ...provenance, [key]: provenance[key].slice(0, -1) + "f" },
+    }
     const drift = diff(a, changed)
     assert.equal(drift.verdict, "incomplete")
     assert.equal(drift.unresolved[0]?.stableKey, "/svg")
@@ -172,7 +175,7 @@ test("Unresolved metrics and ambiguous anonymous keys take precedence over equal
   assert.equal(unknown.verdict, "incomplete")
   assert.equal(unknown.unresolved.length, 2)
   assert.ok(!("sameGeometry" in unknown))
-  assert.throws(() => diff(text, text, { locks: ["#label"] }), MissingBaselineError)
+  assert.throws(() => diff(text, text, { locks: ["#label"] }), BaselineError)
   const missing = line()
   const node = missing.snapshot.nodes.at(-1)
   assert.ok(node)
@@ -194,11 +197,11 @@ test("A missing descendant measurement prevents a Lock even when the candidate r
   assert.ok(child)
   child.points = []
   for (const candidate of [side([]), side(element("g", { id: "frame" }))]) {
-    assert.throws(() => diff(original, candidate, { locks: ["#frame"] }), MissingBaselineError)
+    assert.throws(() => diff(original, candidate, { locks: ["#frame"] }), BaselineError)
   }
 })
 
-test("A proven descendant breach survives missing provenanceDigests elsewhere in the group", () => {
+test("A proven descendant breach survives missing provenance elsewhere in the group", () => {
   const fixed = element("circle", { id: "second", cx: 10, cy: 5, r: 1 })
   const pair = (x: number) =>
     side(
@@ -240,14 +243,17 @@ const grad = (color: string) =>
     children: element("radialGradient", { id: "g", children: element("stop", { offset: 0, "stop-color": color }) }),
   })
 
-test("Missing paint server provenanceDigests reports unresolved when hashes drift or are absent", () => {
+test("Missing paint server provenance reports unresolved when hashes drift or are absent", () => {
   const a = side([grad("red"), element("rect", { id: "r", width: 5, height: 5, fill: "url(#g)" })])
   const b = side([grad("blue"), element("rect", { id: "r", width: 5, height: 5, fill: "url(#g)" })])
   const strippedA = { ...a, snapshot: { ...a.snapshot } }
   delete strippedA.snapshot.paintServers
   const strippedB = { ...b, snapshot: { ...b.snapshot } }
   delete strippedB.snapshot.paintServers
-  const drifted = diff(strippedA, { ...strippedB, provenance: { ...provenance, styleHash: "4".repeat(64) } })
+  const drifted = diff(strippedA, {
+    ...strippedB,
+    provenance: { ...provenance, styleHash: "4".repeat(64) },
+  })
   assert.equal(drifted.verdict, "incomplete")
   assert.ok(drifted.unresolved.some((item) => item.stableKey === "#r" && item.detail?.includes("paint server")))
   const unhashed = diff(

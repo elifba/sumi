@@ -87,9 +87,9 @@ The `@elifba/sumi` entry combines the static Component and the parametric factor
 Handle solving. Never execute an arbitrary exported function to determine its type.
 
 Use `isDrawing(entry)` from `@elifba/sumi` to recognize either form of a Drawing. Within that branch,
-`isParametric(entry) ? entry() : entry` gives the document with default values. Use `isSVGDocument(entry)` when the
-caller accepts only an SVG document, including a document with a prolog. All three checks leave the body unevaluated. A
-Matrix requires a separate `isMatrix` check and cell selection.
+`isParametric(entry) ? entry() : entry` gives the document with default values. Use `isDocument(entry)` when the caller
+accepts only an SVG document, including a document with a prolog. All three checks leave the body unevaluated. A Matrix
+requires a separate `isMatrix` check and cell selection.
 
 ## Canvas and coordinates
 

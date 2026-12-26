@@ -1,4 +1,4 @@
-import { resolveStyle, type StyleSchema, type StyleEdits } from "./style.js"
+import { resolveStyle, type StyleSchema, type StyleValues } from "./style.js"
 import { canonical, decode, dictionary, list, name, type Decoded } from "../core/codec.js"
 import type { Document, PaintRules } from "../core/index.js"
 import { define, isParametric, withOverrides, type ParametricDrawing } from "./drawing.js"
@@ -12,7 +12,7 @@ type Row = Readonly<Record<string, Value | null>> & { readonly profile: string |
 type Params = Readonly<Record<string, Value>>
 type Patch = Decoded<typeof patch>
 export type Render<S extends Schema> = (values: Inputs<S>, context: RenderContext<S>) => Document
-export type Selection = Readonly<{ params: Params; profile: string | null; style: StyleEdits; rules: PaintRules }>
+export type Selection = Readonly<{ params: Params; profile: string | null; style: StyleValues; rules: PaintRules }>
 export type Axis<T extends Value = Value> = Readonly<{ values: readonly T[]; candidates: readonly T[] }>
 export type ExpandedAxis = Readonly<{
   origin: "values" | "computed"

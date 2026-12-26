@@ -1,4 +1,4 @@
-export { color, resolveStyle, type StyleRefs, type StyleSchema, type StyleEdits } from "./style.js"
+export { color, resolveStyle, type StyleRefs, type StyleSchema, type StyleValues } from "./style.js"
 export { SVG, isParametric, withOverrides, type ParametricDrawing, type Dimensions, type SVGProps } from "./drawing.js"
 export {
   mm,

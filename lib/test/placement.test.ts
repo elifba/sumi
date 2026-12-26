@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, Tile, tileIndices, def, element, hashes, Scene, renderSVG } from "@elifba/sumi"
+import { Canvas, SVG, Tile, tileIndices, def, hashes, Scene, renderSVG } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
 import { parse, include } from "@elifba/sumi/derender"
 
 const canvas = Canvas({ width: 210, height: 297 })

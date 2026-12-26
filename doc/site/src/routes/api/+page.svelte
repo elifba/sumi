@@ -45,7 +45,7 @@
   <title>API Reference · Sumi</title>
   <meta
     name="description"
-    content="Look up Sumi Prelude, Math, Geometry, Path, Scene, Derender, Audit, Export, DOM and Wire APIs with live examples."
+    content="Look up Sumi Prelude, Math, Geometry, Path, Scene, Core, Derender, Audit, Export, DOM, Extensions and Wire APIs with live examples."
   />
 </svelte:head>
 <h1>API Reference</h1>
@@ -58,7 +58,7 @@
   <pre><Code tokens={data.contextTokens} /></pre>
 </details>
 <div class="topics" role="navigation" aria-label="API by Task">
-  {#each data.topics as { task, summary, entries } (task)}
+  {#each data.topics as { task, summary, tokens, entries } (task)}
     <section>
       <div>
         <h2 id={task === "Math" ? "M" : task === "Geometry" ? "G" : undefined}>{task}</h2>
@@ -66,9 +66,11 @@
           <p>
             Methods and getters on a <a href="#G.path"><code>G.path</code></a> value. Edits return a new path.
           </p>
-          <pre><Code tokens={data.pathsTokens} /></pre>
         {:else}
           <p>{summary}</p>
+        {/if}
+        {#if tokens}
+          <pre><Code {tokens} /></pre>
         {/if}
       </div>
       <div class="links">
@@ -194,20 +196,23 @@
     line-height: 1.45;
   }
   .links {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
-    gap: 0.65rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     align-content: start;
+    align-items: start;
   }
   .links a {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     min-block-size: 44px;
-    padding: 0.35rem 0.55rem;
+    max-inline-size: 100%;
+    padding: 0.35rem 0.7rem;
     border: 1px solid var(--divider);
     border-radius: 0.35rem;
     color: var(--muted);
     background: var(--soft);
+    white-space: nowrap;
   }
   .links a:is(:hover, :focus-visible, :active) {
     border-color: var(--accent);
@@ -275,7 +280,7 @@
   }
   @container (width>=44rem) {
     .topics section {
-      grid-template-columns: minmax(12rem, 0.3fr) minmax(0, 1fr);
+      grid-template-columns: minmax(14rem, 0.34fr) minmax(0, 1fr);
     }
     h3 {
       grid-column: 1;
@@ -288,7 +293,7 @@
       grid-column: 2;
     }
     article {
-      grid-template-columns: 11rem minmax(0, 1fr) auto;
+      grid-template-columns: 13.5rem minmax(0, 1fr) auto;
     }
   }
 </style>

@@ -1,4 +1,5 @@
-import { Comment, SVG, Style, XMLDecl, element, Scene } from "@elifba/sumi"
+import { SVG, Style, XMLDecl, Scene } from "@elifba/sumi"
+import { Comment, element } from "@elifba/sumi/core"
 import { enrichWithDOM, mountSVG } from "@elifba/sumi/dom"
 import { parse } from "@elifba/sumi/derender"
 import { decodeScene } from "@elifba/sumi/wire"

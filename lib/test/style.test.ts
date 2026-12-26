@@ -1,19 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import {
-  Canvas,
-  SVG,
-  Style,
-  decodeRules,
-  mergeRules,
-  scopedCSS,
-  decodePaintRules,
-  G,
-  element,
-  hashes,
-  renderSVG,
-  type StyleRules,
-} from "@elifba/sumi"
+import { Canvas, SVG, Style, scopedCSS, G, hashes, renderSVG, type StyleRules } from "@elifba/sumi"
+import { decodeRules, mergeRules, decodePaintRules, element } from "@elifba/sumi/core"
 import { jsx } from "@elifba/sumi/jsx-runtime"
 
 const canvas = Canvas({ width: 60, height: 60 })

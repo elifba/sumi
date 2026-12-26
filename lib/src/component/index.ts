@@ -2,12 +2,12 @@ import { sheets } from "../canvas/coordinates.js"
 import { authoredRoot, element, imported, isPrologNode, type Document, type ElementNode } from "../core/vnode.js"
 import type { Props } from "../core/vocabulary.js"
 
-export { SVG, sheet, type SVGProps, type Dimensions } from "./svg.js"
+export { SVG, type SVGProps, type Dimensions } from "./svg.js"
 export { Hatch, Path } from "./path.js"
 export { Repeat } from "./repeat.js"
 export { Tile, tileIndices } from "./tile.js"
 
-export function isSVGDocument(value: unknown): value is Document {
+export function isDocument(value: unknown): value is Document {
   if (Array.isArray(value)) {
     for (let i = 0; i < value.length - 1; i++) if (!isPrologNode(value[i], i)) return false
   }

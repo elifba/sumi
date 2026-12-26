@@ -1,23 +1,134 @@
 import { canvasOf, hash, hashes, Scene, type HostViewport } from "./scene/index.js"
 import { isParametric, type ParametricDrawing, type Selection } from "./matrix/index.js"
 import { preRender, type Document, type PreRender } from "./core/index.js"
-import { isSVGDocument } from "./component/index.js"
+import { isDocument } from "./component/index.js"
 import { Canvas, convertUnit, type FitOptions } from "./canvas/index.js"
 import { compose, type Affine } from "./geometry/index.js"
 
-export * from "./core/index.js"
+export {
+  CDATA,
+  createElement,
+  Style,
+  XMLDecl,
+  def,
+  geometric,
+  withStyles,
+  scopedCSS,
+  preRender,
+  exportSVG,
+  renderSVG,
+  Translate,
+  Scale,
+  Rotate,
+  Flip,
+  Skew,
+  Align,
+  type Child,
+  type Component,
+  type Document,
+  type ElementNode,
+  type NodeMeta,
+  type Occurrence,
+  type PaintRules,
+  type PreRender,
+  type RenderedSVG,
+  type SourceLocation,
+  type StyleRules,
+  type VNode,
+  type Extension,
+  type Dialect,
+  type RenderOptions,
+} from "./core/index.js"
 export * as M from "./math/index.js"
 export * as G from "./geometry/index.js"
 export { place, inset, anchors } from "./geometry/index.js"
-export * from "./matrix/index.js"
+export {
+  SVG,
+  color,
+  resolveStyle,
+  isParametric,
+  mm,
+  cm,
+  inch,
+  pt,
+  px,
+  deg,
+  rad,
+  int,
+  num,
+  percent,
+  bool,
+  choice,
+  choices,
+  paper,
+  text,
+  font,
+  point,
+  vector,
+  size,
+  rect,
+  ratio,
+  range,
+  margin,
+  numbers,
+  param,
+  resolveParams,
+  inputCheck,
+  solveHandle,
+  axis,
+  matrix,
+  rule,
+  isMatrix,
+  recoverSpacing,
+  type ParametricDrawing,
+  type Dimensions,
+  type SVGProps,
+  type Param,
+  type StyleRefs,
+  type StyleSchema,
+  type StyleValues,
+  type HandleProps,
+  type DragEvent,
+  type Check,
+  type SceneCheck,
+  type Finding,
+  type Policy,
+  type Inspection,
+  type CellInspection,
+  type Variant,
+  type Provenance,
+  type Matrix,
+  type Selection,
+  type Axis,
+  type ExpandedAxis,
+  type Rule,
+  type Cell,
+  type Render,
+} from "./matrix/index.js"
 export * from "./canvas/index.js"
-export { Layer, Path, Repeat, Tile, tileIndices, Hatch, isSVGDocument } from "./component/index.js"
-export * from "./scene/index.js"
+export { Layer, Path, Repeat, Tile, tileIndices, Hatch, isDocument } from "./component/index.js"
+export {
+  Scene,
+  canvasOf,
+  hashes,
+  type SceneNode,
+  type HostViewport,
+  type PathQuery,
+  type PathResult,
+  type Doc,
+  type ScopedDoc,
+  type Inventory,
+  type SceneSnapshot,
+  type SnapshotNode,
+  type Fingerprints,
+  type SceneCanvas,
+  type HandleDescriptor,
+} from "./scene/index.js"
 
 export type Drawing = Document | ParametricDrawing
 
 export function isDrawing(value: unknown): value is Drawing {
-  return isSVGDocument(value) || isParametric(value)
+  return isDocument(value) || isParametric(value)
 }
 
 export const prelude = Object.freeze([
@@ -60,7 +171,6 @@ export const prelude = Object.freeze([
   "Repeat",
   "SVG",
   "Tile",
-  "tileIndices",
   "CDATA",
   "Style",
   "XMLDecl",
@@ -114,7 +224,7 @@ export function fitCanvas(
 }
 
 /** Hash the same resolved inputs and entry-relative source digests as the CLI. */
-export async function provenanceDigests(
+export async function provenance(
   tree: PreRender,
   selection: Selection,
   options: {

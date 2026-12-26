@@ -1,17 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import {
-  renderSVG,
-  withStyles,
-  canvasOf,
-  exportSVG,
-  preRender,
-  element,
-  SVG,
-  Canvas,
-  Scene,
-  hashes,
-} from "@elifba/sumi"
+import { renderSVG, withStyles, canvasOf, exportSVG, preRender, SVG, Canvas, Scene, hashes } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
 import {
   Imported,
   Raw,

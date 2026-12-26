@@ -2,9 +2,9 @@ import { convertUnit } from "@elifba/sumi/canvas"
 import { rendered } from "#format"
 import { renderSVG, type Document, type RenderedSVG, type RenderOptions } from "@elifba/sumi/core"
 
-export class BackendUnavailableError extends Error {
+export class BackendError extends Error {
   readonly code = "backend-unavailable"
-  override readonly name = "BackendUnavailableError"
+  override readonly name = "BackendError"
 }
 
 type Resolution =

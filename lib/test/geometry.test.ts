@@ -4,7 +4,6 @@ import {
   Canvas,
   Grid,
   G,
-  element,
   Hatch,
   Repeat,
   Ruler,
@@ -19,6 +18,7 @@ import {
   param,
   preRender,
 } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
 import { jsx } from "@elifba/sumi/jsx-runtime"
 import {
   anchors,

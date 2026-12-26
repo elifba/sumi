@@ -55,10 +55,10 @@ export function noFill(): SceneCheck {
   })
 }
 
-export function duplicateSegments(max = 0): SceneCheck {
+export function noDuplicates(max = 0): SceneCheck {
   if (!Number.isSafeInteger(max) || max < 0) throw new RangeError("Invalid duplicate limit.")
   return standard({
-    id: "duplicateSegments",
+    id: "noDuplicates",
     scope: "scene",
     title: "Limit duplicate segments",
     thresholds: { max },
@@ -234,8 +234,8 @@ export function minContrast(ratio: number, background: string): SceneCheck {
 }
 
 const containment = withinCanvas()
-export const builtin = Object.freeze({
+export const presets = Object.freeze({
   print: policy([containment]),
   plotter: policy([containment, noFill()]),
-  laser: policy([containment, duplicateSegments()]),
+  laser: policy([containment, noDuplicates()]),
 })

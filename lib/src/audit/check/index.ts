@@ -1,6 +1,7 @@
 import { decode, list, object, oneOf } from "../../core/codec.js"
 import type { Result, SceneCheck } from "../../matrix/check.js"
-import { UnknownWidthError, type Scene } from "../../scene/index.js"
+import { UnknownWidthError } from "../../geometry/index.js"
+import type { Scene } from "../../scene/index.js"
 import { constraint, minimum, type Saved } from "./schema.js"
 
 const file = object({ schemaVersion: oneOf("sumi.checks/1"), checks: list(constraint) })

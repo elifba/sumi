@@ -1,4 +1,6 @@
-import { canvasOf, convertUnit, Scene, renderSVG, revise, decimal, hash, type PreRender } from "@elifba/sumi"
+import { canvasOf, convertUnit, Scene, renderSVG, type PreRender } from "@elifba/sumi"
+import { decimal, revise } from "@elifba/sumi/core"
+import { hash } from "@elifba/sumi/scene"
 import { nestSVG } from "#format"
 import { Failure, detail } from "../error.js"
 import { install } from "../output.js"
@@ -99,12 +101,12 @@ export async function render(
   selected?.signal.throwIfAborted()
   let content: string | Uint8Array = svg
   if (options.format === "png") {
-    const { exportPNG, BackendUnavailableError } = await import("@elifba/sumi/export")
+    const { exportPNG, BackendError } = await import("@elifba/sumi/export")
     const { prolog, original, precision } = clean.tree
     try {
       content = await exportPNG(frame?.document ?? result?.document ?? [...prolog, original], { precision })
     } catch (error) {
-      if (error instanceof BackendUnavailableError) throw new Failure("backend-unavailable", detail(error), 6)
+      if (error instanceof BackendError) throw new Failure("backend-unavailable", detail(error), 6)
       if (error instanceof RangeError || error instanceof TypeError)
         throw new Failure("validation-error", detail(error))
       throw new Failure("output-error", detail(error), 6)

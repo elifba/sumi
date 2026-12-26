@@ -3,12 +3,12 @@ import type { PaintRules } from "../core/index.js"
 import type { Scene } from "../scene/index.js"
 import type { Schema, Values } from "./param.js"
 import type { patch } from "./schema.js"
-import type { StyleEdits } from "./style.js"
+import type { StyleValues } from "./style.js"
 
 export type Inspection<P = Values<Schema>> = Readonly<{
   params: P
   scene: Scene
-  style: StyleEdits
+  style: StyleValues
   rules: PaintRules
 }>
 export type CellInspection = Inspection & Readonly<{ variantId: string; profile: string | null }>

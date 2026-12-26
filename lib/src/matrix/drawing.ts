@@ -12,7 +12,7 @@ import {
 } from "../core/index.js"
 import { isPrologNode } from "../core/vnode.js"
 import type { Canvas, Unit } from "../canvas/index.js"
-import { resolveStyle, references, type StyleSchema, type StyleRefs, type StyleEdits } from "./style.js"
+import { resolveStyle, references, type StyleSchema, type StyleRefs, type StyleValues } from "./style.js"
 import {
   hydrate,
   isLength,
@@ -27,7 +27,7 @@ import { context, type RenderContext } from "./handle/index.js"
 import type { SceneCheck } from "./check.js"
 import { name } from "../core/codec.js"
 
-type Settings<A extends StyleSchema> = { profile?: string; style?: StyleEdits<A> }
+type Settings<A extends StyleSchema> = { profile?: string; style?: StyleValues<A> }
 export type ParametricDrawing<S extends Schema = Schema, A extends StyleSchema = StyleSchema> = ((
   params?: Partial<Values<S>>,
   options?: Settings<A>,
@@ -37,7 +37,7 @@ export type ParametricDrawing<S extends Schema = Schema, A extends StyleSchema =
     params: S
     exclude?(values: Values<S>): boolean
     checks: readonly SceneCheck<Values<S>>[]
-    profiles: Readonly<Record<string, PaintRules | StyleEdits<A>>>
+    profiles: Readonly<Record<string, PaintRules | StyleValues<A>>>
   }>
 
 const definitions = new WeakSet<object>()
@@ -60,7 +60,7 @@ type Options<S extends Schema, A extends StyleSchema> = (
   params: S
   style?: A
   rules?: StyleRules
-  profiles?: Readonly<Record<string, StyleEdits<NoInfer<A>> | PaintRules>>
+  profiles?: Readonly<Record<string, StyleValues<NoInfer<A>> | PaintRules>>
   exclude?: (values: Values<NoInfer<S>>) => boolean
   checks?: readonly SceneCheck<Values<NoInfer<S>>>[]
   children?: never
@@ -135,7 +135,7 @@ export function define<S extends Schema, A extends StyleSchema>(
   params: S,
   appearance: A,
   checks: readonly SceneCheck<Values<S>>[],
-  profiles: Readonly<Record<string, PaintRules | StyleEdits<A>>>,
+  profiles: Readonly<Record<string, PaintRules | StyleValues<A>>>,
   defaultUnit: Unit | ((values: Values<S>) => Unit),
   body: (p: Inputs<S>, s: StyleRefs<A>, tools: RenderContext<S>, profile?: string) => Document,
   exclude?: (values: Values<S>) => boolean,
@@ -163,7 +163,7 @@ export function define<S extends Schema, A extends StyleSchema>(
     if (exclude?.(values)) throw new TypeError("Excluded Drawing inputs.")
     const unit = typeof defaultUnit === "function" ? defaultUnit(values) : defaultUnit
     const preset = profile !== undefined ? presets[profile] : undefined
-    const selected = preset && !isPaintRules(preset) && Object.keys(style).length ? (preset as StyleEdits<A>) : {}
+    const selected = preset && !isPaintRules(preset) && Object.keys(style).length ? (preset as StyleValues<A>) : {}
     const refs = references(style, resolveStyle(style, { ...selected, ...options.style }), unit)
     const tools = context<S>(fields, values, (patch) => build(Object.freeze({ ...values, ...patch })))
     function build(current: Values<S>): Document {

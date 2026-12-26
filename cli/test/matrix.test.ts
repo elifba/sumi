@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { mkdirSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { hash } from "@elifba/sumi"
+import { hash } from "@elifba/sumi/scene"
 import { decodeVariant } from "@elifba/sumi/wire"
 import { decodeBaseline } from "../src/baseline.ts"
 import { test } from "node:test"

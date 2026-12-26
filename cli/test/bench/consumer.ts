@@ -250,7 +250,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   writeFileSync(join(isolated, "data.svg"), "export default 1;")
   writeFileSync(
     join(isolated, "import.tsx"),
-    'import value from "./data.svg"; import settings from "./settings.json" with { type: "json" }; import {SVG, Canvas} from "@elifba/sumi"; export default <SVG canvas={Canvas({width:value.length,height:settings.height})} />;',
+    'import value from "./data.svg"; import settings from "./settings.json" with { type: "json" }; import { SVG, Canvas } from "@elifba/sumi"; export default <SVG canvas={Canvas({width:value.length,height:settings.height})} />;',
   )
   const labelArgs = ["render", "label.tsx", "--set=paper=a4", "--set=landscape=true", "--set=position=right"]
   const labelReport = check(cli, ...labelArgs)
@@ -271,7 +271,7 @@ test("The packed consumer renders the same SVG across hosts and isolates browser
   assert.equal(JSON.parse(repair).patched, true)
   writeFileSync(
     join(isolated, "press.ts"),
-    'import "./dots.js"; import {builtin} from "@elifba/sumi/audit"; export default builtin.laser;',
+    'import "./dots.js"; import {policy} from "@elifba/sumi/audit"; export default policy.laser;',
   )
   const verifyArgs = ["verify", "pair.tsx", "--matrix", "--set=width=9", "--policy=press.ts"]
   writeFileSync(

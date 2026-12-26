@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, Scene, element, matrix, param } from "@elifba/sumi"
-import { check, composePolicies, policy, verify, verifySet } from "@elifba/sumi/audit"
+import { Canvas, SVG, Scene, matrix, param } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
+import { check, policy, verify, verifySet } from "@elifba/sumi/audit"
 
 const canvas = Canvas({ width: 50, height: 30 })
 const card = SVG(
@@ -81,9 +82,9 @@ test("Policy extensions preserve baseline thresholds and reject conflicting Chec
     { id: "pair", scope: "matrix", title: pair.title, operation: "disable" },
     { id: "width", scope: "scene", title: entry.title, thresholds: { max: 16 }, operation: "override" },
   ])
-  assert.equal(composePolicies(base, base).checks.length, 2)
-  assert.equal(composePolicies(changed, policy([pair])).relaxedFrom.length, 2)
-  assert.throws(() => composePolicies(base, changed), /Conflicting/)
+  assert.equal(policy.compose(base, base).checks.length, 2)
+  assert.equal(policy.compose(changed, policy([pair])).relaxedFrom.length, 2)
+  assert.throws(() => policy.compose(base, changed), /Conflicting/)
   assert.throws(() => base.extend({ disable: ["width"], add: [entry] }))
   assert.throws(() => base.extend({ override: [pair], disable: ["pair"] }))
   assert.throws(() => base.extend({ disable: ["missing"] }))

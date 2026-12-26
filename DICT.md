@@ -116,7 +116,7 @@ crossing.
 **Path node** An on-curve endpoint in an editable path. A node can have incoming and outgoing Bézier controls. A
 [Handle](doc/spec/protocol.md#handle-interaction) binds a gesture to Params.
 
-**Policy** A composable set of `Check` definitions, such as `builtin.print`, `builtin.plotter`, or `builtin.laser`,
+**Policy** A composable set of `Check` definitions, such as `policy.print`, `policy.plotter`, or `policy.laser`,
 composable with `.extend(...)` and evaluated on one `Scene` or a `Matrix`.
 
 **Prelude** The set of authoring names that a Sumi loader imports into a TypeScript module when the author uses them

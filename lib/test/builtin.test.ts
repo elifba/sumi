@@ -1,10 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Canvas, SVG, element, Scene, type Child } from "@elifba/sumi"
+import { Canvas, SVG, Scene, type Child } from "@elifba/sumi"
+import { element } from "@elifba/sumi/core"
 import {
-  builtin,
-  composePolicies,
-  duplicateSegments,
+  noDuplicates,
   hierarchy,
   maxStroke,
   maxTravel,
@@ -30,12 +29,7 @@ const line = (id: string, y: number, width: number) =>
   element("line", { id, x1: 5, x2: 15, y1: y, y2: y, stroke: "black", "stroke-width": width })
 
 test("Built-in Policies share containment and distinguish fill from repeated cuts", () => {
-  const combined = composePolicies(
-    builtin.print,
-    builtin.plotter,
-    builtin.laser,
-    policy([withinCanvas(), duplicateSegments()]),
-  )
+  const combined = policy.compose(policy.print, policy.plotter, policy.laser, policy([withinCanvas(), noDuplicates()]))
   const drawing = input([element("circle", { id: "dot", cx: 1, cy: 5, r: 2 }), line("one", 10, 1), line("two", 10, 1)])
   const { findings } = verify(drawing, { policy: combined })
   assert.deepEqual(
@@ -43,16 +37,16 @@ test("Built-in Policies share containment and distinguish fill from repeated cut
     [
       ["withinCanvas", "pass"],
       ["noFill", "fail"],
-      ["duplicateSegments", "fail"],
+      ["noDuplicates", "fail"],
     ],
   )
   assert.deepEqual(findings[1]?.targets, ["#dot"])
   assert.equal(findings[2]?.measured.value, 1)
-  assert.throws(() => composePolicies(builtin.laser, policy([duplicateSegments(1)])), /Conflicting/)
-  const strict = builtin.print.extend({ override: [withinCanvas("trim")] })
+  assert.throws(() => policy.compose(policy.laser, policy([noDuplicates(1)])), /Conflicting/)
+  const strict = policy.print.extend({ override: [withinCanvas("trim")] })
   assert.equal(verify(drawing, { policy: strict }).findings[0]?.status, "fail")
   const text = input(element("text", { children: "text" }))
-  assert.equal(verify(text, { policy: builtin.print }).findings[0]?.status, "needs-dom")
+  assert.equal(verify(text, { policy: policy.print }).findings[0]?.status, "needs-dom")
 })
 
 test("Plotter review distinguishes visible, excluded and unresolved clipped fills", () => {
@@ -65,7 +59,7 @@ test("Plotter review distinguishes visible, excluded and unresolved clipped fill
     [element("text", { children: "Label" }), "needs-dom"],
   ] as const) {
     const drawing = input([clip, element("g", { "clip-path": "url(#crop)", children: shape })])
-    const result = verify(drawing, { policy: builtin.plotter })
+    const result = verify(drawing, { policy: policy.plotter })
     assert.equal(result.findings.find((finding) => finding.checkId === "noFill")?.status, expected)
   }
 })
@@ -91,7 +85,7 @@ test("Explicit limits use millimeters, pen-up distance, swatch contrast and stro
     [0.5, 2, 4, Math.sqrt(125), 21, 4, 0],
   )
   assert.throws(() => minStroke(NaN))
-  assert.throws(() => duplicateSegments(-1))
+  assert.throws(() => noDuplicates(-1))
   assert.throws(() => maxTravel(-1))
 })
 
