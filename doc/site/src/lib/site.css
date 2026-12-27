@@ -35,7 +35,12 @@
     color: var(--accent);
     text-decoration: none;
   }
-  a:hover {
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      color: var(--hover);
+    }
+  }
+  a:active {
     color: var(--hover);
   }
   h1,
@@ -133,8 +138,13 @@
     color: var(--muted);
   }
   nav a[aria-current],
-  nav a:hover {
+  nav a:active {
     color: var(--accent);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    nav a:hover {
+      color: var(--accent);
+    }
   }
   .gallery {
     display: grid;

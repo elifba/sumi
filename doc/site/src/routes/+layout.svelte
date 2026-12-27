@@ -3,8 +3,9 @@
   import { gallery } from "#lib/gallery.ts"
   import { title } from "#lib/title.ts"
   import { reference } from "#lib/reference.ts"
-  import { Footer, Icon, Search, Theme } from "@elifba/alef-ui"
+  import { Footer, Icon, Search, Theme, trackInputModality } from "@elifba/alef-ui"
   import { page } from "$app/state"
+  import { onMount } from "svelte"
   import "@elifba/alef-ui/theme.css"
   import "#lib/site.css"
   import Logo, { setLogo } from "#lib/logo.svelte"
@@ -18,6 +19,7 @@
   ]
 
   let replay = $state(0)
+  onMount(() => trackInputModality())
   setLogo({
     get replay() {
       return replay

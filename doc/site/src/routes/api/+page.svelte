@@ -57,7 +57,7 @@
   nodes. See <a href="/docs/">all guides</a> for worked examples.
 </p>
 <details>
-  <summary>Example Inputs</summary>
+  <summary>Example Inputs <Icon name="chevron" /></summary>
   <pre><Code tokens={data.contextTokens} /></pre>
 </details>
 <div class="topics" role="navigation" aria-label="API by Task">
@@ -132,17 +132,20 @@
     position: sticky;
     inset-block-start: 3.75rem;
     z-index: 3;
-    display: flex;
-    flex-wrap: wrap;
+    display: block flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
     align-items: center;
     padding-block: 0.25rem;
     background: var(--surface);
     border-block: 1px solid var(--divider);
   }
   .letters a {
-    display: grid;
+    flex: none;
+    display: block grid;
     place-items: center;
-    min-inline-size: clamp(2rem, 5.8cqi, 2.75rem);
+    min-inline-size: 44px;
     min-block-size: 44px;
     color: var(--muted);
     font-weight: 600;
@@ -158,7 +161,14 @@
         text-shadow 150ms ease-out;
     }
   }
-  .letters a:is(:hover, :focus-visible) span {
+  @media (hover: hover) and (pointer: fine) {
+    .letters a:hover span {
+      color: var(--accent);
+      scale: 1.45;
+      text-shadow: 0 0 6px color-mix(in oklch, currentColor 48%, transparent);
+    }
+  }
+  .letters a:focus-visible span {
     color: var(--accent);
     scale: 1.45;
     text-shadow: 0 0 6px color-mix(in oklch, currentColor 48%, transparent);
@@ -218,13 +228,59 @@
     font: 0.85rem/1.4 var(--font-mono);
     white-space: nowrap;
   }
-  .links a:is(:hover, :focus-visible, :active) {
+  @media (hover: hover) and (pointer: fine) {
+    .links a:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--tint);
+    }
+  }
+  .links a:is(:focus-visible, :active) {
     border-color: var(--accent);
     color: var(--accent);
     background: var(--tint);
   }
-  summary {
+  details > summary {
+    display: inline flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-block-size: 44px;
+    font-weight: 600;
+    color: var(--muted);
     cursor: pointer;
+    user-select: none;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    & > :global(svg) {
+      flex: none;
+      block-size: 1.75cap;
+      inline-size: auto;
+
+      @media (prefers-reduced-motion: no-preference) {
+        transition: rotate 160ms var(--ease-out, ease-out);
+      }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        color: var(--ink);
+      }
+    }
+
+    &:active {
+      color: var(--ink);
+    }
+  }
+  details[open] > summary {
+    color: var(--ink);
+
+    & > :global(svg) {
+      rotate: 180deg;
+    }
   }
   h3 {
     overflow-wrap: anywhere;
@@ -255,6 +311,10 @@
   article .icon {
     grid-area: 2/-2;
     block-size: var(--first);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: rotate 160ms var(--ease-out, ease-out);
+    }
   }
   .icon[aria-expanded="true"] {
     color: var(--accent);

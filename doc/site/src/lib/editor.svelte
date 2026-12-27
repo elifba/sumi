@@ -171,7 +171,7 @@
             {#each ["SVGX", "Parameters"] as view (view)}
               <button
                 type="button"
-                class="icon"
+                class="icon labeled"
                 role="tab"
                 id={id + "-tab-" + view}
                 aria-controls={id + "-panel-" + view}
@@ -182,13 +182,13 @@
                 onclick={() => (panel = view)}
                 onkeydown={moveTab}
               >
-                <Icon name={view === "SVGX" ? "source" : "parameters"} />
+                <Icon name={view === "SVGX" ? "source" : "parameters"} /><span>{view}</span>
               </button>
             {/each}
           </div>
           <div class="actions">
-            <button type="submit" class="icon run" title="Run (Ctrl/Cmd+Enter)" aria-label="Run">
-              <Icon name="run" />
+            <button type="submit" class="icon labeled run" title="Run (Ctrl/Cmd+Enter)" aria-label="Run">
+              <Icon name="run" /><span>Run</span>
             </button>
             <button type="reset" class="icon" title="Reset" aria-label="Reset"><AlefIcon name="reset" /></button>
             {#if panel === "SVGX"}<Copy value={source} />{/if}
@@ -385,8 +385,7 @@
     background: var(--soft);
   }
   [role="tablist"] {
-    display: flex;
-    margin-inline-start: -0.75rem;
+    display: block flex;
   }
   [role="tab"] {
     border-radius: var(--radius) var(--radius) 0 0;
@@ -404,6 +403,7 @@
     padding: var(--gutter);
     block-size: var(--height);
     overflow: auto;
+    scrollbar-gutter: stable;
   }
   .fields label {
     display: grid;
@@ -440,8 +440,9 @@
     margin-block-end: 0.25rem;
   }
   .choice-item {
-    display: inline-flex;
+    display: inline flex;
     align-items: center;
+    min-block-size: 44px;
     gap: 0.35rem;
   }
   input[type="color"] {
@@ -485,23 +486,66 @@
     min-block-size: 2.75rem;
     background: var(--soft);
   }
-  @media (forced-colors: none) {
-    .compact textarea:focus-visible {
-      outline: none;
-      box-shadow: inset 0 -3px var(--keyboard-focus);
-    }
+  .compact textarea:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: inset 0 -3px var(--keyboard-focus);
   }
   .bar {
-    display: flex;
+    display: block flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
     font-weight: 650;
     min-block-size: 3.25rem;
     padding-inline: 1rem 0.25rem;
     background: color-mix(in oklch, var(--border) 80%, var(--surface));
+
+    &:has([role="tablist"]) {
+      container: bar / inline-size;
+      padding-inline: 0.25rem;
+    }
   }
   .actions {
+    flex-wrap: nowrap;
     gap: 0.15rem;
+  }
+  .labeled {
+    display: inline flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding-inline: 0.55rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
+
+    & > span {
+      text-box: trim-both cap alphabetic;
+    }
+
+    & > :global(svg) {
+      flex: none;
+      block-size: 1.25cap;
+      inline-size: auto;
+    }
+  }
+  @container bar (inline-size < 22rem) {
+    .labeled[aria-label="SVGX"] {
+      padding-inline: 0;
+
+      & > span {
+        display: none;
+      }
+    }
+  }
+  @container bar (inline-size < 18rem) {
+    .labeled {
+      padding-inline: 0;
+
+      & > span {
+        display: none;
+      }
+    }
   }
   .run {
     color: var(--accent);

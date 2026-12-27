@@ -59,7 +59,7 @@ SVG(
       },
       {
         title: "Try a Row",
-        text: "In Parameters, double Radius from 6 to 12 and select Run. Fewer dots fit. Change Ink and run again. The count stays the same.",
+        text: "In **Parameters**, double **Radius** from 6 to 12 and select **Run**. Fewer dots fit. Change **Ink** and select **Run** again. The count stays the same.",
         example: "dots",
       },
       {
@@ -90,7 +90,7 @@ console.log(exportSVG(document))`,
       },
       {
         title: "Complete Rows",
-        text: "Reserve 26 mm for the first row. The remaining 80 mm fit four practice rows. Set Span to 45 in the editor, then to 46. The first complete practice row appears at 46 mm.",
+        text: "Reserve 26 mm for the first row. The remaining 80 mm fit four practice rows. In **Parameters**, set **Span** to 45 and select **Run**, then try 46. The first complete practice row appears at 46 mm.",
         code: 'Tile.rows(106, [{ count: 1, dy: 26 }, { dy: 20 }], { fit: "complete" })',
         example: "arches",
       },
@@ -113,7 +113,7 @@ console.log(exportSVG(document))`,
     sections: [
       {
         title: "Angles",
-        text: "M uses degrees. A dial that moves from 300° to 60° passes through zero. Set Fraction to 0.5 and run the example. The hand points up. Subtract 90° because the default SVG x-axis points right.",
+        text: "M uses degrees. A dial that moves from 300° to 60° passes through zero. In **Parameters**, set **Fraction** to 0.5 and select **Run**. The hand points up. Subtract 90° because the default SVG x-axis points right.",
         code: `const bearing = M.lerpAngle(300, 60, 0.5)  // 0
 const pivot = { x: 70, y: 70 }
 const tip = G.line(pivot, { length: 54, angle: bearing - 90 }).to  // (70, 16)`,
@@ -173,12 +173,12 @@ M.round(12.0004, 3)           // 12`,
         title: "Bézier Curves",
         id: "arch",
         lead: [
-          "The dashed curve is the original arch. Squares mark its edited nodes. The two circles control the tangent at the crown. Set **Rise** to 0 and select **Run**. The curves coincide. Raise the crown by 12 mm, then double **Step** to 12 mm to spread out the short marks.",
+          "The dashed curve is the original arch. Squares mark its edited nodes. The two circles control the tangent at the crown. In **Parameters**, set **Rise** to 0 and select **Run**. The curves coincide. Raise the crown by 12 mm, then double **Step** to 12 mm to spread out the short marks.",
           "Start at the left foot. Give `cubic` two controls and the right foot. Inserting a node splits the curve without changing its shape. Moving that node carries both adjacent cubic controls with it. A negative y offset moves the crown up.",
         ],
         notes: [
           "Each edit returns a new path. Keep `arch` for comparison. Draw `<Path d={raised} />` or pass an array of contours to `d` for a compound shape. Each contour can combine `line`, `quadratic`, `cubic` and `arc`. Use `close()` to connect the last node to the first.",
-          'Both `quadratic` and `cubic` draw Bézier curves. A quadratic has one control. A cubic has two, one at each end. In TypeScript, `G.Bezier` accepts either `G.Quadratic` or `G.Cubic`. Read `arch.edge(0).curve?.kind` to see which one you drew here. The result is `"cubic"`. In [Heart](/examples/heart/), change Depth to reshape the two quadratic curves that meet at the tip.',
+          'Both `quadratic` and `cubic` draw Bézier curves. A quadratic has one control. A cubic has two, one at each end. In TypeScript, `G.Bezier` accepts either `G.Quadratic` or `G.Cubic`. Read `arch.edge(0).curve?.kind` to see which one you drew here. The result is `"cubic"`. In [Heart](/examples/heart/), open **Parameters**, change **Depth**, and select **Run** to reshape the two quadratic curves that meet at the tip.',
         ],
         code: samples.arch,
         example: "bezier",
@@ -336,7 +336,7 @@ sumi inspect bezier.svgx anchors`,
       },
       {
         title: "Move the Crown",
-        text: "The preview changes the top from 16 to 14 mm. Read affected before changing a shared definition. Set Rise to 10 in the editor to reproduce the preview. Neither inspect nor an override rewrites the drawing.",
+        text: "The preview changes the top from 16 to 14 mm. Read affected before changing a shared definition. In **Parameters**, set **Rise** to 10 and select **Run** to reproduce the preview. Neither inspect nor an override rewrites the drawing.",
         language: "sh",
         code: `sumi inspect bezier.svgx '{"op":"move","stableKey":"#arch","where":"top","by":{"x":0,"y":-2}}'
 sumi verify bezier.svgx --set rise=10
@@ -379,11 +379,11 @@ scene.path("#line").bounds().width                   // 40`,
     sections: [
       {
         title: "Check a Shared Edit",
-        text: "In the skill’s examples directory, open crown.svgx. Ask an agent to move only the lower tip down 2 mm. Both arches share Rise, so the agent should explain the effect on the upper arch before it proposes any change. If both may move, try Rise = 6 and check all four feet.",
+        text: "In the skill’s examples directory, open crown.svgx. Ask an agent to move only the lower tip down 2 mm. Both arches share **Rise**, so the agent should explain the effect on the upper arch before it proposes any change. If both may move, try **Rise** = 6 and check all four feet.",
       },
       {
         title: "Choose a Task",
-        text: "Ask for an observable result. For example, raise the crown in bezier.svgx by 2 mm. Keep both feet fixed, preserve the stroke color and report the before and after bounds. The agent can test a Rise override before it edits any source.",
+        text: "Ask for an observable result. For example, raise the crown in bezier.svgx by 2 mm. Keep both feet fixed, preserve the stroke color and report the before and after bounds. The agent can test a **Rise** override before it edits any source.",
       },
       {
         title: "Use the Library",

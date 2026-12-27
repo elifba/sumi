@@ -60,9 +60,9 @@
     list-style: none;
   }
   li a {
-    display: inline-flex;
+    display: inline flex;
     align-items: center;
-    min-block-size: 2rem;
+    min-block-size: 44px;
   }
   a:active {
     color: var(--ink);

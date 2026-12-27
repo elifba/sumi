@@ -29,7 +29,7 @@ caches keep the versions separate.
 To try a local Alef UI archive, set `ALEF_UI` to its path. Only the staged package files change.
 
 ```sh
-ALEF_UI=../alef/.local/var/js/elifba-alef-ui-0.4.0.tgz npm run site
+ALEF_UI=../alef/.local/var/js/elifba-alef-ui-0.5.0.tgz npm run site
 ```
 
 ## Presentation

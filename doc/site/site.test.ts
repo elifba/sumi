@@ -99,7 +99,56 @@ test("Docs link to narrow-screen guides and search finds Bézier without accents
     await page.goto(guide)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), guide)
   }
+  await page.goto("/docs/geometry/")
+  const docsLink = page.getByRole("navigation", { name: "Guides" }).getByRole("link", { name: "Docs", exact: true })
+  assert.equal(await docsLink.getAttribute("href"), "/docs/")
+  assert.equal(await docsLink.locator("svg").count(), 1)
+  assert.equal((await docsLink.textContent())?.trim(), "")
+  for (const [path, field] of [
+    ["/docs/drawing/", "Radius"],
+    ["/docs/layout/", "Span"],
+    ["/docs/math/", "Fraction"],
+    ["/docs/geometry/", "Rise"],
+    ["/docs/inspect/", "Rise"],
+  ] as const) {
+    await page.goto(path)
+    const controls = await page
+      .locator("main section strong.control")
+      .evaluateAll((items) =>
+        items.map((el) => ({ text: el.textContent?.trim(), hasIcon: el.querySelectorAll("svg").length === 1 })),
+      )
+    assert.ok(
+      controls.some((item) => item.text === "Parameters" && item.hasIcon) &&
+        controls.some((item) => item.text === "Run" && item.hasIcon),
+      path,
+    )
+    const paramLabel = page.locator("main section strong:not(.control)").filter({ hasText: field }).first()
+    assert.equal(await paramLabel.locator("svg").count(), 0, path + " " + field)
+  }
+  await page.goto("/docs/drawing/")
+  const mobileBar = await page.locator(".bar:has([role='tablist']) .labeled").evaluateAll((buttons) =>
+    buttons.map((b) => {
+      const span = b.querySelector("span")
+      return { label: b.getAttribute("aria-label"), visible: span ? getComputedStyle(span).display !== "none" : false }
+    }),
+  )
+  assert.ok(mobileBar.some((item) => item.label === "Parameters" && item.visible))
+  assert.ok(mobileBar.some((item) => item.label === "Run" && item.visible))
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.match(read("docs/drawing/index.md"), /\*\*Parameters\*\*.*\*\*Radius\*\*.*\*\*Run\*\*/)
+  assert.doesNotMatch(read("docs/drawing/index.md"), /<svg|<strong/)
   await page.setViewportSize({ width: 1200, height: 900 })
+  const desktopBar = await page.locator(".bar:has([role='tablist']) .labeled").evaluateAll((buttons) =>
+    buttons.map((b) => {
+      const span = b.querySelector("span")
+      return { label: b.getAttribute("aria-label"), visible: span ? getComputedStyle(span).display !== "none" : false }
+    }),
+  )
+  assert.deepEqual(desktopBar, [
+    { label: "SVGX", visible: true },
+    { label: "Parameters", visible: true },
+    { label: "Run", visible: true },
+  ])
   await page.getByRole("searchbox").fill("bezier")
   await page.locator('form a[href="/examples/bezier/"]').click()
   await page.waitForURL("**/examples/bezier/")
@@ -465,6 +514,7 @@ test("Landing page, navigation and example tabs work with the keyboard", async (
   const sidebar = page.getByRole("complementary")
   assert.equal(await sidebar.getByRole("link", { name: "Examples" }).getAttribute("href"), "/examples/")
   const summary = sidebar.locator("summary").filter({ hasText: "Start" })
+  assert.equal(await sidebar.locator("summary svg").count(), 2)
   await summary.click()
   await summary.click({ clickCount: 3 })
   assert(await sidebar.getByRole("link", { name: "Examples" }).isVisible())
@@ -688,4 +738,67 @@ test("form helpers classify controls, validate values, and isolate param/style k
   for (const [k, v] of fd.entries()) badPaper.append(k, v)
   badPaper.set(fieldKey("param", "freeSheet"), "{broken")
   assert.equal(parseForm(params, styleFields, badPaper, {}).ok, false)
+})
+
+test("Alef UI layout gates hold for hero buttons, disclosures, targets, and input modality", async () => {
+  for (const [width, height] of [
+    [1440, 900],
+    [360, 800],
+    [320, 800],
+  ] as const) {
+    const page = await browser.newPage({
+      baseURL: "https://site.test",
+      viewport: { width, height },
+    })
+    await page.route("**/*", (route) => {
+      const url = new URL(route.request().url())
+      assert.equal(url.origin, "https://site.test")
+      const path = join(".local/var/js/site/build", url.pathname, url.pathname.endsWith("/") ? "index.html" : "")
+      return route.fulfill({ path })
+    })
+    page.setDefaultTimeout(8000)
+    await page.goto("/")
+    const metrics = await page.evaluate(() => {
+      const buttons = Array.from(document.querySelectorAll(".intro .buttons .button")).map((el) => {
+        const rect = el.getBoundingClientRect()
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return { text: el.textContent?.trim(), w: rect.width, h: rect.height, lines: range.getClientRects().length }
+      })
+      return {
+        buttons,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+        disclosureIcon: document.querySelectorAll(".example-index > summary svg").length,
+      }
+    })
+    const [primary, secondary] = metrics.buttons
+    assert.ok(primary && secondary, `${width}x${height}`)
+    assert.ok(Math.abs(primary.w - secondary.w) < 1, `${width}x${height}: ${primary.w} vs ${secondary.w}`)
+    assert.ok(Math.abs(primary.h - secondary.h) < 1, `${width}x${height}: ${primary.h} vs ${secondary.h}`)
+    assert.ok(primary.h >= 44, `${width}x${height}: height ${primary.h}`)
+    assert.equal(primary.lines, 1)
+    assert.equal(secondary.lines, 1)
+    assert.equal(metrics.overflow, false, `${width}x${height} overflow`)
+    assert.equal(metrics.disclosureIcon, 1)
+    if (width === 1440) {
+      await page.goto("/api/")
+      await page.locator("article button.icon").first().waitFor()
+      await page.mouse.click(20, 20)
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.keyboard), "false")
+      await page.keyboard.press("Tab")
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.keyboard), "true")
+      assert.equal(await page.locator("details > summary svg").count(), 1)
+      const letters = await page.locator(".letters a").evaluateAll((anchors) =>
+        anchors.map((a) => {
+          const rect = a.getBoundingClientRect()
+          return { text: a.textContent?.trim(), w: rect.width, h: rect.height }
+        }),
+      )
+      assert.ok(letters.length > 0)
+      for (const letter of letters) {
+        assert.ok(letter.w >= 43.5 && letter.h >= 43.5, `${letter.text}: ${letter.w}x${letter.h}`)
+      }
+    }
+    await page.close()
+  }
 })

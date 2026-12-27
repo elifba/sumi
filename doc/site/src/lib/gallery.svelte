@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "@elifba/alef-ui"
   import Card from "./card.svelte"
   import { title } from "./title"
   import { page } from "$app/state"
@@ -11,12 +12,12 @@
   <aside>
     <div class="contents">
       <details open>
-        <summary>Start</summary>
+        <summary>Start <Icon name="chevron" /></summary>
         <a href="/docs/drawing/">Get Started</a>
         <a href="/examples/" aria-current={page.url.pathname === "/examples/" ? "page" : undefined}>Examples</a>
       </details>
       <details>
-        <summary>Reference</summary>
+        <summary>Reference <Icon name="chevron" /></summary>
         <a href="/docs/">Guides</a>
         <a href="/docs/math/">Math</a>
         <a href="/docs/geometry/">Geometry</a>
@@ -28,6 +29,7 @@
   <details class="example-index">
     <summary>
       {#if page.url.pathname === "/"}<h2 id="heading">Examples</h2>{:else}<h1 id="heading">Examples</h1>{/if}
+      <Icon name="chevron" />
     </summary>
     <table>
       <thead>
@@ -93,28 +95,44 @@
     color: var(--muted);
   }
   .contents summary {
-    display: flex;
+    display: block flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
     cursor: pointer;
     list-style: none;
     user-select: none;
-    justify-content: space-between;
     padding: 0.6rem 0.55rem;
     font-weight: 650;
     color: var(--muted);
     border-radius: 0.35rem;
-  }
-  .contents summary::after {
-    content: "›";
-    font-size: 1rem;
-    line-height: 1;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    & > :global(svg) {
+      flex: none;
+      block-size: 1.75cap;
+      inline-size: auto;
+
+      @media (prefers-reduced-motion: no-preference) {
+        transition: rotate 160ms var(--ease-out, ease-out);
+      }
+    }
   }
   .contents [open] summary {
     color: var(--ink);
   }
-  .contents a:hover,
-  .contents summary:hover {
-    background: var(--soft);
+  @media (hover: hover) and (pointer: fine) {
+    .contents a:hover,
+    .contents summary:hover {
+      background: var(--soft);
+      color: var(--ink);
+    }
+  }
+  .contents a:active,
+  .contents summary:active {
     color: var(--ink);
   }
   .contents a[aria-current] {
@@ -123,10 +141,7 @@
     font-weight: 550;
     border-inline-start: 3px solid var(--accent);
   }
-  .contents summary::-webkit-details-marker {
-    display: none;
-  }
-  .contents details[open] > summary::after {
-    rotate: 90deg;
+  .contents details[open] > summary > :global(svg) {
+    rotate: 180deg;
   }
 </style>

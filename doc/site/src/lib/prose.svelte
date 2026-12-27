@@ -1,9 +1,23 @@
 <script lang="ts">
+  import Icon from "./icon.svelte"
+
   type Part =
     | { kind: "text"; text: string }
     | { kind: "code"; text: string }
     | { kind: "strong"; text: string }
     | { kind: "link"; label: string; href: string }
+
+  const controls = {
+    Parameters: "parameters",
+    Run: "run",
+    SVGX: "source",
+  } as const
+
+  type ControlName = keyof typeof controls
+
+  function controlIcon(label: string) {
+    return Object.hasOwn(controls, label) ? controls[label as ControlName] : undefined
+  }
 
   let { text }: { text: string } = $props()
 
@@ -30,18 +44,27 @@
   let parts = $derived(parseInline(text))
 </script>
 
+{#snippet strong(label: string)}
+  {@const icon = controlIcon(label)}
+  {#if icon}
+    <strong class={["control", icon === "run" && "run"]}><Icon name={icon} /><span>{label}</span></strong>
+  {:else}
+    <strong>{label}</strong>
+  {/if}
+{/snippet}
+
 {#each parts as part, i (i)}
   {#if part.kind === "code"}
     <code>{part.text}</code>
   {:else if part.kind === "strong"}
-    <strong>{part.text}</strong>
+    {@render strong(part.text)}
   {:else if part.kind === "link"}
     <a href={part.href}>
       {#each parseInline(part.label) as inner, j (j)}
         {#if inner.kind === "code"}
           <code>{inner.text}</code>
         {:else if inner.kind === "strong"}
-          <strong>{inner.text}</strong>
+          {@render strong(inner.text)}
         {:else if inner.kind === "text"}
           {inner.text}
         {/if}
@@ -51,3 +74,28 @@
     {part.text}
   {/if}
 {/each}
+
+<style>
+  .control {
+    display: inline flex;
+    align-items: baseline;
+    gap: 0.25em;
+    line-height: 1;
+    white-space: nowrap;
+
+    & > span {
+      text-box: trim-both cap alphabetic;
+    }
+
+    & > :global(svg) {
+      flex: none;
+      align-self: center;
+      block-size: 1.2cap;
+      inline-size: auto;
+    }
+
+    &.run > :global(svg) {
+      color: var(--accent);
+    }
+  }
+</style>

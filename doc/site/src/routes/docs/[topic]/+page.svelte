@@ -83,13 +83,21 @@
     margin-block-start: 0.65rem;
   }
   nav {
-    display: flex;
+    display: block flex;
     flex-wrap: wrap;
-    gap: 0.7rem 1.5rem;
+    gap: 0 1.25rem;
     font-weight: 600;
-  }
-  nav a {
-    color: var(--accent);
+
+    a {
+      display: inline flex;
+      align-items: center;
+      min-block-size: 44px;
+      color: var(--accent);
+
+      &:active {
+        color: var(--ink);
+      }
+    }
   }
   h2 {
     scroll-margin-block-start: 5rem;
