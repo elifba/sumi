@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Copy, Icon as AlefIcon, Picture, moveTab, theme } from "@elifba/alef-ui"
+  import { Copy, Icon as AlefIcon, Picture, moveTab, theme } from "@elifba/alef/ui"
   import { originals, type Pair } from "./preview"
   import {
     choiceValue,

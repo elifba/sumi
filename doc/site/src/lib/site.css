@@ -1,4 +1,4 @@
-@import "@elifba/alef-ui/landing.css" layer(landing);
+@import "@elifba/alef/ui/landing.css" layer(landing);
 
 @layer base {
   * {

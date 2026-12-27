@@ -1,6 +1,6 @@
 <script lang="ts">
   import { title } from "#lib/title.ts"
-  import { Icon } from "@elifba/alef-ui"
+  import { Icon } from "@elifba/alef/ui"
   import Code from "#lib/code.svelte"
   import { onMount } from "svelte"
   import type { PageProps } from "./$types"

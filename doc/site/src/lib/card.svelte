@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Copy, Picture, moveTab, theme } from "@elifba/alef-ui"
+  import { Copy, Picture, moveTab, theme } from "@elifba/alef/ui"
   import { title } from "./title"
   import Code from "./code.svelte"
   import Icon from "./icon.svelte"

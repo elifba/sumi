@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Hero, Overlay } from "@elifba/alef-ui"
+  import { Hero, Overlay } from "@elifba/alef/ui"
   import topics from "#lib/topics.json"
   import Gallery from "#lib/gallery.svelte"
   import Code from "#lib/code.svelte"

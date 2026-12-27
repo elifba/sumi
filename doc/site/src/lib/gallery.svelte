@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from "@elifba/alef-ui"
+  import { Icon } from "@elifba/alef/ui"
   import Card from "./card.svelte"
   import { title } from "./title"
   import { page } from "$app/state"

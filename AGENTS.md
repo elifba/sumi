@@ -53,9 +53,9 @@ Load only the skills whose guidance applies to the active task.
 | `mint`           | Only when the user explicitly requests a repository history reset                              |
 
 UI and web styling skills (`svelte-code-writer`, `svelte-core-bestpractices`, `good-css`, `modern-css`,
-`modern-web-guidance`) apply to `doc/site/` and `../iris`. For `doc/site/` changes, also read the bundled `alef-ui`
-skill at `.local/var/js/site/node_modules/@elifba/alef-ui/skills/alef-ui/SKILL.md` when the installed package includes
-it. The `ruby` skill is not needed for read-only inspection of `../onyx` or `../kata`.
+`modern-web-guidance`) apply to `doc/site/` and `../iris`. For `doc/site/` changes, also read the bundled `alef` skill
+at `.local/var/js/site/node_modules/@elifba/alef/skills/alef/SKILL.md` when the installed package includes it. The
+`ruby` skill is not needed for read-only inspection of `../onyx` or `../kata`.
 
 ## Sibling repositories
 
