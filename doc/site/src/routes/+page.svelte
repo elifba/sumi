@@ -9,7 +9,7 @@
 </script>
 
 <svelte:head>
-  <title>Sumi · Parametric SVG with TypeScript</title>
+  <title>Sumi</title>
   <meta
     name="description"
     content="Write SVG in TypeScript. Edit SVGX examples, change drawing parameters and download the result in your browser."

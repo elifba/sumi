@@ -801,14 +801,30 @@ test("Alef UI layout gates hold for hero buttons, disclosures, targets, and inpu
     })
     page.setDefaultTimeout(8000)
     await page.goto("/")
+    assert.equal(await page.title(), "Sumi")
     const metrics = await page.evaluate(() => {
+      const probe = document.createElement("span")
+      probe.style.fontSize = "var(--body)"
+      document.body.appendChild(probe)
+      const bodyFontSize = getComputedStyle(probe).fontSize
+      probe.remove()
       const buttons = Array.from(document.querySelectorAll(".intro .buttons .button")).map((el) => {
         const rect = el.getBoundingClientRect()
+        const cs = getComputedStyle(el)
         const range = document.createRange()
         range.selectNodeContents(el)
-        return { text: el.textContent?.trim(), w: rect.width, h: rect.height, lines: range.getClientRects().length }
+        return {
+          text: el.textContent?.trim(),
+          w: rect.width,
+          h: rect.height,
+          lines: range.getClientRects().length,
+          fontFamily: cs.fontFamily,
+          fontSize: cs.fontSize,
+          fontWeight: cs.fontWeight,
+        }
       })
       return {
+        bodyFontSize,
         buttons,
         overflow: document.documentElement.scrollWidth > innerWidth,
         disclosureIcon: document.querySelectorAll(".example-index > summary svg").length,
@@ -816,6 +832,11 @@ test("Alef UI layout gates hold for hero buttons, disclosures, targets, and inpu
     })
     const [primary, secondary] = metrics.buttons
     assert.ok(primary && secondary, `${width}x${height}`)
+    for (const btn of [primary, secondary]) {
+      assert.match(btn.fontFamily, /Public Sans/)
+      assert.equal(btn.fontSize, metrics.bodyFontSize, `${width}x${height} ${btn.text}`)
+      assert.equal(btn.fontWeight, "600", `${width}x${height} ${btn.text}`)
+    }
     assert.ok(Math.abs(primary.w - secondary.w) < 1, `${width}x${height}: ${primary.w} vs ${secondary.w}`)
     assert.ok(Math.abs(primary.h - secondary.h) < 1, `${width}x${height}: ${primary.h} vs ${secondary.h}`)
     assert.ok(primary.h >= 44, `${width}x${height}: height ${primary.h}`)

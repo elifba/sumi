@@ -1,6 +1,6 @@
 # Sumi site
 
-The static SvelteKit site uses [Alef UI](https://github.com/elifba/alef/blob/v0.6.0/doc/ui.md) for the landing page and
+The static SvelteKit site uses [Alef UI](https://github.com/elifba/alef/blob/v0.6.1/doc/ui.md) for the landing page and
 theme. It reads the [SVGX examples](../examples) from the same files as the CLI. Keep Svelte and the browser compiler in
 this private package.
 
@@ -29,7 +29,7 @@ caches keep the versions separate.
 To try a local Alef UI archive, set `ALEF_PACKAGE` to its path. Only the staged package files change.
 
 ```sh
-ALEF_PACKAGE=../alef/.local/var/js/elifba-alef-0.6.0.tgz npm run site
+ALEF_PACKAGE=../alef/.local/var/js/elifba-alef-0.6.1.tgz npm run site
 ```
 
 ## Presentation

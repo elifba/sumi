@@ -84,6 +84,8 @@
     min-block-size: 44px;
   }
   button {
+    font-size: var(--body);
+    font-weight: 600;
     cursor: pointer;
   }
   button:disabled {
