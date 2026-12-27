@@ -31,13 +31,6 @@ export const guidePath = (name: string) => "/docs/" + name + "/"
 export const guides: Guide[] = [
   {
     name: "drawing",
-    resources: [
-      {
-        name: "Sumi package",
-        href: "https://github.com/elifba/sumi",
-        text: "Run the editor here, or install the package with Node 26 or later to use svgx and sumi locally.",
-      },
-    ],
     title: "Drawing",
     summary: "Draw a circle, give it a parameter and save the SVG.",
     sections: [
@@ -53,7 +46,7 @@ SVG(
       },
       {
         title: "Size and Color",
-        text: "With Sumi on your PATH, print the SVG or save a blue circle with a radius of 12 mm. The radius changes the geometry. The ink changes only the appearance. Use a fresh output name to keep the first file.",
+        text: "Install [Sumi](https://github.com/elifba/sumi) with Node 26 or later to print the SVG or save a blue circle with a radius of 12 mm. The radius changes the geometry. The ink changes only the appearance. Use a fresh output name to keep the first file.",
         language: "sh",
         code: "svgx dot.svgx\nsumi render dot.svgx --set radius=12 --style ink=blue --output blue.svg",
       },

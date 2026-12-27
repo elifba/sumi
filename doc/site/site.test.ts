@@ -126,28 +126,71 @@ test("Docs link to narrow-screen guides and search finds Bézier without accents
     assert.equal(await paramLabel.locator("svg").count(), 0, path + " " + field)
   }
   await page.goto("/docs/drawing/")
-  const mobileBar = await page.locator(".bar:has([role='tablist']) .labeled").evaluateAll((buttons) =>
-    buttons.map((b) => {
-      const span = b.querySelector("span")
-      return { label: b.getAttribute("aria-label"), visible: span ? getComputedStyle(span).display !== "none" : false }
+  const iconControls = await page.locator("main section strong.control").evaluateAll((items) =>
+    items.map((el) => {
+      const svgEl = el.querySelector("svg")!
+      const svgRect = svgEl.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(el.lastChild!)
+      const textRect = range.getBoundingClientRect()
+      return {
+        text: el.textContent?.trim(),
+        color: getComputedStyle(svgEl).color,
+        height: svgRect.height,
+        bottom: svgRect.bottom,
+        mid: (svgRect.top + svgRect.bottom) / 2,
+        textBottom: textRect.bottom,
+        textMid: (textRect.top + textRect.bottom) / 2,
+      }
     }),
   )
-  assert.ok(mobileBar.some((item) => item.label === "Parameters" && item.visible))
-  assert.ok(mobileBar.some((item) => item.label === "Run" && item.visible))
+  const paramsIcon = iconControls.find((item) => item.text === "Parameters")
+  const runIcon = iconControls.find((item) => item.text === "Run")
+  assert.ok(paramsIcon && runIcon)
+  assert.equal(paramsIcon.color, runIcon.color)
+  assert.ok(paramsIcon.height >= 16, `expected enlarged inline icon, got ${paramsIcon.height}`)
+  for (const item of [paramsIcon, runIcon]) {
+    assert.ok(
+      item.bottom <= item.textBottom + 1,
+      `expected ${item.text} icon bottom (${item.bottom}) <= text bottom + 1 (${item.textBottom + 1})`,
+    )
+    assert.ok(
+      Math.abs(item.mid - item.textMid) <= 2,
+      `expected ${item.text} icon mid (${item.mid}) within 2px of text mid (${item.textMid})`,
+    )
+  }
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.match(read("docs/drawing/index.md"), /\*\*Parameters\*\*.*\*\*Radius\*\*.*\*\*Run\*\*/)
   assert.doesNotMatch(read("docs/drawing/index.md"), /<svg|<strong/)
   await page.setViewportSize({ width: 1200, height: 900 })
-  const desktopBar = await page.locator(".bar:has([role='tablist']) .labeled").evaluateAll((buttons) =>
-    buttons.map((b) => {
-      const span = b.querySelector("span")
-      return { label: b.getAttribute("aria-label"), visible: span ? getComputedStyle(span).display !== "none" : false }
-    }),
+  const leadWidths = await page.locator("main section p.lead").evaluateAll((items) =>
+    items.map((el) => ({
+      lead: el.getBoundingClientRect().width,
+      section: el.parentElement!.getBoundingClientRect().width,
+    })),
   )
-  assert.deepEqual(desktopBar, [
-    { label: "SVGX", visible: true },
-    { label: "Parameters", visible: true },
-    { label: "Run", visible: true },
+  assert.ok(leadWidths.length > 0)
+  for (const item of leadWidths) {
+    assert.ok(Math.abs(item.lead - item.section) <= 1, `expected full-width lead (${item.lead} vs ${item.section})`)
+  }
+  const toolbarButtons = await page
+    .locator(".bar:has([role='tablist']) button:is([aria-label='SVGX'], [aria-label='Parameters'], [aria-label='Run'])")
+    .evaluateAll((buttons) =>
+      buttons.map((b) => {
+        const svgEl = b.querySelector("svg")!
+        const rect = svgEl.getBoundingClientRect()
+        return {
+          label: b.getAttribute("aria-label"),
+          text: b.textContent?.trim() ?? "",
+          w: Math.round(rect.width),
+          h: Math.round(rect.height),
+        }
+      }),
+    )
+  assert.deepEqual(toolbarButtons, [
+    { label: "SVGX", text: "", w: 20, h: 20 },
+    { label: "Parameters", text: "", w: 20, h: 20 },
+    { label: "Run", text: "", w: 20, h: 20 },
   ])
   await page.getByRole("searchbox").fill("bezier")
   await page.locator('form a[href="/examples/bezier/"]').click()

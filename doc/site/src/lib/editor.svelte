@@ -171,7 +171,7 @@
             {#each ["SVGX", "Parameters"] as view (view)}
               <button
                 type="button"
-                class="icon labeled"
+                class="icon"
                 role="tab"
                 id={id + "-tab-" + view}
                 aria-controls={id + "-panel-" + view}
@@ -182,13 +182,13 @@
                 onclick={() => (panel = view)}
                 onkeydown={moveTab}
               >
-                <Icon name={view === "SVGX" ? "source" : "parameters"} /><span>{view}</span>
+                <Icon name={view === "SVGX" ? "source" : "parameters"} />
               </button>
             {/each}
           </div>
           <div class="actions">
-            <button type="submit" class="icon labeled run" title="Run (Ctrl/Cmd+Enter)" aria-label="Run">
-              <Icon name="run" /><span>Run</span>
+            <button type="submit" class="icon run" title="Run (Ctrl/Cmd+Enter)" aria-label="Run">
+              <Icon name="run" />
             </button>
             <button type="reset" class="icon" title="Reset" aria-label="Reset"><AlefIcon name="reset" /></button>
             {#if panel === "SVGX"}<Copy value={source} />{/if}
@@ -386,6 +386,7 @@
   }
   [role="tablist"] {
     display: block flex;
+    margin-inline-start: -0.75rem;
   }
   [role="tab"] {
     border-radius: var(--radius) var(--radius) 0 0;
@@ -500,52 +501,10 @@
     min-block-size: 3.25rem;
     padding-inline: 1rem 0.25rem;
     background: color-mix(in oklch, var(--border) 80%, var(--surface));
-
-    &:has([role="tablist"]) {
-      container: bar / inline-size;
-      padding-inline: 0.25rem;
-    }
   }
   .actions {
     flex-wrap: nowrap;
     gap: 0.15rem;
-  }
-  .labeled {
-    display: inline flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    padding-inline: 0.55rem;
-    font-size: 0.85rem;
-    white-space: nowrap;
-
-    & > span {
-      text-box: trim-both cap alphabetic;
-    }
-
-    & > :global(svg) {
-      flex: none;
-      block-size: 1.25cap;
-      inline-size: auto;
-    }
-  }
-  @container bar (inline-size < 22rem) {
-    .labeled[aria-label="SVGX"] {
-      padding-inline: 0;
-
-      & > span {
-        display: none;
-      }
-    }
-  }
-  @container bar (inline-size < 18rem) {
-    .labeled {
-      padding-inline: 0;
-
-      & > span {
-        display: none;
-      }
-    }
   }
   .run {
     color: var(--accent);

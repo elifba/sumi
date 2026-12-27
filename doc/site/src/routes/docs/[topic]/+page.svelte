@@ -16,9 +16,9 @@
 <Topics />
 <h1>{data.title}</h1>
 {#if data.intro}
-  <p><Prose text={data.intro} /></p>
+  <p class="lead"><Prose text={data.intro} /></p>
 {:else}
-  <p>{data.summary}</p>
+  <p class="lead">{data.summary}</p>
 {/if}
 {#if data.resources}
   <ul>
@@ -40,10 +40,10 @@
     <h2 id={part.id}>{part.title}</h2>
     {#if part.lead}
       {#each part.lead as paragraph, i (i)}
-        <p><Prose text={paragraph} /></p>
+        <p class="lead"><Prose text={paragraph} /></p>
       {/each}
     {:else if part.text}
-      <p><Prose text={part.text} /></p>
+      <p class="lead"><Prose text={part.text} /></p>
     {/if}
     {#if part.drawing && part.lead}
       <Editor compact example={part.drawing} />
@@ -78,6 +78,9 @@
     line-height: 1.65;
     max-inline-size: 74ch;
     overflow-wrap: anywhere;
+  }
+  .lead {
+    max-inline-size: none;
   }
   li + li {
     margin-block-start: 0.65rem;

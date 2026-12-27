@@ -47,7 +47,7 @@
 {#snippet strong(label: string)}
   {@const icon = controlIcon(label)}
   {#if icon}
-    <strong class={["control", icon === "run" && "run"]}><Icon name={icon} /><span>{label}</span></strong>
+    <strong class="control"><Icon name={icon} />{label}</strong>
   {:else}
     <strong>{label}</strong>
   {/if}
@@ -77,24 +77,13 @@
 
 <style>
   .control {
-    display: inline flex;
-    align-items: baseline;
-    gap: 0.25em;
-    line-height: 1;
     white-space: nowrap;
 
-    & > span {
-      text-box: trim-both cap alphabetic;
-    }
-
     & > :global(svg) {
-      flex: none;
-      align-self: center;
-      block-size: 1.2cap;
+      block-size: 1.65cap;
       inline-size: auto;
-    }
-
-    &.run > :global(svg) {
+      margin-inline-end: 0.3em;
+      vertical-align: -0.28cap;
       color: var(--accent);
     }
   }
