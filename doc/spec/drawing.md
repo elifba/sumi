@@ -872,7 +872,7 @@ The `core` module owns `exportSVG`. The `export` module consumes the same valida
   `svg2pdf` and `lopdf` for offline browser and CLI use. Map `Canvas` `bleed` to `MediaBox`, `trim` to `TrimBox` and
   `inner` to `ArtBox`. Keep XMP metadata at the root and omit invented dates. The design includes placeholder stamping,
   A5-to-A4 imposition and one or two embedded WOFF2 or TTF label fonts. Consumer projects and adapters handle editable
-  PDF production with tools such as `toji imprint`.
+  PDF production with tools such as `toji prepare`.
 - **Proof output.** The caller selects the review Profile and prepares the [registration data](#proof-registration). It
   passes the resolved review tree, Scene Canvas, ink bounds, and formatted tag to `exportProof`. The optional fifth
   argument selects a separate `Paper`. The module checks clearances, adds the marks, validates the final document
